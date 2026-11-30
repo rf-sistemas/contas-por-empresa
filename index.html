@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v185">
+<meta name="rf-versao" content="v186">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v185',
+  versao : 'v186',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -2694,7 +2694,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, ftEspelho, ftEspelhoPdf, ftEspelhoImprimir, psAnexar, psBaixarDoc, psRemover, rdAbrir, rdPdf });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, tissRefazerLote, ftEspelho, ftEspelhoPdf, ftEspelhoImprimir, psAnexar, psBaixarDoc, psRemover, rdAbrir, rdPdf });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
@@ -8458,8 +8458,8 @@ function tissTelaLotes(){
   else h += '<table><thead><tr><th>Gerado em</th><th>Convênio</th><th>Lote</th><th>Guias</th><th style="text-align:right">Valor</th><th>Hash</th><th>Situação</th><th></th></tr></thead><tbody>'+
     S.tiss.lotes.map(l=>'<tr><td>'+dataBR(l.criado_em)+'</td><td><b>'+esc(tissOp(l.operadora_id).nome||'')+'</b><br><small style="color:var(--fraco)">'+TISS_TIPOS[l.tipo_guia]+' · TISS '+esc(l.padrao)+'</small></td>'+
       '<td>'+esc(l.numero_lote)+'</td><td>'+l.qtd_guias+'</td><td style="text-align:right;font-weight:800">'+brl(+l.valor_total)+'</td><td><code style="font-size:11px">'+esc(l.hash)+'</code></td>'+
-      '<td>'+(l.status==='enviado'?'<b style="color:#0e9f6e">Enviado</b>':'Gerado')+(l.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td>'+
-      '<td style="white-space:nowrap"><button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')">Baixar XML</button>'+(l.status!=='enviado'?' <button class="bt g mini" onclick="tissLoteEnviado(\''+l.id+'\')">Marcar enviado</button>':'')+'</td></tr>').join('')+'</tbody></table>';
+      '<td>'+(l.status==='enviado'?'<b style="color:#0e9f6e">Enviado</b>':l.status==='substituido'?'<span style="color:#6b7280">Substituído</span>':'Gerado')+(l.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td>'+
+      '<td style="white-space:nowrap"><button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')">Baixar XML</button>'+(l.status==='gerado'?' <button class="bt g mini" onclick="tissLoteEnviado(\''+l.id+'\')">Marcar enviado</button> <button class="bt g mini" onclick="tissRefazerLote(\''+l.id+'\')">Refazer lote</button>':'')+'</td></tr>').join('')+'</tbody></table>';
   return h+'</div>';
 }
 /* ---------- v179 (Renato 30/11/2026): PRÉ-FATURA — "depois desse passo elas precisam ir para a pré-fatura, como no Smart".
@@ -8861,7 +8861,8 @@ function exTela(){
       ls.map(x=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--linha)">'+
         '<div style="flex:1;min-width:220px"><b>'+TISS_TIPOS[x.tipo_guia]+'</b> · lote '+esc(x.numero_lote)+' · '+x.qtd_guias+' guia(s) · '+brl(+x.valor_total)+'<br><code style="font-size:11px;word-break:break-all">'+esc(x.nome_arquivo||'')+'</code>'+
         (_ex.md5?'<br><small>Hash MD5: <code>'+esc(x.hash)+'</code></small>':'')+'</div>'+
-        '<button class="bt mini" onclick="tissBaixarLote(\''+x.id+'\')">⬇ Baixar XML</button><button class="bt g mini" onclick="exVisualizar(\''+x.id+'\')">Visualizar</button></div>').join('')+
+        '<button class="bt mini" onclick="tissBaixarLote(\''+x.id+'\')">⬇ Baixar XML</button><button class="bt g mini" onclick="exVisualizar(\''+x.id+'\')">Visualizar</button>'+
+        (x.status==='gerado'?'<button class="bt g mini" onclick="tissRefazerLote(\''+x.id+'\',true)" title="Use se a operadora recusar: Lote já cadastrado">Refazer lote</button>':'')+'</div>').join('')+
       '<div style="margin-top:6px"><button class="bt g mini" onclick="_ex.md5=!_ex.md5;render()">'+(_ex.md5?'Esconder':'Hash MD5')+'</button></div></div>';
   }
   return h+'</div>';
@@ -8930,6 +8931,26 @@ function psTela(){
     '<label class="bt" style="cursor:pointer;margin:0;text-transform:none;letter-spacing:0;display:inline-block;padding:9px 14px;font-size:13px;color:#fff;background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));border-radius:9px;font-weight:700">'+(_ps.enviando?'Enviando…':'📎 Anexar documento')+
       '<input type="file" multiple style="display:none" onchange="psAnexar(this)"'+(_ps.enviando?' disabled':'')+'></label></div>';
   return h+'</div></div>';
+}
+/* v186 (Renato 30/11/2026, teste real no SAW da Unimed: "Arquivo/Lote já cadastrado"): REFAZER LOTE.
+   Gera o mesmo lote (mesmas guias) com um número novo e marca o antigo como "Substituído". Só para lote ainda não enviado.
+   A numeração dos lotes passou para a faixa AAMMDD000 (ex.: 261130001), que nunca foi usada pelo IDAD. */
+async function tissRefazerLote(id, voltarExportar){
+  const l = S.tiss.lotes.find(x=>x.id===id); if(!l) return;
+  if(l.status!=='gerado') return aviso('Só dá para refazer lote que ainda não foi marcado como enviado.','erro');
+  const gs = S.tiss.guias.filter(g=>g.lote_id===id); if(!gs.length) return aviso('Não achei as guias deste lote.','erro');
+  if(!confirm('Refazer o lote '+l.numero_lote+' ('+gs.length+' guia(s), '+brl(+l.valor_total)+') com um número novo?\nO arquivo antigo fica marcado como substituído — não envie o antigo.')) return;
+  try{
+    const a = await sb.from('tiss_lotes').update({ status:'substituido' }).eq('id', id).eq('status','gerado').select().maybeSingle(); if(a.error) throw a.error; if(!a.data) throw new Error('o lote mudou de situação');
+    l.status = 'substituido';
+    const b = await sb.from('tiss_guias').update({ status:'aberta', lote_id:null, atualizado_em:new Date().toISOString() }).eq('lote_id', id).eq('status','no_lote').select(); if(b.error) throw b.error;
+    (b.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
+    const novo = await tissGerarLote(l.contrato_id, l.tipo_guia, gs.map(g=>g.id), true, true);
+    if(!novo) throw new Error('o lote novo não foi gerado — as guias voltaram para "abertas"; gere de novo pelo Exportar XML');
+    if(voltarExportar && _ex.res && _ex.res.arquivos) _ex.res.arquivos = _ex.res.arquivos.map(x=>x===id?novo.id:x);
+    aviso('✔ Lote refeito: '+l.numero_lote+' → '+novo.numero_lote+'. Baixe o arquivo novo e envie.');
+  }catch(e){ aviso('Não refez o lote: '+(e.message||e),'erro'); }
+  render();
 }
 /* v180 (Renato 30/11/2026: "tentei baixar o xml e não baixou"): no app Android (e no iPhone) o download direto (blob) não funciona.
    Mesmo caminho do Excel (v110): o XML sobe para o armazenamento (pasta tiss/, só quem vê o TISS e só o próprio dono lê)
