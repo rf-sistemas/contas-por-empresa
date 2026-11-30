@@ -5155,7 +5155,7 @@ function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_
   return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
   return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, data:a.data, hora:agHM(a.hora),
-    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||'', ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
+    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||'', ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
@@ -5190,7 +5190,7 @@ function pacOsHtml(id){
     '.ostb input,.ostb select{margin:0;padding:4px 4px;font-size:13px;min-height:0}.ostb th{font-size:11px;padding:4px 3px}.ostb td{padding:3px 4px}@media(max-width:700px){.osf{flex-wrap:wrap}.osf input,.osf select{width:100%!important}}</style>';
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
   h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:90px">'), F('Data:', In('data',150,'date')+In('hora',100,'time')), F('Urg.:', Se('urg',[['N','N'],['S','S']],60)), F('Atend.:', Se('atend',OS_ATEND,150)),
-    F('G. Oper.:', In('goper',170)));
+    F('G. Oper.:', In('goper',170)), F('Dt. Aut.:', In('dataAut',150,'date')), F('Val. Senha:', In('valSenha',150,'date')));
   h += R(F('Conv.:', Se('conv',convs,240,';osConvMudou()')), '<button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button>', F('Plano:', '<select id="os-plano" style="width:230px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>'), F('Origem:', In('origem',140)));
   h += R(F('Setor:', In('setor',160)), F('Guia:', '<input disabled value="'+esc(e.guia||'')+'" style="width:120px" placeholder="na geração">'), F('Guia Principal:', In('guiaPrinc',120)),
     F('Méd.:', '<input disabled value="'+esc(prof.numero||'')+'" style="width:70px">'+Se('profId',profs,240,';pacDesenhar(_pacReg.id)')), F('Solic.:', In('solic',150,'date')));
@@ -5301,7 +5301,7 @@ async function osGravar(quieto){
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
-  const os = {}; ['urg','atend','goper','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
+  const os = {}; ['urg','atend','goper','dataAut','valSenha','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
   if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
@@ -5316,8 +5316,18 @@ async function osGravar(quieto){
   if(!quieto) aviso('✔ OS nº '+a.os_numero+' gravada.');
   pacDesenhar(p.id); return a;
 }
+/* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
+function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
+  const cons = its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||''); if(cons) return f;
+  if(!String(e.goper||'').trim()) f.push('G. Oper. (nº da guia na operadora)');
+  if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('Senha em cada exame');
+  if(!e.dataAut) f.push('Dt. Aut. (data da autorização)');
+  if(!e.valSenha) f.push('Val. Senha (validade da senha)');
+  if(!String(e.indClin||'').trim() && !String(e.cid||'').trim()) f.push('CID ou Ind. Clín. (indicação clínica)');
+  return f; }
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
+  const falta = osFaltaAut(e); if(falta.length) return aviso('A guia não foi gerada. Preencha na OS: '+falta.join(' · '),'erro');
   const a = await osGravar(true); if(!a) return;
   const procs = [], desps = [];
   e.itens.forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:x.itemId, qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
@@ -5329,7 +5339,7 @@ async function osGuia(){
     // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
     numeroGuiaOperadora:e.goper||'', senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
     tipoAtend:e.tpAtd||'23', indicacao:e.indClin || (e.cid ? e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid)) : '').replace(/ - $/,''),
-    dataAut: (e.goper || (e.itens.find(x=>x.senha)||{}).senha) ? (e.solic||e.data) : '',   // v190: data da autorização = data da solicitação da OS
+    dataAut: e.dataAut||'', validadeSenha: e.valSenha||'',   // v190: vêm da OS
     obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
     validadeCart: p.dt_val||p.conv_validade||'', tipoConsulta: e.tipo==='consulta' ? '1' : f.tipoConsulta, telefone:p.celular||'' });
   tissGuiaModal();
@@ -8486,6 +8496,10 @@ function tissValidar(f){
   if(!f.procs.length || f.procs.some(x=>!x.itemId)) return 'Informe o procedimento.';
   if([...f.procs, ...f.desps].some(x=>!x.itemId || x.valor==null || !(x.qtd>0))) return 'Há item sem código, quantidade ou valor.';
   if(f.tipo==='sadt' && !f.solProfId && !String(f.solNome||'').trim()) return 'Informe o médico solicitante.';
+  if(f.tipo==='sadt'){ const fl = [];   // v190: exame só com a autorização completa
+    if(!String(f.numeroGuiaOperadora||'').trim()) fl.push('Nº guia na operadora'); if(!String(f.senha||'').trim()) fl.push('Senha de autorização');
+    if(!f.dataAut) fl.push('Data da autorização'); if(!f.validadeSenha) fl.push('Validade da senha'); if(!String(f.indicacao||'').trim()) fl.push('Indicação clínica');
+    if(fl.length) return 'A guia não foi gravada. Falta: '+fl.join(' · '); }
   return null;
 }
 async function tissGuiaSalvar(){
