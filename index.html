@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v179">
+<meta name="rf-versao" content="v180">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v179',
+  versao : 'v180',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -2693,7 +2693,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
@@ -8692,8 +8692,27 @@ function ftTela(){
       return r; }).join('')+'</tbody></table>';
   return h+'</div>';
 }
-function tissBaixar(nome, xml){ const b = new Uint8Array(xml.length); for(let i=0;i<xml.length;i++) b[i] = xml.charCodeAt(i) & 0xFF;
-  const u = URL.createObjectURL(new Blob([b], { type:'application/xml' })); const a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 3000); }
+/* v180 (Renato 30/11/2026: "tentei baixar o xml e não baixou"): no app Android (e no iPhone) o download direto (blob) não funciona.
+   Mesmo caminho do Excel (v110): o XML sobe para o armazenamento (pasta tiss/, só quem vê o TISS e só o próprio dono lê)
+   e abre por um link de download normal, que salva na pasta Downloads. No computador continua o download direto. */
+var _tissLink = '';
+function tissBaixarDireto(){ return !/SistemaMR-Android|iPhone|iPad|iPod/i.test(navigator.userAgent||''); }
+async function tissBaixar(nome, xml){ const b = new Uint8Array(xml.length); for(let i=0;i<xml.length;i++) b[i] = xml.charCodeAt(i) & 0xFF;
+  const blob = new Blob([b], { type:'application/xml' });
+  if(tissBaixarDireto()){ const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 3000); return; }
+  aviso('Preparando o XML…','ok');
+  try{
+    const arq = String(nome).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\-]/g,'_');
+    const path = 'tiss/'+Date.now()+'-'+arq;
+    const up = await sb.storage.from('notas').upload(path, blob, { upsert:false, contentType:'application/xml' }); if(up.error) throw new Error(up.error.message);
+    const { data, error } = await sb.storage.from('notas').createSignedUrl(path, 3600, { download: arq }); if(error || !data) throw new Error(error ? error.message : 'sem link');
+    _tissLink = data.signedUrl; S.msg = null;
+    abrirModal('<h2 style="margin:0 0 6px">⬇ XML pronto</h2><div style="color:var(--fraco);font-size:13.5px;margin-bottom:12px;word-break:break-all">'+esc(nome)+'</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt" onclick="tissAbrirLink()">⬇ Baixar o XML</button><button class="bt g" onclick="fecharModal()">Fechar</button></div>'+
+      '<div style="font-size:12px;color:var(--fraco);margin-top:10px">O arquivo vai para a pasta Downloads do aparelho. O link vale por 1 hora.</div>');
+  }catch(e){ aviso('Não baixou o XML: '+(e.message||e),'erro'); }
+}
+function tissAbrirLink(){ const u = _tissLink; if(!u) return; const w = window.open(u,'_blank'); if(!w) location.href = u; setTimeout(fecharModal, 500); }
 async function tissGerarLote(ctId, tipo, soIds, semPergunta){
   const ct = tissCt(ctId), op = tissOp(ct.operadora_id), pr = ct.tiss_prestadores || {};
   const l = S.tiss.guias.filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id) && g.contrato_id===ctId && g.tipo===tipo && (!soIds || soIds.indexOf(g.id)>=0)).sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
