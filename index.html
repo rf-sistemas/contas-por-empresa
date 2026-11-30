@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v194">
+<meta name="rf-versao" content="v195">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v194',
+  versao : 'v195',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5163,7 +5163,7 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
   return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, data:a.data, hora:agHM(a.hora),
     urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||'', rn:o.rn||'N', tipoCons:o.tipoCons||'1', solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
-    profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||'',
+    profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
     externo:o.externo||'', tpAtd:o.tpAtd||(a.tipo==='consulta'?'04':'23'), saida:o.saida||'', regime:o.regime||'01', saudeOcup:o.saudeOcup||'', cobertura:o.cobertura||'',
     ocorrencias:o.ocorrencias||[], itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
@@ -5232,10 +5232,10 @@ function pacOsHtml(id){
     T(16,'Conselho', RO(solP.id?'CRM':''), 2)+T(17,'Nº no Conselho', RO(solP.numero||''), 2)+T(18,'UF', RO(solP.id?osUfSigla(solP.uf):''), 1)+T(19,'CBO', RO(solP.cbo||''), 1)+'</div>';
   const procsOS = itsOS.filter(x=>(tissIt(x.itemId)||{}).tipo==='proc'), tb = (cab, linhas) => '<table class="ttb"><thead><tr>'+cab.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(linhas||'<tr><td colspan="'+cab.length+'" style="color:var(--fraco)">— lance os itens abaixo —</td></tr>')+'</tbody></table>';
   h += '<div class="tgh">Dados da Solicitação / Procedimentos e Exames Solicitados</div><div class="tgg">'+
-    T(21,'Caráter do Atendimento', Ts('urg',[['N','1 - Eletiva'],['S','2 - Urgência/Emergência']]), 3)+T(22,'Data/Hora da Solicitação', Ti('solic','date'), 2)+
-    T(23,'Indicação Clínica', '<div style="display:flex;gap:4px">'+Ti('cid','',';osCidMudou()','CID').replace('<input ','<input style="width:70px;flex:none" ')+Ti('cidDesc')+'</div>', 5, exame&&vazio('cid')&&vazio('indClin'))+
-    T(90,'Indicador Cobertura Especial', Ts('cobertura',TISS_GC.cobertura), 2)+'</div>'+tb(['24 - Tabela','25 - Código do Procedimento','26 - Descrição','27 - Qt. Solicitada','28 - Qt. Autorizada'],
-    procsOS.map(x=>{ const it = tissIt(x.itemId)||{}; return '<tr><td>'+esc(it.tabela||'')+'</td><td>'+esc(it.codigo||'')+'</td><td>'+esc(it.descricao||'')+'</td><td>'+(x.qtd||1)+'</td><td>'+(x.qtd||1)+'</td></tr>'; }).join(''));
+    T(21,'Caráter do Atendimento', Ts('urg',[['N','1 - Eletiva'],['S','2 - Urgência/Emergência']]), 3)+T(22,'Data/Hora da Solicitação', '<div style="display:flex;gap:4px">'+Ti('solic','date')+Ti('solicHora','time').replace('<input ','<input style="width:92px;flex:none" ')+'</div>', 3)+
+    T(23,'Indicação Clínica', '<div style="display:flex;gap:4px">'+Ti('cid','',';osCidMudou()','CID').replace('<input ','<input style="width:70px;flex:none" ')+Ti('cidDesc')+'</div>', 4, exame&&vazio('cid')&&vazio('indClin'))+
+    T(90,'Indicador Cobertura Especial', Ts('cobertura',TISS_GC.cobertura), 2)+'</div>'+tb(['24 - Tabela','25 - Código do Procedimento','26 - Descrição','27 - Qt. Solicitada','28 - Qt. Autorizada','Status'],
+    procsOS.map(x=>{ const it = tissIt(x.itemId)||{}; return '<tr><td>'+esc(it.tabela||'')+'</td><td>'+esc(it.codigo||'')+'</td><td>'+esc(it.descricao||'')+'</td><td>'+(x.qtd||1)+'</td><td>'+(x.qtd||1)+'</td><td>'+(String(x.senha||'').trim()?'AUTORIZADO':'<span style="color:#b45309">SEM SENHA</span>')+'</td></tr>'; }).join(''));
   h += '<div class="tgh">Dados do Contratado Executante</div><div class="tgg">'+T(29,'Código na Operadora', RO(ctOS.codigo_operadora||''), 3)+T(30,'Nome do Contratado', RO(tissCtNome(ctOS)), 7)+T(31,'CNES', RO(ctOS.cnes||(ctOS.tiss_prestadores||{}).cnes||''), 2)+'</div>';
   h += '<div class="tgh">Dados do Atendimento</div><div class="tgg">'+
     T(32,'Tipo de Atendimento', Ts('tpAtd',OS_TPATD), 3)+T(33,'Indicação de Acidente', Ts('acidente',[['9','9 - Não acidente'],['0','0 - Trabalho'],['1','1 - Trânsito'],['2','2 - Outros']]), 3)+
@@ -5243,8 +5243,8 @@ function pacOsHtml(id){
     T(91,'Regime de Atendimento', Ts('regime',[['01','01 - Ambulatorial'],['02','02 - Internação'],['03','03 - Hospital-dia'],['04','04 - Domiciliar'],['05','05 - Urgência/emergência']]), 3)+
     T(92,'Saúde Ocupacional', Ts('saudeOcup',TISS_GC.saude), 3)+'</div>';
   h += '<div class="tgh">Dados da Execução / Procedimentos e Exames Realizados</div><div class="tgg">'+T(36,'Data', Ti('data','date'), 4)+T(37,'Hr Inicial', Ti('hIni','time'), 4)+T(38,'Hr Final', Ti('hFim','time'), 4)+'</div>'+
-    tb(['36 - Data','37 - Hr Inicial','38 - Hr Final','39 - Tabela','40 - Cód Proced.','41 - Descrição','42 - Qtde','43 - Via','44 - Tec.','45 - %Red/Ac','46 - Vlr. Unit.','47 - Valor'],
-      itsOS.map(x=>{ const it = tissIt(x.itemId)||{}; return '<tr><td>'+dataBR(e.data)+'</td><td>'+esc(e.hIni||'')+'</td><td>'+esc(e.hFim||e.hIni||'')+'</td><td>'+esc(it.tabela||'')+'</td><td>'+esc(it.codigo||'')+'</td><td>'+esc(it.descricao||'')+'</td><td>'+(x.qtd||1)+'</td><td></td><td></td><td>'+tissN(x.red||1).toFixed(2).replace('.',',')+'</td><td>'+(x.valor==null?'—':brl(+x.valor))+'</td><td>'+brl(tissN((+x.valor||0)*(+x.qtd||0)))+'</td></tr>'; }).join(''));
+    tb(['36 - Data','37 - Hr Inicial','38 - Hr Final','39 - Tabela','40 - Cód Proced.','41 - Descrição','42 - Qtde','43 - Via','44 - Tec.','45 - %Red/Ac','46 - Vlr. Unit.','47 - Valor','Status'],
+      itsOS.map(x=>{ const it = tissIt(x.itemId)||{}; return '<tr><td>'+dataBR(e.data)+'</td><td>'+esc(e.hIni||'')+'</td><td>'+esc(e.hFim||e.hIni||'')+'</td><td>'+esc(it.tabela||'')+'</td><td>'+esc(it.codigo||'')+'</td><td>'+esc(it.descricao||'')+'</td><td>'+(x.qtd||1)+'</td><td></td><td></td><td>'+tissN(x.red||1).toFixed(2).replace('.',',')+'</td><td>'+(x.valor==null?'—':brl(+x.valor))+'</td><td>'+brl(tissN((+x.valor||0)*(+x.qtd||0)))+'</td><td>'+(x.stExe==='Executado'?'EXECUTADO':'<span style="color:#b45309">PENDENTE</span>')+'</td></tr>'; }).join(''));
   h += '<div class="tgh">Identificação do(s) Profissional(is) Executante(s)</div><div class="tgg">'+
     T(51,'Nome do Profissional', Ts('profId',profs,';osProfMudou()'), 5, !e.profId)+T(49,'Grau de Participação', Ts('grauPart',[['12','12 - Clínico'],['00','00 - Cirurgião'],['01','01 - Primeiro auxiliar'],['02','02 - Segundo auxiliar'],['06','06 - Anestesista'],['13','13 - Intensivista']]), 3)+
     T(50,'Código na Operadora / CPF', Ti('codProfOp','','',prof.cpf?'CPF '+prof.cpf:''), 4)+'</div>'+
@@ -5348,7 +5348,7 @@ async function osGravar(quieto){
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
-  const os = {}; ['urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
+  const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
   if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
