@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v198">
+<meta name="rf-versao" content="v199">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v198',
+  versao : 'v199',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -8533,7 +8533,7 @@ function tissModelo(f, numeroGuia){
     return { codigoDespesa: it.codigo_despesa||'03', data: f.data, horaInicial: hora, horaFinal: hora, tabela: it.tabela, codigo: it.codigo, quantidade: x.qtd||1, unidade: it.unidade||'036',
       reducao: 1, valorUnitario: vu, valorTotal: tissN(vu*(x.qtd||1)), descricao: it.descricao }; });
   return Object.assign(base, { versao: op.versao, guiaPrincipal: f.guiaPrincipal||undefined, autorizacao: { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, data: f.dataAut||undefined, senha: f.senha||undefined, validade: f.validadeSenha||undefined },
-    solicitante: { contratado: ct.executante==='cnpj' ? { cnpj: ct.cnpj||pr.cnpj } : { codigo: ct.codigo_operadora }, nomeContratado: (pr.nome||'').toUpperCase().slice(0,70) || undefined,
+    solicitante: { contratado: ct.executante==='cnpj' ? { cnpj: ct.cnpj||pr.cnpj } : { codigo: ct.codigo_operadora }, nomeContratado: (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70) || undefined,   // v199: obrigatório no TISS 4 (SAW: "esperado profissionalSolicitante")
       profissional: sol ? pf(sol) : { nome: f.solNome, conselho:'06', numero:'0', uf:'29', cbo:'225125' } },
     dataSolicitacao: f.data, carater: f.carater||'1', indicacaoClinica: f.indicacao||undefined, contratado, cnes,
     tipoAtendimento: f.tipoAtend||'23', indicacaoAcidente: f.acidente||'9', regimeAtendimento: f.regime||'01', procedimentos: procs, despesas: desps });
@@ -9133,7 +9133,9 @@ async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
   try{
     const r = await sb.rpc('tiss_proximo', { p_chave:'sequencial_transacao' }); if(r.error) throw r.error;
     const seq = r.data, d = new Date(), data = hojeISO(), hora = tissHora();
-    const guias = l.map(g=>{ const m = Object.assign({}, g.dados.modelo, { versao: op.versao }); return g.tipo==='consulta' ? TISS.guiaConsulta(m) : g.tipo==='sadt' ? TISS.guiaSADT(m) : TISS.guiaHonorarios(m); });
+    const guias = l.map(g=>{ const m = Object.assign({}, g.dados.modelo, { versao: op.versao });
+      // v199 (Unimed SAW 30/11/2026: "Elementos esperados: ans:profissionalSolicitante"): guia SP/SADT sem o nome do contratado solicitante → completa pelo código
+      if(g.tipo==='sadt' && m.solicitante && !m.solicitante.nomeContratado){ const nm = (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70); if(nm) m.solicitante = Object.assign({}, m.solicitante, { nomeContratado: nm }); } return g.tipo==='consulta' ? TISS.guiaConsulta(m) : g.tipo==='sadt' ? TISS.guiaSADT(m) : TISS.guiaHonorarios(m); });
     const origem = ct.origem==='cnpj' ? { cnpj: ct.cnpj || pr.cnpj } : { codigo: ct.codigo_operadora };
     const out = TISS.montarLote({ padrao: op.versao, sequencial: seq, data, hora, origem, ans: op.ans, numeroLote: seq, guias });
     const total = tissN(l.reduce((s,g)=>s+(+g.valor_total||0),0));
