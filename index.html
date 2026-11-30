@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v205">
+<meta name="rf-versao" content="v206">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v205',
+  versao : 'v206',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -452,10 +452,11 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['financeiro','💰','Financeiro IDAD','financeiro, conciliação, obra e despesas fixas, relatórios e repasse'],
   ['faturamento','🧾','Faturamento IDAD','faturamento TISS (guias, pré-fatura, fatura, XML), convênios e procedimentos, relatórios'],
   ['medico','🩺','Médico IDAD','agenda e cadastro do paciente (consulta)'],
-  ['almox','📦','Almoxarifado IDAD','farmácia, almoxarifado e kits']];
+  ['farmacia','💊','Farmácia IDAD','medicamentos, importar (foto, PDF, XML, Excel) e kits'],
+  ['almox','📦','Almoxarifado IDAD','materiais e insumos do almoxarifado']];
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['almox'], idadalmox:['almox'] };
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'] };   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; return !l || l.some(idadArea); }
