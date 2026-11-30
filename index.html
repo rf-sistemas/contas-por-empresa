@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v192">
+<meta name="rf-versao" content="v193">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v192',
+  versao : 'v193',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5222,7 +5222,7 @@ function pacOsHtml(id){
   h += '<div class="tgh">Dados do Solicitante</div><div class="tgg">'+
     T(13,'Código na Operadora', RO(ctOS.codigo_operadora||''), 3)+T(14,'Nome do Contratado', RO(tissCtNome(ctOS)), 9)+
     T(15,'Nome do Profissional Solicitante', Ts('solProfId',[['','(o mesmo do executante)']].concat(profs.slice(1)),';pacDesenhar(_pacReg.id)'), 6)+
-    T(16,'Conselho', RO(solP.id?'CRM':''), 2)+T(17,'Nº no Conselho', RO(solP.numero||''), 2)+T(18,'UF', RO(solP.id?(solP.uf||'BA'):''), 1)+T(19,'CBO', RO(solP.cbo||''), 1)+'</div>';
+    T(16,'Conselho', RO(solP.id?'CRM':''), 2)+T(17,'Nº no Conselho', RO(solP.numero||''), 2)+T(18,'UF', RO(solP.id?osUfSigla(solP.uf):''), 1)+T(19,'CBO', RO(solP.cbo||''), 1)+'</div>';
   h += '<div class="tgh">Dados da Solicitação / Indicação Clínica</div><div class="tgg">'+
     T(21,'Caráter do Atendimento', Ts('urg',[['N','1 - Eletiva'],['S','2 - Urgência/Emergência']]), 3)+T(22,'Data da Solicitação', Ti('solic','date'), 2)+
     T('','CID', Ti('cid','',';osCidMudou()'), 1, exame&&vazio('cid')&&vazio('indClin'))+T(23,'Indicação Clínica', Ti('cidDesc','','',''), 3, exame&&vazio('cid')&&vazio('indClin'))+
@@ -8170,6 +8170,7 @@ function osPacotes(i){ const e = _osEd, x = e.itens[i], opId = convOpId(e.conv);
     const n = { itemId:it.id, qtd:Number(k.qtd)||1, valor:tissPreco(opId, it.id, e.data), stExe:x.stExe||'Pendente', setor:x.setor||'CON', profId:x.profId||'', auxId:'', ch:'', codConv:'', senha:x.senha||'', auto:true, pacDe:x.itemId };
     e.itens.splice(i+1+novos.length, 0, n); novos.push(it); });
   return novos; }
+function osUfSigla(u){ u = String(u||'29'); return /^[A-Z]{2}$/i.test(u) ? u.toUpperCase() : (TISS_UF_IBGE[u] || u); }   // v193: 29 → BA, como no papel
 function osSenhaOS(v){ const e = _osEd; e.itens.forEach((y,j)=>{ if(!y.itemId) return; y.senha = v; y._senAnt = v; const el = document.getElementById('os-sen-'+j); if(el) el.value = v; });   // v192: campo 5 (Senha) vale para todos os itens
   const c = document.getElementById('os-f-senha'); if(c && c.closest('.tc')) c.closest('.tc').classList.toggle('req', !v); }
 function osSenhaSet(i, v){ const e = _osEd, x = e.itens[i]; const velha = x._senAnt!=null ? x._senAnt : (x.senha||''); x.senha = v; x._senAnt = v;
