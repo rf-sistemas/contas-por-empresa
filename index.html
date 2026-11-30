@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v195">
+<meta name="rf-versao" content="v196">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v195',
+  versao : 'v196',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -533,6 +533,12 @@ function nomeOrigem(id){ const o=S.origens.find(x=>x.id===id); return o ? o.nome
 function render(){ // v152: guarda o que foi digitado na janela aberta e devolve depois de redesenhar (antes a cor e o texto sumiam)
   const salvo = []; document.querySelectorAll('.modal [id]').forEach(e=>{ if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type!=='file') salvo.push([e.id, e.type==='checkbox'?null:e.value, e.type==='checkbox'?e.checked:null]); });
   const mesmo = !!S.modal && S.modal===S._modalDesenhado; // só devolve se é a MESMA janela (não uma janela nova/redesenhada)
+  // v196 (Renato 30/11/2026: "estou preenchendo e está apagando" — filtros da Pré-Fatura): na tela (fora da janela), o que a pessoa
+  // digitou e ainda não foi usado também volta depois do redesenho automático. Só campos alterados pela pessoa e só na mesma tela.
+  const telaAnt = S.tela, sujo = [];
+  document.querySelectorAll('#app [id]').forEach(e=>{ if(e.closest('.modal') || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) || /^(file|checkbox|radio|button|submit)$/.test(e.type)) return;
+    const alterado = e.tagName==='SELECT' ? [...e.options].some(o=>o.selected!==o.defaultSelected) : e.value!==e.defaultValue;
+    if(alterado) sujo.push([e.id, e.value]); });
   // v194 (Renato 30/11/2026: "a tela do tablet fica subindo toda vez que desço para fazer alguma coisa"): cada redesenho
   // (sincronização automática, escolher médico, lançar item…) recriava a janela e ela voltava para o topo. Agora guarda e devolve a rolagem.
   const bg0 = document.querySelector('.modalbg'), tit0 = bg0 ? ((bg0.querySelector('h2')||{}).textContent||'') : null, top0 = bg0 ? bg0.scrollTop : 0, tela0 = S.tela, win0 = window.scrollY;
@@ -540,6 +546,7 @@ function render(){ // v152: guarda o que foi digitado na janela aberta e devolve
   { const bg1 = document.querySelector('.modalbg');
     if(bg0 && bg1 && top0 && ((bg1.querySelector('h2')||{}).textContent||'')===tit0) bg1.scrollTop = top0;
     if(!bg0 && !bg1 && S.tela===tela0 && win0 && Math.abs(window.scrollY-win0)>2) window.scrollTo(0, win0); }
+  if(S.tela===telaAnt) sujo.forEach(([id,v])=>{ const e = document.getElementById(id); if(e && !e.closest('.modal')) e.value = v; });
   if(mesmo) salvo.forEach(([id,v,c])=>{ const e = document.getElementById(id); if(!e) return; if(c!==null) e.checked = c; else if(v!==null) e.value = v; });
   if(document.getElementById('pc-id') && typeof pacCores==='function') pacCores();
 }
@@ -8715,10 +8722,10 @@ function pfTela(){
   let h = '<div class="card"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:15px">Nova pré-fatura</b>'+
     '<span style="font-size:12.5px;color:var(--fraco)">'+semPf.length+' guia(s) aberta(s) aguardando pré-fatura</span></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;margin-top:8px">'+
-    F('Convênio *', '<select id="pf-op">'+opt('','— escolha —',_pf.op)+ops.map(o=>{ const n = semPf.filter(g=>g.operadora_id===o.id).length; return opt(o.id, o.nome+(n?' ('+n+')':''), _pf.op); }).join('')+'</select>')+
-    F('Atendimento de *', '<input id="pf-de" type="date" value="'+esc(_pf.de)+'">')+F('a *', '<input id="pf-ate" type="date" value="'+esc(_pf.ate)+'">')+
-    F('Tipo de guia', '<select id="pf-tipo">'+opt('','Todas',_pf.tipo)+Object.keys(TISS_TIPOS).map(k=>opt(k, TISS_TIPOS[k], _pf.tipo)).join('')+'</select>')+
-    F('Médico', '<select id="pf-prof">'+opt('','Todos',_pf.prof)+profs.map(x=>opt(x.id, x.nome, _pf.prof)).join('')+'</select>')+'</div>'+
+    F('Convênio *', '<select id="pf-op" onchange="_pf.op=this.value">'+opt('','— escolha —',_pf.op)+ops.map(o=>{ const n = semPf.filter(g=>g.operadora_id===o.id).length; return opt(o.id, o.nome+(n?' ('+n+')':''), _pf.op); }).join('')+'</select>')+
+    F('Atendimento de *', '<input id="pf-de" type="date" value="'+esc(_pf.de)+'" oninput="_pf.de=this.value" onchange="_pf.de=this.value">')+F('a *', '<input id="pf-ate" type="date" value="'+esc(_pf.ate)+'" oninput="_pf.ate=this.value" onchange="_pf.ate=this.value">')+
+    F('Tipo de guia', '<select id="pf-tipo" onchange="_pf.tipo=this.value">'+opt('','Todas',_pf.tipo)+Object.keys(TISS_TIPOS).map(k=>opt(k, TISS_TIPOS[k], _pf.tipo)).join('')+'</select>')+
+    F('Médico', '<select id="pf-prof" onchange="_pf.prof=this.value">'+opt('','Todos',_pf.prof)+profs.map(x=>opt(x.id, x.nome, _pf.prof)).join('')+'</select>')+'</div>'+
     '<div style="margin-top:10px"><button class="bt" onclick="pfProcessar()">Processar</button></div>';
   if(_pf.res){
     const l = _pf.res.map(id=>S.tiss.guias.find(g=>g.id===id)).filter(Boolean), m = l.filter(g=>_pf.marc[g.id]);
