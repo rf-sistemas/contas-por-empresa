@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v199">
+<meta name="rf-versao" content="v200">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v199',
+  versao : 'v200',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4712,8 +4712,38 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPP.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pln\').click()">Escolher o arquivo planos_smart.txt</button>'+
     '<input type="file" id="imp-pln" accept=".txt" hidden onchange="impPlanos(this.files[0])"></div>'+
     '<div id="imp-pst" style="margin-top:10px;font-size:13.5px">'+impPlanosHtml()+'</div></div>';
+  h += '<div class="card"><b>Histórico de CID do Smart + tabela CID-10</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>CID_IDAD_importar.csv</b> (enviado no chat). Grava a tabela oficial CID-10 (DATASUS) e, para cada paciente, os CIDs dos atendimentos do Smart com a primeira e a última data. Pode rodar de novo: não duplica.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPC.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-cid\').click()">Escolher o arquivo CID_IDAD_importar.csv</button>'+
+    '<input type="file" id="imp-cid" accept=".csv,.txt" hidden onchange="impCids(this.files[0])"></div>'+
+    '<div id="imp-cst" style="margin-top:10px;font-size:13.5px">'+impCidsHtml()+'</div></div>';
   return h;
 }
+/* v200 (Renato 30/11/2026: "traz tudo"): CID do Smart (osm_cid_cod de 630 mil atendimentos) + CID-10 oficial do DATASUS.
+   O arquivo tem duas partes: "#CID10" (codigo;descricao) e "#HIST" (prontuario;cid;primeira;ultima;vezes). Prontuário = Reg. do Smart. */
+const IMPC = { rodando:false, arq:'', cid:0, cidOk:0, hist:0, histOk:0, total:0, erros:0, fim:false, msg:'' };
+function impCidsHtml(){ if(!IMPC.arq) return '<span style="color:var(--fraco)">Nenhum arquivo escolhido ainda.</span>';
+  const n = x => Number(x).toLocaleString('pt-BR'), tot = IMPC.cid+IMPC.hist, ok = IMPC.cidOk+IMPC.histOk, pct = tot ? Math.round(ok/tot*100) : 0;
+  return '<b>'+esc(IMPC.arq)+'</b> · '+(IMPC.fim?'<span style="color:#0e9f6e">concluído</span>':IMPC.rodando?'gravando… '+pct+'%':'')+
+    '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin:6px 0"><div style="height:100%;width:'+(IMPC.fim?100:pct)+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
+    'CID-10: <b>'+n(IMPC.cidOk)+'</b> de '+n(IMPC.cid)+' · Histórico: <b>'+n(IMPC.histOk)+'</b> de '+n(IMPC.hist)+(IMPC.erros?' · <b style="color:var(--vermelho)">'+n(IMPC.erros)+' com erro</b>':'')+(IMPC.msg?'<div style="color:var(--vermelho)">'+esc(IMPC.msg)+'</div>':''); }
+function impCidsDesenha(){ const e = document.getElementById('imp-cst'); if(e) e.innerHTML = impCidsHtml(); }
+async function impCids(f){ if(!f || IMPC.rodando) return;
+  Object.assign(IMPC, { rodando:true, arq:f.name, cid:0, cidOk:0, hist:0, histOk:0, erros:0, fim:false, msg:'' }); impCidsDesenha();
+  try{
+    const txt = await f.text(), cids = [], hist = []; let parte = '';
+    txt.split(/\r?\n/).forEach(l=>{ if(!l) return; if(l[0]==='#'){ parte = l.trim(); return; } const c = l.split(';');
+      if(parte==='#CID10' && c.length>=2) cids.push({ codigo:c[0], descricao:c.slice(1).join(';') });
+      else if(parte==='#HIST' && c.length>=5) hist.push({ prontuario:+c[0], cid:c[1], primeira:c[2]||null, ultima:c[3]||null, vezes:+c[4]||1 }); });
+    IMPC.cid = cids.length; IMPC.hist = hist.length; impCidsDesenha();
+    if(!cids.length && !hist.length) throw new Error('arquivo sem as partes #CID10 / #HIST');
+    const lote = async (tab, arr, n, conf, campo) => { for(let i=0;i<arr.length;i+=n){ const pd = arr.slice(i,i+n); let r = await sb.from(tab).upsert(pd, { onConflict:conf });
+        if(r.error){ await new Promise(z=>setTimeout(z,1500)); r = await sb.from(tab).upsert(pd, { onConflict:conf }); }
+        if(r.error){ IMPC.erros += pd.length; IMPC.msg = r.error.message; } else IMPC[campo] += pd.length; impCidsDesenha(); } };
+    await lote('cid10', cids, 1000, 'codigo', 'cidOk');
+    await lote('idad_pac_cid', hist, 2000, 'prontuario,cid', 'histOk');
+    IMPC.fim = true;
+  }catch(e){ IMPC.msg = e.message||String(e); }
+  IMPC.rodando = false; impCidsDesenha(); }
 function impStatusHtml(){
   if(!IMP.arq) return '<div style="color:var(--fraco);font-size:13.5px">Nenhum arquivo escolhido ainda.</div>';
   const n = x => Number(x).toLocaleString('pt-BR');
@@ -5187,6 +5217,7 @@ function pacOsHtml(id){
   if(_pacOS.carregando || _pacOS.pid!==id) return '<div class="vazio">Carregando os lançamentos do paciente…</div>';
   if(_pacOS.erro) return '<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(_pacOS.erro)+'</b></div>';
   if(!S.tiss._pctOk){ S.tiss._pctOk = true; pctCarregar(); }   // v189
+  if(p && p.prontuario && _pacCid.pront!==p.prontuario) setTimeout(()=>osCidCarregar(p.prontuario), 0);   // v200
   if(!_osEd || (_osEd._pid!==id)){ const a = _pacOS.lista.find(x=>x.id===_pacOS.sel); _osEd = a ? osDeAgenda(a, p) : osNovaEd(p); _osEd._pid = id; }
   const e = _osEd, gOS = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null;
   const ro = e.status==='atendido' && e.guia_id && !(gOS && gOS.status==='aberta') ? ' disabled' : '';   // v174: com a guia ainda ABERTA (fora de lote) a OS continua editável
@@ -5240,7 +5271,7 @@ function pacOsHtml(id){
   const procsOS = itsOS.filter(x=>(tissIt(x.itemId)||{}).tipo==='proc'), tb = (cab, linhas) => '<table class="ttb"><thead><tr>'+cab.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+(linhas||'<tr><td colspan="'+cab.length+'" style="color:var(--fraco)">— lance os itens abaixo —</td></tr>')+'</tbody></table>';
   h += '<div class="tgh">Dados da Solicitação / Procedimentos e Exames Solicitados</div><div class="tgg">'+
     T(21,'Caráter do Atendimento', Ts('urg',[['N','1 - Eletiva'],['S','2 - Urgência/Emergência']]), 3)+T(22,'Data/Hora da Solicitação', '<div style="display:flex;gap:4px">'+Ti('solic','date')+Ti('solicHora','time').replace('<input ','<input style="width:92px;flex:none" ')+'</div>', 3)+
-    T(23,'Indicação Clínica', '<div style="display:flex;gap:4px">'+Ti('cid','',';osCidMudou()','CID').replace('<input ','<input style="width:70px;flex:none" ')+Ti('cidDesc')+'</div>', 4, exame&&vazio('cid')&&vazio('indClin'))+
+    T(23,'Indicação Clínica', '<div style="display:flex;gap:4px">'+Ti('cid','',';osCidMudou()','CID').replace('<input ','<input style="width:70px;flex:none" ')+Ti('cidDesc')+'</div>'+osCidHist(), 4, exame&&vazio('cid')&&vazio('indClin'))+
     T(90,'Indicador Cobertura Especial', Ts('cobertura',TISS_GC.cobertura), 2)+'</div>'+tb(['24 - Tabela','25 - Código do Procedimento','26 - Descrição','27 - Qt. Solicitada','28 - Qt. Autorizada','Status'],
     procsOS.map(x=>{ const it = tissIt(x.itemId)||{}; return '<tr><td>'+esc(it.tabela||'')+'</td><td>'+esc(it.codigo||'')+'</td><td>'+esc(it.descricao||'')+'</td><td>'+(x.qtd||1)+'</td><td>'+(x.qtd||1)+'</td><td>'+(String(x.senha||'').trim()?'AUTORIZADO':'<span style="color:#b45309">SEM SENHA</span>')+'</td></tr>'; }).join(''));
   h += '<div class="tgh">Dados do Contratado Executante</div><div class="tgg">'+T(29,'Código na Operadora', RO(ctOS.codigo_operadora||''), 3)+T(30,'Nome do Contratado', RO(tissCtNome(ctOS)), 7)+T(31,'CNES', RO(ctOS.cnes||(ctOS.tiss_prestadores||{}).cnes||''), 2)+'</div>';
@@ -5315,8 +5346,21 @@ const OS_CID = { K20:'Esofagite', K21:'Doença de refluxo gastroesofágico', K22
   K31:'Outras doenças do estômago e do duodeno', K50:'Doença de Crohn', K51:'Colite ulcerativa', K57:'Doença diverticular do intestino', K58:'Síndrome do cólon irritável', K59:'Outros transtornos funcionais do intestino',
   K62:'Outras doenças do ânus e do reto', K63:'Outras doenças do intestino', K64:'Hemorroidas e trombose venosa perianal', K92:'Outras doenças do aparelho digestivo', R10:'Dor abdominal e pélvica',
   D12:'Neoplasia benigna do cólon, reto, ânus e canal anal', Z12:'Exame especial de rastreamento de neoplasias', Z80:'História familiar de neoplasia maligna' };
-function osCidDesc(c){ const k = String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,''); return OS_CID[k] || OS_CID[k.slice(0,3)] || ''; }
-function osCidMudou(){ const e = _osEd; e.cid = String(e.cid||'').toUpperCase().trim(); const d = osCidDesc(e.cid); if(d && !e.cidDesc) e.cidDesc = d;
+function osCidDesc(c){ const k = String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,''); return OS_CID[k] || (S.cid10||{})[k] || OS_CID[k.slice(0,3)] || (S.cid10||{})[k.slice(0,3)] || ''; }
+/* v200: CIDs do paciente vindos do Smart (idad_pac_cid) + descrição pela tabela CID-10 (cid10) */
+var _pacCid = { pront:null, lista:[], carregando:false };
+async function osCidCarregar(pront){ if(!pront || _pacCid.pront===pront || _pacCid.carregando) return; _pacCid = { pront, lista:[], carregando:true };
+  try{ const r = await sb.from('idad_pac_cid').select('cid,primeira,ultima,vezes').eq('prontuario', pront).order('ultima',{ascending:false}).limit(12);
+    _pacCid.lista = r.data||[]; await osCidDescBuscar(_pacCid.lista.map(x=>x.cid));
+    if(_osEd && !_osEd.id && !String(_osEd.cid||'').trim() && _pacCid.lista[0]){ _osEd.cid = _pacCid.lista[0].cid; _osEd.cidDesc = osCidDesc(_osEd.cid); }
+  }catch(e){} _pacCid.carregando = false; if(_pacReg && _pacReg.prontuario===pront && _pacTela==='os') pacDesenhar(_pacReg.id); }
+async function osCidDescBuscar(cods){ S.cid10 = S.cid10||{}; const f = [...new Set((cods||[]).map(c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')).filter(c=>c && S.cid10[c]==null))]; if(!f.length) return;
+  try{ const r = await sb.from('cid10').select('codigo,descricao').in('codigo', f.concat(f.map(c=>c.slice(0,3)))); (r.data||[]).forEach(x=>S.cid10[x.codigo] = x.descricao); f.forEach(c=>{ if(S.cid10[c]==null) S.cid10[c] = S.cid10[c.slice(0,3)]||''; }); }catch(e){} }
+function osCidUsar(c){ const e = _osEd; e.cid = c; e.cidDesc = osCidDesc(c); pacDesenhar(_pacReg.id); }
+function osCidHist(){ const l = _pacCid.pront===(_pacReg||{}).prontuario ? _pacCid.lista : []; if(!l.length) return '';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><span class="tl" style="margin-right:2px">CIDs anteriores (Smart):</span>'+
+    l.slice(0,6).map(x=>'<button type="button" class="bt g mini" style="padding:2px 8px" title="'+esc(osCidDesc(x.cid))+' · '+x.vezes+' atendimento(s) · último em '+dataBR(x.ultima)+'" onclick="osCidUsar(\''+x.cid+'\')">'+esc(x.cid)+' <small>'+dataBR(x.ultima)+'</small></button>').join('')+'</div>'; }
+async function osCidMudou(){ const e = _osEd; e.cid = String(e.cid||'').toUpperCase().trim(); if(!osCidDesc(e.cid)) await osCidDescBuscar([e.cid]); const d = osCidDesc(e.cid); if(d && (!e.cidDesc || e._cidAuto)){ e.cidDesc = d; e._cidAuto = true; }
   const a = document.getElementById('os-f-cid'), b = document.getElementById('os-f-cidDesc'); if(a) a.value = e.cid; if(b) b.value = e.cidDesc||''; }   // v191: sem redesenhar a tela
 function osNovoItem(){ // v153: F3 abre linha em branco (azul) e põe o cursor no código, como no Smart
   if(!_osEd || (_osEd.status==='atendido' && _osEd.guia_id)) return;
