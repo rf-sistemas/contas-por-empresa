@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v186">
+<meta name="rf-versao" content="v187">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v186',
+  versao : 'v187',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -398,7 +398,7 @@ async function carregarTudo(){
     ]);
     S.empresas   = emp.data || [];
     S.origens    = ori.data || [];
-    S.movimentos = mov.data || [];
+    S.movimentos = mov.data || []; _movMarca(S.movimentos, true);
     S.regras     = reg.data || [];
     await pesCarregar();
     if(podeUsuarios()){
@@ -3917,6 +3917,26 @@ function telaAnesValidar(logado){
   return h+(logado?'':'<div style="text-align:center;color:var(--fraco);font-size:11px;margin-top:10px">'+SISTEMA.codigo+' '+SISTEMA.versao+'</div>')+'</div>';
 }
 
+/* v187: MOVIMENTOS SEM BAIXAR TUDO DE NOVO — a cada gravação de qualquer pessoa (tempo real) e a cada 2 min o sistema
+   baixava todos os ~2 mil movimentos (≈1 MB). Agora busca só o que mudou desde a última vez (atualizado_em) e confere
+   a quantidade; se alguém apagou algo ou passaram 10 min, aí sim recarrega tudo. */
+var _movMax = '', _movFull = 0;
+function _movMarca(l, full){ (l||[]).forEach(m=>{ if(m.atualizado_em && m.atualizado_em > _movMax) _movMax = m.atualizado_em; }); if(full) _movFull = Date.now(); }
+function _movOrdena(l){ return l.sort((a,b)=> String(b.data_movimento||'').localeCompare(String(a.data_movimento||'')) || String(a.id).localeCompare(String(b.id))); }
+async function movSincronizar(){
+  const tudo = async () => { const r = await lerTudo(()=>sb.from('movimentos').select('*').order('data_movimento',{ascending:false}).order('id')); if(!r.error) _movMarca(r.data, true); return r; };
+  if(!Array.isArray(S.movimentos) || !S.movimentos.length || !_movMax || Date.now()-_movFull > 600000) return tudo();
+  try{
+    const desde = new Date(new Date(_movMax).getTime()-5000).toISOString();
+    const [nv, ct] = await Promise.all([ sb.from('movimentos').select('*').gte('atualizado_em', desde).limit(1000), sb.from('movimentos').select('id', { count:'exact', head:true }) ]);
+    if(nv.error || ct.error || (nv.data||[]).length>=1000) return tudo();
+    const mapa = new Map(S.movimentos.map(m=>[m.id, m])); (nv.data||[]).forEach(m=>mapa.set(m.id, m));
+    const l = _movOrdena(Array.from(mapa.values()));
+    if(ct.count!=null && ct.count!==l.length) return tudo();   // alguém apagou: recarrega tudo
+    _movMarca(nv.data, false);
+    return { data:l, error:null };
+  }catch(e){ return tudo(); }
+}
 /* ===== v83 (Renato, 12/11/2026): "toda vez tenho que sair e entrar de novo" =====
    1) VERSÃO: a cada 1 min e sempre que o app volta para a frente, busca o index.html sem cache e compara o rf-versao.
       Se mudou, recarrega sozinho (com ?v= novo, que fura o cache do GitHub e do WebView). Se tiver janela aberta
@@ -3928,9 +3948,20 @@ function cpeOcupado(){ const a = document.activeElement; return !!S.modal || (a 
 function cpeRecarregar(v){
   try{ const u = new URL(location.href); u.searchParams.set('v', v || Date.now()); location.replace(u.toString()); }catch(e){ location.reload(); }
 }
+/* v187 (Renato 30/11/2026: "o sistema está muito lento a cada atualização"): antes, a cada 1 minuto e a cada vez que o app
+   voltava para a frente, ele baixava o index.html inteiro (1 MB) só para ler o número da versão. Agora pergunta só o
+   "carimbo" do arquivo (HEAD, poucos bytes) e só baixa o arquivo quando o carimbo muda. No máximo uma conferência a cada 30 s. */
+var _verSig = null, _verUlt = 0;
 async function checarVersao(){
   try{
+    if(Date.now()-_verUlt < 30000) return; _verUlt = Date.now();
+    if(_verSig){
+      const h = await fetch('index.html?_='+Date.now(), { method:'HEAD', cache:'no-store' });
+      if(h.ok){ const sig = [h.headers.get('etag'), h.headers.get('last-modified'), h.headers.get('content-length')].join('|');
+        if(sig.replace(/\|/g,'') && sig===_verSig) return; _verSig = sig; }
+    }
     const r = await fetch('index.html?_='+Date.now(), { cache:'no-store' }); if(!r.ok) return;
+    if(!_verSig) _verSig = [r.headers.get('etag'), r.headers.get('last-modified'), r.headers.get('content-length')].join('|');
     const m = (await r.text()).match(/name="rf-versao" content="(v\d+)"/); if(!m || m[1]===SISTEMA.versao) return;
     let ja = ''; try{ ja = sessionStorage.getItem('cpe_recarregou')||''; }catch(e){}
     if(!cpeOcupado() && ja!==m[1]){ try{ sessionStorage.setItem('cpe_recarregou', m[1]); }catch(e){} cpeRecarregar(m[1]); return; }
@@ -3948,7 +3979,7 @@ async function atualizarSilencioso(forcar){
       const [emp, ori, mov, reg] = await Promise.all([
         sb.from('empresas').select('*').order('razao_social'),
         sb.from('origens').select('*').order('nome'),
-        lerTudo(()=>sb.from('movimentos').select('*').order('data_movimento',{ascending:false}).order('id')),
+        movSincronizar(),
         sb.from('regras_fornecedor').select('*')
       ]);
       if(!emp.error) S.empresas = emp.data||[]; if(!ori.error) S.origens = ori.data||[];
