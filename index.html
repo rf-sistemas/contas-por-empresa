@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v177">
-<meta name="rf-data" content="2026-11-27">
+<meta name="rf-versao" content="v178">
+<meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -157,9 +157,10 @@
   .tag.e{color:var(--verde);border-color:var(--ok-bd);background:var(--ok-bg)}
   .tag.s{color:var(--vermelho);border-color:var(--er-bd);background:var(--er-bg)}
 
-  button.bt{background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));border:none;color:#fff;font-weight:700;padding:8px 14px;
+  button.bt,a.bt{background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));border:none;color:#fff;font-weight:700;padding:8px 14px;
             border-radius:9px;cursor:pointer;font-size:13px}
-  button.bt.g{background:var(--btg);color:var(--texto);border:1px solid var(--linha);font-weight:500}
+  a.bt{display:block;text-align:center;text-decoration:none;box-sizing:border-box} /* v178: link com cara de botão */
+  button.bt.g,a.bt.g{background:var(--btg);color:var(--texto);border:1px solid var(--linha);font-weight:500}
   button.bt.mini{padding:4px 9px;font-size:12px}
   button.bt:disabled{opacity:.5;cursor:not-allowed}
 
@@ -249,8 +250,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v177',
-  data   : '27/11/2026',
+  versao : 'v178',
+  data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -632,9 +633,9 @@ async function mfaChecar(){
     const ok = ((f && f.totp) || []).find(x=>x.status==='verified');
     if(ok){ S.mfa = { fase:'desafio', factorId: ok.id }; return false; }
     for(const x of ((f && f.all) || []).filter(x=>x.status!=='verified')) await sb.auth.mfa.unenroll({ factorId:x.id });
-    const { data:e, error } = await sb.auth.mfa.enroll({ factorType:'totp', friendlyName:'Sistema MR '+hojeISO() });
+    const { data:e, error } = await sb.auth.mfa.enroll({ factorType:'totp', friendlyName:'Sistema MR '+hojeISO(), issuer:'Sistema MR' });
     if(error) throw error;
-    S.mfa = { fase:'cadastro', factorId:e.id, qr:e.totp.qr_code, segredo:e.totp.secret };
+    S.mfa = { fase:'cadastro', factorId:e.id, qr:e.totp.qr_code, segredo:e.totp.secret, uri:e.totp.uri };
   }catch(e){ S.mfa = { fase:'erro', msg: (e && e.message) || String(e) }; }
   return false;
 }
@@ -644,30 +645,75 @@ async function mfaConfirmar(){
   S.carregando = true; render();
   const { error } = await sb.auth.mfa.challengeAndVerify({ factorId:S.mfa.factorId, code:cod });
   S.carregando = false;
-  if(error){ render(); return aviso('Código não confere. Confira a hora do celular e digite o código atual.','erro'); }
+  if(error){ render(); aviso('Código não confere. Confira a hora do celular e digite o código atual.','erro'); const i=document.getElementById('mfa-cod'); if(i) i.focus(); return; }
   S.mfa = null; S.msg = null;
   await carregarTudo(); render(); syncLigar();
 }
+/* v178 (Renato 30/11/2026): cadastro do autenticador FLUIDO — "pessoas vão usar".
+   - QR corrigido: o supabase manda "data:image/svg+xml;utf-8,<svg...>" sem codificar; as aspas quebravam o <img>
+     (aparecia ícone quebrado + texto alt/style) e o SVG saía esticado. Agora o SVG é codificado e fica sempre quadrado.
+   - No celular: botão "Adicionar no Authenticator" abre o app direto (link otpauth), sem precisar ler QR.
+   - No computador: QR grande; a chave fica escondida em "Não consegue ler o QR?", em blocos de 4 e com botão Copiar.
+   - Código: confirma sozinho ao completar 6 números; botão "Colar" no celular. Conta aparece no app como "Sistema MR". */
+function mfaCelular(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent||''); }
+function mfaQrSrc(q){
+  if(!q) return '';
+  const svg = q.indexOf('<svg')>=0 ? q.slice(q.indexOf('<svg')) : '';
+  return svg ? 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg) : q;
+}
+function mfaChaveBlocos(k){ return String(k||'').replace(/\s/g,'').match(/.{1,4}/g).join(' '); }
+async function mfaCopiarChave(){
+  try{ await navigator.clipboard.writeText(String(S.mfa.segredo||'')); aviso('Chave copiada. Cole no aplicativo autenticador.'); }
+  catch(e){ aviso('Não deu para copiar. Digite a chave que aparece na tela.','erro'); }
+}
+async function mfaColar(){
+  try{ const t = ((await navigator.clipboard.readText())||'').replace(/\D/g,'').slice(0,6);
+    const i = document.getElementById('mfa-cod'); if(i){ i.value = t; mfaDigitou(i); } }
+  catch(e){ const i=document.getElementById('mfa-cod'); if(i) i.focus(); }
+}
+function mfaDigitou(i){
+  i.value = i.value.replace(/\D/g,'').slice(0,6);
+  if(i.value.length===6 && !S.carregando) mfaConfirmar();
+}
+function mfaVerChave(){ const d=document.getElementById('mfa-chave'); if(d) d.style.display = d.style.display==='none' ? 'block' : 'none'; }
 function telaMfa(){
-  const m = S.mfa, cad = m.fase==='cadastro';
-  const topo = '<div style="margin-bottom:14px;display:flex;justify-content:center">'+marcaSVG(64)+'</div>'+
+  const m = S.mfa, cad = m.fase==='cadastro', cel = mfaCelular();
+  const topo = '<div style="margin-bottom:12px;display:flex;justify-content:center">'+marcaSVG(56)+'</div>'+
     '<h2 style="margin:0 0 2px;letter-spacing:.5px">SISTEMA MR</h2>'+
-    '<div style="color:var(--fraco);font-size:12px;letter-spacing:2px;margin-bottom:18px">VERIFICAÇÃO EM DUAS ETAPAS</div>'+
+    '<div style="color:var(--fraco);font-size:12px;letter-spacing:2px;margin-bottom:16px">VERIFICAÇÃO EM DUAS ETAPAS</div>'+
     (S.msg? '<div class="'+S.msgTipo+'">'+esc(S.msg)+'</div>' : '');
   if(m.fase==='erro') return '<div class="login">'+topo+'<div class="card"><div class="aviso">Não foi possível abrir a verificação: '+esc(m.msg)+'</div>'+
     '<button class="bt g" style="width:100%;margin-top:12px" onclick="S.mfa=null;sair()">Voltar</button></div></div>';
-  return '<div class="login">'+topo+'<div class="card">'+
-    (cad ? '<h3 style="margin-top:0">Proteja seu acesso</h3>'+
-      '<div style="font-size:13.5px;color:var(--fraco);margin-bottom:10px">Seu login tem acesso total. A partir de agora, além da senha, '+
-      'o sistema pede um código do seu celular.<br><b>1.</b> Instale <b>Google Authenticator</b> ou <b>Microsoft Authenticator</b>.<br>'+
-      '<b>2.</b> No aplicativo, toque em <b>+</b> e leia o QR abaixo.<br><b>3.</b> Digite o código de 6 números.</div>'+
-      '<div style="display:flex;justify-content:center;background:#fff;border-radius:10px;padding:10px;margin-bottom:8px"><img src="'+m.qr+'" alt="QR" style="width:190px;height:190px"></div>'+
-      '<div style="font-size:11.5px;color:var(--fraco);word-break:break-all;margin-bottom:10px">Sem câmera? Digite esta chave no aplicativo: <b>'+esc(m.segredo)+'</b></div>'
-    : '<h3 style="margin-top:0">Código do aplicativo</h3><div style="font-size:13.5px;color:var(--fraco);margin-bottom:10px">Abra o autenticador no seu celular e digite o código de 6 números do <b>Sistema MR</b>.</div>')+
-    '<label>Código</label><input id="mfa-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="font-size:22px;letter-spacing:6px;text-align:center" onkeydown="if(event.key===\'Enter\')mfaConfirmar()">'+
-    '<div style="margin-top:14px"><button class="bt" style="width:100%" onclick="mfaConfirmar()" '+(S.carregando?'disabled':'')+'>'+(S.carregando?'Conferindo…':'Confirmar')+'</button></div>'+
-    '<div style="margin-top:10px;text-align:center"><a href="#" onclick="S.mfa=null;sair();return false" style="color:var(--fraco);font-size:12.5px">Sair</a></div>'+
-    '<div style="font-size:11.5px;color:var(--fraco);margin-top:10px">Perdeu o celular? Fale com a RF Sistemas — conferimos sua identidade e liberamos um novo cadastro.</div>'+
+  const passo = (n,t,corpo) => '<div style="display:flex;gap:12px;margin:0 0 16px">'+
+    '<div style="flex:0 0 28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#16a34a,#0d9488,#2563eb);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">'+n+'</div>'+
+    '<div style="flex:1;min-width:0"><div style="font-weight:700;margin:3px 0 6px">'+t+'</div>'+corpo+'</div></div>';
+  const lojas = '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+    '<a class="bt g" style="flex:1;text-align:center;text-decoration:none;font-size:13px;padding:8px" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2">Android</a>'+
+    '<a class="bt g" style="flex:1;text-align:center;text-decoration:none;font-size:13px;padding:8px" target="_blank" rel="noopener" href="https://apps.apple.com/br/app/google-authenticator/id388497605">iPhone</a></div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:5px">Já tem Google ou Microsoft Authenticator? Pule este passo.</div>';
+  const qr = '<div style="display:flex;justify-content:center"><div style="background:#fff;border-radius:12px;padding:12px;width:204px;height:204px;box-sizing:border-box">'+
+    '<img src="'+mfaQrSrc(m.qr)+'" alt="QR do Sistema MR" width="180" height="180" style="display:block;width:180px;height:180px;object-fit:contain;image-rendering:pixelated"></div></div>';
+  const chave = '<div style="text-align:center;margin-top:8px"><a href="#" onclick="mfaVerChave();return false" style="font-size:12.5px;color:var(--fraco)">'+(cel?'Prefere digitar a chave?':'Não consegue ler o QR?')+'</a></div>'+
+    '<div id="mfa-chave" style="display:none;margin-top:8px;background:rgba(0,0,0,.04);border-radius:10px;padding:10px;text-align:center">'+
+    '<div style="font-size:12px;color:var(--fraco);margin-bottom:6px">No aplicativo: <b>+</b> → <b>Inserir chave de configuração</b> → tipo <b>Baseado no tempo</b></div>'+
+    '<div style="font-family:monospace;font-size:15px;font-weight:700;letter-spacing:1px;word-spacing:2px;margin-bottom:8px">'+esc(mfaChaveBlocos(m.segredo))+'</div>'+
+    '<button class="bt g" style="font-size:13px;padding:6px 16px" onclick="mfaCopiarChave()">Copiar chave</button></div>';
+  const adicionar = cel
+    ? '<a class="bt" style="padding:13px;font-size:15px" href="'+esc(m.uri||'')+'">Adicionar no Authenticator</a>'+
+      '<div style="font-size:12px;color:var(--fraco);margin-top:5px">Abre o aplicativo e já cadastra o <b>Sistema MR</b>. Depois volte para esta tela.</div>'+chave
+    : '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:8px">No aplicativo, toque em <b>+</b> → <b>Ler código QR</b> e aponte para o quadrado abaixo.</div>'+qr+chave;
+  const campo = '<input id="mfa-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="––––––" '+
+      'style="font-size:26px;letter-spacing:10px;text-align:center;font-family:monospace;flex:1;min-width:0" oninput="mfaDigitou(this)" onkeydown="if(event.key===\'Enter\')mfaConfirmar()" '+(S.carregando?'disabled':'')+'>'+
+      (cel? '<button class="bt g" style="flex:0 0 auto;padding:0 14px" onclick="mfaColar()">Colar</button>' : '');
+  const codigo = '<div style="display:flex;gap:8px">'+campo+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:5px">'+(S.carregando?'<b>Conferindo…</b>':'É o número do <b>Sistema MR</b> no aplicativo. Ele troca a cada 30 segundos — confirma sozinho ao completar.')+'</div>';
+  const corpo = cad
+    ? '<h3 style="margin:0 0 4px">Proteja seu acesso</h3><div style="font-size:13px;color:var(--fraco);margin-bottom:16px">Só na primeira vez — leva 1 minuto. Depois, ao entrar, o sistema pede a senha e o código do celular.</div>'+
+      passo(1,'Baixe o aplicativo',lojas)+passo(2,'Adicione o Sistema MR',adicionar)+passo(3,'Digite o código de 6 números',codigo)
+    : '<h3 style="margin:0 0 4px">Código do celular</h3><div style="font-size:13px;color:var(--fraco);margin-bottom:12px">Abra o autenticador e digite o código do <b>Sistema MR</b>.</div>'+codigo;
+  return '<div class="login">'+topo+'<div class="card">'+corpo+
+    '<div style="margin-top:12px;text-align:center"><a href="#" onclick="S.mfa=null;sair();return false" style="color:var(--fraco);font-size:12.5px">Sair</a></div>'+
+    '<div style="font-size:11.5px;color:var(--fraco);margin-top:8px;text-align:center">Perdeu o celular? Fale com a RF Sistemas.</div>'+
   '</div><div style="color:var(--fraco);font-size:11px">'+SISTEMA.codigo+' '+SISTEMA.versao+'</div></div>';
 }
 function telaLogin(){
@@ -2647,7 +2693,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
