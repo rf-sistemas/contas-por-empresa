@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v200">
+<meta name="rf-versao" content="v201">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v200',
+  versao : 'v201',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5634,7 +5634,7 @@ function telaIdadEst(setor){
     kpi('Movimentos no mês', String(S.idad.movs.filter(m=>its.some(i=>i.id===m.item_id) && String(m.data).slice(0,7)===mesHoje()).length))+'</div></div>';
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
-    (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>' : '')+'</div>';
+    (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+'</div>';
   return h+'<div id="est-lista">'+estListaHtml(setor)+'</div>';
 }
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
@@ -5708,6 +5708,108 @@ async function estMovSalvar(){
   if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   S.idad.movs.push(r.data); S.modal=null; aviso((tipo==='entrada'?'Entrada':'Saída')+' lançada.','ok');
 }
+
+/* ===== v201 (Renato 30/11/2026: "parte de farmácia, cadastra os medicamentos — preciso de um local para ler foto, PDF, XML e Excel"):
+   IMPORTAR MEDICAMENTOS. XML da NF-e e planilha (Excel/CSV) são lidos no próprio aparelho, sem IA. Foto e PDF vão para a
+   função ler-medicamentos (IA; nota/lista de farmácia não tem dado de paciente). Tudo passa por uma CONFERÊNCIA antes de gravar:
+   cadastra os itens novos (idad_itens, setor farmácia) e, se marcado, lança a ENTRADA no estoque com lote, validade e valor. */
+var _fi = { arq:'', lendo:false, msg:'', fornecedor:'', nf:'', data:'', entrada:true, linhas:[], gravando:false };
+function fiAbrir(){ if(!podeEditar()) return aviso('Seu login não pode cadastrar itens.','erro');
+  _fi = { arq:'', lendo:false, msg:'', fornecedor:'', nf:'', data:hojeISO(), entrada:true, linhas:[], gravando:false }; fiDesenhar(); }
+function fiDesenhar(){
+  const L = _fi.linhas, nNovos = L.filter(x=>x.sel && !x.itemId).length, nEnt = L.filter(x=>x.sel && x.qtd>0).length;
+  let h = '<style>.modal{max-width:1180px}.fit input{margin:0;padding:4px 6px;font-size:13px;min-height:0}.fit td{padding:3px 4px;vertical-align:top}.fit th{font-size:11px;padding:4px}</style>'+
+    '<h2 style="margin:0 0 4px">📥 Importar medicamentos</h2><div style="color:var(--fraco);font-size:13.5px;margin-bottom:12px">Foto da nota ou da lista, PDF, XML da NF-e ou planilha Excel/CSV. O sistema lê, você confere e grava.</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
+      '<button class="bt" '+(_fi.lendo?'disabled':'')+' onclick="document.getElementById(\'fi-cam\').click()">📷 Tirar foto</button>'+
+      '<button class="bt" '+(_fi.lendo?'disabled':'')+' onclick="document.getElementById(\'fi-arq\').click()">📄 Escolher arquivo (foto, PDF, XML, Excel)</button>'+
+      '<input type="file" id="fi-cam" accept="image/*" capture="environment" hidden onchange="fiLer(this.files[0])">'+
+      '<input type="file" id="fi-arq" accept="image/*,.pdf,.xml,.xlsx,.xls,.csv,.txt" hidden onchange="fiLer(this.files[0])"></div>';
+  if(_fi.lendo) h += '<div class="card" style="text-align:center">⏳ Lendo <b>'+esc(_fi.arq)+'</b>… '+esc(_fi.msg||'')+'</div>';
+  else if(_fi.msg) h += '<div class="card" style="color:var(--vermelho)">'+esc(_fi.msg)+'</div>';
+  if(L.length){
+    h += '<div class="lin" style="margin-bottom:6px"><div><label>Fornecedor</label><input value="'+esc(_fi.fornecedor)+'" oninput="_fi.fornecedor=this.value"></div>'+
+      '<div><label>Nota fiscal</label><input value="'+esc(_fi.nf)+'" oninput="_fi.nf=this.value"></div><div><label>Data da entrada</label><input type="date" value="'+esc(_fi.data)+'" oninput="_fi.data=this.value" onchange="_fi.data=this.value"></div></div>'+
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin:4px 0 8px"><input type="checkbox" style="width:auto" '+(_fi.entrada?'checked':'')+' onchange="_fi.entrada=this.checked;fiDesenhar()"> Lançar também a ENTRADA no estoque (quantidade, lote e validade)</label>'+
+      '<div style="overflow-x:auto"><table class="fit"><thead><tr><th><input type="checkbox" style="width:auto" '+(L.every(x=>x.sel)?'checked':'')+' onchange="_fi.linhas.forEach(x=>x.sel=this.checked);fiDesenhar()"></th><th>Medicamento / item</th><th>Código / EAN</th><th>Unid.</th><th>Qtd</th><th>Lote</th><th>Validade</th><th>Vlr unit.</th><th>No cadastro</th></tr></thead><tbody>'+
+      L.map((x,i)=>{ const it = x.itemId ? S.idad.itens.find(y=>y.id===x.itemId) : null, F = (k,w,t) => '<input'+(t?' type="'+t+'"':'')+' value="'+esc(x[k]==null?'':x[k])+'" style="width:'+w+'px" oninput="_fi.linhas['+i+'].'+k+'=this.value">';
+        return '<tr'+(x.sel?'':' style="opacity:.45"')+'><td><input type="checkbox" style="width:auto" '+(x.sel?'checked':'')+' onchange="_fi.linhas['+i+'].sel=this.checked;fiDesenhar()"></td>'+
+          '<td>'+F('nome',300)+'</td><td>'+F('codigo',120)+'</td><td>'+F('unidade',55)+'</td><td>'+F('qtd',65,'number')+'</td><td>'+F('lote',90)+'</td><td>'+F('validade',135,'date')+'</td><td>'+F('vu',80,'number')+'</td>'+
+          '<td style="font-size:12px;min-width:140px">'+(it?'<span style="color:#0e9f6e;font-weight:700">✔ '+esc(it.nome)+'</span>':'<span style="color:#0a6cf0;font-weight:700">Novo — será cadastrado</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+      '<div style="margin-top:8px;font-size:13.5px">'+L.filter(x=>x.sel).length+' de '+L.length+' item(ns) marcado(s) · <b>'+nNovos+'</b> novo(s) para cadastrar'+(_fi.entrada?' · <b>'+nEnt+'</b> entrada(s) no estoque':'')+'</div>';
+  }
+  h += '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'+(L.length?'<button class="bt" '+(_fi.gravando?'disabled':'')+' onclick="fiGravar()">'+(_fi.gravando?'Gravando…':'Gravar')+'</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>';
+  abrirModal(h);
+}
+const fiNum = v => { if(v==null || v==='') return null; if(typeof v==='number') return v; let s = String(v).trim().replace(/[^\d,.\-]/g,''); if(s.indexOf(',')>=0) s = s.replace(/\./g,'').replace(',','.'); const n = Number(s); return isFinite(n) ? n : null; };
+function fiData(v){ if(!v) return ''; if(v instanceof Date && !isNaN(v)) return v.toISOString().slice(0,10); const s = String(v).trim(); let m;
+  if((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0];
+  if((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) return (m[3].length===2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  if((m = s.match(/^(\d{1,2})\/(\d{4})$/))){ const d = new Date(+m[2], +m[1], 0); return d.toISOString().slice(0,10); }
+  if(/^\d{5}$/.test(s)){ const d = new Date(Math.round((+s-25569)*86400000)); return d.toISOString().slice(0,10); }   // data serial do Excel
+  return ''; }
+function fiCasar(x){ const cod = String(x.ean||x.codigo||'').replace(/\D/g,''), nm = permNorm(x.nome);
+  const its = estItens('farmacia');
+  return (cod.length>=6 && its.find(i=>String(i.codigo||'').replace(/\D/g,'')===cod)) || its.find(i=>permNorm(i.nome)===nm) || null; }
+function fiLinhas(arr){ return (arr||[]).filter(x=>String(x.nome||'').trim()).map(x=>{ const l = { sel:true, nome:String(x.nome).trim().toUpperCase(), codigo:String(x.ean||x.codigo||'').replace(/^SEM GTIN$/i,'').trim(), ean:x.ean||'',
+    unidade:String(x.unidade||'UN').trim().toUpperCase(), qtd:fiNum(x.quantidade), lote:String(x.lote||'').trim(), validade:fiData(x.validade), vu:fiNum(x.valor_unit), categoria:String(x.categoria||'Medicamento').trim() };
+    const it = fiCasar(l); l.itemId = it ? it.id : null; return l; }); }
+async function fiLer(f){ if(!f) return; if(!S.idad.carregado) await idadCarregar();
+  Object.assign(_fi, { arq:f.name, lendo:true, msg:'', linhas:[] }); fiDesenhar();
+  try{ const nome = f.name.toLowerCase(); let r;
+    if(/\.(xlsx|xls|csv|txt)$/.test(nome) || /spreadsheet|excel|csv/.test(f.type)) r = await fiPlanilha(f);
+    else if(/\.xml$/.test(nome) || /^(text|application)\/xml$/.test(f.type)) r = fiXml(await f.text());
+    else if(/\.pdf$/.test(nome) || f.type==='application/pdf') r = await fiPdf(f);
+    else if(f.type.indexOf('image')===0) r = await fiIA({ imagens:[await fiImg(f)] });
+    else throw new Error('Tipo de arquivo não reconhecido. Use foto, PDF, XML ou Excel.');
+    if(!r || !r.itens || !r.itens.length) throw new Error(r && r.erro ? 'Não encontrei itens de farmácia neste arquivo.' : 'Nenhum item encontrado no arquivo.');
+    Object.assign(_fi, { fornecedor: r.fornecedor||_fi.fornecedor||'', nf: String(r.nf||_fi.nf||'').replace(/\D/g,''), linhas: fiLinhas(r.itens) });
+  }catch(e){ _fi.msg = e.message||String(e); }
+  _fi.lendo = false; fiDesenhar(); }
+function fiXml(txt){ const d = new DOMParser().parseFromString(txt, 'text/xml'), T = (n, t) => { const e = n && n.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
+  const dets = [...d.getElementsByTagName('det')]; if(!dets.length) throw new Error('Este XML não é de uma NF-e (não tem itens <det>).');
+  const emit = d.getElementsByTagName('emit')[0];
+  return { fornecedor: T(emit,'xNome'), nf: T(d.getElementsByTagName('ide')[0],'nNF'),
+    itens: dets.map(x=>{ const p = x.getElementsByTagName('prod')[0], ra = p.getElementsByTagName('rastro')[0], ean = T(p,'cEAN');
+      return { nome:T(p,'xProd'), codigo:T(p,'cProd'), ean: /^\d{8,14}$/.test(ean)?ean:'', unidade:T(p,'uCom'), quantidade:+T(p,'qCom')||0, valor_unit:+T(p,'vUnCom')||0,
+        lote: ra ? T(ra,'nLote') : T(p,'nLote'), validade: ra ? T(ra,'dVal') : T(p,'dVal'), categoria:'Medicamento' }; }) }; }
+async function fiPlanilha(f){ await fichXlsxLib(); const wb = XLSX.read(await f.arrayBuffer(), { type:'array', cellDates:true }), ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' }).filter(r=>r.some(c=>String(c).trim()));
+  const map = { nome:/^(medicamento|produto|descri|nome|item|material)/, codigo:/^(c[oó]d|codigo|sku|ref)/, ean:/(ean|gtin|barra)/, unidade:/^(un|unid|unidade|emb)/, quantidade:/^(qt|qtd|quant|saldo|estoque)/,
+    lote:/^lote/, validade:/^(val|venc)/, valor_unit:/(valor|pre[cç]o|custo|unit)/, categoria:/^(categ|grupo|classe|tipo)/ };
+  for(let h=0; h<Math.min(rows.length,15); h++){ const cab = rows[h].map(c=>permNorm(c).toLowerCase()), col = {};
+    cab.forEach((c,i)=>{ if(!c) return; Object.keys(map).forEach(k=>{ if(col[k]==null && map[k].test(c)) col[k] = i; }); });
+    if(col.nome!=null && Object.keys(col).length>=2) return { itens: rows.slice(h+1).map(r=>{ const o = {}; Object.keys(col).forEach(k=>o[k] = r[col[k]]); return o; }) };
+  }
+  // sem cabeçalho reconhecível: a IA lê o texto da planilha
+  return fiIA({ texto: rows.slice(0,400).map(r=>r.join(' ; ')).join('\n') }); }
+async function fiPdf(f){ const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise; let txt = '';
+  for(let p=1; p<=Math.min(pdf.numPages,10); p++){ const c = await (await pdf.getPage(p)).getTextContent(); txt += c.items.map(i=>i.str).join(' ')+'\n'; }
+  if(txt.replace(/\s/g,'').length > 150){ _fi.msg = 'PDF com texto'; return fiIA({ texto: txt }); }
+  const ims = []; for(let p=1; p<=Math.min(pdf.numPages,4); p++){ const pg = await pdf.getPage(p), vp = pg.getViewport({ scale:2 }), cv = document.createElement('canvas');
+    cv.width = vp.width; cv.height = vp.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; ims.push(cv.toDataURL('image/jpeg', .8)); }
+  _fi.msg = 'PDF digitalizado'; return fiIA({ imagens: ims }); }
+function fiImg(f){ return new Promise((ok,nok)=>{ const u = URL.createObjectURL(f), im = new Image(); im.onload = ()=>{ const m = 1800, k = Math.min(1, m/Math.max(im.width, im.height)), cv = document.createElement('canvas');
+    cv.width = Math.round(im.width*k); cv.height = Math.round(im.height*k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); ok(cv.toDataURL('image/jpeg', .85)); };
+  im.onerror = ()=>nok(new Error('Não consegui abrir a imagem.')); im.src = u; }); }
+async function fiIA(corpo){ _fi.msg = (_fi.msg?_fi.msg+' · ':'')+'lendo com IA…'; fiDesenhar();
+  const { data, error } = await sb.functions.invoke('ler-medicamentos', { body: corpo });
+  if(error) throw new Error('Leitura falhou: '+(error.message||error)); if(data && data.error) throw new Error(data.error); return data; }
+async function fiGravar(){ const L = _fi.linhas.filter(x=>x.sel); if(!L.length) return aviso('Marque pelo menos um item.','erro');
+  if(L.some(x=>!String(x.nome||'').trim())) return aviso('Há item sem nome.','erro');
+  _fi.gravando = true; fiDesenhar(); let novos = 0, ents = 0, erro = '';
+  try{
+    for(const x of L){ if(!x.itemId){ const ja = fiCasar(x); if(ja) x.itemId = ja.id; }
+      if(!x.itemId){ const r = await sb.from('idad_itens').insert({ setor:'farmacia', nome:String(x.nome).trim().toUpperCase(), unidade:String(x.unidade||'UN').toUpperCase(), categoria:x.categoria||'Medicamento', codigo:String(x.codigo||'').trim()||null, estoque_min:0 }).select().maybeSingle();
+        if(r.error){ erro = r.error.message; break; } S.idad.itens.push(r.data); x.itemId = r.data.id; novos++; }
+      const q = fiNum(x.qtd);
+      if(_fi.entrada && q>0){ const r = await sb.from('idad_movs').insert({ item_id:x.itemId, tipo:'entrada', qtd:q, data:_fi.data||hojeISO(), lote:String(x.lote||'').trim()||null, validade:x.validade||null,
+          valor_unit: fiNum(x.vu), fornecedor:String(_fi.fornecedor||'').trim()||null, nf:String(_fi.nf||'').trim()||null, obs:'Importado de '+_fi.arq }).select().maybeSingle();
+        if(r.error){ erro = r.error.message; break; } S.idad.movs.push(r.data); ents++; } }
+  }catch(e){ erro = e.message||String(e); }
+  S.idad.itens.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); _fi.gravando = false;
+  if(erro){ fiDesenhar(); return aviso('Parou com erro: '+erro+' (gravados até aqui: '+novos+' item(ns), '+ents+' entrada(s))','erro'); }
+  S.modal = null; aviso('✔ '+novos+' medicamento(s) cadastrado(s)'+(ents?' e '+ents+' entrada(s) no estoque':'')+'.','ok'); }
 
 /* ===== v95 (Renato, 16/11/2026): OBRA DO IDAD — controle dos gastos da obra (tabela idad_obra):
    descrição, categoria, etapa, fornecedor, valor, forma de pagamento, pago / a pagar e quem pagou. */
