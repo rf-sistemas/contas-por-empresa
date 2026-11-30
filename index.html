@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v191">
+<meta name="rf-versao" content="v192">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v191',
+  versao : 'v192',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5155,7 +5155,7 @@ function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_
   return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
   return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, data:a.data, hora:agHM(a.hora),
-    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||'', ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
+    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||'', rn:o.rn||'N', tipoCons:o.tipoCons||'1', solProfId:o.solProfId||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
@@ -5188,23 +5188,53 @@ function pacOsHtml(id){
     '.osf{display:inline-flex;align-items:center;gap:6px}.osl{font-size:12.5px;font-weight:800;white-space:nowrap}.osf input,.osf select{margin:0;padding:6px 8px}'+
     '.oshd{background:#0e8a9a;color:#fff;font-weight:800;padding:5px 10px;border-radius:8px 8px 0 0;font-size:13px}.osmn button{display:block;width:100%;text-align:left;margin:0 0 4px}'+
     '.ostb input,.ostb select{margin:0;padding:4px 4px;font-size:13px;min-height:0}.ostb th{font-size:11px;padding:4px 3px}.ostb td{padding:3px 4px}@media(max-width:700px){.osf{flex-wrap:wrap}.osf input,.osf select{width:100%!important}}</style>';
+  // v192 (Renato 30/11/2026: "essa tela tem que ficar igual a esse modelo TISS"): a OS segue os blocos e a numeração da guia SP/SADT do papel
+  const opOS = convOpId(e.conv), opR = opOS ? tissOp(opOS) : {}, ctOS = opOS ? (S.tiss.contratos.find(c=>c.operadora_id===opOS && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===opOS) || {}) : {};
+  const solP = S.tiss.profs.find(x=>x.id===(e.solProfId||e.profId))||{};
+  const itsOS = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsOS.length===1 && /CONSULTA/i.test((tissIt(itsOS[0].itemId)||{}).descricao||''));
+  const senOS = (itsOS.find(x=>!x.pacDe && x.senha)||itsOS.find(x=>x.senha)||{}).senha||'';
+  const Ti = (k, tipo, extra, ph) => '<input id="os-f-'+k+'"'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(e[k]==null?'':e[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+' oninput="_osEd.'+k+'=this.value;if(this.value)this.closest(\'.tc\').classList.remove(\'req\')" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>';
+  const Ts = (k, ops, extra) => '<select id="os-f-'+k+'" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>'+ops.map(o=>{ const v = Array.isArray(o)?o[0]:o, t = Array.isArray(o)?o[1]:o; return '<option value="'+esc(v)+'"'+(String(e[k]||'')===String(v)?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select>';
+  const T = (n, rot, campo, span, req) => '<div class="tc'+(req?' req':'')+'" style="grid-column:span '+(span||2)+'"><div class="tl">'+(n?n+' - ':'')+rot+'</div>'+campo+'</div>';
+  const RO = v => '<div class="tro">'+esc(v==null||v===''?'—':v)+'</div>';
+  const vazio = k => !String(e[k]||'').trim();
+  h += '<style>.tg{border:1px solid #9fb0bb;border-radius:8px;overflow:hidden;margin-bottom:8px;background:#fff}.tgh{background:#dfe5ea;font-weight:800;font-size:12px;padding:3px 8px;color:#23323c;border-bottom:1px solid #9fb0bb}'+
+    '.tgg{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}.tc{border-right:1px solid #d3dbe1;border-bottom:1px solid #d3dbe1;padding:3px 6px 2px;min-width:0}'+
+    '.tl{font-size:10.5px;color:#4d5d68;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc input,.tc select{width:100%;margin:0;padding:3px 4px;border:0;border-radius:4px;background:transparent;font-size:14px;font-weight:600;min-height:0;box-shadow:none}'+
+    '.tc input:focus,.tc select:focus{background:#eef6ff;outline:1px solid #0a6cf0}.tro{padding:3px 4px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc.req{background:#fff4cc}'+
+    '.tgtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid #9fb0bb}.tgtit{font-weight:800;font-size:14px;color:#23323c}'+
+    '@media(max-width:760px){.tc{grid-column:span 6!important}}</style>';
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
-  h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:90px">'), F('Data:', In('data',150,'date')+In('hora',100,'time')), F('Urg.:', Se('urg',[['N','N'],['S','S']],60)), F('Atend.:', Se('atend',OS_ATEND,150)),
-    F('G. Oper.:', In('goper',170)), F('Dt. Aut.:', In('dataAut',150,'date')), F('Val. Senha:', In('valSenha',150,'date')));
-  h += R(F('Conv.:', Se('conv',convs,240,';osConvMudou()')), '<button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button>', F('Plano:', '<select id="os-plano" style="width:230px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>'), F('Origem:', In('origem',140)));
-  h += R(F('Setor:', In('setor',160)), F('Guia:', '<input disabled value="'+esc(e.guia||'')+'" style="width:120px" placeholder="na geração">'), F('Guia Principal:', In('guiaPrinc',120)),
-    F('Méd.:', '<input disabled value="'+esc(prof.numero||'')+'" style="width:70px">'+Se('profId',profs,240,';pacDesenhar(_pacReg.id)')), F('Solic.:', In('solic',150,'date')));
-  h += R(F('Obs.:', '<input value="'+esc(e.obs||'')+'" style="width:520px;max-width:100%" onchange="_osEd.obs=this.value"'+ro+'>'));
-  h += '</div><div class="osbox"><div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:4px 18px">';
-  h += '<div>'+R(F('CPF/CNPJ:', In('cpf',150)), F('Matric.:', In('matric',190)))+
-    R(F('CID:', In('cid',80,'',';osCidMudou()')+In('cidDesc',260)))+
-    R(F('Tipo:', Se('tipo',[['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']],130)), F('Tempo:', In('tempo',60,'number')+Se('tempoUn',[['D','dias'],['M','meses'],['A','anos']],90)))+
-    R(F('Ind. Clín.:', In('indClin',360)))+
-    R(F('Acidente:', Se('acidente',[['9','9 - Não acidente'],['0','0 - Trabalho'],['1','1 - Trânsito'],['2','2 - Outros']],170)), F('Obs. TISS:', In('obsTiss',220)))+
-    R(F('Entrega:', In('entrega',150,'date')), F('Lotação:', In('lotacao',150)), F('Externo:', In('externo',100)))+'</div>';
-  h += '<div>'+R(F('Tp Atd:', Se('tpAtd',OS_TPATD,220)))+R(F('Saída:', Se('saida',OS_SAIDA,220)))+
-    R(F('Regime Atend.:', Se('regime',[['01','01 - Ambulatorial'],['02','02 - Internação'],['03','03 - Hospital-dia'],['04','04 - Domiciliar'],['05','05 - Urgência/emergência']],200)))+
-    R(F('Saúde Ocup.:', Se('saudeOcup',TISS_GC.saude,200)))+R(F('Cobertura Esp.:', Se('cobertura',TISS_GC.cobertura,200)))+'</div></div></div>';
+  h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'), F('Data:', In('data',150,'date')+In('hora',100,'time')), F('Atend.:', Se('atend',OS_ATEND,140)),
+    F('Conv.:', Se('conv',convs,230,';osConvMudou()')), '<button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button>', F('Plano:', '<select id="os-plano" style="width:200px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>'));
+  h += R(F('Tipo:', Se('tipo',[['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']],120)), F('Setor:', In('setor',150)), F('Origem:', In('origem',120)), F('CPF:', In('cpf',140)), F('Lotação:', In('lotacao',120)),
+    F('Entrega:', In('entrega',150,'date')), F('Externo:', In('externo',90)), F('Tempo:', In('tempo',55,'number')+Se('tempoUn',[['D','dias'],['M','meses'],['A','anos']],80)));
+  h += R(F('Obs.:', '<input value="'+esc(e.obs||'')+'" style="width:520px;max-width:100%" oninput="_osEd.obs=this.value" onchange="_osEd.obs=this.value"'+ro+'>'));
+  h += '</div>';
+  // ---- modelo TISS ----
+  h += '<div class="tg"><div class="tgtop"><span class="tgtit">'+(exame?'GUIA DE SP/SADT':'GUIA DE CONSULTA')+' · campos da guia TISS'+(exame?' <span style="font-weight:600;font-size:12px;color:#8a6d00">· em amarelo: obrigatório para gerar a guia</span>':'')+'</span>'+
+    '<span style="text-align:right"><span class="tl" style="display:block">2 - Nº Guia no Prestador</span><b style="font-size:17px">'+esc(e.guia||'na geração')+'</b></span></div><div class="tgg">'+
+    T(1,'Registro ANS', RO(opR.ans||''), 2)+T(3,'Nº Guia Principal', Ti('guiaPrinc'), 2)+T(4,'Data da Autorização', Ti('dataAut','date'), 2, exame&&vazio('dataAut'))+
+    T(5,'Senha', '<input id="os-f-senha" value="'+esc(senOS)+'" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', 2, exame&&!senOS)+
+    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha'))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper'))+'</div>';
+  h += '<div class="tgh">Dados do Beneficiário</div><div class="tgg">'+
+    T(8,'Número da Carteira', Ti('matric'), 3)+T(9,'Validade da Carteira', Ti('valCart','date'), 2)+T(10,'Nome', RO(String((_pacReg||{}).nome||'').toUpperCase()), 5)+T(12,'Atendimento a RN', Ts('rn',[['N','Não'],['S','Sim']]), 2)+'</div>';
+  h += '<div class="tgh">Dados do Solicitante</div><div class="tgg">'+
+    T(13,'Código na Operadora', RO(ctOS.codigo_operadora||''), 3)+T(14,'Nome do Contratado', RO(tissCtNome(ctOS)), 9)+
+    T(15,'Nome do Profissional Solicitante', Ts('solProfId',[['','(o mesmo do executante)']].concat(profs.slice(1)),';pacDesenhar(_pacReg.id)'), 6)+
+    T(16,'Conselho', RO(solP.id?'CRM':''), 2)+T(17,'Nº no Conselho', RO(solP.numero||''), 2)+T(18,'UF', RO(solP.id?(solP.uf||'BA'):''), 1)+T(19,'CBO', RO(solP.cbo||''), 1)+'</div>';
+  h += '<div class="tgh">Dados da Solicitação / Indicação Clínica</div><div class="tgg">'+
+    T(21,'Caráter do Atendimento', Ts('urg',[['N','1 - Eletiva'],['S','2 - Urgência/Emergência']]), 3)+T(22,'Data da Solicitação', Ti('solic','date'), 2)+
+    T('','CID', Ti('cid','',';osCidMudou()'), 1, exame&&vazio('cid')&&vazio('indClin'))+T(23,'Indicação Clínica', Ti('cidDesc','','',''), 3, exame&&vazio('cid')&&vazio('indClin'))+
+    T(90,'Cobertura Especial', Ts('cobertura',TISS_GC.cobertura), 3)+
+    T('','Indicação clínica livre (substitui o CID na guia)', Ti('indClin','','','opcional'), 12)+'</div>';
+  h += '<div class="tgh">Dados do Atendimento</div><div class="tgg">'+
+    T(32,'Tipo de Atendimento', Ts('tpAtd',OS_TPATD), 3)+T(33,'Indicação de Acidente', Ts('acidente',[['9','9 - Não acidente'],['0','0 - Trabalho'],['1','1 - Trânsito'],['2','2 - Outros']]), 3)+
+    T(34,'Tipo de Consulta', Ts('tipoCons',TISS_GC.tipo.map(x=>[x[0],x[0]+' - '+x[1]])), 3)+T(35,'Motivo de Encerramento', Ts('saida',OS_SAIDA), 3)+
+    T(91,'Regime de Atendimento', Ts('regime',[['01','01 - Ambulatorial'],['02','02 - Internação'],['03','03 - Hospital-dia'],['04','04 - Domiciliar'],['05','05 - Urgência/emergência']]), 3)+
+    T(92,'Saúde Ocupacional', Ts('saudeOcup',TISS_GC.saude), 3)+T(58,'Observação / Justificativa', Ti('obsTiss'), 6)+'</div>';
+  h += '<div class="tgh">Profissional Executante</div><div class="tgg">'+
+    T(51,'Nome do Profissional', Ts('profId',profs,';pacDesenhar(_pacReg.id)'), 6, !e.profId)+T(52,'Conselho', RO(prof.id?'CRM':''), 2)+T(53,'Número', RO(prof.numero||''), 2)+T(55,'CBO', RO(prof.cbo||''), 2)+'</div></div>';
   // menu lateral + conteúdo
   const mn = [['itens','Itens da OS'],['atend','Atendimentos'],['docs','Documentos'],['obs','Observação'],['orc','Orçamentos'],['ocor','Ocorrências']];
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+mn.map(m=>'<button type="button" class="bt '+(_osMenu===m[0]?'':'g ')+'mini" onclick="_osMenu=\''+m[0]+'\';pacDesenhar(\''+id+'\')">'+m[1]+'</button>').join('')+'</div><div>'+osMenuHtml(id, ro)+'</div>';   // v155: menu em cima, tabela com a largura toda
@@ -5302,7 +5332,7 @@ async function osGravar(quieto){
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
-  const os = {}; ['urg','atend','goper','dataAut','valSenha','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
+  const os = {}; ['urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
   if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
@@ -5320,11 +5350,11 @@ async function osGravar(quieto){
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   const cons = its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||''); if(cons) return f;
-  if(!String(e.goper||'').trim()) f.push('G. Oper. (nº da guia na operadora)');
-  if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('Senha em cada exame');
-  if(!e.dataAut) f.push('Dt. Aut. (data da autorização)');
-  if(!e.valSenha) f.push('Val. Senha (validade da senha)');
-  if(!String(e.indClin||'').trim() && !String(e.cid||'').trim()) f.push('CID ou Ind. Clín. (indicação clínica)');
+  if(!String(e.goper||'').trim()) f.push('7 - Nº da guia atribuído pela operadora');
+  if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
+  if(!e.dataAut) f.push('4 - Data da autorização');
+  if(!e.valSenha) f.push('6 - Data de validade da senha');
+  if(!String(e.indClin||'').trim() && !String(e.cid||'').trim()) f.push('23 - Indicação clínica (CID)');
   return f; }
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
@@ -5338,11 +5368,11 @@ async function osGuia(){
   const f = S.tiss.form, p = _pacReg;
   Object.assign(f, { agendaId:a.id, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
     // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
-    numeroGuiaOperadora:e.goper||'', senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
+    numeroGuiaOperadora:e.goper||'', rn:e.rn||'N', solProfId:e.solProfId||e.profId, senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
     tipoAtend:e.tpAtd||'23', indicacao:e.indClin || (e.cid ? e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid)) : '').replace(/ - $/,''),
     dataAut: e.dataAut||'', validadeSenha: e.valSenha||'',   // v190: vêm da OS
     obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
-    validadeCart: p.dt_val||p.conv_validade||'', tipoConsulta: e.tipo==='consulta' ? '1' : f.tipoConsulta, telefone:p.celular||'' });
+    validadeCart: e.valCart||p.dt_val||p.conv_validade||'', tipoConsulta: e.tipoCons||'1', telefone:p.celular||'' });
   tissGuiaModal();
 }
 function osDeposito(){ const e = _osEd; if(!e.id) return aviso('Grave a OS primeiro.','erro');
@@ -8140,6 +8170,8 @@ function osPacotes(i){ const e = _osEd, x = e.itens[i], opId = convOpId(e.conv);
     const n = { itemId:it.id, qtd:Number(k.qtd)||1, valor:tissPreco(opId, it.id, e.data), stExe:x.stExe||'Pendente', setor:x.setor||'CON', profId:x.profId||'', auxId:'', ch:'', codConv:'', senha:x.senha||'', auto:true, pacDe:x.itemId };
     e.itens.splice(i+1+novos.length, 0, n); novos.push(it); });
   return novos; }
+function osSenhaOS(v){ const e = _osEd; e.itens.forEach((y,j)=>{ if(!y.itemId) return; y.senha = v; y._senAnt = v; const el = document.getElementById('os-sen-'+j); if(el) el.value = v; });   // v192: campo 5 (Senha) vale para todos os itens
+  const c = document.getElementById('os-f-senha'); if(c && c.closest('.tc')) c.closest('.tc').classList.toggle('req', !v); }
 function osSenhaSet(i, v){ const e = _osEd, x = e.itens[i]; const velha = x._senAnt!=null ? x._senAnt : (x.senha||''); x.senha = v; x._senAnt = v;
   e.itens.forEach((y,j)=>{ if(y!==x && y.pacDe && y.pacDe===x.itemId && (!y.senha || y.senha===velha)){ y.senha = v; const el = document.getElementById('os-sen-'+j); if(el) el.value = v; } }); }   // v191: sem redesenhar a tela
 async function osAprenderPacotes(){ const e = _osEd, opId = convOpId(e.conv); if(!opId || convBalcao(e.conv) || convPP(e.conv)) return;
