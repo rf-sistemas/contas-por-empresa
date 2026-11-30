@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v181">
+<meta name="rf-versao" content="v182">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v181',
+  versao : 'v182',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -2693,7 +2693,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, psAnexar, psBaixarDoc, psRemover });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
@@ -8031,7 +8031,7 @@ function hospServTroca(){
    da versão de cada convênio (3.02 a 4.03), com o hash MD5 igual ao do Smart (conferido em 1.274 lotes reais de 2025-26).
    Tabelas tiss_* (RLS cpe_ve_tiss: só o login do Renato e quem tiver a aba 'tiss'). Nada aqui mexe em tela ou dado antigo.
    Convênios, códigos do IDAD em cada operadora, médicos, procedimentos, preços e kits vieram dos XML do Smart. */
-S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], guias:[], lotes:[], prefats:[], faturas:[], filtro:'', conf:[], form:null };
+S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], guias:[], lotes:[], prefats:[], faturas:[], fdocs:[], filtro:'', conf:[], form:null };
 function tissPode(){ const p = S.perfil||{}; return String(p.email||'').toLowerCase()==='rflogisticadistribuicao@gmail.com' || (Array.isArray(p.abas) && p.abas.indexOf('tiss')>=0); }
 const TISS_TIPOS = { consulta:'Consulta', sadt:'SP/SADT', honorarios:'Honorários' };
 const TISS_ST = { aberta:['Aberta','#0a6cf0'], no_lote:['No lote','#7c3aed'], enviada:['Enviada','#0e9f6e'], glosada:['Glosada','#dc2626'], paga:['Paga','#047857'], cancelada:['Cancelada','#6b7280'] };
@@ -8050,15 +8050,16 @@ async function tissCarregar(){
   if(S.tiss.carregando) return; S.tiss.carregando = true;
   try{
     const q = (t, sel, ord) => { let x = sb.from(t).select(sel||'*'); if(ord) x = x.order(ord); return x; };
-    const [ops, ct, pr, it, pc, kt, gu, lo, pf, fa] = await Promise.all([
+    const [ops, ct, pr, it, pc, kt, gu, lo, pf, fa, fd] = await Promise.all([
       q('tiss_operadoras','*','nome'), q('tiss_op_prestador','*,tiss_prestadores(sigla,nome,cnpj,cnes)','rotulo'), q('tiss_profissionais','*','nome'),
       q('tiss_itens','*','codigo'), q('tiss_precos','*','vigencia_inicio'), q('tiss_kits','*'),
       sb.from('tiss_guias').select('*').order('criado_em',{ascending:false}).limit(2000),
       sb.from('tiss_lotes').select('id,operadora_id,contrato_id,tipo_guia,numero_lote,sequencial,padrao,qtd_guias,valor_total,hash,nome_arquivo,status,teste,criado_em').order('criado_em',{ascending:false}).limit(500),
       sb.from('tiss_pre_faturas').select('*').order('numero',{ascending:false}).limit(500),
-      sb.from('tiss_faturas').select('*').order('numero',{ascending:false}).limit(500) ]);
-    for(const r of [ops,ct,pr,it,pc,kt,gu,lo,pf,fa]) if(r.error) throw r.error;
-    Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, carregado:true, erro:null });
+      sb.from('tiss_faturas').select('*').order('numero',{ascending:false}).limit(500),
+      sb.from('tiss_fatura_docs').select('*').eq('ativo',true).order('criado_em',{ascending:false}).limit(2000) ]);
+    for(const r of [ops,ct,pr,it,pc,kt,gu,lo,pf,fa,fd]) if(r.error) throw r.error;
+    Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, fdocs:fd.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
   S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad') render();
 }
@@ -8087,7 +8088,7 @@ function telaIdadTiss(){
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'), lt = S.tiss.guias.filter(g=>g.status==='no_lote');
   h += '<div class="card"><div class="kpis">'+kpi('Guias abertas', String(ab.length))+kpi('A faturar', brl(ab.reduce((s,g)=>s+(+g.valor_total||0),0)))+
     kpi('Em lote', String(lt.length))+kpi('Lotes gerados', String(S.tiss.lotes.length))+kpi('Convênios ativos', String(S.tiss.ops.filter(o=>o.ativo).length))+'</div></div>';
-  const abas = [['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['conf','Conferir com o Smart']];
+  const abas = [['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['conf','Conferir com o Smart']];
   // v181: passo a passo do faturamento (a Sandra não estava entendendo por onde sai o XML)
   const passos = [['guias','1','Guia','gerada na OS'],['prefat','2','Pré-Fatura','convênio + período'],['fatura','3','Fatura','junta as pré-faturas'],['exportar','4','Exportar XML','gera o arquivo para a operadora']];
   h += '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+passos.map((x,i)=>'<button onclick="S.tiss.aba=\''+x[0]+'\';render()" style="flex:1;min-width:150px;display:flex;gap:8px;align-items:center;text-align:left;cursor:pointer;border-radius:10px;padding:8px 10px;border:1px solid '+(S.tiss.aba===x[0]?'#0a6cf0':'var(--linha)')+';background:'+(S.tiss.aba===x[0]?'#e8f1ff':'transparent')+';color:var(--texto)">'+
@@ -8098,6 +8099,7 @@ function telaIdadTiss(){
   else if(S.tiss.aba==='prefat') h += pfTela();
   else if(S.tiss.aba==='fatura') h += ftTela();
   else if(S.tiss.aba==='exportar') h += exTela();
+  else if(S.tiss.aba==='pasta') h += psTela();
   else if(S.tiss.aba==='lotes') h += tissTelaLotes();
   else if(S.tiss.aba==='pp') h += ppTela();
   else if(S.tiss.aba==='conv') h += tissTelaConv();
@@ -8770,7 +8772,9 @@ function exTela(){
   if(_ex.res && _ex.res.arquivos){
     const ls = _ex.res.arquivos.map(id=>S.tiss.lotes.find(x=>x.id===id)).filter(Boolean);
     h += '<div style="margin-top:12px;border:1px solid #0e9f6e;border-radius:10px;padding:10px 12px;background:rgba(14,159,110,.06)"><b style="color:#0e9f6e;font-size:15px">✔ Fatura exportada com sucesso!</b>'+
-      '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+ls.length+' arquivo(s). Baixe e envie no portal da operadora. Depois marque o envio na aba Fatura.</div>'+
+      '<div style="font-size:13px;margin:4px 0 2px">Arquivo(s) salvo(s) em: <b>📁 Pasta de faturas › '+esc((tissOp((exFaturas()[0]||{}).operadora_id).nome)||'')+(exFaturas().length===1?' › Fatura nº '+exFaturas()[0].numero:'')+'</b> '+
+      '<a href="#" onclick="_ps.fat=\''+((exFaturas()[0]||{}).id||'')+'\';_ps.op=\''+((exFaturas()[0]||{}).operadora_id||'')+'\';S.tiss.aba=\'pasta\';render();return false">Abrir a pasta</a></div>'+
+      '<div style="font-size:12.5px;color:var(--fraco);margin:0 0 8px">'+ls.length+' arquivo(s). Baixe e envie no portal da operadora. Depois guarde o protocolo na pasta e marque o envio na aba Fatura.</div>'+
       ls.map(x=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--linha)">'+
         '<div style="flex:1;min-width:220px"><b>'+TISS_TIPOS[x.tipo_guia]+'</b> · lote '+esc(x.numero_lote)+' · '+x.qtd_guias+' guia(s) · '+brl(+x.valor_total)+'<br><code style="font-size:11px;word-break:break-all">'+esc(x.nome_arquivo||'')+'</code>'+
         (_ex.md5?'<br><small>Hash MD5: <code>'+esc(x.hash)+'</code></small>':'')+'</div>'+
@@ -8778,6 +8782,71 @@ function exTela(){
       '<div style="margin-top:6px"><button class="bt g mini" onclick="_ex.md5=!_ex.md5;render()">'+(_ex.md5?'Esconder':'Hash MD5')+'</button></div></div>';
   }
   return h+'</div>';
+}
+/* ---------- v182 (Renato 30/11/2026): PASTA DE FATURAS — "no Smart ele abre a área de trabalho; devíamos ter um local dentro do
+   próprio sistema para ela lançar esses documentos — dentro do IDAD traz mais segurança".
+   Nada vai para a área de trabalho: cada fatura tem a sua pasta (Convênio › Fatura nº) com os XML exportados (guardados no banco,
+   tiss_lotes) e os documentos que a Sandra anexa (protocolo do portal, demonstrativo, glosa/recurso, NF…) em notas/tiss/faturas/<id>/.
+   Tabela tiss_fatura_docs; acesso só de quem vê o Faturamento TISS (cpe_ve_tiss); ninguém apaga — "remover" só esconde (ativo=false). */
+var _ps = { op:'', fat:'', tipo:'protocolo', enviando:false };
+const PS_TIPOS = { protocolo:'Protocolo do portal', demonstrativo:'Demonstrativo de pagamento', glosa:'Glosa / recurso', nf:'Nota fiscal', outro:'Outro' };
+function psDocs(fid){ return (S.tiss.fdocs||[]).filter(d=>d.fatura_id===fid && d.ativo!==false); }
+async function psAnexar(inp){
+  const fs = Array.from(inp.files||[]); if(!fs.length || !_ps.fat) return;
+  const tp = (document.getElementById('ps-tipo')||{}).value || 'outro'; _ps.tipo = tp;
+  _ps.enviando = true; render(); let ok = 0;
+  for(const f of fs){
+    try{
+      if(f.size > 20*1024*1024) throw new Error(f.name+': maior que 20 MB');
+      const limpo = f.name.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\-]/g,'_');
+      const path = 'tiss/faturas/'+_ps.fat+'/'+Date.now()+'-'+limpo;
+      const up = await sb.storage.from('notas').upload(path, f, { upsert:false, contentType:f.type||'application/octet-stream' }); if(up.error) throw new Error(up.error.message);
+      const ins = await sb.from('tiss_fatura_docs').insert({ fatura_id:_ps.fat, tipo:tp, nome:f.name, path, tamanho:f.size }).select().maybeSingle(); if(ins.error) throw ins.error;
+      S.tiss.fdocs.unshift(ins.data); ok++;
+    }catch(e){ aviso('Não anexou: '+(e.message||e),'erro'); }
+  }
+  _ps.enviando = false; if(ok) aviso('✔ '+ok+' documento(s) guardado(s) na pasta da fatura.'); render();
+}
+var _psLink = '';
+async function psBaixarDoc(id){
+  const d = S.tiss.fdocs.find(x=>x.id===id); if(!d) return;
+  const { data, error } = await sb.storage.from('notas').createSignedUrl(d.path, 3600, { download: d.nome.normalize('NFD').replace(/[̀-ͯ]/g,'') });
+  if(error || !data) return aviso('Não abriu o documento: '+(error?error.message:'sem link'),'erro');
+  _psLink = data.signedUrl; const w = window.open(_psLink,'_blank'); if(!w) location.href = _psLink;
+}
+async function psRemover(id){
+  const d = S.tiss.fdocs.find(x=>x.id===id); if(!d || !confirm('Tirar "'+d.nome+'" da pasta? (fica guardado no histórico)')) return;
+  const r = await sb.from('tiss_fatura_docs').update({ ativo:false }).eq('id', id); if(r.error) return aviso('Não removeu: '+r.error.message,'erro');
+  d.ativo = false; render();
+}
+function psTela(){
+  const fs = (S.tiss.faturas||[]).filter(f=>f.status!=='cancelada');
+  if(!fs.length) return '<div class="card"><div class="vazio">A pasta ainda está vazia. Cada fatura composta ganha a sua pasta aqui.</div></div>';
+  const ops = []; fs.forEach(f=>{ if(ops.indexOf(f.operadora_id)<0) ops.push(f.operadora_id); });
+  ops.sort((a,b)=>String(tissOp(a).nome).localeCompare(String(tissOp(b).nome),'pt-BR'));
+  if(!_ps.fat || !fs.some(f=>f.id===_ps.fat)){ _ps.fat = fs[0].id; _ps.op = fs[0].operadora_id; }
+  const f = fs.find(x=>x.id===_ps.fat), lt = ftLotes(f.id), dc = psDocs(f.id), st = FT_ST[f.status]||[f.status,'#666'];
+  let h = '<div class="card" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start">';
+  h += '<div style="flex:0 1 270px;min-width:220px;border-right:1px solid var(--linha);padding-right:10px"><b style="font-size:14px">📁 Pasta de faturas</b><div style="font-size:12px;color:var(--fraco);margin:2px 0 8px">Tudo fica guardado aqui dentro do sistema — nada na área de trabalho.</div>'+
+    ops.map(o=>{ const aberto = _ps.op===o, lf = fs.filter(x=>x.operadora_id===o);
+      return '<div style="margin-bottom:4px"><a href="#" onclick="_ps.op=_ps.op===\''+o+'\'?\'\':\''+o+'\';render();return false" style="display:block;font-weight:700;color:var(--texto);text-decoration:none;padding:5px 6px;border-radius:6px">'+(aberto?'📂':'📁')+' '+esc(tissOp(o).nome||'')+' <small style="color:var(--fraco);font-weight:400">('+lf.length+')</small></a>'+
+        (aberto ? lf.map(x=>'<a href="#" onclick="_ps.fat=\''+x.id+'\';render();return false" style="display:block;margin-left:22px;padding:4px 6px;border-radius:6px;text-decoration:none;color:var(--texto);font-size:13px'+(x.id===_ps.fat?';background:#e8f1ff;font-weight:700':'')+'">📄 Fatura nº '+x.numero+' <small style="color:var(--fraco)">'+dataBR(x.emissao)+'</small></a>').join('') : '')+'</div>'; }).join('')+'</div>';
+  h += '<div style="flex:1 1 420px;min-width:0"><div style="font-size:12.5px;color:var(--fraco)">Pasta de faturas › '+esc(tissOp(f.operadora_id).nome||'')+' › <b style="color:var(--texto)">Fatura nº '+f.numero+'</b></div>'+
+    '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin:4px 0 10px"><b style="font-size:17px">Fatura nº '+f.numero+'</b><span>'+brl(+f.valor_total)+'</span><b style="color:'+st[1]+'">'+st[0]+'</b><span style="font-size:12.5px;color:var(--fraco)">emissão '+dataBR(f.emissao)+' · vence '+dataBR(f.vencimento)+'</span></div>';
+  h += '<b style="font-size:13.5px">XML exportados</b>'+(lt.length ? lt.map(l=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--linha)"><span style="font-size:20px">🧾</span>'+
+      '<div style="flex:1;min-width:200px"><b>'+TISS_TIPOS[l.tipo_guia]+'</b> · lote '+esc(l.numero_lote)+' · '+l.qtd_guias+' guia(s) · '+brl(+l.valor_total)+((f.protocolos||{})[l.id]?' · protocolo <b>'+esc(f.protocolos[l.id])+'</b>':'')+'<br><code style="font-size:11px;word-break:break-all">'+esc(l.nome_arquivo||'')+'</code></div>'+
+      '<button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')">⬇ Baixar</button><button class="bt g mini" onclick="exVisualizar(\''+l.id+'\')">Visualizar</button></div>').join('')
+    : '<div style="color:var(--fraco);font-size:13px;padding:6px 0;border-top:1px solid var(--linha)">Ainda não exportado. <a href="#" onclick="_ex.fat=\''+f.id+'\';_ex.res=null;S.tiss.aba=\'exportar\';render();return false"><b>Exportar XML</b></a></div>');
+  h += '<div style="margin-top:14px"><b style="font-size:13.5px">Documentos da fatura</b> <small style="color:var(--fraco)">protocolo, demonstrativo, glosa, NF…</small></div>'+
+    (dc.length ? dc.map(d=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--linha)"><span style="font-size:20px">📎</span>'+
+      '<div style="flex:1;min-width:200px"><b>'+esc(d.nome)+'</b><br><small style="color:var(--fraco)">'+esc(PS_TIPOS[d.tipo]||d.tipo)+' · '+dataBR(d.criado_em)+(d.tamanho?' · '+Math.max(1,Math.round(d.tamanho/1024))+' KB':'')+'</small></div>'+
+      '<button class="bt mini" onclick="psBaixarDoc(\''+d.id+'\')">⬇ Abrir</button><button class="bt g mini" onclick="psRemover(\''+d.id+'\')">Remover</button></div>').join('')
+    : '<div style="color:var(--fraco);font-size:13px;padding:6px 0;border-top:1px solid var(--linha)">Nenhum documento anexado.</div>');
+  h += '<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--linha)">'+
+    '<div style="min-width:200px"><label>Tipo do documento</label><select id="ps-tipo">'+Object.keys(PS_TIPOS).map(k=>'<option value="'+k+'"'+(k===_ps.tipo?' selected':'')+'>'+PS_TIPOS[k]+'</option>').join('')+'</select></div>'+
+    '<label class="bt" style="cursor:pointer;margin:0;text-transform:none;letter-spacing:0;display:inline-block;padding:9px 14px;font-size:13px;color:#fff;background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));border-radius:9px;font-weight:700">'+(_ps.enviando?'Enviando…':'📎 Anexar documento')+
+      '<input type="file" multiple style="display:none" onchange="psAnexar(this)"'+(_ps.enviando?' disabled':'')+'></label></div>';
+  return h+'</div></div>';
 }
 /* v180 (Renato 30/11/2026: "tentei baixar o xml e não baixou"): no app Android (e no iPhone) o download direto (blob) não funciona.
    Mesmo caminho do Excel (v110): o XML sobe para o armazenamento (pasta tiss/, só quem vê o TISS e só o próprio dono lê)
