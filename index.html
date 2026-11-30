@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v183">
+<meta name="rf-versao" content="v184">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v183',
+  versao : 'v184',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5279,7 +5279,8 @@ async function osGuia(){
   S.tiss.filtro = e.conv; tissGuiaNova(cons ? 'consulta' : 'sadt');
   const f = S.tiss.form, p = _pacReg;
   Object.assign(f, { agendaId:a.id, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
-    numeroGuiaOperadora:e.goper||'', senha:(e.itens.find(x=>x.senha)||{}).senha||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
+    // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
+    numeroGuiaOperadora:e.goper||'', senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
     tipoAtend:e.tpAtd||'23', indicacao:e.indClin||'', obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
     validadeCart: p.dt_val||p.conv_validade||'', tipoConsulta: e.tipo==='consulta' ? '1' : f.tipoConsulta, telefone:p.celular||'' });
   tissGuiaModal();
@@ -8141,6 +8142,16 @@ function tissGuiaNova(tipo){
     guiaSolic:'', localNome:'', localCodigo:'', localCnes:'', procs:[], desps:[], validadeCart:'', nomeSocial:'', cobertura:'', saudeOcup:'' };
   if(tipo==='consulta') tissFormConsultaPadrao();
   tissGuiaModal();
+  tissReservarNumero(S.tiss.form);
+}
+/* v184 (Renato 30/11/2026: "guia do prestador tem que ser preenchido, muito importante"): o Nº da guia no prestador
+   já aparece preenchido quando a guia abre (reserva o próximo número da sequência). Continua editável. */
+async function tissReservarNumero(f){
+  if(!f || String(f.numeroGuia||'').trim()) return;
+  try{ const r = await sb.rpc('tiss_proximo', { p_chave:'numero_guia' }); if(r.error) throw r.error;
+    if(S.tiss.form!==f || String(f.numeroGuia||'').trim()) return;
+    f.numeroGuia = String(r.data); const el = document.getElementById('tg-numeroGuia'); if(el && !el.value) el.value = f.numeroGuia;
+  }catch(e){ const el = document.getElementById('tg-numeroGuia'); if(el && !el.value) el.placeholder = 'na gravação'; }
 }
 function tissFormConsultaPadrao(){ const f = S.tiss.form; if(f.tipo!=='consulta' || !f.opId) return;
   // procedimento de consulta mais usado neste convênio
@@ -8236,7 +8247,7 @@ function tissGuiaConsultaModal(){
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="flex:2;min-width:220px">Convênio<select onchange="tissFormOp(this.value)"'+dis+'><option value="">Escolha…</option>'+opsOpt+'</select></label>'+
     '<label style="flex:2;min-width:220px">Faturar como<select onchange="S.tiss.form.ctId=this.value;tissGuiaModal()"'+dis+'>'+cts.map(c=>'<option value="'+c.id+'"'+(f.ctId===c.id?' selected':'')+'>'+esc(c.rotulo)+(c.ativo?'':' (sem envio há 1 ano)')+'</option>').join('')+'</select></label></div>';
   h += '<div class="gc"><div class="gch"><div class="op">'+esc(d.op.nome||'Convênio')+'</div><div class="tt">GUIA DE CONSULTA<small>Padrão TISS'+(d.op.versao?' '+esc(d.op.versao):'')+'</small></div>'+
-    '<div class="ng">2 - Nº Guia no Prestador:<input value="'+esc(f.numeroGuia||'')+'" placeholder="automático" onchange="S.tiss.form.numeroGuia=this.value"'+dis+'></div></div>';
+    '<div class="ng">2 - Nº Guia no Prestador:<input id="tg-numeroGuia" value="'+esc(f.numeroGuia||'')+'" placeholder="gerando…" onchange="S.tiss.form.numeroGuia=this.value"'+dis+'></div></div>';
   h += '<div class="gcl">'+B(1,'Registro ANS',V(d.ans),1)+B(3,'Número da Guia Atribuído pela Operadora',In('numeroGuiaOperadora'),2)+'<div class="gcb" style="flex:1.4;min-width:120px"><span>Número Autorização</span>'+In('numeroAutorizacao')+'</div>'+'</div>';   // v175: campo da guia da Unimed
   h += '<div class="gcs">Dados do Beneficiário</div>';
   h += '<div class="gcl">'+B(4,'Número da carteira',In('carteira'),3)+B(5,'Validade da Carteira',In('validadeCart','date'),1.4)+B(6,'Atendimento a RN (Sim ou Não)',Se('rn',[['N','Não'],['S','Sim']]),1.2)+'</div>';
@@ -8376,7 +8387,7 @@ function tissModelo(f, numeroGuia){
   const desps = f.desps.map(x=>{ const it = tissIt(x.itemId), vu = tissN(+x.valor||0);
     return { codigoDespesa: it.codigo_despesa||'03', data: f.data, horaInicial: hora, horaFinal: hora, tabela: it.tabela, codigo: it.codigo, quantidade: x.qtd||1, unidade: it.unidade||'036',
       reducao: 1, valorUnitario: vu, valorTotal: tissN(vu*(x.qtd||1)), descricao: it.descricao }; });
-  return Object.assign(base, { versao: op.versao, autorizacao: { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, data: f.dataAut||undefined, senha: f.senha||undefined, validade: f.validadeSenha||undefined },
+  return Object.assign(base, { versao: op.versao, guiaPrincipal: f.guiaPrincipal||undefined, autorizacao: { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, data: f.dataAut||undefined, senha: f.senha||undefined, validade: f.validadeSenha||undefined },
     solicitante: { contratado: ct.executante==='cnpj' ? { cnpj: ct.cnpj||pr.cnpj } : { codigo: ct.codigo_operadora }, nomeContratado: (pr.nome||'').toUpperCase().slice(0,70) || undefined,
       profissional: sol ? pf(sol) : { nome: f.solNome, conselho:'06', numero:'0', uf:'29', cbo:'225125' } },
     dataSolicitacao: f.data, carater: f.carater||'1', indicacaoClinica: f.indicacao||undefined, contratado, cnes,
