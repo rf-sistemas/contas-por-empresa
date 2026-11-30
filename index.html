@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v196">
+<meta name="rf-versao" content="v197">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v196',
+  versao : 'v197',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -8749,6 +8749,9 @@ function pfTela(){
         '<button class="bt g mini" onclick="_pf.ver=_pf.ver===\''+p.id+'\'?null:\''+p.id+'\';render()">'+(_pf.ver===p.id?'Fechar':'Ver')+'</button> '+
         (p.status!=='cancelada'?'<button class="bt g mini" onclick="pfImprimir(\''+p.id+'\')">Imprimir</button> ':'')+
         (ab?'<button class="bt mini" onclick="pfGerarLotes(\''+p.id+'\')">Gerar lote XML</button> ':'')+
+        // v197 (Renato 30/11/2026: "não deveria ter um botão para gerar XML?"): depois que o lote é gerado, o botão vira "Baixar XML"
+        [...new Set(pfGuias(p.id).map(g=>g.lote_id).filter(Boolean))].map(id=>S.tiss.lotes.find(l=>l.id===id)).filter(l=>l && l.status!=='substituido')
+          .map(l=>'<button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')" title="Lote '+esc(l.numero_lote)+' · '+esc(l.nome_arquivo||'')+'">⬇ Baixar XML · lote '+esc(l.numero_lote)+'</button> ').join('')+
         (nada?'<button class="bt g mini" onclick="pfReprocessar(\''+p.id+'\')">Reprocessar</button> <button class="bt g mini" onclick="pfCancelar(\''+p.id+'\')">Cancelar</button>':'')+'</td></tr>';
       if(_pf.ver===p.id){ const gl = pfGuias(p.id);
         r += '<tr><td colspan="8" style="background:rgba(0,0,0,.03)">'+(gl.length ? '<table style="margin:0"><tbody>'+gl.map(g=>'<tr><td>'+dataBR(g.data_atendimento)+'</td><td>'+esc(g.paciente_nome||'')+'</td><td>'+esc(g.numero_guia_prestador||'')+'</td><td>'+TISS_TIPOS[g.tipo]+'</td><td style="text-align:right">'+brl(+g.valor_total)+'</td><td style="color:'+(TISS_ST[g.status]||['','#666'])[1]+';font-weight:700">'+(TISS_ST[g.status]||[g.status])[0]+'</td></tr>').join('')+'</tbody></table>' : '<span style="color:var(--fraco)">Sem guias.</span>')+'</td></tr>'; }
