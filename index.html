@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v202">
+<meta name="rf-versao" content="v203">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v202',
+  versao : 'v203',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5734,7 +5734,7 @@ function fiDesenhar(){
       '<div style="overflow-x:auto"><table class="fit"><thead><tr><th><input type="checkbox" style="width:auto" '+(L.every(x=>x.sel)?'checked':'')+' onchange="_fi.linhas.forEach(x=>x.sel=this.checked);fiDesenhar()"></th><th>Medicamento / item</th><th>Código / EAN</th><th>Unid.</th><th>Qtd</th><th>Lote</th><th>Validade</th><th>Vlr unit.</th><th>No cadastro</th></tr></thead><tbody>'+
       L.map((x,i)=>{ const it = x.itemId ? S.idad.itens.find(y=>y.id===x.itemId) : null, F = (k,w,t) => '<input id="fi-'+k+'-'+i+'"'+(t?' type="'+t+'"':'')+' value="'+esc(x[k]==null?'':x[k])+'" style="width:'+w+'px" oninput="_fi.linhas['+i+'].'+k+'=this.value">';
         return '<tr'+(x.sel?'':' style="opacity:.45"')+'><td><input type="checkbox" style="width:auto" '+(x.sel?'checked':'')+' onchange="_fi.linhas['+i+'].sel=this.checked;fiDesenhar()"></td>'+
-          '<td>'+F('nome',300)+'</td><td>'+F('codigo',120)+'</td><td>'+F('unidade',55)+'</td><td>'+F('qtd',65,'number')+'</td><td>'+F('lote',90)+'</td><td>'+F('validade',135,'date')+'</td><td>'+F('vu',80,'number')+'</td>'+
+          '<td>'+F('nome',300)+'</td><td>'+F('codigo',120)+'</td><td>'+fiUnSel(x.unidade,i)+'</td><td>'+F('qtd',65,'number')+'</td><td>'+F('lote',90)+'</td><td>'+F('validade',135,'date')+'</td><td>'+F('vu',80,'number')+'</td>'+
           '<td style="font-size:12px;min-width:140px">'+(it?'<span style="color:#0e9f6e;font-weight:700">✔ '+esc(it.nome)+'</span>':'<span style="color:#0a6cf0;font-weight:700">Novo — será cadastrado</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'+
       '<div style="margin-top:8px;font-size:13.5px">'+L.filter(x=>x.sel).length+' de '+L.length+' item(ns) marcado(s) · <b>'+nNovos+'</b> novo(s) para cadastrar'+(_fi.entrada?' · <b>'+nEnt+'</b> entrada(s) no estoque':'')+'</div>';
   }
@@ -5748,11 +5748,18 @@ function fiData(v){ if(!v) return ''; if(v instanceof Date && !isNaN(v)) return 
   if((m = s.match(/^(\d{1,2})\/(\d{4})$/))){ const d = new Date(+m[2], +m[1], 0); return d.toISOString().slice(0,10); }
   if(/^\d{5}$/.test(s)){ const d = new Date(Math.round((+s-25569)*86400000)); return d.toISOString().slice(0,10); }   // data serial do Excel
   return ''; }
+/* v203 (Renato: "tem que deixar a opção de unidade, rolo e caixa"): unidade é uma lista para escolher */
+const FI_UN = [['UN','Unidade'],['CX','Caixa'],['RL','Rolo'],['PCT','Pacote'],['AMP','Ampola'],['FR','Frasco'],['TB','Tubo'],['CP','Comprimido'],['BL','Blister'],['GL','Galão'],['PAR','Par'],['KIT','Kit'],['ML','mL'],['L','Litro'],['G','Grama'],['KG','Quilo']];
+function fiUn(u){ const s = String(u||'').toUpperCase().normalize('NFD').replace(/[^A-Z]/g,''); if(!s) return 'UN';
+  const m = { UN:'UN',UNID:'UN',UNIDADE:'UN',UND:'UN',U:'UN',CX:'CX',CAIXA:'CX',CAIX:'CX',RL:'RL',ROLO:'RL',PCT:'PCT',PACOTE:'PCT',PACOT:'PCT',PC:'PCT',AMP:'AMP',AMPOLA:'AMP',FR:'FR',FRASCO:'FR',FRS:'FR',TB:'TB',TUBO:'TB',CP:'CP',COMP:'CP',COMPRIMIDO:'CP',BL:'BL',BLISTER:'BL',GL:'GL',GALAO:'GL',PAR:'PAR',KIT:'KIT',ML:'ML',L:'L',LITRO:'L',G:'G',KG:'KG' };
+  return m[s] || s; }
+function fiUnSel(u, i){ const v = fiUn(u), ops = FI_UN.some(x=>x[0]===v) ? FI_UN : FI_UN.concat([[v,v]]);
+  return '<select id="fi-unidade-'+i+'" style="width:110px;margin:0;padding:4px 6px;font-size:13px;min-height:0" onchange="_fi.linhas['+i+'].unidade=this.value">'+ops.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>'; }
 function fiCasar(x){ const cod = String(x.ean||x.codigo||'').replace(/\D/g,''), nm = permNorm(x.nome);
   const its = estItens('farmacia');
   return (cod.length>=6 && its.find(i=>String(i.codigo||'').replace(/\D/g,'')===cod)) || its.find(i=>permNorm(i.nome)===nm) || null; }
 function fiLinhas(arr){ return (arr||[]).filter(x=>String(x.nome||'').trim()).map(x=>{ const l = { sel:true, nome:String(x.nome).trim().toUpperCase(), codigo:String(x.ean||x.codigo||'').replace(/^SEM GTIN$/i,'').trim(), ean:x.ean||'',
-    unidade:String(x.unidade||'UN').trim().toUpperCase(), qtd:fiNum(x.quantidade), lote:String(x.lote||'').trim(), validade:fiData(x.validade), vu:fiNum(x.valor_unit), categoria:String(x.categoria||'Medicamento').trim() };
+    unidade:fiUn(x.unidade), qtd:fiNum(x.quantidade), lote:String(x.lote||'').trim(), validade:fiData(x.validade), vu:fiNum(x.valor_unit), categoria:String(x.categoria||'Medicamento').trim() };
     const it = fiCasar(l); l.itemId = it ? it.id : null; return l; }); }
 async function fiLer(f){ if(!f) return; if(!S.idad.carregado) await idadCarregar();
   Object.assign(_fi, { arq:f.name, lendo:true, msg:'', linhas:[] }); fiDesenhar();
