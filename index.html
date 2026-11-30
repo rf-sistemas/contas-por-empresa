@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v184">
+<meta name="rf-versao" content="v185">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v184',
+  versao : 'v185',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -2694,7 +2694,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, psAnexar, psBaixarDoc, psRemover, rdAbrir, rdPdf });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, ftEspelho, ftEspelhoPdf, ftEspelhoImprimir, psAnexar, psBaixarDoc, psRemover, rdAbrir, rdPdf });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
@@ -8698,6 +8698,7 @@ function ftTela(){
         '<td>'+pf.map(p=>p.numero).join(', ')+'</td><td>'+gu.length+'</td><td style="text-align:right;font-weight:800">'+brl(+f.valor_total)+(f.status==='recebida'?'<br><small style="color:#047857">recebido '+brl(+f.valor_recebido)+'</small>':'')+'</td>'+
         '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(f.envio?'<br><small>envio '+dataBR(f.envio)+'</small>':'')+(f.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td><td style="white-space:nowrap">'+
         '<button class="bt g mini" onclick="_ft.ver=_ft.ver===\''+f.id+'\'?null:\''+f.id+'\';render()">'+(_ft.ver===f.id?'Fechar':'Ver')+'</button> '+
+        '<button class="bt g mini" onclick="ftEspelho(\''+f.id+'\')">📄 Espelho</button> '+
         (viva ? '<button class="bt mini" onclick="_ex.fat=\''+f.id+'\';_ex.res=null;S.tiss.aba=\'exportar\';render()">Exportar XML ➜</button> ' : '')+
         (f.status==='aberta' && !aberto && lt.length ? '<button class="bt mini" onclick="ftEnviar(\''+f.id+'\')">Marcar envio</button> ' : '')+
         (f.status==='enviada' ? '<button class="bt mini" onclick="ftBaixa(\''+f.id+'\')">Baixa</button> ' : '')+
@@ -8712,6 +8713,75 @@ function ftTela(){
       }
       return r; }).join('')+'</tbody></table>';
   return h+'</div>';
+}
+/* ---------- v185 (Renato 30/11/2026: "criar um botão espelho da fatura para elas olharem se tiver qualquer dúvida").
+   Espelho = a fatura inteira na tela, guia por guia: paciente, carteira, nº da guia (prestador e operadora), autorização,
+   médico, cada procedimento (código, descrição, qtd, valor) e os totais por tipo de guia. Imprime e sai em PDF. Só leitura. */
+function ftEspelhoDados(id){
+  const f = S.tiss.faturas.find(x=>x.id===id); if(!f) return null; const op = tissOp(f.operadora_id);
+  const gs = ftGuias(id).slice().sort((a,b)=>(a.data_atendimento<b.data_atendimento?-1:a.data_atendimento>b.data_atendimento?1:String(a.paciente_nome).localeCompare(String(b.paciente_nome))));
+  const guias = gs.map(g=>{ const fm = (g.dados||{}).form||{};
+    const itens = [].concat(fm.procs||[], fm.desps||[]).map(x=>{ const it = tissIt(x.itemId)||{}; const q = +x.qtd||1, v = +x.valor||0, r = +x.red||1;
+      return { cod: (it.tabela?it.tabela+' · ':'')+(it.codigo||''), desc: it.descricao||'', qtd:q, unit: tissN(v*r), total: tissN(v*r*q) }; });
+    return { g, fm, itens, medico: (S.tiss.profs.find(p=>p.id===g.profissional_id)||{}).nome||'', lote: (S.tiss.lotes.find(l=>l.id===g.lote_id)||{}).numero_lote||'' }; });
+  const porTipo = {}; gs.forEach(g=>{ const k = TISS_TIPOS[g.tipo]||g.tipo; const t = porTipo[k] = porTipo[k]||{ n:0, v:0 }; t.n++; t.v = tissN(t.v+(+g.valor_total||0)); });
+  return { f, op, guias, porTipo, total: tissN(gs.reduce((s,g)=>s+(+g.valor_total||0),0)) };
+}
+function ftEspelho(id){
+  const d = ftEspelhoDados(id); if(!d) return; const f = d.f, st = FT_ST[f.status]||[f.status,'#666'];
+  const cab = (r, v) => '<div><small style="color:var(--fraco);display:block;font-size:11.5px">'+r+'</small><b>'+v+'</b></div>';
+  let h = '<style>.modal{max-width:1100px}.esp td,.esp th{padding:4px 6px;font-size:12.5px}</style>'+
+    '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h2 style="flex:1;margin:0">📄 Espelho da fatura nº '+f.numero+'</h2>'+
+    '<button class="bt" onclick="ftEspelhoPdf(\''+id+'\')">⬇ Baixar PDF</button><button class="bt g" onclick="ftEspelhoImprimir(\''+id+'\')">🖨 Imprimir</button><button class="bt g" onclick="fecharModal()">Fechar</button></div>';
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px;border:1px solid var(--linha);border-radius:10px;padding:10px 12px;margin-bottom:10px">'+
+    cab('Convênio', esc(d.op.nome||'')+' · ANS '+esc(d.op.ans||''))+cab('Emissão', dataBR(f.emissao))+cab('Vencimento', dataBR(f.vencimento))+cab('Situação','<span style="color:'+st[1]+'">'+st[0]+'</span>'+(f.teste?' <small style="color:#d97706">teste</small>':''))+
+    cab('Pré-faturas', ftPfs(id).map(p=>'nº '+p.numero).join(', ')||'—')+cab('Guias', String(d.guias.length))+cab('Setor', esc(f.setor||'—'))+cab('NF', esc(f.nf||'—'))+
+    cab('Envio', f.envio?dataBR(f.envio):'—')+cab('Total', brl(d.total))+'</div>';
+  h += '<div style="overflow-x:auto">'+(d.guias.length ? d.guias.map((x,i)=>{ const g = x.g;
+    return '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin-bottom:8px">'+
+      '<div style="display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline"><b>'+(i+1)+'. '+esc(g.paciente_nome||'')+'</b><span style="font-size:12.5px">'+TISS_TIPOS[g.tipo]+' · '+dataBR(g.data_atendimento)+'</span>'+
+      '<span style="font-size:12.5px">Carteira <b>'+esc(g.carteira||'—')+'</b></span><span style="font-size:12.5px">Guia prestador <b>'+esc(g.numero_guia_prestador||'—')+'</b></span>'+
+      '<span style="font-size:12.5px">Guia operadora <b>'+esc(x.fm.numeroGuiaOperadora||'—')+'</b></span><span style="font-size:12.5px">Autorização <b>'+esc(x.fm.numeroAutorizacao||x.fm.senha||'—')+'</b></span>'+
+      '<span style="font-size:12.5px">Médico <b>'+esc(x.medico||'—')+'</b></span>'+(x.lote?'<span style="font-size:12.5px">Lote <b>'+esc(x.lote)+'</b></span>':'')+
+      '<span style="flex:1"></span><b>'+brl(+g.valor_total)+'</b></div>'+
+      (x.itens.length ? '<table class="esp" style="margin-top:4px"><thead><tr><th>Código</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Unitário</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+        x.itens.map(it=>'<tr><td>'+esc(it.cod)+'</td><td>'+esc(it.desc)+'</td><td>'+it.qtd+'</td><td style="text-align:right">'+brl(it.unit)+'</td><td style="text-align:right">'+brl(it.total)+'</td></tr>').join('')+'</tbody></table>' : '')+'</div>'; }).join('')
+    : '<div class="vazio">Fatura sem guias.</div>')+'</div>';
+  h += '<div style="border-top:2px solid var(--linha);padding-top:8px;display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end;font-size:14px">'+
+    Object.keys(d.porTipo).map(k=>'<span>'+k+': <b>'+d.porTipo[k].n+'</b> guia(s) · <b>'+brl(d.porTipo[k].v)+'</b></span>').join('')+'<span style="font-size:16px">Total da fatura: <b>'+brl(d.total)+'</b></span></div>';
+  abrirModal(h);
+}
+function ftEspelhoHtml(id){
+  const d = ftEspelhoDados(id), f = d.f;
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Espelho fatura '+f.numero+'</title><style>body{font:11.5px Arial;margin:16px}h1{font-size:16px;margin:0 0 4px}.s{color:#555;margin-bottom:8px}'+
+    '.g{border:1px solid #999;border-radius:6px;padding:6px 8px;margin:6px 0;page-break-inside:avoid}table{width:100%;border-collapse:collapse;margin-top:4px}th,td{border:1px solid #bbb;padding:3px 5px;text-align:left}th{background:#eee}.n{text-align:right}</style></head><body>'+
+    '<h1>Espelho da fatura nº '+f.numero+' · '+esc(d.op.nome||'')+' (ANS '+esc(d.op.ans||'')+')</h1><div class="s">Emissão '+dataBR(f.emissao)+' · vencimento '+dataBR(f.vencimento)+' · '+(FT_ST[f.status]||[f.status])[0]+(f.setor?' · setor '+esc(f.setor):'')+(f.nf?' · NF '+esc(f.nf):'')+' · '+d.guias.length+' guia(s) · total '+brl(d.total)+'</div>'+
+    d.guias.map((x,i)=>{ const g = x.g; return '<div class="g"><b>'+(i+1)+'. '+esc(g.paciente_nome||'')+'</b> · '+TISS_TIPOS[g.tipo]+' · '+dataBR(g.data_atendimento)+' · carteira '+esc(g.carteira||'—')+' · guia prestador '+esc(g.numero_guia_prestador||'—')+
+      ' · guia operadora '+esc(x.fm.numeroGuiaOperadora||'—')+' · autorização '+esc(x.fm.numeroAutorizacao||x.fm.senha||'—')+' · médico '+esc(x.medico||'—')+' · <b>'+brl(+g.valor_total)+'</b>'+
+      (x.itens.length?'<table><tr><th>Código</th><th>Descrição</th><th>Qtd</th><th class="n">Unitário</th><th class="n">Total</th></tr>'+x.itens.map(it=>'<tr><td>'+esc(it.cod)+'</td><td>'+esc(it.desc)+'</td><td>'+it.qtd+'</td><td class="n">'+brl(it.unit)+'</td><td class="n">'+brl(it.total)+'</td></tr>').join('')+'</table>':'')+'</div>'; }).join('')+
+    '<p style="text-align:right;font-size:13px">'+Object.keys(d.porTipo).map(k=>k+': '+d.porTipo[k].n+' guia(s) · '+brl(d.porTipo[k].v)).join(' &nbsp; ')+' &nbsp; <b>Total: '+brl(d.total)+'</b></p></body></html>';
+}
+function ftEspelhoImprimir(id){
+  let fr = document.getElementById('ft-print'); if(fr) fr.remove();
+  fr = document.createElement('iframe'); fr.id = 'ft-print'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+  const doc = fr.contentWindow.document; doc.open(); doc.write(ftEspelhoHtml(id)); doc.close();
+  setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }, 300);
+}
+async function ftEspelhoPdf(id){
+  const d = ftEspelhoDados(id); if(!d) return; const f = d.f;
+  aviso('Gerando o PDF…','ok');
+  try{
+    await relPdfLib();
+    const doc = relPdfNovo('Espelho da fatura nº '+f.numero+' · '+(d.op.nome||''), 'ANS '+(d.op.ans||'')+' · emissão '+dataBR(f.emissao)+' · vencimento '+dataBR(f.vencimento)+' · '+d.guias.length+' guia(s) · total '+relBRL(d.total), true);
+    const body = [];
+    d.guias.forEach((x,i)=>{ const g = x.g;
+      body.push([{ content:(i+1)+'. '+(g.paciente_nome||'')+' · '+(TISS_TIPOS[g.tipo]||'')+' · '+dataBR(g.data_atendimento)+' · cart. '+(g.carteira||'—')+' · guia prest. '+(g.numero_guia_prestador||'—')+' · guia oper. '+(x.fm.numeroGuiaOperadora||'—')+' · aut. '+(x.fm.numeroAutorizacao||x.fm.senha||'—')+' · '+(x.medico||''), colSpan:4, styles:{ fontStyle:'bold', fillColor:[232,241,255] } }, { content: relBRL(g.valor_total), styles:{ fontStyle:'bold', halign:'right', fillColor:[232,241,255] } }]);
+      x.itens.forEach(it=>body.push([it.cod, it.desc, String(it.qtd), relBRL(it.unit), relBRL(it.total)])); });
+    doc.autoTable({ startY:25, head:[['Código','Descrição','Qtd','Unitário','Total']], body, styles:{ fontSize:8, cellPadding:1.5 }, headStyles:{ fillColor:[10,108,240] }, columnStyles:{ 3:{halign:'right'}, 4:{halign:'right'} } });
+    doc.autoTable({ startY: doc.lastAutoTable.finalY+3, theme:'plain', styles:{ fontSize:10 }, body: Object.keys(d.porTipo).map(k=>[k, d.porTipo[k].n+' guia(s)', relBRL(d.porTipo[k].v)]).concat([['TOTAL DA FATURA', d.guias.length+' guia(s)', relBRL(d.total)]]), columnStyles:{ 2:{halign:'right', fontStyle:'bold'} } });
+    relPdfRodape(doc);
+    await relEntregar('Espelho fatura '+f.numero+' '+(d.op.nome||''), doc.output('blob'), 'pdf', d.guias.length+' guia(s) · '+brl(d.total));
+  }catch(e){ aviso('Não gerou o PDF: '+(e.message||e),'erro'); }
 }
 /* ---------- v181 (Renato 30/11/2026): EXPORTAR XML — igual à janela "TISS: Exportação de Fatura" do Smart, que é o que a Sandra conhece.
    Escolhe a fatura (ou faturas por período + convênio), a versão vem do convênio, escolhe a guia (SP/SADT, Consulta, Honorários, Todas),
