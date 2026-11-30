@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v182">
+<meta name="rf-versao" content="v183">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v182',
+  versao : 'v183',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -569,6 +569,7 @@ function renderBase(){
   else if(S.tela==='idadtiss')  corpo = telaIdadTiss();   // v140
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
+  else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
   else if(S.tela==='idadrel')   corpo = telaIdadRel();   // v167
   else if(S.tela==='idadfin')   corpo = telaIdadFin();
   else if(S.tela==='idadconc')  corpo = telaIdadConc();
@@ -2693,7 +2694,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, psAnexar, psBaixarDoc, psRemover });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar, tissAbrirLink, exExportar, exVisualizar, exLer, psAnexar, psBaixarDoc, psRemover, rdAbrir, rdPdf });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
@@ -4018,7 +4019,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4777,6 +4778,7 @@ function telaIdadPac(){
     '<input type="file" id="pac-fotobusca" accept="image/*" capture="environment" hidden onchange="pacFotoBuscar(this)">'+
     (podeEditar()? '<button class="bt" onclick="idadPacAbrir()">+ Novo paciente</button>' : '')+
     (agPode()? '<button class="bt" onclick="irPara(\'idadagenda\')">📅 Agenda</button>' : '')+
+    (agPode()? '<button class="bt" onclick="rdAbrir()">📋 Relatório do dia</button>' : '')+
     (podeUsuarios()? '<button class="bt g" onclick="irPara(\'idadimport\')">Importar do Smart</button>' : '')+'</div>';
   h += '<div id="pac-fotost" style="font-size:13px;margin:-4px 4px 8px"></div>';
   if(S.idad.doDiaDia!==hojeISO() && !S.idad.doDiaCarr) pacDoDiaCarregar();
@@ -9836,6 +9838,105 @@ function agFaltaPagar(a){
   return (a.origem||'recepcao')==='recepcao' || a.status==='chegou' || a.status==='atendido' || a.data < hojeISO();
 }
 
+/* ============ v183 (Renato 30/11/2026): RELATÓRIO DO DIA — "tem que sair tudo que foi feito no dia, pois todo dia fecha o caixa".
+   Botão no Cadastro do paciente. Junta, para a data escolhida: atendimentos da agenda (situação, tipo, médico, convênio/particular),
+   dinheiro recebido por forma (idad_receb), fechamento do caixa (idad_caixa_fech), guias TISS do dia, particulares sem pagamento,
+   atendidos de convênio sem guia e cadastros novos. Sai na tela e em PDF. Só lê — não grava nada. Acesso: quem vê a agenda. */
+S.rd = { data: hojeISO(), carregando:false, d:null, erro:null };
+function rdAbrir(){ S.rd.data = hojeISO(); S.rd.d = null; irPara('idadrdia'); }
+async function rdCarregar(){
+  if(S.rd.carregando) return; S.rd.carregando = true; S.rd.erro = null; const dia = S.rd.data, e = idadEmpresa();
+  try{
+    if(tissPode() && !S.tiss.carregado) await tissCarregar();
+    const ini = dia+'T00:00:00-03:00', fim = agSomaDias(dia,1)+'T00:00:00-03:00';
+    const [ag, rc, fc, np] = await Promise.all([
+      sb.from('agenda').select('*').eq('data', dia).order('hora'),
+      e ? sb.from('idad_receb').select('*').eq('empresa_id', e.id).gte('recebido_em', ini).lt('recebido_em', fim).order('recebido_em') : Promise.resolve({ data:[] }),
+      e ? sb.from('idad_caixa_fech').select('*').eq('empresa_id', e.id).eq('data', dia).maybeSingle() : Promise.resolve({ data:null }),
+      sb.from('idad_pacientes').select('id,nome,obs', { count:'exact' }).eq('data_registro', dia).limit(200) ]);
+    for(const r of [ag, rc, fc, np]) if(r.error) throw r.error;
+    const novos = (np.data||[]).filter(p=>!/^\[Importado do Smart/.test(p.obs||''));
+    S.rd.d = { dia, ag:ag.data||[], rc:rc.data||[], fech:fc.data||null, novos };
+  }catch(x){ S.rd.erro = x.message||String(x); }
+  S.rd.carregando = false; render();
+}
+function rdConta(){
+  const d = S.rd.d, A = d.ag, sm = (l,c) => rc2(l.reduce((s,x)=>s+(+x[c]||0),0));
+  const ativos = A.filter(a=>a.status!=='cancelado'), at = A.filter(a=>a.status==='atendido');
+  const guia = a => a.guia_id ? (S.tiss.guias||[]).find(g=>g.id===a.guia_id) : null;
+  const valor = a => a.pagamento && a.pagamento!=='convenio' ? (+a.valor||0) : (guia(a) ? +guia(a).valor_total||0 : 0);
+  const grupo = a => a.pagamento==='avista' || a.pagamento==='cartao' ? 'Particular' : a.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(a.operadora_id).nome||'') : (tissOp(a.operadora_id).nome||'Convênio não informado');
+  const porConv = {}; at.forEach(a=>{ const k = grupo(a); const g = porConv[k] = porConv[k]||{ n:0, v:0 }; g.n++; g.v = rc2(g.v+valor(a)); });
+  const porMed = {}; ativos.forEach(a=>{ const k = agNome(a.profissional_id); const g = porMed[k] = porMed[k]||{ ag:0, at:0, fa:0 }; g.ag++; if(a.status==='atendido') g.at++; if(a.status==='faltou') g.fa++; });
+  const formas = ['Dinheiro','Pix','Cartão de débito','Cartão de crédito'].map(f=>[f, sm(d.rc.filter(x=>x.forma===f),'bruto'), d.rc.filter(x=>x.forma===f && (x.parcela||1)===1).length]);
+  const semPag = A.filter(agFaltaPagar), semGuia = at.filter(a=>(!a.pagamento || a.pagamento==='convenio') && !a.guia_id);
+  const st = {}; A.forEach(a=>{ st[a.status] = (st[a.status]||0)+1; });
+  return { A, ativos, at, valor, grupo, porConv, porMed, formas, semPag, semGuia, st, recebido: sm(d.rc,'bruto'), dinheiro: formas[0][1] };
+}
+function telaRelDia(){
+  if(!agPode()) return '<div class="card">Você não tem acesso a esta área.</div>';
+  let h = '<div class="secao"><b>RELATÓRIO DO DIA</b><span>Hospital IDAD · tudo o que foi feito no dia, para fechar o caixa</span></div>';
+  h += '<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Dia</b><input type="date" value="'+S.rd.data+'" onchange="S.rd.data=this.value;S.rd.d=null;render()" style="width:auto;margin:0">'+
+    '<span style="flex:1"></span><button class="bt" onclick="rdPdf()"'+(S.rd.d?'':' disabled')+'>⬇ Baixar PDF</button><button class="bt g" onclick="S.rd.d=null;render()">⟳ Atualizar</button></div>';
+  if(S.rd.erro) return h+'<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(S.rd.erro)+'</b></div>';
+  if(!S.rd.d || S.rd.d.dia!==S.rd.data){ rdCarregar(); return h+'<div class="vazio">Montando o relatório…</div>'; }
+  const d = S.rd.d, c = rdConta(), f = d.fech;
+  h += '<div class="card"><div class="kpis">'+kpi('Atendidos', c.at.length+' de '+c.ativos.length)+kpi('Faltas', String(c.st.faltou||0))+kpi('Cancelados', String(c.st.cancelado||0))+
+    kpi('Recebido no dia', brl(c.recebido))+kpi('Cadastros novos', String(d.novos.length))+'</div></div>';
+  // caixa
+  h += '<div class="card"><b style="display:block;margin-bottom:6px">💰 Caixa do dia</b><table><thead><tr><th>Forma</th><th>Pagamentos</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
+    c.formas.map(x=>'<tr><td>'+(RC_IC[x[0]]||'')+' '+x[0]+'</td><td>'+x[2]+'</td><td style="text-align:right">'+brl(x[1])+'</td></tr>').join('')+
+    '<tr><th colspan="2">Total recebido</th><th style="text-align:right">'+brl(c.recebido)+'</th></tr></tbody></table>'+
+    (f ? '<div style="margin-top:8px;font-size:13.5px">✔ <b>Caixa fechado</b> por '+esc(f.fechado_por||'')+' — dinheiro no sistema '+brl(+f.dinheiro_sis)+', contado na gaveta '+brl(+f.dinheiro_contado)+' '+
+          (Math.abs((+f.dinheiro_contado)-(+f.dinheiro_sis))<0.01?'<b class="rc-ok">bate</b>':'<b class="rc-er">diferença '+brl((+f.dinheiro_contado)-(+f.dinheiro_sis))+'</b>')+(f.obs?' · '+esc(f.obs):'')+'</div>'
+       : '<div class="rc-alerta">⚠ <b>O caixa deste dia ainda não foi fechado.</b> <button class="bt mini" onclick="S.rc.dataCx=\''+d.dia+'\';irPara(\'idadreceb\')">Fechar o caixa</button></div>')+'</div>';
+  // pendências
+  if(c.semPag.length || c.semGuia.length){
+    h += '<div class="card"><b style="display:block;margin-bottom:6px">⚠ Pendências do dia</b>'+
+      (c.semPag.length ? '<div style="margin-bottom:6px"><b class="rc-er">'+c.semPag.length+' particular(es) sem pagamento:</b> '+c.semPag.map(a=>esc(a.paciente_nome)+' ('+agHM(a.hora)+(a.valor!=null?' · '+brl(+a.valor):'')+')').join(', ')+'</div>' : '')+
+      (c.semGuia.length ? '<div><b class="rc-wa">'+c.semGuia.length+' atendido(s) de convênio sem guia gerada:</b> '+c.semGuia.map(a=>esc(a.paciente_nome)+' ('+esc(tissOp(a.operadora_id).nome||'?')+')').join(', ')+'</div>' : '')+'</div>';
+  }
+  // por convênio / por médico
+  const ks = Object.keys(c.porConv).sort((a,b)=>c.porConv[b].n-c.porConv[a].n), ms = Object.keys(c.porMed).sort();
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">'+
+    '<div class="card"><b style="display:block;margin-bottom:6px">Atendidos por convênio / forma</b>'+(ks.length ? '<table><thead><tr><th>Convênio</th><th>Atendidos</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
+      ks.map(k=>'<tr><td>'+esc(k)+'</td><td>'+c.porConv[k].n+'</td><td style="text-align:right">'+brl(c.porConv[k].v)+'</td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum atendido.</div>')+'</div>'+
+    '<div class="card"><b style="display:block;margin-bottom:6px">Por médico</b>'+(ms.length ? '<table><thead><tr><th>Médico</th><th>Agendados</th><th>Atendidos</th><th>Faltas</th></tr></thead><tbody>'+
+      ms.map(k=>'<tr><td>'+esc(k)+'</td><td>'+c.porMed[k].ag+'</td><td>'+c.porMed[k].at+'</td><td>'+c.porMed[k].fa+'</td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Sem agenda.</div>')+'</div></div>';
+  // lista
+  h += '<div class="card" style="overflow-x:auto"><b style="display:block;margin-bottom:6px">Todos os atendimentos do dia ('+c.A.length+')</b>'+(c.A.length ? '<table><thead><tr><th>Hora</th><th>Paciente</th><th>Médico</th><th>Tipo</th><th>Convênio / pagamento</th><th>Situação</th><th style="text-align:right">Valor</th><th>Pago</th></tr></thead><tbody>'+
+    c.A.map(a=>{ const s = AG_ST[a.status]||[a.status,'#666']; const part = a.pagamento==='avista'||a.pagamento==='cartao';
+      return '<tr><td>'+agHM(a.hora)+'</td><td><b>'+esc(a.paciente_nome||'')+'</b></td><td>'+esc(agNome(a.profissional_id))+'</td><td>'+(AG_TIPO[a.tipo]||'')+'</td><td>'+esc(c.grupo(a))+'</td>'+
+        '<td style="color:'+s[1]+';font-weight:700">'+s[0]+'</td><td style="text-align:right">'+(c.valor(a)?brl(c.valor(a)):'—')+'</td><td>'+(part ? (a.pago?'<span class="rc-ok">✔ '+esc(a.forma_pag||'')+'</span>':'<span class="rc-er">não</span>') : (a.guia_id?'guia':'—'))+'</td></tr>'; }).join('')+'</tbody></table>' : '<div class="vazio">Nenhum atendimento na agenda deste dia.</div>')+'</div>';
+  if(d.novos.length) h += '<div class="card"><b>Cadastros novos ('+d.novos.length+'):</b> <span style="font-size:13.5px">'+d.novos.map(p=>esc(p.nome)).join(', ')+'</span></div>';
+  return h;
+}
+async function rdPdf(){
+  const d = S.rd.d; if(!d) return; const c = rdConta(), f = d.fech;
+  aviso('Gerando o PDF…','ok');
+  try{
+    await relPdfLib();
+    const doc = relPdfNovo('Relatório do dia · Hospital IDAD', dataBR(d.dia)+' · gerado em '+new Date().toLocaleString('pt-BR').slice(0,17)+' por '+rcQuem(), false);
+    const H = { fillColor:[10,108,240] }, ST = { fontSize:8.6, cellPadding:1.6 };
+    doc.autoTable({ startY:25, theme:'plain', styles:{ fontSize:10 }, body:[['Atendidos', c.at.length+' de '+c.ativos.length, 'Faltas', String(c.st.faltou||0), 'Cancelados', String(c.st.cancelado||0)],
+      ['Recebido no dia', relBRL(c.recebido), 'Cadastros novos', String(d.novos.length), 'Caixa', f ? 'fechado' : 'NÃO FECHADO']], columnStyles:{ 1:{fontStyle:'bold'}, 3:{fontStyle:'bold'}, 5:{fontStyle:'bold'} } });
+    doc.autoTable({ startY: doc.lastAutoTable.finalY+3, head:[['Caixa do dia · forma','Pagamentos','Valor']], body: c.formas.map(x=>[x[0], String(x[2]), relBRL(x[1])]).concat([['Total recebido','',relBRL(c.recebido)]]),
+      styles:ST, headStyles:H, columnStyles:{ 2:{halign:'right', fontStyle:'bold'} } });
+    if(f) doc.autoTable({ startY: doc.lastAutoTable.finalY+2, theme:'plain', styles:{ fontSize:9 }, body:[['Fechado por '+(f.fechado_por||'')+' · dinheiro no sistema '+relBRL(f.dinheiro_sis)+' · contado na gaveta '+relBRL(f.dinheiro_contado)+' · diferença '+relBRL((+f.dinheiro_contado)-(+f.dinheiro_sis))+(f.obs?' · '+f.obs:'')]] });
+    const pend = c.semPag.map(a=>['Particular sem pagamento', a.paciente_nome||'', agHM(a.hora), a.valor!=null?relBRL(a.valor):'']).concat(c.semGuia.map(a=>['Convênio sem guia', a.paciente_nome||'', agHM(a.hora), tissOp(a.operadora_id).nome||'']));
+    if(pend.length) doc.autoTable({ startY: doc.lastAutoTable.finalY+3, head:[['Pendência','Paciente','Hora','Detalhe']], body:pend, styles:ST, headStyles:{ fillColor:[200,40,40] } });
+    const ks = Object.keys(c.porConv).sort((a,b)=>c.porConv[b].n-c.porConv[a].n);
+    if(ks.length) doc.autoTable({ startY: doc.lastAutoTable.finalY+3, head:[['Atendidos por convênio / forma','Atendidos','Valor']], body: ks.map(k=>[k, String(c.porConv[k].n), relBRL(c.porConv[k].v)]), styles:ST, headStyles:H, columnStyles:{ 2:{halign:'right'} } });
+    const ms = Object.keys(c.porMed).sort();
+    if(ms.length) doc.autoTable({ startY: doc.lastAutoTable.finalY+3, head:[['Médico','Agendados','Atendidos','Faltas']], body: ms.map(k=>[k, String(c.porMed[k].ag), String(c.porMed[k].at), String(c.porMed[k].fa)]), styles:ST, headStyles:H });
+    if(c.A.length) doc.autoTable({ startY: doc.lastAutoTable.finalY+3, head:[['Hora','Paciente','Médico','Tipo','Convênio / pagamento','Situação','Valor','Pago']],
+      body: c.A.map(a=>{ const part = a.pagamento==='avista'||a.pagamento==='cartao'; return [agHM(a.hora), a.paciente_nome||'', agNome(a.profissional_id), AG_TIPO[a.tipo]||'', c.grupo(a), (AG_ST[a.status]||[a.status])[0], c.valor(a)?relBRL(c.valor(a)):'—', part?(a.pago?(a.forma_pag||'sim'):'NÃO'):(a.guia_id?'guia':'—')]; }),
+      styles:{ fontSize:7.8, cellPadding:1.4 }, headStyles:H, alternateRowStyles:{ fillColor:[244,248,252] }, columnStyles:{ 6:{halign:'right'} } });
+    if(d.novos.length) doc.autoTable({ startY: doc.lastAutoTable.finalY+3, head:[['Cadastros novos ('+d.novos.length+')']], body: d.novos.map(p=>[p.nome||'']), styles:ST, headStyles:H });
+    relPdfRodape(doc);
+    await relEntregar('Relatorio do dia IDAD '+d.dia.split('-').reverse().join('-'), doc.output('blob'), 'pdf', c.A.length+' atendimento(s) · '+brl(c.recebido)+' recebido');
+  }catch(e){ aviso('Não gerou o PDF: '+(e.message||e),'erro'); }
+}
 /* ============ v144 (Renato, 23/11/2026): DINHEIRO A CAMINHO — rastreio do pagamento particular até a conta ============
    Etapas: recebido na recepção → no caixa (dinheiro) → a caminho (Pix, maquininha, depósito) → na conta (conferido no extrato).
    Tabelas: idad_receb (uma linha por pagamento ou por parcela), idad_caixa_fech (fechamento do caixa do dia),
