@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v187">
+<meta name="rf-versao" content="v188">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v187',
+  versao : 'v188',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -662,7 +662,7 @@ function mfaQrSrc(q){
   const svg = q.indexOf('<svg')>=0 ? q.slice(q.indexOf('<svg')) : '';
   return svg ? 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg) : q;
 }
-function mfaChaveBlocos(k){ return String(k||'').replace(/\s/g,'').match(/.{1,4}/g).join(' '); }
+function mfaChaveBlocos(k){ return (String(k||'').replace(/\s/g,'').match(/.{1,4}/g)||[]).join(' '); }   // v188: na tela do código (sem chave) quebrava → tela em branco
 async function mfaCopiarChave(){
   try{ await navigator.clipboard.writeText(String(S.mfa.segredo||'')); aviso('Chave copiada. Cole no aplicativo autenticador.'); }
   catch(e){ aviso('Não deu para copiar. Digite a chave que aparece na tela.','erro'); }
