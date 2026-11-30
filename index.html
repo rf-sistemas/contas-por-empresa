@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v188">
+<meta name="rf-versao" content="v189">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v188',
+  versao : 'v189',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5173,6 +5173,7 @@ function pacOsHtml(id){
   const p = _pacReg;
   if(_pacOS.carregando || _pacOS.pid!==id) return '<div class="vazio">Carregando os lançamentos do paciente…</div>';
   if(_pacOS.erro) return '<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(_pacOS.erro)+'</b></div>';
+  if(!S.tiss._pctOk){ S.tiss._pctOk = true; pctCarregar(); }   // v189
   if(!_osEd || (_osEd._pid!==id)){ const a = _pacOS.lista.find(x=>x.id===_pacOS.sel); _osEd = a ? osDeAgenda(a, p) : osNovaEd(p); _osEd._pid = id; }
   const e = _osEd, gOS = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null;
   const ro = e.status==='atendido' && e.guia_id && !(gOS && gOS.status==='aberta') ? ' disabled' : '';   // v174: com a guia ainda ABERTA (fora de lote) a OS continua editável
@@ -5237,7 +5238,7 @@ function osMenuHtml(id, ro){
     e.itens.map((x,i)=>{ const it = tissIt(x.itemId);
       return '<tr'+(it?'':' style="background:#cfe6ff"')+'><td>'+(it ? (it.tipo==='proc'?'S':(it.codigo_despesa==='02'?'D':'M')) : 'S')+'</td>'+
         '<td><input id="os-cod-'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(it?it.codigo:'')+'" placeholder="código+Enter" style="width:92px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="osItemSet('+i+',this.value)"'+ro+'></td>'+
-        '<td style="min-width:130px;font-weight:600;line-height:1.2;font-size:12.5px">'+esc(it?it.descricao||'':'')+'</td>'+
+        '<td style="min-width:130px;font-weight:600;line-height:1.2;font-size:12.5px">'+(x.pacDe?'<span title="Pacote incluído automaticamente com o exame" style="color:#0e8a9a">📦 </span>':'')+esc(it?it.descricao||'':'')+'</td>'+
         '<td><input type="number" step="any" value="'+(x.qtd||1)+'" style="width:44px" onchange="_osEd.itens['+i+'].qtd=Number(this.value)||1;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
         '<td><select style="width:78px" title="Setor" onchange="_osEd.itens['+i+'].setor=this.value"'+ro+'>'+OS_SETORES.map(o=>'<option value="'+o[0]+'"'+((x.setor||'CON')===o[0]?' selected':'')+'>'+o[0]+' - '+o[1]+'</option>').join('')+((x.setor && !OS_SETORES.some(o=>o[0]===x.setor))?'<option selected>'+esc(x.setor)+'</option>':'')+'</select></td>'+
         '<td><select style="width:48px" title="A = aberto (pendente) · L = liberado (executado)" onchange="_osEd.itens['+i+'].stExe=this.value"'+ro+'>'+[['Pendente','A'],['Executado','L']].map(v=>'<option value="'+v[0]+'"'+(x.stExe===v[0]?' selected':'')+'>'+v[1]+'</option>').join('')+'</select></td>'+
@@ -5247,12 +5248,15 @@ function osMenuHtml(id, ro){
         '<td style="text-align:right"><input type="number" step="0.01" value="'+(x.valor==null?'':x.valor)+'" style="width:74px;text-align:right" onchange="_osEd.itens['+i+'].valor=this.value===\'\'?null:Number(this.value);_osEd.itens['+i+'].auto=false;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
         '<td><input value="'+esc(x.codConv!=null&&x.codConv!==''?x.codConv:(it?it.codigo:''))+'" style="width:84px" title="Código do procedimento no convênio" onchange="_osEd.itens['+i+'].codConv=this.value"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(it?it.tabela||'':'')+'</td>'+
-        '<td><input value="'+esc(x.senha||'')+'" style="width:76px" onchange="_osEd.itens['+i+'].senha=this.value"'+ro+'></td>'+
+        '<td><input value="'+esc(x.senha||'')+'" style="width:76px" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
-        '<td>'+(ro?'':'<button class="bt g mini" onclick="_osEd.itens.splice('+i+',1);pacDesenhar(\''+id+'\')">✕</button>')+'</td></tr>'; }).join('')+
+        '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
     '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
     '<div style="text-align:right;margin-top:6px">Totais ('+e.itens.length+' ite'+(e.itens.length===1?'m':'ns')+'): <b>'+brl(tot)+'</b></div>';
 }
+function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; e.itens.splice(i,1);
+  if(x.itemId && !x.pacDe){ const l = e.itens.filter(y=>y.pacDe===x.itemId); if(l.length && confirm('Tirar também o pacote que entrou junto com este exame?')) e.itens = e.itens.filter(y=>y.pacDe!==x.itemId); }
+  pacDesenhar(_pacReg.id); }
 function osNovoItem(){ // v153: F3 abre linha em branco (azul) e põe o cursor no código, como no Smart
   if(!_osEd || (_osEd.status==='atendido' && _osEd.guia_id)) return;
   const vazio = _osEd.itens.findIndex(x=>!x.itemId);
@@ -5271,7 +5275,10 @@ function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')
   const x = e.itens[i]; x.itemId = it.id; x.auto = true; x.codConv = '';
   x.valor = opId ? tissPreco(opId, it.id, e.data) : (((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor ?? x.valor);
   if(i===0) e.tipo = /CONSULTA/i.test(it.descricao||'') ? 'consulta' : e.tipo==='consulta' ? 'exame' : e.tipo;
+  if(i===0 && e.tipo==='exame' && e.tpAtd==='04') e.tpAtd = '23';
+  const pcs = osPacotes(i);   // v189: pacote do convênio entra junto
   pacDesenhar(_pacReg.id);
+  if(pcs.length) aviso('📦 Pacote incluído junto: '+pcs.map(p=>p.codigo+' – '+p.descricao).join(' · '));
   if(x.valor==null) aviso('Código '+it.codigo+' encontrado, mas sem preço neste convênio — informe o valor.','erro'); }
 function osInfoConv(){ const e = _osEd; if(!e.conv) return aviso('Escolha o convênio.','erro'); if(e.conv.indexOf('pp:')===0) return aviso('Pré-pago · '+convPPNome(e.conv)+': o paciente já vem autorizado com a guia do pré-pago (informe o nº em G. Oper.). Nada é cobrado na recepção nem vai para o TISS; entra no Fechamento pré-pago do mês.'); if(e.conv.indexOf('p:')===0) return aviso('Particular: pagamento na recepção (à vista ou cartão).');
   const o = tissOp(e.conv), ct = S.tiss.contratos.filter(c=>c.operadora_id===o.id);
@@ -5284,6 +5291,7 @@ async function osGravar(quieto){
   if(!e.profId) return aviso('Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
+  await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
   const os = {}; ['urg','atend','goper','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
@@ -8065,7 +8073,7 @@ function hospServTroca(){
    da versão de cada convênio (3.02 a 4.03), com o hash MD5 igual ao do Smart (conferido em 1.274 lotes reais de 2025-26).
    Tabelas tiss_* (RLS cpe_ve_tiss: só o login do Renato e quem tiver a aba 'tiss'). Nada aqui mexe em tela ou dado antigo.
    Convênios, códigos do IDAD em cada operadora, médicos, procedimentos, preços e kits vieram dos XML do Smart. */
-S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], guias:[], lotes:[], prefats:[], faturas:[], fdocs:[], filtro:'', conf:[], form:null };
+S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], pacotes:[], guias:[], lotes:[], prefats:[], faturas:[], fdocs:[], filtro:'', conf:[], form:null };
 function tissPode(){ const p = S.perfil||{}; return String(p.email||'').toLowerCase()==='rflogisticadistribuicao@gmail.com' || (Array.isArray(p.abas) && p.abas.indexOf('tiss')>=0); }
 const TISS_TIPOS = { consulta:'Consulta', sadt:'SP/SADT', honorarios:'Honorários' };
 const TISS_ST = { aberta:['Aberta','#0a6cf0'], no_lote:['No lote','#7c3aed'], enviada:['Enviada','#0e9f6e'], glosada:['Glosada','#dc2626'], paga:['Paga','#047857'], cancelada:['Cancelada','#6b7280'] };
@@ -8096,7 +8104,31 @@ async function tissCarregar(){
     Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, fdocs:fd.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
   S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad') render();
+  pctCarregar();
 }
+/* v189 (Renato 30/11/2026: "toda vez que eu lanço um procedimento ele já deve vir de default com o seu pacote, como está na foto"):
+   PACOTE AUTOMÁTICO por convênio. Ex.: Unimed 40202038 (Endoscopia com biópsia, tab. 22) → entra junto o 77982940 (Pacote endoscopia, tab. 98),
+   com a mesma senha. Tabela tiss_pacotes (convênio + procedimento → pacote). O sistema aprende: se a recepção lançar o pacote à mão junto
+   com o exame, ao gravar a OS ele pergunta se é para incluir sempre. */
+async function pctCarregar(){ try{ const r = await sb.from('tiss_pacotes').select('*').eq('ativo',true); if(!r.error) S.tiss.pacotes = r.data||[]; }catch(e){} }
+function pctDe(opId, itemId){ return (S.tiss.pacotes||[]).filter(k=>k.operadora_id===opId && k.item_id===itemId && k.ativo!==false); }
+function ehPacote(it){ return !!it && /PACOTE|PCT\b/i.test(it.descricao||''); }
+function osPacotes(i){ const e = _osEd, x = e.itens[i], opId = convOpId(e.conv); if(!x || !x.itemId || !opId) return [];
+  const novos = [];
+  pctDe(opId, x.itemId).forEach(k=>{ if(e.itens.some(y=>y.itemId===k.pacote_id)) return; const it = tissIt(k.pacote_id); if(!it) return;
+    const n = { itemId:it.id, qtd:Number(k.qtd)||1, valor:tissPreco(opId, it.id, e.data), stExe:x.stExe||'Pendente', setor:x.setor||'CON', profId:x.profId||'', auxId:'', ch:'', codConv:'', senha:x.senha||'', auto:true, pacDe:x.itemId };
+    e.itens.splice(i+1+novos.length, 0, n); novos.push(it); });
+  return novos; }
+function osSenhaSet(i, v){ const e = _osEd, x = e.itens[i]; const velha = x.senha||''; x.senha = v;
+  e.itens.forEach(y=>{ if(y!==x && y.pacDe && y.pacDe===x.itemId && (!y.senha || y.senha===velha)) y.senha = v; }); pacDesenhar(_pacReg.id); }
+async function osAprenderPacotes(){ const e = _osEd, opId = convOpId(e.conv); if(!opId || convBalcao(e.conv) || convPP(e.conv)) return;
+  const its = e.itens.filter(x=>x.itemId), pcs = its.filter(x=>!x.pacDe && ehPacote(tissIt(x.itemId))), prs = its.filter(x=>!ehPacote(tissIt(x.itemId)) && (tissIt(x.itemId)||{}).tipo==='proc');
+  if(!pcs.length || prs.length!==1) return;
+  const pr = prs[0], ipr = tissIt(pr.itemId), op = tissOp(opId);
+  for(const pc of pcs){ if(pctDe(opId, pr.itemId).some(k=>k.pacote_id===pc.itemId)) continue; const ipc = tissIt(pc.itemId);
+    if(!confirm('Sempre que lançar '+ipr.codigo+' – '+ipr.descricao+' no convênio '+(op.nome||'')+', incluir junto o pacote '+ipc.codigo+' – '+ipc.descricao+'?')) continue;
+    const r = await sb.from('tiss_pacotes').upsert({ operadora_id:opId, item_id:pr.itemId, pacote_id:pc.itemId, qtd:Number(pc.qtd)||1, ativo:true }, { onConflict:'operadora_id,item_id,pacote_id' }).select().maybeSingle();
+    if(r.error) aviso('Não guardou o pacote: '+r.error.message,'erro'); else { S.tiss.pacotes = (S.tiss.pacotes||[]).filter(k=>k.id!==r.data.id).concat([r.data]); pc.pacDe = pr.itemId; aviso('✔ Pacote guardado: '+ipr.codigo+' → '+ipc.codigo+' ('+(op.nome||'')+').'); } } }
 const tissOp = id => S.tiss.ops.find(o=>o.id===id) || {};
 const tissCt = id => S.tiss.contratos.find(c=>c.id===id) || {};
 const tissIt = id => S.tiss.itens.find(i=>i.id===id) || null;
