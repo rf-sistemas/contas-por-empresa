@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v201">
+<meta name="rf-versao" content="v202">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v201',
+  versao : 'v202',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5728,11 +5728,11 @@ function fiDesenhar(){
   if(_fi.lendo) h += '<div class="card" style="text-align:center">⏳ Lendo <b>'+esc(_fi.arq)+'</b>… '+esc(_fi.msg||'')+'</div>';
   else if(_fi.msg) h += '<div class="card" style="color:var(--vermelho)">'+esc(_fi.msg)+'</div>';
   if(L.length){
-    h += '<div class="lin" style="margin-bottom:6px"><div><label>Fornecedor</label><input value="'+esc(_fi.fornecedor)+'" oninput="_fi.fornecedor=this.value"></div>'+
-      '<div><label>Nota fiscal</label><input value="'+esc(_fi.nf)+'" oninput="_fi.nf=this.value"></div><div><label>Data da entrada</label><input type="date" value="'+esc(_fi.data)+'" oninput="_fi.data=this.value" onchange="_fi.data=this.value"></div></div>'+
+    h += '<div class="lin" style="margin-bottom:6px"><div><label>Fornecedor</label><input id="fi-forn" value="'+esc(_fi.fornecedor)+'" oninput="_fi.fornecedor=this.value"></div>'+
+      '<div><label>Nota fiscal</label><input id="fi-nf" value="'+esc(_fi.nf)+'" oninput="_fi.nf=this.value"></div><div><label>Data da entrada</label><input id="fi-data" type="date" value="'+esc(_fi.data)+'" oninput="_fi.data=this.value" onchange="_fi.data=this.value"></div></div>'+
       '<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin:4px 0 8px"><input type="checkbox" style="width:auto" '+(_fi.entrada?'checked':'')+' onchange="_fi.entrada=this.checked;fiDesenhar()"> Lançar também a ENTRADA no estoque (quantidade, lote e validade)</label>'+
       '<div style="overflow-x:auto"><table class="fit"><thead><tr><th><input type="checkbox" style="width:auto" '+(L.every(x=>x.sel)?'checked':'')+' onchange="_fi.linhas.forEach(x=>x.sel=this.checked);fiDesenhar()"></th><th>Medicamento / item</th><th>Código / EAN</th><th>Unid.</th><th>Qtd</th><th>Lote</th><th>Validade</th><th>Vlr unit.</th><th>No cadastro</th></tr></thead><tbody>'+
-      L.map((x,i)=>{ const it = x.itemId ? S.idad.itens.find(y=>y.id===x.itemId) : null, F = (k,w,t) => '<input'+(t?' type="'+t+'"':'')+' value="'+esc(x[k]==null?'':x[k])+'" style="width:'+w+'px" oninput="_fi.linhas['+i+'].'+k+'=this.value">';
+      L.map((x,i)=>{ const it = x.itemId ? S.idad.itens.find(y=>y.id===x.itemId) : null, F = (k,w,t) => '<input id="fi-'+k+'-'+i+'"'+(t?' type="'+t+'"':'')+' value="'+esc(x[k]==null?'':x[k])+'" style="width:'+w+'px" oninput="_fi.linhas['+i+'].'+k+'=this.value">';
         return '<tr'+(x.sel?'':' style="opacity:.45"')+'><td><input type="checkbox" style="width:auto" '+(x.sel?'checked':'')+' onchange="_fi.linhas['+i+'].sel=this.checked;fiDesenhar()"></td>'+
           '<td>'+F('nome',300)+'</td><td>'+F('codigo',120)+'</td><td>'+F('unidade',55)+'</td><td>'+F('qtd',65,'number')+'</td><td>'+F('lote',90)+'</td><td>'+F('validade',135,'date')+'</td><td>'+F('vu',80,'number')+'</td>'+
           '<td style="font-size:12px;min-width:140px">'+(it?'<span style="color:#0e9f6e;font-weight:700">✔ '+esc(it.nome)+'</span>':'<span style="color:#0a6cf0;font-weight:700">Novo — será cadastrado</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'+
@@ -5763,7 +5763,7 @@ async function fiLer(f){ if(!f) return; if(!S.idad.carregado) await idadCarregar
     else if(f.type.indexOf('image')===0) r = await fiIA({ imagens:[await fiImg(f)] });
     else throw new Error('Tipo de arquivo não reconhecido. Use foto, PDF, XML ou Excel.');
     if(!r || !r.itens || !r.itens.length) throw new Error(r && r.erro ? 'Não encontrei itens de farmácia neste arquivo.' : 'Nenhum item encontrado no arquivo.');
-    Object.assign(_fi, { fornecedor: r.fornecedor||_fi.fornecedor||'', nf: String(r.nf||_fi.nf||'').replace(/\D/g,''), linhas: fiLinhas(r.itens) });
+    Object.assign(_fi, { fornecedor: r.fornecedor||_fi.fornecedor||'', nf: String(r.nf||_fi.nf||'').replace(/\D/g,''), linhas: fiLinhas(r.itens), msg:'' });
   }catch(e){ _fi.msg = e.message||String(e); }
   _fi.lendo = false; fiDesenhar(); }
 function fiXml(txt){ const d = new DOMParser().parseFromString(txt, 'text/xml'), T = (n, t) => { const e = n && n.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
