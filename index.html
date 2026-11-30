@@ -5197,7 +5197,7 @@ function pacOsHtml(id){
   h += R(F('Obs.:', '<input value="'+esc(e.obs||'')+'" style="width:520px;max-width:100%" onchange="_osEd.obs=this.value"'+ro+'>'));
   h += '</div><div class="osbox"><div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:4px 18px">';
   h += '<div>'+R(F('CPF/CNPJ:', In('cpf',150)), F('Matric.:', In('matric',190)))+
-    R(F('CID:', In('cid',80)+In('cidDesc',260)))+
+    R(F('CID:', In('cid',80,'',';osCidMudou()')+In('cidDesc',260)))+
     R(F('Tipo:', Se('tipo',[['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']],130)), F('Tempo:', In('tempo',60,'number')+Se('tempoUn',[['D','dias'],['M','meses'],['A','anos']],90)))+
     R(F('Ind. Clín.:', In('indClin',360)))+
     R(F('Acidente:', Se('acidente',[['9','9 - Não acidente'],['0','0 - Trabalho'],['1','1 - Trânsito'],['2','2 - Outros']],170)), F('Obs. TISS:', In('obsTiss',220)))+
@@ -5257,6 +5257,13 @@ function osMenuHtml(id, ro){
 function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; e.itens.splice(i,1);
   if(x.itemId && !x.pacDe){ const l = e.itens.filter(y=>y.pacDe===x.itemId); if(l.length && confirm('Tirar também o pacote que entrou junto com este exame?')) e.itens = e.itens.filter(y=>y.pacDe!==x.itemId); }
   pacDesenhar(_pacReg.id); }
+/* v190: CIDs mais usados no IDAD — a descrição entra sozinha e vira a Indicação Clínica da guia (como no Smart: "K21 - Doença de refluxo gastroesofágico") */
+const OS_CID = { K20:'Esofagite', K21:'Doença de refluxo gastroesofágico', K22:'Outras doenças do esôfago', K25:'Úlcera gástrica', K26:'Úlcera duodenal', K29:'Gastrite e duodenite', K30:'Dispepsia funcional',
+  K31:'Outras doenças do estômago e do duodeno', K50:'Doença de Crohn', K51:'Colite ulcerativa', K57:'Doença diverticular do intestino', K58:'Síndrome do cólon irritável', K59:'Outros transtornos funcionais do intestino',
+  K62:'Outras doenças do ânus e do reto', K63:'Outras doenças do intestino', K64:'Hemorroidas e trombose venosa perianal', K92:'Outras doenças do aparelho digestivo', R10:'Dor abdominal e pélvica',
+  D12:'Neoplasia benigna do cólon, reto, ânus e canal anal', Z12:'Exame especial de rastreamento de neoplasias', Z80:'História familiar de neoplasia maligna' };
+function osCidDesc(c){ const k = String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,''); return OS_CID[k] || OS_CID[k.slice(0,3)] || ''; }
+function osCidMudou(){ const e = _osEd; e.cid = String(e.cid||'').toUpperCase().trim(); const d = osCidDesc(e.cid); if(d && !e.cidDesc) e.cidDesc = d; pacDesenhar(_pacReg.id); }
 function osNovoItem(){ // v153: F3 abre linha em branco (azul) e põe o cursor no código, como no Smart
   if(!_osEd || (_osEd.status==='atendido' && _osEd.guia_id)) return;
   const vazio = _osEd.itens.findIndex(x=>!x.itemId);
@@ -5321,7 +5328,9 @@ async function osGuia(){
   Object.assign(f, { agendaId:a.id, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
     // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
     numeroGuiaOperadora:e.goper||'', senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
-    tipoAtend:e.tpAtd||'23', indicacao:e.indClin||'', obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
+    tipoAtend:e.tpAtd||'23', indicacao:e.indClin || (e.cid ? e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid)) : '').replace(/ - $/,''),
+    dataAut: (e.goper || (e.itens.find(x=>x.senha)||{}).senha) ? (e.solic||e.data) : '',   // v190: data da autorização = data da solicitação da OS
+    obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
     validadeCart: p.dt_val||p.conv_validade||'', tipoConsulta: e.tipo==='consulta' ? '1' : f.tipoConsulta, telefone:p.celular||'' });
   tissGuiaModal();
 }
