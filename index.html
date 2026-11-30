@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v193">
+<meta name="rf-versao" content="v194">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v193',
+  versao : 'v194',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -533,7 +533,13 @@ function nomeOrigem(id){ const o=S.origens.find(x=>x.id===id); return o ? o.nome
 function render(){ // v152: guarda o que foi digitado na janela aberta e devolve depois de redesenhar (antes a cor e o texto sumiam)
   const salvo = []; document.querySelectorAll('.modal [id]').forEach(e=>{ if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type!=='file') salvo.push([e.id, e.type==='checkbox'?null:e.value, e.type==='checkbox'?e.checked:null]); });
   const mesmo = !!S.modal && S.modal===S._modalDesenhado; // só devolve se é a MESMA janela (não uma janela nova/redesenhada)
+  // v194 (Renato 30/11/2026: "a tela do tablet fica subindo toda vez que desço para fazer alguma coisa"): cada redesenho
+  // (sincronização automática, escolher médico, lançar item…) recriava a janela e ela voltava para o topo. Agora guarda e devolve a rolagem.
+  const bg0 = document.querySelector('.modalbg'), tit0 = bg0 ? ((bg0.querySelector('h2')||{}).textContent||'') : null, top0 = bg0 ? bg0.scrollTop : 0, tela0 = S.tela, win0 = window.scrollY;
   renderBase(); S._modalDesenhado = S.modal;
+  { const bg1 = document.querySelector('.modalbg');
+    if(bg0 && bg1 && top0 && ((bg1.querySelector('h2')||{}).textContent||'')===tit0) bg1.scrollTop = top0;
+    if(!bg0 && !bg1 && S.tela===tela0 && win0 && Math.abs(window.scrollY-win0)>2) window.scrollTo(0, win0); }
   if(mesmo) salvo.forEach(([id,v,c])=>{ const e = document.getElementById(id); if(!e) return; if(c!==null) e.checked = c; else if(v!==null) e.value = v; });
   if(document.getElementById('pc-id') && typeof pacCores==='function') pacCores();
 }
