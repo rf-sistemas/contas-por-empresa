@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v190">
+<meta name="rf-versao" content="v191">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v190',
+  versao : 'v191',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5177,7 +5177,7 @@ function pacOsHtml(id){
   if(!_osEd || (_osEd._pid!==id)){ const a = _pacOS.lista.find(x=>x.id===_pacOS.sel); _osEd = a ? osDeAgenda(a, p) : osNovaEd(p); _osEd._pid = id; }
   const e = _osEd, gOS = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null;
   const ro = e.status==='atendido' && e.guia_id && !(gOS && gOS.status==='aberta') ? ' disabled' : '';   // v174: com a guia ainda ABERTA (fora de lote) a OS continua editável
-  const In = (k, w, tipo, extra) => '<input'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(e[k]==null?'':e[k])+'" style="width:'+w+'px" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>';
+  const In = (k, w, tipo, extra) => '<input id="os-f-'+k+'"'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(e[k]==null?'':e[k])+'" style="width:'+w+'px" oninput="_osEd.'+k+'=this.value" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>';   // v191: oninput guarda na hora (no Android o redesenho apagava o que foi digitado)
   const Se = (k, ops, w, extra) => '<select style="width:'+w+'px" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>'+ops.map(o=>{ const v = Array.isArray(o)?o[0]:o, t = Array.isArray(o)?o[1]:o; return '<option value="'+esc(v)+'"'+(String(e[k]||'')===String(v)?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select>';
   const F = (rot, campo) => '<span class="osf"><span class="osl">'+rot+'</span>'+campo+'</span>';
   const R = (...c) => '<div class="osr">'+c.join('')+'</div>';
@@ -5248,7 +5248,7 @@ function osMenuHtml(id, ro){
         '<td style="text-align:right"><input type="number" step="0.01" value="'+(x.valor==null?'':x.valor)+'" style="width:74px;text-align:right" onchange="_osEd.itens['+i+'].valor=this.value===\'\'?null:Number(this.value);_osEd.itens['+i+'].auto=false;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
         '<td><input value="'+esc(x.codConv!=null&&x.codConv!==''?x.codConv:(it?it.codigo:''))+'" style="width:84px" title="Código do procedimento no convênio" onchange="_osEd.itens['+i+'].codConv=this.value"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(it?it.tabela||'':'')+'</td>'+
-        '<td><input value="'+esc(x.senha||'')+'" style="width:76px" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
+        '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" style="width:76px" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
         '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
     '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
@@ -5263,7 +5263,8 @@ const OS_CID = { K20:'Esofagite', K21:'Doença de refluxo gastroesofágico', K22
   K62:'Outras doenças do ânus e do reto', K63:'Outras doenças do intestino', K64:'Hemorroidas e trombose venosa perianal', K92:'Outras doenças do aparelho digestivo', R10:'Dor abdominal e pélvica',
   D12:'Neoplasia benigna do cólon, reto, ânus e canal anal', Z12:'Exame especial de rastreamento de neoplasias', Z80:'História familiar de neoplasia maligna' };
 function osCidDesc(c){ const k = String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,''); return OS_CID[k] || OS_CID[k.slice(0,3)] || ''; }
-function osCidMudou(){ const e = _osEd; e.cid = String(e.cid||'').toUpperCase().trim(); const d = osCidDesc(e.cid); if(d && !e.cidDesc) e.cidDesc = d; pacDesenhar(_pacReg.id); }
+function osCidMudou(){ const e = _osEd; e.cid = String(e.cid||'').toUpperCase().trim(); const d = osCidDesc(e.cid); if(d && !e.cidDesc) e.cidDesc = d;
+  const a = document.getElementById('os-f-cid'), b = document.getElementById('os-f-cidDesc'); if(a) a.value = e.cid; if(b) b.value = e.cidDesc||''; }   // v191: sem redesenhar a tela
 function osNovoItem(){ // v153: F3 abre linha em branco (azul) e põe o cursor no código, como no Smart
   if(!_osEd || (_osEd.status==='atendido' && _osEd.guia_id)) return;
   const vazio = _osEd.itens.findIndex(x=>!x.itemId);
@@ -8139,8 +8140,8 @@ function osPacotes(i){ const e = _osEd, x = e.itens[i], opId = convOpId(e.conv);
     const n = { itemId:it.id, qtd:Number(k.qtd)||1, valor:tissPreco(opId, it.id, e.data), stExe:x.stExe||'Pendente', setor:x.setor||'CON', profId:x.profId||'', auxId:'', ch:'', codConv:'', senha:x.senha||'', auto:true, pacDe:x.itemId };
     e.itens.splice(i+1+novos.length, 0, n); novos.push(it); });
   return novos; }
-function osSenhaSet(i, v){ const e = _osEd, x = e.itens[i]; const velha = x.senha||''; x.senha = v;
-  e.itens.forEach(y=>{ if(y!==x && y.pacDe && y.pacDe===x.itemId && (!y.senha || y.senha===velha)) y.senha = v; }); pacDesenhar(_pacReg.id); }
+function osSenhaSet(i, v){ const e = _osEd, x = e.itens[i]; const velha = x._senAnt!=null ? x._senAnt : (x.senha||''); x.senha = v; x._senAnt = v;
+  e.itens.forEach((y,j)=>{ if(y!==x && y.pacDe && y.pacDe===x.itemId && (!y.senha || y.senha===velha)){ y.senha = v; const el = document.getElementById('os-sen-'+j); if(el) el.value = v; } }); }   // v191: sem redesenhar a tela
 async function osAprenderPacotes(){ const e = _osEd, opId = convOpId(e.conv); if(!opId || convBalcao(e.conv) || convPP(e.conv)) return;
   const its = e.itens.filter(x=>x.itemId), pcs = its.filter(x=>!x.pacDe && ehPacote(tissIt(x.itemId))), prs = its.filter(x=>!ehPacote(tissIt(x.itemId)) && (tissIt(x.itemId)||{}).tipo==='proc');
   if(!pcs.length || prs.length!==1) return;
