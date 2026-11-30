@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v204">
+<meta name="rf-versao" content="v205">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v204',
+  versao : 'v205',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -425,7 +425,7 @@ function podeApagar(){ return ['mestre','dono'].indexOf(papel())>=0; }
    O banco também trava (RLS em esc_locais/esc_dias por hospital). Mestre vê tudo sempre. */
 const CPE_ABAS = [
   ['FINANCEIRO', [['painel','🏢','CNPJs'],['fila','📌','Apontar depois'],['origens','💳','Cartões e contas'],['nomes','🏷️','Nomes'],['pessoais','👤','Despesas pessoais']]],
-  ['HOSPITAL IDAD', [['idad','🏥','Hospital IDAD'],['tiss','🧾','Faturamento TISS'],['agenda','📅','Agenda']]],
+  ['HOSPITAL IDAD', [['idad','🏥','Hospital IDAD']]],
   ['FICHÁRIO', [['fichario','🗂️','Fichário']]],
   ['CADASTROS',  [['empresas','🏛️','Empresas']]]
 ];
@@ -439,15 +439,29 @@ const CPE_TELAS_GRUPO = [['escala','➕','Adicionar paciente'],['escalas','🗓�
 const SUB_GRUPO = ['escala','escalas','producao','saldo','terceirizados','hospitais','prodgrupo'];
 const SUB_RESERVADA = ['producao','saldo','terceirizados'];
 function permChavesGrupo(g){ const r = [g]; CPE_TELAS_GRUPO.forEach(t=>{ r.push(g+':'+t[0]); (t[3]||[]).forEach(x=>r.push(g+':'+x[0])); }); return r; }
-function permTodasChaves(){ return CPE_ABAS.reduce((a,x)=>a.concat(x[1].map(y=>y[0])),[]).concat(CPE_GRUPOS.reduce((a,g)=>a.concat(permChavesGrupo(g[0])),[])); }
+function permTodasChaves(){ return CPE_ABAS.reduce((a,x)=>a.concat(x[1].map(y=>y[0])),[]).concat(CPE_GRUPOS.reduce((a,g)=>a.concat(permChavesGrupo(g[0])),[])).concat(IDAD_AREAS.map(x=>'idad:'+x[0])); }
 /* v168 (Renato, 27/11/2026): parâmetros do FATURAMENTO do IDAD nas permissões — 'tiss' (Faturamento TISS, Relatórios e repasse,
    Pré-pago, Agenda e Dinheiro a caminho) e 'agenda' (só Agenda e Dinheiro a caminho). Reservados: só valem marcados um a um
    (nem o "todas as abas" nem o dono ganham sozinhos). O banco já trava por essas chaves (cpe_ve_tiss / cpe_ve_agenda).
    Perfil pronto FINANCEIRO IDAD = Hospital IDAD + Faturamento TISS + Agenda, só o CNPJ do IDAD, papel operador. */
 const IDAD_RES = ['tiss','agenda'];
-const PERFIL_FIN_IDAD = ['idad','tiss','agenda'];
+/* v205 (Renato 30/11/2026: "parametrizar os logins dentro do IDAD — hoje todos que cadastro veem tudo"): ÁREAS do IDAD.
+   perfis.abas: 'idad' (entra no IDAD) + 'idad:recepcao' | 'idad:financeiro' | 'idad:faturamento' | 'idad:medico' | 'idad:almox'.
+   O banco trava igual (cpe_idad_area / cpe_idad_pac; Faturamento = cpe_ve_tiss, Recepção e Médico = cpe_ve_agenda). */
+const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do paciente, OS, agenda, relatório do dia, dinheiro a caminho'],
+  ['financeiro','💰','Financeiro IDAD','financeiro, conciliação, obra e despesas fixas, relatórios e repasse'],
+  ['faturamento','🧾','Faturamento IDAD','faturamento TISS (guias, pré-fatura, fatura, XML), convênios e procedimentos, relatórios'],
+  ['medico','🩺','Médico IDAD','agenda e cadastro do paciente (consulta)'],
+  ['almox','📦','Almoxarifado IDAD','farmácia, almoxarifado e kits']];
+const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
+  idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['almox'], idadalmox:['almox'] };
+function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
+  if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
+function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; return !l || l.some(idadArea); }
+const PERFIL_FIN_IDAD = ['idad','idad:financeiro','idad:faturamento','idad:recepcao'];
 function ehPerfilFinIdad(a){ return Array.isArray(a) && a.length===PERFIL_FIN_IDAD.length && PERFIL_FIN_IDAD.every(k=>a.indexOf(k)>=0); }
-function permReservada(k){ return k===ABA_PRIVADA || IDAD_RES.indexOf(k)>=0 || (k.indexOf(':')>0 && SUB_RESERVADA.indexOf(k.split(':')[1])>=0); }
+function permReservada(k){ return k===ABA_PRIVADA || IDAD_RES.indexOf(k)>=0 || k.indexOf('idad:')===0 || (k.indexOf(':')>0 && SUB_RESERVADA.indexOf(k.split(':')[1])>=0); }
 function permNorm(t){ return String(t||'').trim().toLowerCase(); }
 /* v72 (Renato, 09/11/2026): DESPESAS PESSOAIS do Vinicius — aba privada. Mestre e dono veem sempre; os demais logins
    só se a aba estiver marcada EXPLICITAMENTE nas permissões (abas = null NÃO libera). O banco trava igual (cpe_ve_pessoais). */
@@ -558,7 +572,8 @@ function renderBase(){
 
   let corpo = '';
   if(ehAnes() && ['meus','escala'].indexOf(S.tela)<0) S.tela = 'escala';
-  if(!ehAnes() && S.tela!=='inicio' && S.tela!=='usuarios' && !veAba(abaDaTela(S.tela))) S.tela = 'inicio';   // v69   // v56: anestesista só tem o NAFS e a escala individual dele
+  if(!ehAnes() && S.tela!=='inicio' && S.tela!=='usuarios' && !veAba(abaDaTela(S.tela))) S.tela = 'inicio';
+  if(!ehAnes() && abaDaTela(S.tela)==='idad' && !idadVeTela(S.tela)) S.tela = 'idad';   // v205: área do IDAD sem permissão   // v69   // v56: anestesista só tem o NAFS e a escala individual dele
   if(S.carregando && !S.empresas.length && !ehAnes()) corpo = '<div class="vazio">Carregando…</div>';
   else if(S.carregando && ehAnes()) corpo = '<div class="vazio">Carregando…</div>';
   else if(S.tela==='meus')     corpo = telaMeus();
@@ -2482,6 +2497,8 @@ async function abrirPerm(id){
 }
 function permConverter(a){   // v82: chaves antigas (sem grupo) viram chaves por grupo para a tela nova
   const r = a.filter(k=>SUB_GRUPO.indexOf(k)<0);
+  if(r.indexOf('tiss')>=0 && r.indexOf('idad:faturamento')<0) r.push('idad:faturamento');   // v205: chaves antigas do IDAD viram áreas
+  if(r.indexOf('agenda')>=0 && r.indexOf('idad:recepcao')<0) r.push('idad:recepcao');
   CPE_GRUPOS.forEach(g=>{ if(a.indexOf(g[0])<0) return; SUB_GRUPO.forEach(k=>{ const ant = (k==='saldo'||k==='terceirizados') ? 'producao' : k;
     if(a.indexOf(ant)>=0 && r.indexOf(g[0]+':'+k)<0) r.push(g[0]+':'+k); }); });
   return r;
@@ -2494,6 +2511,13 @@ function permTogSub(g, k, subs){ const key = g+':'+k, i = _perm.abas.indexOf(key
     const pai = CPE_TELAS_GRUPO.find(t=>(t[3]||[]).some(x=>x[0]===k)); if(pai && _perm.abas.indexOf(g+':'+pai[0])<0) _perm.abas.push(g+':'+pai[0]);
   }   // v88: Produção e Saldo terceirizado são marcações independentes — marcar o Financeiro não marca nenhuma das duas
   permDesenhar(); }
+function permBlocoIdad(){ const P = _perm, on = P.abas.indexOf('idad')>=0;
+  let h = '<div class="pgb'+(on?' on':'')+'">'+permChk(on, '🏥 <b>Hospital IDAD</b>', "permTogIdad()", on ? 'entra no IDAD — marque abaixo o que ele pode usar' : 'sem acesso ao IDAD');
+  if(on) h += '<div class="pgrid pgsub">'+IDAD_AREAS.map(a=>'<div>'+permChk(P.abas.indexOf('idad:'+a[0])>=0, a[1]+' '+a[2], "permTogIdadArea('"+a[0]+"')", a[3])+'</div>').join('')+'</div>';
+  return h+'</div>'; }
+function permTogIdad(){ const on = _perm.abas.indexOf('idad')>=0;
+  _perm.abas = _perm.abas.filter(k=>k!=='idad' && k.indexOf('idad:')!==0 && IDAD_RES.indexOf(k)<0); if(!on) _perm.abas.push('idad'); permDesenhar(); }
+function permTogIdadArea(a){ const k = 'idad:'+a, i = _perm.abas.indexOf(k); if(i>=0) _perm.abas.splice(i,1); else { _perm.abas.push(k); if(_perm.abas.indexOf('idad')<0) _perm.abas.push('idad'); } permDesenhar(); }
 function permBlocoGrupo(g, papelAlvo){
   const P = _perm, on = P.abas.indexOf(g[0])>=0;
   let h = '<div class="pgb'+(on?' on':'')+'">'+permChk(on, g[1]+' <b>'+g[2]+'</b>', "permTogGrupo('"+g[0]+"')", on ? 'entra em '+g[2]+' — escolha abaixo as telas' : 'sem acesso a '+g[2]);
@@ -2531,11 +2555,12 @@ function permDesenhar(){
   let h = '<h2>🔒 Permissões</h2><div style="color:var(--fraco);margin-bottom:10px">'+esc(p.nome||p.email||'')+' · <b>'+esc(papelNome(p.papel||''))+'</b></div>'+
     (p.papel==='operador' || p.papel==='leitura' ? '<div class="psec" style="border-color:#00b8d9"><div class="pti"><b>PERFIL PRONTO</b>'+(ehPerfilFinIdad(P.abas)?'<span class="ptag">em uso</span>':'')+'</div>'+
       '<button type="button" class="bt" style="background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)" onclick="permAplicarFinIdad()">🧾 Financeiro IDAD</button>'+
-      '<div style="font-size:12px;color:var(--fraco);margin-top:6px">Marca: Hospital IDAD + Faturamento TISS + Agenda, e só o CNPJ do IDAD. Depois é só salvar.</div></div>' : '')+
+      '<div style="font-size:12px;color:var(--fraco);margin-top:6px">Marca: Hospital IDAD (Financeiro, Faturamento e Recepção), e só o CNPJ do IDAD. Depois é só salvar.</div></div>' : '')+
     '<div class="psec"><div class="pti"><b>1. ABAS QUE ELE VÊ</b><span><a href="#" onclick="permTodos(\'abas\');return false">marcar todas</a> · <a href="#" onclick="permNenhum(\'abas\');return false">limpar</a></span></div>'+
     CPE_ABAS.slice(0,1).map(g=>'<div class="pgr">'+g[0]+'</div><div class="pgrid">'+g[1].map(x=>permChk(x[0]===ABA_PRIVADA ? P.area : P.abas.indexOf(x[0])>=0, x[1]+' '+x[2], "permTog('abas','"+x[0]+"')", x[0]===ABA_PRIVADA?'área própria — só ele vê (e quem ele liberar)':'')).join('')+'</div>').join('')+
     '<div class="pgr">ESCALAS — marque o grupo e escolha as telas de cada um</div>'+CPE_GRUPOS.map(g=>permBlocoGrupo(g, p.papel)).join('')+
-    CPE_ABAS.slice(1).map(g=>'<div class="pgr">'+g[0]+'</div><div class="pgrid">'+g[1].map(x=>permChk(P.abas.indexOf(x[0])>=0, x[1]+' '+x[2], "permTog('abas','"+x[0]+"')", x[0]==='tiss' ? 'faturamento: guias, pré-pago, relatórios e repasse, agenda' : x[0]==='agenda' ? 'só agenda e dinheiro a caminho' : '')).join('')+'</div>').join('')+
+    CPE_ABAS.slice(1).map(g=>g[0]==='HOSPITAL IDAD' ? '<div class="pgr">HOSPITAL IDAD — marque o IDAD e escolha as áreas</div>'+permBlocoIdad() :
+      '<div class="pgr">'+g[0]+'</div><div class="pgrid">'+g[1].map(x=>permChk(P.abas.indexOf(x[0])>=0, x[1]+' '+x[2], "permTog('abas','"+x[0]+"')", '')).join('')+'</div>').join('')+
     '</div>'+
     '<div class="psec"><div class="pti"><b>2. HOSPITAIS QUE ELE VÊ</b><span>'+(todasH?'<span class="ptag">todos</span>':'<span class="ptag">'+P.hosp.length+' marcado'+(P.hosp.length===1?'':'s')+'</span> · <a href="#" onclick="permTodos(\'hosp\');return false">liberar todos</a>')+'</span></div>'+
     '<div style="font-size:12px;color:var(--fraco);margin-bottom:6px">Nenhum marcado = vê <b>todos</b>. Marque um ou vários para ele ver <b>só esses</b> na escala, no Financeiro e no cadastro de hospitais.</div>'+
@@ -2559,7 +2584,8 @@ async function permSalvar(){
   if(!P.abas.length) return aviso('Marque pelo menos uma aba.','erro');
   const todas = permTodasChaves();
   const comuns = todas.filter(k=>!permReservada(k));   // v72/v82: privada e reservadas nunca entram no "todas" (null)
-  P.abas = P.abas.filter(k=>k!==ABA_PRIVADA);   // v96: a área pessoal não fica mais nas abas
+  P.abas = P.abas.filter(k=>k!==ABA_PRIVADA && IDAD_RES.indexOf(k)<0);   // v96: a área pessoal não fica mais nas abas · v205: 'tiss'/'agenda' agora vêm das áreas do IDAD
+  if(P.abas.indexOf('idad')>=0 && !P.abas.some(k=>k.indexOf('idad:')===0)) return aviso('Marque pelo menos uma área do Hospital IDAD (Recepção, Financeiro, Faturamento, Médico ou Almoxarifado).','erro');
   if(!P.abas.length) return aviso('Marque pelo menos uma aba.','erro');
   const abas = (comuns.every(k=>P.abas.indexOf(k)>=0) && !P.abas.some(permReservada)) ? null : todas.filter(k=>P.abas.indexOf(k)>=0);
   const r = await sb.from('perfis').update({ abas, hospitais: P.hosp.length ? P.hosp : null }).eq('id', P.id);
@@ -4627,16 +4653,16 @@ function telaIdad(){
   const pl = S.idad.plantoes, plMes = pl.filter(x=>String(x.data).slice(0,7)===mes);
   let h = '';   // v95: quadro de resumo do topo retirado a pedido do Renato
   h += '<div class="bxs">'+
-    '<button type="button" class="bx" onclick="irPara(\'idadfin\')"><div class="ic">'+icoFinIdad()+'</div><div><b>Financeiro do IDAD</b><small>'+ifinResumo()+'</small></div><span class="seta">›</span></button>'+
-    '<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>'+
-    '<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>'+
-    '<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>'+
-    '<button type="button" class="bx" onclick="irPara(\'idadalmox\')"><div class="ic">'+icoAlmox()+'</div><div><b>Almoxarifado</b><small>'+estResumo('almox')+'</small></div><span class="seta">›</span></button>'+
-    '<button type="button" class="bx" onclick="irPara(\'idadobra\')"><div class="ic">'+icoObra()+'</div><div><b>Obra do IDAD</b><small>'+obraResumo()+'</small></div><span class="seta">›</span></button>'+
-    '<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>'+
-    (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadreceb\')"><div class="ic" style="font-size:30px">💰</div><div><b>Dinheiro a caminho <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+rcResumo()+'</small></div><span class="seta">›</span></button>' : '')+
-    (tissPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
-    (tissPode() ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
+    (idadVeTela('idadfin')?'<button type="button" class="bx" onclick="irPara(\'idadfin\')"><div class="ic">'+icoFinIdad()+'</div><div><b>Financeiro do IDAD</b><small>'+ifinResumo()+'</small></div><span class="seta">›</span></button>':'')+
+    (idadVeTela('idadconc')?'<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>':'')+
+    (idadVeTela('idadpac')?'<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>':'')+
+    (idadVeTela('idadfarm')?'<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>':'')+
+    (idadVeTela('idadalmox')?'<button type="button" class="bx" onclick="irPara(\'idadalmox\')"><div class="ic">'+icoAlmox()+'</div><div><b>Almoxarifado</b><small>'+estResumo('almox')+'</small></div><span class="seta">›</span></button>':'')+
+    (idadVeTela('idadobra')?'<button type="button" class="bx" onclick="irPara(\'idadobra\')"><div class="ic">'+icoObra()+'</div><div><b>Obra do IDAD</b><small>'+obraResumo()+'</small></div><span class="seta">›</span></button>':'')+
+    (idadVeTela('idadconv')?'<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>':'')+
+    (agPode() && idadVeTela('idadreceb') ? '<button type="button" class="bx" onclick="irPara(\'idadreceb\')"><div class="ic" style="font-size:30px">💰</div><div><b>Dinheiro a caminho <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+rcResumo()+'</small></div><span class="seta">›</span></button>' : '')+
+    (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
+    (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
   '</div>';
   h += '<div class="card" style="border-style:dashed"><div style="font-weight:800;margin-bottom:6px">Em construção</div>'+
     '<div style="color:var(--fraco);font-size:13.5px;line-height:1.5">Este é o espaço do Hospital IDAD dentro do Sistema MR. As próximas funções serão definidas com o Vinicius e entram aqui como novas caixas.</div></div>';
@@ -8362,7 +8388,7 @@ function hospServTroca(){
    Tabelas tiss_* (RLS cpe_ve_tiss: só o login do Renato e quem tiver a aba 'tiss'). Nada aqui mexe em tela ou dado antigo.
    Convênios, códigos do IDAD em cada operadora, médicos, procedimentos, preços e kits vieram dos XML do Smart. */
 S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], pacotes:[], guias:[], lotes:[], prefats:[], faturas:[], fdocs:[], filtro:'', conf:[], form:null };
-function tissPode(){ const p = S.perfil||{}; return String(p.email||'').toLowerCase()==='rflogisticadistribuicao@gmail.com' || (Array.isArray(p.abas) && p.abas.indexOf('tiss')>=0); }
+function tissPode(){ const p = S.perfil||{}; return String(p.email||'').toLowerCase()==='rflogisticadistribuicao@gmail.com' || (Array.isArray(p.abas) && (p.abas.indexOf('tiss')>=0 || (p.abas.indexOf('idad')>=0 && p.abas.indexOf('idad:faturamento')>=0))); }
 const TISS_TIPOS = { consulta:'Consulta', sadt:'SP/SADT', honorarios:'Honorários' };
 const TISS_ST = { aberta:['Aberta','#0a6cf0'], no_lote:['No lote','#7c3aed'], enviada:['Enviada','#0e9f6e'], glosada:['Glosada','#dc2626'], paga:['Paga','#047857'], cancelada:['Cancelada','#6b7280'] };
 const TISS_DESP = { '01':'Gases', '02':'Medicamentos', '03':'Materiais', '05':'Diárias', '07':'Taxas e aluguéis', '08':'OPME' };
@@ -9832,7 +9858,7 @@ async function tissConferir(files){
    e ATENDIMENTO EM UMA TELA: do horário marcado abre a guia já preenchida; "Finalizar atendimento" grava a guia no Faturamento TISS
    e marca o horário como atendido. Tabelas agenda e agenda_medicos (RLS cpe_ve_agenda: Renato e quem tiver a aba 'agenda' ou 'tiss'). */
 S.ag = { carregado:false, carregando:false, dia:null, vista:'dia', medico:'', lista:[], grade:[], pacs:[], erro:null };
-function agPode(){ const p = S.perfil||{}; return tissPode() || (Array.isArray(p.abas) && p.abas.indexOf('agenda')>=0); }
+function agPode(){ const p = S.perfil||{}; return tissPode() || (Array.isArray(p.abas) && (p.abas.indexOf('agenda')>=0 || (p.abas.indexOf('idad')>=0 && (p.abas.indexOf('idad:recepcao')>=0 || p.abas.indexOf('idad:medico')>=0)))); }
 const AG_ST = { agendado:['Agendado','#0a6cf0','#e8f1ff'], confirmado:['Confirmado','#0e9f6e','#e6f8f1'], chegou:['Chegou','#7c3aed','#f1eafe'],
   atendido:['Atendido','#047857','#d9f7ea'], faltou:['Faltou','#dc2626','#fdecea'], cancelado:['Cancelado','#6b7280','#f1f2f4'] };
 const AG_TIPO = { consulta:'Consulta', exame:'Exame', cirurgia:'Cirurgia' };
