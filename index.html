@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v203">
+<meta name="rf-versao" content="v204">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v203',
+  versao : 'v204',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4611,6 +4611,7 @@ async function idadCarregar(){
   S.idad.pacOk = true;
   try{ const a = await sb.from('idad_itens').select('*').order('nome'), b = await sb.from('idad_movs').select('*').order('data');
     S.idad.itens = a.data||[]; S.idad.movs = b.data||[]; }catch(e){}
+  try{ const k = await sb.from('idad_kits').select('*').order('nome'); if(!k.error) S.idad.kits = k.data||[]; }catch(e){}   // v204
   try{ const o = await sb.from('idad_obra').select('*').order('data',{ascending:false}); S.idad.obra = o.data||[]; }catch(e){}
   try{ const fx = await sb.from('idad_obra_fixas').select('*'); S.idad.fixas = fx.data||[]; }catch(e){ S.idad.fixas = []; }
   try{ const cx = await sb.from('idad_fixa_caixas').select('*').order('ordem'); S.idad.fixaCaixas = cx.data||[]; }catch(e){ S.idad.fixaCaixas = []; }
@@ -5635,7 +5636,7 @@ function telaIdadEst(setor){
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
     (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+'</div>';
-  return h+'<div id="est-lista">'+estListaHtml(setor)+'</div>';
+  return h+(farm?kitsHtml(setor):'')+'<div id="est-lista">'+estListaHtml(setor)+'</div>';   // v204: kits na Farmácia
 }
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
 function estListaHtml(setor){
@@ -5817,6 +5818,64 @@ async function fiGravar(){ const L = _fi.linhas.filter(x=>x.sel); if(!L.length) 
   S.idad.itens.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); _fi.gravando = false;
   if(erro){ fiDesenhar(); return aviso('Parou com erro: '+erro+' (gravados até aqui: '+novos+' item(ns), '+ents+' entrada(s))','erro'); }
   S.modal = null; aviso('✔ '+novos+' medicamento(s) cadastrado(s)'+(ents?' e '+ents+' entrada(s) no estoque':'')+'.','ok'); }
+
+/* ===== v204 (Renato 30/11/2026: "cadastrar também kits de endoscopia e colonoscopia, ficará em Farmácia"): KITS.
+   Tabela idad_kits (nome + itens [{item_id, qtd}]). "Usar kit" dá SAÍDA de todos os itens de uma vez (idad_movs.kit_id),
+   só se houver saldo de tudo. Quantidades na unidade do item (caixa, pacote, unidade…). */
+function kitsDe(setor){ return (S.idad.kits||[]).filter(k=>k.setor===setor && k.ativo!==false); }
+function kitPossiveis(k){ let n = Infinity; (k.itens||[]).forEach(x=>{ const q = Number(x.qtd)||0; if(q>0) n = Math.min(n, Math.floor(estSaldo(x.item_id)/q)); }); return n===Infinity ? 0 : Math.max(0,n); }
+function kitsHtml(setor){ const ks = kitsDe(setor);
+  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>🧰 Kits</b>'+
+    (podeEditar()?'<button class="bt g mini" onclick="kitAbrir(\''+setor+'\')">+ Novo kit</button>':'')+'</div>'+
+    (ks.length ? '<table class="tb"><thead><tr><th>Kit</th><th>Itens</th><th>Dá para montar</th><th></th></tr></thead><tbody>'+ks.map(k=>{ const n = kitPossiveis(k);
+      return '<tr><td><b>'+esc(k.nome)+'</b></td><td>'+(k.itens||[]).length+'</td><td style="font-weight:800;color:'+(n>0?'#0e9f6e':'#dc2626')+'">'+n+' kit'+(n===1?'':'s')+'</td><td style="white-space:nowrap">'+
+        '<button class="bt g mini" onclick="kitAbrir(\''+setor+'\',\''+k.id+'\')">Ver / editar</button> '+(podeEditar()?'<button class="bt mini" onclick="kitUsarAbrir(\''+k.id+'\')">Usar kit (saída)</button>':'')+'</td></tr>'; }).join('')+'</tbody></table>'
+      : '<div style="color:var(--fraco);font-size:13.5px">Nenhum kit cadastrado.</div>')+'</div>'; }
+var _kit = null;
+function kitAbrir(setor, id){ const k = id ? (S.idad.kits||[]).find(x=>x.id===id) : null;
+  _kit = { id:id||null, setor, nome: k?k.nome:'', obs: k?(k.obs||''):'', itens: (k?k.itens:[]).map(x=>({ item_id:x.item_id, nome:((S.idad.itens.find(i=>i.id===x.item_id)||{}).nome)||'', qtd:x.qtd })) };
+  if(!_kit.itens.length) _kit.itens.push({ item_id:null, nome:'', qtd:1 }); kitDesenhar(); }
+function kitDesenhar(){ const its = estItens(_kit.setor), ro = podeEditar() ? '' : ' disabled';
+  abrirModal('<style>.modal{max-width:860px}.kt input{margin:0;padding:5px 8px}</style><h2 style="margin-top:0">'+(_kit.id?'Kit':'Novo kit')+'</h2>'+
+    '<label>Nome do kit *</label><input id="kt-nome" value="'+esc(_kit.nome)+'" oninput="_kit.nome=this.value" placeholder="Ex.: KIT ENDOSCOPIA"'+ro+'>'+
+    '<datalist id="kt-its">'+its.map(i=>'<option value="'+esc(i.nome)+'">').join('')+'</datalist>'+
+    '<table class="kt" style="margin-top:10px"><thead><tr><th>Item</th><th>Unid.</th><th style="width:90px">Qtd por kit</th><th style="text-align:right">Saldo</th><th></th></tr></thead><tbody>'+
+    _kit.itens.map((x,i)=>{ const it = its.find(y=>y.id===x.item_id) || its.find(y=>y.nome===String(x.nome||'').trim().toUpperCase());
+      return '<tr><td><input id="kt-it-'+i+'" list="kt-its" value="'+esc(x.nome)+'" style="width:100%" oninput="_kit.itens['+i+'].nome=this.value;_kit.itens['+i+'].item_id=null" onchange="kitItemMudou('+i+')"'+ro+'>'+(it||!String(x.nome||'').trim()?'':'<small style="color:#0a6cf0">novo — será cadastrado ao salvar</small>')+'</td>'+
+        '<td>'+esc(it?it.unidade||'':'')+'</td><td><input id="kt-q-'+i+'" type="number" step="any" min="0" value="'+esc(x.qtd)+'" oninput="_kit.itens['+i+'].qtd=this.value"'+ro+'></td>'+
+        '<td style="text-align:right">'+(it?fmtQ(estSaldo(it.id)):'—')+'</td><td>'+(ro?'':'<button class="bt g mini" onclick="_kit.itens.splice('+i+',1);kitDesenhar()">✕</button>')+'</td></tr>'; }).join('')+'</tbody></table>'+
+    (ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="_kit.itens.push({item_id:null,nome:\'\',qtd:1});kitDesenhar()">+ item</button>')+
+    '<label style="margin-top:10px">Observação</label><textarea id="kt-obs" rows="2" oninput="_kit.obs=this.value"'+ro+'>'+esc(_kit.obs)+'</textarea>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">A quantidade é na unidade do item (ex.: se o item está em CAIXA, 1 = uma caixa inteira).</div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+(ro?'':'<button class="bt" onclick="kitSalvar()">Salvar kit</button>')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+function kitItemMudou(i){ const x = _kit.itens[i], it = estItens(_kit.setor).find(y=>y.nome===String(x.nome||'').trim().toUpperCase()); x.item_id = it ? it.id : null; if(it) x.nome = it.nome; kitDesenhar(); }
+async function kitSalvar(){ const nome = String(_kit.nome||'').trim().toUpperCase(); if(!nome) return aviso('Informe o nome do kit.','erro');
+  const linhas = _kit.itens.filter(x=>String(x.nome||'').trim() && Number(x.qtd)>0); if(!linhas.length) return aviso('Coloque pelo menos um item com quantidade.','erro');
+  for(const x of linhas){ if(x.item_id) continue; const nm = String(x.nome).trim().toUpperCase(), ja = estItens(_kit.setor).find(y=>y.nome===nm);
+    if(ja){ x.item_id = ja.id; continue; }
+    const r = await sb.from('idad_itens').insert({ setor:_kit.setor, nome:nm, unidade:'UN', categoria:'Material', estoque_min:0 }).select().maybeSingle();
+    if(r.error) return aviso('Não cadastrou o item '+nm+': '+r.error.message,'erro'); S.idad.itens.push(r.data); x.item_id = r.data.id; }
+  const reg = { setor:_kit.setor, nome, obs:String(_kit.obs||'').trim()||null, itens: linhas.map(x=>({ item_id:x.item_id, qtd:Number(x.qtd) })) };
+  const r = _kit.id ? await sb.from('idad_kits').update(reg).eq('id', _kit.id).select().maybeSingle() : await sb.from('idad_kits').insert(reg).select().maybeSingle();
+  if(r.error) return aviso('Não gravou o kit: '+r.error.message,'erro');
+  S.idad.kits = (S.idad.kits||[]).filter(k=>k.id!==r.data.id).concat([r.data]).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  S.idad.itens.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); S.modal = null; aviso('✔ Kit '+nome+' salvo.','ok'); }
+var _kitUso = null;
+function kitUsarAbrir(id){ const k = (S.idad.kits||[]).find(x=>x.id===id); if(!k) return; _kitUso = { id, qtd:1, data:hojeISO(), obs:'' }; kitUsarDesenhar(); }
+function kitUsarDesenhar(){ const k = (S.idad.kits||[]).find(x=>x.id===_kitUso.id), n = Number(_kitUso.qtd)||0;
+  const ls = (k.itens||[]).map(x=>{ const it = S.idad.itens.find(i=>i.id===x.item_id)||{}, pre = (Number(x.qtd)||0)*n, sd = estSaldo(x.item_id); return { it, pre, sd, falta: pre>sd }; });
+  abrirModal('<h2 style="margin-top:0">Usar '+esc(k.nome)+'</h2><div class="lin"><div><label>Quantos kits</label><input id="ku-q" type="number" min="1" step="1" value="'+esc(_kitUso.qtd)+'" oninput="_kitUso.qtd=this.value" onchange="kitUsarDesenhar()"></div>'+
+    '<div><label>Data</label><input id="ku-d" type="date" value="'+esc(_kitUso.data)+'" oninput="_kitUso.data=this.value" onchange="_kitUso.data=this.value"></div></div>'+
+    '<label>Paciente / observação</label><input id="ku-o" value="'+esc(_kitUso.obs)+'" oninput="_kitUso.obs=this.value" placeholder="Ex.: endoscopia — nome do paciente ou nº da OS">'+
+    '<table style="margin-top:10px"><thead><tr><th>Item</th><th style="text-align:right">Sai</th><th style="text-align:right">Saldo</th></tr></thead><tbody>'+
+    ls.map(l=>'<tr'+(l.falta?' style="background:#fdecec"':'')+'><td>'+esc(l.it.nome||'?')+' <small style="color:var(--fraco)">'+esc(l.it.unidade||'')+'</small></td><td style="text-align:right;font-weight:700">'+fmtQ(l.pre)+'</td><td style="text-align:right;color:'+(l.falta?'#dc2626':'inherit')+'">'+fmtQ(l.sd)+(l.falta?' · falta':'')+'</td></tr>').join('')+'</tbody></table>'+
+    (ls.some(l=>l.falta)?'<div style="color:#dc2626;font-weight:700;margin-top:8px">Há item sem saldo suficiente — lance a entrada antes de usar o kit.</div>':'')+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" '+(ls.some(l=>l.falta)||!(n>0)?'disabled':'')+' onclick="kitUsar()">Dar saída do kit</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>'); }
+async function kitUsar(){ const k = (S.idad.kits||[]).find(x=>x.id===_kitUso.id), n = Number(_kitUso.qtd)||0; if(!(n>0)) return;
+  if((k.itens||[]).some(x=>(Number(x.qtd)||0)*n > estSaldo(x.item_id))) return aviso('Saldo insuficiente em algum item.','erro');
+  const regs = (k.itens||[]).filter(x=>Number(x.qtd)>0).map(x=>({ item_id:x.item_id, tipo:'saida', qtd:(Number(x.qtd)||0)*n, data:_kitUso.data||hojeISO(), destino:k.nome, kit_id:k.id, obs:(n+' kit(s)'+(String(_kitUso.obs||'').trim()?' · '+String(_kitUso.obs).trim():'')) }));
+  const r = await sb.from('idad_movs').insert(regs).select(); if(r.error) return aviso('Não deu a saída: '+r.error.message,'erro');
+  S.idad.movs.push(...(r.data||[])); S.modal = null; aviso('✔ Saída de '+n+' '+k.nome+' lançada ('+regs.length+' itens).','ok'); }
 
 /* ===== v95 (Renato, 16/11/2026): OBRA DO IDAD — controle dos gastos da obra (tabela idad_obra):
    descrição, categoria, etapa, fornecedor, valor, forma de pagamento, pago / a pagar e quem pagou. */
