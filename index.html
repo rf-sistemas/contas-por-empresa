@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v178">
+<meta name="rf-versao" content="v179">
 <meta name="rf-data" content="2026-11-30">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v178',
+  versao : 'v179',
   data   : '30/11/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -2693,7 +2693,7 @@ async function acaoUsuario(acao, id, extra){
 }
 
 /* expõe o que o HTML chama */
-Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave });
+Object.assign(window, { irGrupo, mfaConfirmar, mfaDigitou, mfaColar, mfaCopiarChave, mfaVerChave, osIrPreFatura, pfProcessar, pfGravar, pfCancelar, pfReprocessar, pfGerarLotes, pfImprimir, pfMarcarTodas, ftCompor, ftProtocolo, ftGerarLotes, ftEnviar, ftBaixa, ftCancelar });
 Object.assign(window, {
   entrar, sair, salvarChave, trocarTema, definirNome, limparNome, irPara, abrirCaixa, abrirLancamento, salvarMovimento, editarMov,
   alternarPago, excluirMov, lerDocumento, verAnexo, fecharModal,
@@ -5179,7 +5179,8 @@ function pacOsHtml(id){
       '<button class="bt g mini" onclick="osDeposito()">Depósito</button><button class="bt g mini" onclick="_osMenu=\'ocor\';pacDesenhar(\''+id+'\')">Registro de Ocorrências</button></span>'+
     '<span style="display:flex;gap:6px;flex-wrap:wrap">'+(e.id?'<button class="bt g" onclick="_osEd=osNovaEd(_pacReg);_osEd._pid=\''+id+'\';_osMenu=\'itens\';pacDesenhar(\''+id+'\')">+ Nova OS</button>':'')+
       (ro?'':'<button class="bt g" onclick="osGravar()">Gravar OS</button>')+'<button class="bt g" onclick="osImprimirAbrir()">🖨 Imprimir (F8)</button>'+
-      (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
+      (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
+      (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
       (convBalcao(e.conv) && !e.pago ? '<button class="bt" onclick="osDeposito()">💰 Receber</button>' : '')+'</span></div>';
   return h;
 }
@@ -8030,7 +8031,7 @@ function hospServTroca(){
    da versão de cada convênio (3.02 a 4.03), com o hash MD5 igual ao do Smart (conferido em 1.274 lotes reais de 2025-26).
    Tabelas tiss_* (RLS cpe_ve_tiss: só o login do Renato e quem tiver a aba 'tiss'). Nada aqui mexe em tela ou dado antigo.
    Convênios, códigos do IDAD em cada operadora, médicos, procedimentos, preços e kits vieram dos XML do Smart. */
-S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], guias:[], lotes:[], filtro:'', conf:[], form:null };
+S.tiss = { carregado:false, carregando:false, aba:'guias', ops:[], contratos:[], profs:[], itens:[], precos:[], kits:[], guias:[], lotes:[], prefats:[], faturas:[], filtro:'', conf:[], form:null };
 function tissPode(){ const p = S.perfil||{}; return String(p.email||'').toLowerCase()==='rflogisticadistribuicao@gmail.com' || (Array.isArray(p.abas) && p.abas.indexOf('tiss')>=0); }
 const TISS_TIPOS = { consulta:'Consulta', sadt:'SP/SADT', honorarios:'Honorários' };
 const TISS_ST = { aberta:['Aberta','#0a6cf0'], no_lote:['No lote','#7c3aed'], enviada:['Enviada','#0e9f6e'], glosada:['Glosada','#dc2626'], paga:['Paga','#047857'], cancelada:['Cancelada','#6b7280'] };
@@ -8049,13 +8050,15 @@ async function tissCarregar(){
   if(S.tiss.carregando) return; S.tiss.carregando = true;
   try{
     const q = (t, sel, ord) => { let x = sb.from(t).select(sel||'*'); if(ord) x = x.order(ord); return x; };
-    const [ops, ct, pr, it, pc, kt, gu, lo] = await Promise.all([
+    const [ops, ct, pr, it, pc, kt, gu, lo, pf, fa] = await Promise.all([
       q('tiss_operadoras','*','nome'), q('tiss_op_prestador','*,tiss_prestadores(sigla,nome,cnpj,cnes)','rotulo'), q('tiss_profissionais','*','nome'),
       q('tiss_itens','*','codigo'), q('tiss_precos','*','vigencia_inicio'), q('tiss_kits','*'),
       sb.from('tiss_guias').select('*').order('criado_em',{ascending:false}).limit(2000),
-      sb.from('tiss_lotes').select('id,operadora_id,contrato_id,tipo_guia,numero_lote,sequencial,padrao,qtd_guias,valor_total,hash,nome_arquivo,status,teste,criado_em').order('criado_em',{ascending:false}).limit(500) ]);
-    for(const r of [ops,ct,pr,it,pc,kt,gu,lo]) if(r.error) throw r.error;
-    Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, carregado:true, erro:null });
+      sb.from('tiss_lotes').select('id,operadora_id,contrato_id,tipo_guia,numero_lote,sequencial,padrao,qtd_guias,valor_total,hash,nome_arquivo,status,teste,criado_em').order('criado_em',{ascending:false}).limit(500),
+      sb.from('tiss_pre_faturas').select('*').order('numero',{ascending:false}).limit(500),
+      sb.from('tiss_faturas').select('*').order('numero',{ascending:false}).limit(500) ]);
+    for(const r of [ops,ct,pr,it,pc,kt,gu,lo,pf,fa]) if(r.error) throw r.error;
+    Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
   S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad') render();
 }
@@ -8084,9 +8087,11 @@ function telaIdadTiss(){
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'), lt = S.tiss.guias.filter(g=>g.status==='no_lote');
   h += '<div class="card"><div class="kpis">'+kpi('Guias abertas', String(ab.length))+kpi('A faturar', brl(ab.reduce((s,g)=>s+(+g.valor_total||0),0)))+
     kpi('Em lote', String(lt.length))+kpi('Lotes gerados', String(S.tiss.lotes.length))+kpi('Convênios ativos', String(S.tiss.ops.filter(o=>o.ativo).length))+'</div></div>';
-  const abas = [['guias','Guias'],['lotes','Lotes e XML'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['conf','Conferir com o Smart']];
+  const abas = [['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['lotes','Lotes e XML'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['conf','Conferir com o Smart']];
   h += '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'+abas.map(a=>'<button class="bt'+(S.tiss.aba===a[0]?'':' g')+'" onclick="S.tiss.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+'</div>';
   if(S.tiss.aba==='guias') h += tissTelaGuias();
+  else if(S.tiss.aba==='prefat') h += pfTela();
+  else if(S.tiss.aba==='fatura') h += ftTela();
   else if(S.tiss.aba==='lotes') h += tissTelaLotes();
   else if(S.tiss.aba==='pp') h += ppTela();
   else if(S.tiss.aba==='conv') h += tissTelaConv();
@@ -8415,9 +8420,11 @@ async function tissGuiaCancelar(){ const f = S.tiss.form; if(!confirm('Cancelar 
 
 /* ---------- lotes ---------- */
 function tissTelaLotes(){
-  const ab = S.tiss.guias.filter(g=>g.status==='aberta'), grupos = {};
+  const ab = S.tiss.guias.filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id)), grupos = {};
+  const semPf = S.tiss.guias.filter(g=>g.status==='aberta' && !pfAtiva(g.pre_fatura_id)).length;
   ab.forEach(g=>{ const k = g.contrato_id+'|'+g.tipo; (grupos[k] = grupos[k] || []).push(g); });
-  let h = '<div class="card"><b style="font-size:15px">Guias prontas para lote</b><div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">Um lote por convênio, código do IDAD e tipo de guia — como o Smart faz.</div>';
+  let h = '<div class="card"><b style="font-size:15px">Guias prontas para lote</b><div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">Só entram guias que já passaram pela <b>Pré-Fatura</b>. Um lote por convênio, código do IDAD e tipo de guia — como o Smart faz.</div>'+
+    (semPf ? '<div class="aviso" style="margin-bottom:8px">'+semPf+' guia(s) aberta(s) ainda sem pré-fatura. <a href="#" onclick="S.tiss.aba=\'prefat\';render();return false"><b>Ir para a Pré-Fatura</b></a></div>' : '');
   const ks = Object.keys(grupos);
   if(!ks.length) h += '<div style="color:var(--fraco);font-size:13.5px">Nenhuma guia aberta.</div>';
   else h += '<table><thead><tr><th>Convênio · faturar como</th><th>Tipo</th><th>Versão TISS</th><th>Guias</th><th style="text-align:right">Valor</th><th></th></tr></thead><tbody>'+
@@ -8434,13 +8441,264 @@ function tissTelaLotes(){
       '<td style="white-space:nowrap"><button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')">Baixar XML</button>'+(l.status!=='enviado'?' <button class="bt g mini" onclick="tissLoteEnviado(\''+l.id+'\')">Marcar enviado</button>':'')+'</td></tr>').join('')+'</tbody></table>';
   return h+'</div>';
 }
+/* ---------- v179 (Renato 30/11/2026): PRÉ-FATURA — "depois desse passo elas precisam ir para a pré-fatura, como no Smart".
+   Smart: Faturamento → Pré-Fatura (w_pre_fatura): escolhe o convênio e o período de atendimento, processa as OSs e
+   gera a pré-fatura numerada (status Processada, valor). Depois a pré-fatura vira lote/fatura.
+   MR: OS com guia gerada → botão "Pré-Fatura ➜" → aba Pré-Fatura já filtrada no convênio e na data → Processar →
+   Gravar pré-fatura (tiss_pre_faturas; a guia ganha pre_fatura_id) → Gerar lote XML. O lote só aceita guia pré-faturada.
+   Cancelar a pré-fatura solta as guias (voltam a "sem pré-fatura"). Situação: Processada → Em lote → Enviada. */
+var _pf = { op:'', de:'', ate:'', tipo:'', prof:'', res:null, marc:{}, ver:null, gravando:false };
+function pfAtiva(id){ if(!id) return false; const p = (S.tiss.prefats||[]).find(x=>x.id===id); return !!p && p.status!=='cancelada'; }
+function pfGuias(id){ return S.tiss.guias.filter(g=>g.pre_fatura_id===id); }
+function pfSituacao(p){
+  if(p.status==='cancelada') return ['Cancelada','#6b7280'];
+  const l = pfGuias(p.id).filter(g=>g.status!=='cancelada');
+  if(l.length && l.every(g=>g.status==='enviada'||g.status==='paga')) return ['Enviada','#0e9f6e'];
+  if(l.length && l.every(g=>g.status!=='aberta')) return ['Em lote','#7c3aed'];
+  if(l.some(g=>g.status!=='aberta')) return ['Parte em lote','#7c3aed'];
+  return ['Processada','#0a6cf0'];
+}
+function osIrPreFatura(){
+  const g = S.tiss.guias.find(x=>x.id===(_osEd||{}).guia_id); if(!g) return aviso('A guia desta OS não foi encontrada. Atualize a tela.','erro');
+  if(pfAtiva(g.pre_fatura_id)){ const p = S.tiss.prefats.find(x=>x.id===g.pre_fatura_id); _pf.ver = p.id; }
+  _pf = Object.assign(_pf, { op:g.operadora_id, de:g.data_atendimento, ate:g.data_atendimento, tipo:'', prof:'', res:null, marc:{} });
+  fecharModal(); S.tiss.aba = 'prefat'; irPara('idadtiss');
+  if(!pfAtiva(g.pre_fatura_id)) pfProcessar(); else aviso('Esta guia já está na pré-fatura nº '+S.tiss.prefats.find(x=>x.id===g.pre_fatura_id).numero+'.');
+}
+function pfLer(){ ['op','de','ate','tipo','prof'].forEach(k=>{ const e = document.getElementById('pf-'+k); if(e) _pf[k] = e.value; }); }
+function pfProcessar(){
+  pfLer(); if(!_pf.op) return aviso('Escolha o convênio.','erro');
+  if(!_pf.de || !_pf.ate) return aviso('Informe o período de atendimento (de / a).','erro');
+  if(_pf.de > _pf.ate) return aviso('A data inicial é maior que a final.','erro');
+  const l = S.tiss.guias.filter(g=>g.status==='aberta' && !pfAtiva(g.pre_fatura_id) && g.operadora_id===_pf.op &&
+    g.data_atendimento>=_pf.de && g.data_atendimento<=_pf.ate && (!_pf.tipo || g.tipo===_pf.tipo) && (!_pf.prof || g.profissional_id===_pf.prof))
+    .sort((a,b)=>(a.data_atendimento<b.data_atendimento?-1:a.data_atendimento>b.data_atendimento?1:String(a.paciente_nome).localeCompare(String(b.paciente_nome))));
+  _pf.res = l.map(g=>g.id); _pf.marc = {}; l.forEach(g=>_pf.marc[g.id] = true); render();
+}
+function pfMarcarTodas(v){ (_pf.res||[]).forEach(id=>_pf.marc[id] = v); render(); }
+async function pfGravar(){
+  const ids = (_pf.res||[]).filter(id=>_pf.marc[id]); if(!ids.length) return aviso('Marque pelo menos uma guia.','erro');
+  const l = ids.map(id=>S.tiss.guias.find(g=>g.id===id)).filter(Boolean), total = tissN(l.reduce((s,g)=>s+(+g.valor_total||0),0));
+  _pf.gravando = true; render();
+  try{
+    const n = await sb.rpc('tiss_proximo', { p_chave:'pre_fatura' }); if(n.error) throw n.error;
+    const ins = await sb.from('tiss_pre_faturas').insert({ numero:n.data, operadora_id:_pf.op, atend_ini:_pf.de, atend_fim:_pf.ate,
+      filtros:{ tipo:_pf.tipo||null, profissional_id:_pf.prof||null }, qtd_guias:l.length, valor_total:total, teste:l.some(g=>g.teste) }).select().maybeSingle();
+    if(ins.error) throw ins.error;
+    const up = await sb.from('tiss_guias').update({ pre_fatura_id:ins.data.id, atualizado_em:new Date().toISOString() }).in('id', ids).eq('status','aberta').is('pre_fatura_id', null).select();
+    if(up.error) throw up.error;
+    (up.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
+    S.tiss.prefats.unshift(ins.data); _pf.res = null; _pf.ver = ins.data.id;
+    aviso('✔ Pré-fatura nº '+ins.data.numero+' gravada: '+(up.data||[]).length+' guia(s), '+brl(total)+'.');
+  }catch(e){ aviso('Não gravou a pré-fatura: '+(e.message||e),'erro'); }
+  _pf.gravando = false; render();
+}
+async function pfCancelar(id){
+  const p = S.tiss.prefats.find(x=>x.id===id); if(!p) return;
+  if(pfGuias(id).some(g=>g.status!=='aberta')) return aviso('Esta pré-fatura já tem guia em lote — não dá para cancelar.','erro');
+  if(ftAtiva(p.fatura_id)) return aviso('Esta pré-fatura está na fatura nº '+S.tiss.faturas.find(x=>x.id===p.fatura_id).numero+'. Cancele a fatura antes.','erro');
+  if(!confirm('Cancelar a pré-fatura nº '+p.numero+'? As guias voltam para "sem pré-fatura".')) return;
+  try{
+    const a = await sb.from('tiss_guias').update({ pre_fatura_id:null, atualizado_em:new Date().toISOString() }).eq('pre_fatura_id', id).eq('status','aberta').select(); if(a.error) throw a.error;
+    (a.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
+    const b = await sb.from('tiss_pre_faturas').update({ status:'cancelada', atualizado_em:new Date().toISOString() }).eq('id', id).select().maybeSingle(); if(b.error) throw b.error;
+    Object.assign(p, b.data); aviso('Pré-fatura nº '+p.numero+' cancelada.');
+  }catch(e){ aviso('Não cancelou: '+(e.message||e),'erro'); }
+  render();
+}
+async function pfReprocessar(id){
+  const p = S.tiss.prefats.find(x=>x.id===id); if(!p) return; const f = p.filtros||{};
+  const novas = S.tiss.guias.filter(g=>g.status==='aberta' && !pfAtiva(g.pre_fatura_id) && g.operadora_id===p.operadora_id && g.data_atendimento>=p.atend_ini && g.data_atendimento<=p.atend_fim &&
+    (!f.tipo || g.tipo===f.tipo) && (!f.profissional_id || g.profissional_id===f.profissional_id));
+  if(!novas.length) return aviso('Nenhuma guia nova nesse período — a pré-fatura nº '+p.numero+' já está completa.');
+  if(!confirm('Incluir '+novas.length+' guia(s) nova(s) na pré-fatura nº '+p.numero+'?')) return;
+  try{
+    const up = await sb.from('tiss_guias').update({ pre_fatura_id:id, atualizado_em:new Date().toISOString() }).in('id', novas.map(g=>g.id)).eq('status','aberta').is('pre_fatura_id', null).select(); if(up.error) throw up.error;
+    (up.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
+    const l = pfGuias(id).filter(g=>g.status!=='cancelada');
+    const b = await sb.from('tiss_pre_faturas').update({ qtd_guias:l.length, valor_total:tissN(l.reduce((s,g)=>s+(+g.valor_total||0),0)), atualizado_em:new Date().toISOString() }).eq('id', id).select().maybeSingle(); if(b.error) throw b.error;
+    Object.assign(p, b.data); aviso('✔ Pré-fatura nº '+p.numero+' reprocessada: +'+(up.data||[]).length+' guia(s).');
+  }catch(e){ aviso('Não reprocessou: '+(e.message||e),'erro'); }
+  render();
+}
+async function pfGerarLotes(id){
+  const p = S.tiss.prefats.find(x=>x.id===id); if(!p) return;
+  const l = pfGuias(id).filter(g=>g.status==='aberta'); if(!l.length) return aviso('Nada aberto nesta pré-fatura.');
+  const grupos = {}; l.forEach(g=>{ const k = g.contrato_id+'|'+g.tipo; (grupos[k] = grupos[k]||[]).push(g.id); });
+  const ks = Object.keys(grupos);
+  if(!confirm('Gerar '+ks.length+' lote(s) XML da pré-fatura nº '+p.numero+' ('+l.length+' guia(s), '+brl(l.reduce((s,g)=>s+(+g.valor_total||0),0))+')?\nUm lote por tipo de guia, como no Smart.')) return;
+  for(const k of ks){ const [ct, tp] = k.split('|'); if(!(await tissGerarLote(ct, tp, grupos[k], true))) break; }
+  render();
+}
+function pfImprimir(id){
+  const p = S.tiss.prefats.find(x=>x.id===id); if(!p) return; const op = tissOp(p.operadora_id);
+  const l = pfGuias(id).filter(g=>g.status!=='cancelada').sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>Pré-fatura '+p.numero+'</title><style>body{font:12px Arial;margin:18px}h1{font-size:16px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}'+
+    'th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#eee}td.n{text-align:right}.s{color:#555}</style></head><body>'+
+    '<h1>Pré-fatura nº '+p.numero+' · '+esc(op.nome||'')+'</h1><div class="s">Atendimentos de '+dataBR(p.atend_ini)+' a '+dataBR(p.atend_fim)+' · emitida em '+dataBR(p.criado_em)+' · '+l.length+' guia(s)</div>'+
+    '<table><tr><th>Data</th><th>Paciente</th><th>Carteira</th><th>Guia</th><th>Tipo</th><th>Médico</th><th>Valor</th></tr>'+
+    l.map(g=>'<tr><td>'+dataBR(g.data_atendimento)+'</td><td>'+esc(g.paciente_nome||'')+'</td><td>'+esc(g.carteira||'')+'</td><td>'+esc(g.numero_guia_prestador||'')+'</td><td>'+TISS_TIPOS[g.tipo]+'</td><td>'+esc((S.tiss.profs.find(x=>x.id===g.profissional_id)||{}).nome||'')+'</td><td class="n">'+brl(+g.valor_total)+'</td></tr>').join('')+
+    '<tr><th colspan="6" style="text-align:right">Total</th><th style="text-align:right">'+brl(l.reduce((s,g)=>s+(+g.valor_total||0),0))+'</th></tr></table></body></html>';
+  let fr = document.getElementById('pf-print'); if(fr) fr.remove();
+  fr = document.createElement('iframe'); fr.id = 'pf-print'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+  const doc = fr.contentWindow.document; doc.open(); doc.write(html); doc.close();
+  setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }, 300);
+}
+function pfTela(){
+  const ops = tissOpsAtivas(), profs = S.tiss.profs.slice().sort((a,b)=>a.nome.localeCompare(b.nome));
+  const semPf = S.tiss.guias.filter(g=>g.status==='aberta' && !pfAtiva(g.pre_fatura_id));
+  const opt = (v, t, sel) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
+  const F = (rot, campo) => '<div style="min-width:0"><label>'+rot+'</label>'+campo+'</div>';
+  let h = '<div class="card"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:15px">Nova pré-fatura</b>'+
+    '<span style="font-size:12.5px;color:var(--fraco)">'+semPf.length+' guia(s) aberta(s) aguardando pré-fatura</span></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;margin-top:8px">'+
+    F('Convênio *', '<select id="pf-op">'+opt('','— escolha —',_pf.op)+ops.map(o=>{ const n = semPf.filter(g=>g.operadora_id===o.id).length; return opt(o.id, o.nome+(n?' ('+n+')':''), _pf.op); }).join('')+'</select>')+
+    F('Atendimento de *', '<input id="pf-de" type="date" value="'+esc(_pf.de)+'">')+F('a *', '<input id="pf-ate" type="date" value="'+esc(_pf.ate)+'">')+
+    F('Tipo de guia', '<select id="pf-tipo">'+opt('','Todas',_pf.tipo)+Object.keys(TISS_TIPOS).map(k=>opt(k, TISS_TIPOS[k], _pf.tipo)).join('')+'</select>')+
+    F('Médico', '<select id="pf-prof">'+opt('','Todos',_pf.prof)+profs.map(x=>opt(x.id, x.nome, _pf.prof)).join('')+'</select>')+'</div>'+
+    '<div style="margin-top:10px"><button class="bt" onclick="pfProcessar()">Processar</button></div>';
+  if(_pf.res){
+    const l = _pf.res.map(id=>S.tiss.guias.find(g=>g.id===id)).filter(Boolean), m = l.filter(g=>_pf.marc[g.id]);
+    if(!l.length) h += '<div class="vazio" style="margin-top:10px">Nenhuma guia aberta de '+esc(tissOp(_pf.op).nome||'')+' entre '+dataBR(_pf.de)+' e '+dataBR(_pf.ate)+'. Guias já pré-faturadas não entram de novo.</div>';
+    else h += '<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th style="width:30px"><input type="checkbox" '+(m.length===l.length?'checked':'')+' onchange="pfMarcarTodas(this.checked)" style="width:auto"></th>'+
+      '<th>Data</th><th>Paciente</th><th>Guia</th><th>Tipo</th><th>Médico</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
+      l.map(g=>'<tr><td><input type="checkbox" '+(_pf.marc[g.id]?'checked':'')+' onchange="_pf.marc[\''+g.id+'\']=this.checked;render()" style="width:auto"></td><td>'+dataBR(g.data_atendimento)+'</td><td><b>'+esc(g.paciente_nome||'')+'</b></td>'+
+        '<td>'+esc(g.numero_guia_prestador||'')+'</td><td>'+TISS_TIPOS[g.tipo]+'</td><td>'+esc((S.tiss.profs.find(x=>x.id===g.profissional_id)||{}).nome||'')+'</td><td style="text-align:right">'+brl(+g.valor_total)+'</td></tr>').join('')+
+      '</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--linha)">'+
+      '<div style="font-size:14px"><b>'+m.length+'</b> de '+l.length+' guia(s) · <b style="font-size:17px">'+brl(m.reduce((s,g)=>s+(+g.valor_total||0),0))+'</b></div>'+
+      '<button class="bt" onclick="pfGravar()" '+(_pf.gravando||!m.length?'disabled':'')+'>'+(_pf.gravando?'Gravando…':'Gravar pré-fatura')+'</button></div>';
+  }
+  h += '</div><div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:15px;display:block;margin:6px 0">Pré-faturas</b>';
+  const pfs = S.tiss.prefats||[];
+  if(!pfs.length) h += '<div style="color:var(--fraco);font-size:13.5px;padding:4px 0 8px">Nenhuma pré-fatura ainda.</div>';
+  else h += '<table><thead><tr><th>Nº</th><th>Emissão</th><th>Convênio</th><th>Atendimentos</th><th>Guias</th><th style="text-align:right">Valor</th><th>Situação</th><th></th></tr></thead><tbody>'+
+    pfs.map(p=>{ const st = pfSituacao(p), ab = p.status!=='cancelada' && pfGuias(p.id).some(g=>g.status==='aberta'), nada = p.status!=='cancelada' && !pfGuias(p.id).some(g=>g.status!=='aberta');
+      let r = '<tr'+(_pf.ver===p.id?' style="background:#e8f1ff"':'')+'><td><b>'+p.numero+'</b></td><td>'+dataBR(p.criado_em)+'</td><td><b>'+esc(tissOp(p.operadora_id).nome||'')+'</b></td>'+
+        '<td>'+dataBR(p.atend_ini)+(p.atend_fim!==p.atend_ini?' a '+dataBR(p.atend_fim):'')+'</td><td>'+p.qtd_guias+'</td><td style="text-align:right;font-weight:800">'+brl(+p.valor_total)+'</td>'+
+        '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(ftAtiva(p.fatura_id)?'<br><small>fatura nº '+S.tiss.faturas.find(x=>x.id===p.fatura_id).numero+'</small>':'')+(p.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td><td style="white-space:nowrap">'+
+        '<button class="bt g mini" onclick="_pf.ver=_pf.ver===\''+p.id+'\'?null:\''+p.id+'\';render()">'+(_pf.ver===p.id?'Fechar':'Ver')+'</button> '+
+        (p.status!=='cancelada'?'<button class="bt g mini" onclick="pfImprimir(\''+p.id+'\')">Imprimir</button> ':'')+
+        (ab?'<button class="bt mini" onclick="pfGerarLotes(\''+p.id+'\')">Gerar lote XML</button> ':'')+
+        (nada?'<button class="bt g mini" onclick="pfReprocessar(\''+p.id+'\')">Reprocessar</button> <button class="bt g mini" onclick="pfCancelar(\''+p.id+'\')">Cancelar</button>':'')+'</td></tr>';
+      if(_pf.ver===p.id){ const gl = pfGuias(p.id);
+        r += '<tr><td colspan="8" style="background:rgba(0,0,0,.03)">'+(gl.length ? '<table style="margin:0"><tbody>'+gl.map(g=>'<tr><td>'+dataBR(g.data_atendimento)+'</td><td>'+esc(g.paciente_nome||'')+'</td><td>'+esc(g.numero_guia_prestador||'')+'</td><td>'+TISS_TIPOS[g.tipo]+'</td><td style="text-align:right">'+brl(+g.valor_total)+'</td><td style="color:'+(TISS_ST[g.status]||['','#666'])[1]+';font-weight:700">'+(TISS_ST[g.status]||[g.status])[0]+'</td></tr>').join('')+'</tbody></table>' : '<span style="color:var(--fraco)">Sem guias.</span>')+'</td></tr>'; }
+      return r; }).join('')+'</tbody></table>';
+  return h+'</div>';
+}
+/* ---------- v179 (Renato 30/11/2026): FATURA — a aba logo depois da Pré-Fatura, como o Smart (Fatura · w_nota_fiscal).
+   Compor: escolhe o convênio e as pré-faturas → fatura numerada com emissão, vencimento, setor e NF.
+   Na fatura: gerar os lotes XML das guias, informar o protocolo (PEG) de cada lote, marcar o envio e dar a baixa
+   (recebimento + valor recebido; a diferença aparece como glosa). Tabela tiss_faturas; a pré-fatura ganha fatura_id. */
+var _ft = { op:'', marc:{}, ver:null, gravando:false };
+const FT_ST = { aberta:['Aberta','#0a6cf0'], enviada:['Enviada','#7c3aed'], recebida:['Recebida','#047857'], cancelada:['Cancelada','#6b7280'] };
+function ftAtiva(id){ if(!id) return false; const f = (S.tiss.faturas||[]).find(x=>x.id===id); return !!f && f.status!=='cancelada'; }
+function ftPfs(id){ return (S.tiss.prefats||[]).filter(p=>p.fatura_id===id && p.status!=='cancelada'); }
+function ftGuias(id){ const ids = new Set(ftPfs(id).map(p=>p.id)); return S.tiss.guias.filter(g=>ids.has(g.pre_fatura_id) && g.status!=='cancelada'); }
+function ftLotes(id){ const ids = new Set(ftGuias(id).map(g=>g.lote_id).filter(Boolean)); return S.tiss.lotes.filter(l=>ids.has(l.id)); }
+function ftLivres(op){ return (S.tiss.prefats||[]).filter(p=>p.status!=='cancelada' && !ftAtiva(p.fatura_id) && (!op || p.operadora_id===op)); }
+async function ftCompor(){
+  ['op'].forEach(k=>{ const e=document.getElementById('ft-'+k); if(e) _ft[k]=e.value; });
+  const pfs = ftLivres(_ft.op).filter(p=>_ft.marc[p.id]); if(!_ft.op || !pfs.length) return aviso('Escolha o convênio e marque as pré-faturas.','erro');
+  const emis = val('ft-emis') || hojeISO(), venc = val('ft-venc'); if(!venc) return aviso('Informe o vencimento.','erro');
+  const total = tissN(pfs.reduce((s,p)=>s+(+p.valor_total||0),0));
+  _ft.gravando = true; render();
+  try{
+    const n = await sb.rpc('tiss_proximo', { p_chave:'fatura' }); if(n.error) throw n.error;
+    const ins = await sb.from('tiss_faturas').insert({ numero:n.data, operadora_id:_ft.op, emissao:emis, vencimento:venc, setor:val('ft-setor')||null, nf:val('ft-nf')||null,
+      valor_total:total, teste:pfs.some(p=>p.teste), protocolos:{} }).select().maybeSingle(); if(ins.error) throw ins.error;
+    const up = await sb.from('tiss_pre_faturas').update({ fatura_id:ins.data.id, atualizado_em:new Date().toISOString() }).in('id', pfs.map(p=>p.id)).select(); if(up.error) throw up.error;
+    (up.data||[]).forEach(nw=>{ const i = S.tiss.prefats.findIndex(x=>x.id===nw.id); if(i>=0) S.tiss.prefats[i] = nw; });
+    S.tiss.faturas.unshift(ins.data); _ft.marc = {}; _ft.ver = ins.data.id;
+    aviso('✔ Fatura nº '+ins.data.numero+' composta: '+pfs.length+' pré-fatura(s), '+brl(total)+'.');
+  }catch(e){ aviso('Não compôs a fatura: '+(e.message||e),'erro'); }
+  _ft.gravando = false; render();
+}
+async function ftSalvar(id, campos, msg){
+  const f = S.tiss.faturas.find(x=>x.id===id); if(!f) return;
+  try{ const r = await sb.from('tiss_faturas').update(Object.assign({ atualizado_em:new Date().toISOString() }, campos)).eq('id', id).select().maybeSingle(); if(r.error) throw r.error;
+    Object.assign(f, r.data); if(msg) aviso(msg); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); }
+  render();
+}
+function ftProtocolo(id, loteId, v){ const f = S.tiss.faturas.find(x=>x.id===id); const p = Object.assign({}, f.protocolos||{}); if(v) p[loteId] = v.trim(); else delete p[loteId]; ftSalvar(id, { protocolos:p }); }
+async function ftGerarLotes(id){
+  const pfs = ftPfs(id).filter(p=>pfGuias(p.id).some(g=>g.status==='aberta')); if(!pfs.length) return aviso('Os lotes desta fatura já foram gerados.');
+  for(const p of pfs){ const grupos = {}; pfGuias(p.id).filter(g=>g.status==='aberta').forEach(g=>{ const k = g.contrato_id+'|'+g.tipo; (grupos[k] = grupos[k]||[]).push(g.id); });
+    for(const k of Object.keys(grupos)){ const [ct, tp] = k.split('|'); if(!(await tissGerarLote(ct, tp, grupos[k], true))) return render(); } }
+  render();
+}
+async function ftEnviar(id){
+  const f = S.tiss.faturas.find(x=>x.id===id); if(ftGuias(id).some(g=>g.status==='aberta')) return aviso('Gere os lotes XML antes de marcar o envio.','erro');
+  const d = prompt('Data do envio à operadora (dd/mm/aaaa):', dataBR(hojeISO())); if(!d) return; const iso = d.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/,'$3-$2-$1'); if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return aviso('Data inválida.','erro');
+  for(const l of ftLotes(id).filter(l=>l.status!=='enviado')){ await sb.from('tiss_lotes').update({ status:'enviado' }).eq('id', l.id); l.status = 'enviado';
+    const g = await sb.from('tiss_guias').update({ status:'enviada', atualizado_em:new Date().toISOString() }).eq('lote_id', l.id).eq('status','no_lote').select();
+    (g.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(x=>x.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; }); }
+  ftSalvar(id, { envio:iso, status:'enviada' }, 'Fatura nº '+f.numero+' marcada como enviada.');
+}
+function ftBaixa(id){
+  const f = S.tiss.faturas.find(x=>x.id===id);
+  const d = prompt('Data do recebimento (dd/mm/aaaa):', dataBR(hojeISO())); if(!d) return; const iso = d.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/,'$3-$2-$1'); if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return aviso('Data inválida.','erro');
+  const v = prompt('Valor recebido (R$):', String(f.valor_total).replace('.',',')); if(v==null) return; const n = Number(String(v).replace(/\./g,'').replace(',','.')); if(!(n>=0)) return aviso('Valor inválido.','erro');
+  ftSalvar(id, { recebimento:iso, valor_recebido:tissN(n), status:'recebida' }, 'Baixa da fatura nº '+f.numero+': '+brl(n)+(n<+f.valor_total?' · glosa de '+brl(+f.valor_total-n):'')+'.');
+}
+async function ftCancelar(id){
+  const f = S.tiss.faturas.find(x=>x.id===id); if(ftLotes(id).length) return aviso('Esta fatura já tem lote gerado — não dá para cancelar.','erro');
+  if(!confirm('Cancelar a fatura nº '+f.numero+'? As pré-faturas voltam a ficar livres.')) return;
+  try{ const a = await sb.from('tiss_pre_faturas').update({ fatura_id:null, atualizado_em:new Date().toISOString() }).eq('fatura_id', id).select(); if(a.error) throw a.error;
+    (a.data||[]).forEach(nw=>{ const i = S.tiss.prefats.findIndex(x=>x.id===nw.id); if(i>=0) S.tiss.prefats[i] = nw; });
+  }catch(e){ return aviso('Não cancelou: '+(e.message||e),'erro'); }
+  ftSalvar(id, { status:'cancelada' }, 'Fatura nº '+f.numero+' cancelada.');
+}
+function ftTela(){
+  const ops = tissOpsAtivas(), livres = ftLivres('');
+  const opt = (v, t, sel) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
+  const F = (rot, campo) => '<div style="min-width:0"><label>'+rot+'</label>'+campo+'</div>';
+  const venc = (()=>{ const d = new Date(); d.setDate(d.getDate()+30); return d.toISOString().slice(0,10); })();
+  let h = '<div class="card"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:15px">Nova fatura</b>'+
+    '<span style="font-size:12.5px;color:var(--fraco)">'+livres.length+' pré-fatura(s) aguardando fatura</span></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;margin-top:8px">'+
+    F('Convênio *', '<select id="ft-op" onchange="_ft.op=this.value;_ft.marc={};render()">'+opt('','— escolha —',_ft.op)+ops.map(o=>{ const n = livres.filter(p=>p.operadora_id===o.id).length; return opt(o.id, o.nome+(n?' ('+n+')':''), _ft.op); }).join('')+'</select>')+
+    F('Emissão', '<input id="ft-emis" type="date" value="'+hojeISO()+'">')+F('Vencimento *', '<input id="ft-venc" type="date" value="'+venc+'">')+
+    F('Setor', '<input id="ft-setor" placeholder="ex.: Inst. Doenças Apar. Digestivo">')+F('NF', '<input id="ft-nf" placeholder="opcional">')+'</div>';
+  if(_ft.op){ const l = ftLivres(_ft.op), m = l.filter(p=>_ft.marc[p.id]);
+    if(!l.length) h += '<div class="vazio" style="margin-top:10px">Nenhuma pré-fatura livre de '+esc(tissOp(_ft.op).nome||'')+'. Faça a pré-fatura antes.</div>';
+    else h += '<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th style="width:30px"></th><th>Pré-fatura</th><th>Emissão</th><th>Atendimentos</th><th>Guias</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
+      l.map(p=>'<tr><td><input type="checkbox" '+(_ft.marc[p.id]?'checked':'')+' onchange="_ft.marc[\''+p.id+'\']=this.checked;render()" style="width:auto"></td><td><b>nº '+p.numero+'</b></td><td>'+dataBR(p.criado_em)+'</td>'+
+        '<td>'+dataBR(p.atend_ini)+(p.atend_fim!==p.atend_ini?' a '+dataBR(p.atend_fim):'')+'</td><td>'+p.qtd_guias+'</td><td style="text-align:right">'+brl(+p.valor_total)+'</td></tr>').join('')+
+      '</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--linha)">'+
+      '<div style="font-size:14px"><b>'+m.length+'</b> pré-fatura(s) · <b style="font-size:17px">'+brl(m.reduce((s,p)=>s+(+p.valor_total||0),0))+'</b></div>'+
+      '<button class="bt" onclick="ftCompor()" '+(_ft.gravando||!m.length?'disabled':'')+'>'+(_ft.gravando?'Gravando…':'Compor fatura')+'</button></div>';
+  }
+  h += '</div><div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:15px;display:block;margin:6px 0">Faturas</b>';
+  const fs = S.tiss.faturas||[];
+  if(!fs.length) h += '<div style="color:var(--fraco);font-size:13.5px;padding:4px 0 8px">Nenhuma fatura ainda.</div>';
+  else h += '<table><thead><tr><th>Nº</th><th>Convênio</th><th>Emissão</th><th>Vencimento</th><th>Pré-faturas</th><th>Guias</th><th style="text-align:right">Valor</th><th>Situação</th><th></th></tr></thead><tbody>'+
+    fs.map(f=>{ const st = FT_ST[f.status]||[f.status,'#666'], pf = ftPfs(f.id), gu = ftGuias(f.id), lt = ftLotes(f.id), aberto = gu.some(g=>g.status==='aberta'), viva = f.status!=='cancelada';
+      let r = '<tr'+(_ft.ver===f.id?' style="background:#e8f1ff"':'')+'><td><b>'+f.numero+'</b></td><td><b>'+esc(tissOp(f.operadora_id).nome||'')+'</b>'+(f.nf?'<br><small>NF '+esc(f.nf)+'</small>':'')+'</td><td>'+dataBR(f.emissao)+'</td><td>'+dataBR(f.vencimento)+'</td>'+
+        '<td>'+pf.map(p=>p.numero).join(', ')+'</td><td>'+gu.length+'</td><td style="text-align:right;font-weight:800">'+brl(+f.valor_total)+(f.status==='recebida'?'<br><small style="color:#047857">recebido '+brl(+f.valor_recebido)+'</small>':'')+'</td>'+
+        '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(f.envio?'<br><small>envio '+dataBR(f.envio)+'</small>':'')+(f.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td><td style="white-space:nowrap">'+
+        '<button class="bt g mini" onclick="_ft.ver=_ft.ver===\''+f.id+'\'?null:\''+f.id+'\';render()">'+(_ft.ver===f.id?'Fechar':'Ver')+'</button> '+
+        (viva && aberto ? '<button class="bt mini" onclick="ftGerarLotes(\''+f.id+'\')">Gerar lote XML</button> ' : '')+
+        (f.status==='aberta' && !aberto && lt.length ? '<button class="bt mini" onclick="ftEnviar(\''+f.id+'\')">Marcar envio</button> ' : '')+
+        (f.status==='enviada' ? '<button class="bt mini" onclick="ftBaixa(\''+f.id+'\')">Baixa</button> ' : '')+
+        (viva && !lt.length ? '<button class="bt g mini" onclick="ftCancelar(\''+f.id+'\')">Cancelar</button>' : '')+'</td></tr>';
+      if(_ft.ver===f.id){
+        r += '<tr><td colspan="9" style="background:rgba(0,0,0,.03)"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">'+
+          '<div><b style="font-size:13px">Pré-faturas</b><table style="margin:4px 0 0"><tbody>'+pf.map(p=>'<tr><td>nº '+p.numero+'</td><td>'+dataBR(p.atend_ini)+(p.atend_fim!==p.atend_ini?' a '+dataBR(p.atend_fim):'')+'</td><td>'+p.qtd_guias+' guia(s)</td><td style="text-align:right">'+brl(+p.valor_total)+'</td></tr>').join('')+'</tbody></table></div>'+
+          '<div><b style="font-size:13px">Lotes da fatura e protocolo (PEG)</b>'+(lt.length ? '<table style="margin:4px 0 0"><tbody>'+lt.map(l=>'<tr><td>Lote '+esc(l.numero_lote)+'</td><td>'+TISS_TIPOS[l.tipo_guia]+'</td><td>'+l.qtd_guias+' guia(s)</td>'+
+              '<td><input placeholder="protocolo" value="'+esc((f.protocolos||{})[l.id]||'')+'" style="width:120px;margin:0;padding:4px 6px" onchange="ftProtocolo(\''+f.id+'\',\''+l.id+'\',this.value)"'+(viva?'':' disabled')+'></td>'+
+              '<td><button class="bt g mini" onclick="tissBaixarLote(\''+l.id+'\')">XML</button></td></tr>').join('')+'</tbody></table>' : '<div style="color:var(--fraco);font-size:13px;margin-top:4px">Lotes ainda não gerados.</div>')+'</div></div>'+
+          (f.status==='recebida' ? '<div style="margin-top:8px;font-size:13px">Recebido em <b>'+dataBR(f.recebimento)+'</b>: '+brl(+f.valor_recebido)+(+f.valor_recebido < +f.valor_total ? ' · <b style="color:#dc2626">glosa '+brl(+f.valor_total - +f.valor_recebido)+'</b>' : '')+'</div>' : '')+'</td></tr>';
+      }
+      return r; }).join('')+'</tbody></table>';
+  return h+'</div>';
+}
 function tissBaixar(nome, xml){ const b = new Uint8Array(xml.length); for(let i=0;i<xml.length;i++) b[i] = xml.charCodeAt(i) & 0xFF;
   const u = URL.createObjectURL(new Blob([b], { type:'application/xml' })); const a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 3000); }
-async function tissGerarLote(ctId, tipo){
+async function tissGerarLote(ctId, tipo, soIds, semPergunta){
   const ct = tissCt(ctId), op = tissOp(ct.operadora_id), pr = ct.tiss_prestadores || {};
-  const l = S.tiss.guias.filter(g=>g.status==='aberta' && g.contrato_id===ctId && g.tipo===tipo).sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
+  const l = S.tiss.guias.filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id) && g.contrato_id===ctId && g.tipo===tipo && (!soIds || soIds.indexOf(g.id)>=0)).sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
   if(!l.length) return;
-  if(!confirm('Gerar o lote de '+l.length+' guia(s) de '+TISS_TIPOS[tipo]+' para '+op.nome+' (TISS '+op.versao+')?')) return;
+  if(!semPergunta && !confirm('Gerar o lote de '+l.length+' guia(s) de '+TISS_TIPOS[tipo]+' para '+op.nome+' (TISS '+op.versao+')?')) return;
   try{
     const r = await sb.rpc('tiss_proximo', { p_chave:'sequencial_transacao' }); if(r.error) throw r.error;
     const seq = r.data, d = new Date(), data = hojeISO(), hora = tissHora();
@@ -8456,7 +8714,8 @@ async function tissGerarLote(ctId, tipo){
     (up.data||[]).forEach(n=>{ const i = S.tiss.guias.findIndex(g=>g.id===n.id); if(i>=0) S.tiss.guias[i] = n; });
     S.tiss.lotes.unshift(ins.data); tissBaixar(out.nomeArquivo, out.xml);
     aviso('Lote '+seq+' gerado: '+l.length+' guia(s), '+brl(total)+'. Hash '+out.hash+'.');
-  }catch(e){ aviso('Não gerou o lote: '+(e.message||e),'erro'); }
+    return true;
+  }catch(e){ aviso('Não gerou o lote: '+(e.message||e),'erro'); return false; }
 }
 async function tissBaixarLote(id){ const r = await sb.from('tiss_lotes').select('xml,nome_arquivo').eq('id', id).maybeSingle();
   if(r.error || !r.data) return aviso('Não achei o arquivo do lote.','erro'); tissBaixar(r.data.nome_arquivo, r.data.xml); }
