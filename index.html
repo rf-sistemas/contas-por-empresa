@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v210">
+<meta name="rf-versao" content="v211">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v210',
+  versao : 'v211',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5296,7 +5296,7 @@ function pacOsHtml(id){
     '<span style="text-align:right"><span class="tl" style="display:block">2 - Nº Guia no Prestador</span><b style="font-size:17px">'+esc(e.guia||'na geração')+'</b></span></div><div class="tgg">'+
     T(1,'Registro ANS', RO(opR.ans||''), 2)+T(3,'Nº Guia Principal', Ti('guiaPrinc'), 2)+T(4,'Data da Autorização', Ti('dataAut','date'), 2, exame&&vazio('dataAut'))+
     T(5,'Senha', '<input id="os-f-senha" value="'+esc(senOS)+'" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', 2, exame&&!senOS)+
-    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha'))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper'))+'</div>';
+    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha'))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper')&&osGoperRegra(e)==='obrigatoria')+'</div>';
   h += '<div class="tgh">Dados do Beneficiário</div><div class="tgg">'+
     T(8,'Número da Carteira', Ti('matric'), 4)+T(9,'Validade da Carteira', Ti('valCart','date'), 3)+T(89,'Nome Social', RO(String((_pacReg||{}).nome_social||'').toUpperCase()), 5)+
     T(10,'Nome', RO(String((_pacReg||{}).nome||'').toUpperCase()), 10)+T(12,'Atendimento a RN', Ts('rn',[['N','Não'],['S','Sim']]), 2)+'</div>';
@@ -5371,7 +5371,7 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
     L('Ind. Clin.:', In('indClin',200)+' <b style="font-size:12px">Obs. TISS:</b> '+In('obsTiss',170))+
     L('Entrega:', In('entrega',140,'date')+' <b style="font-size:12px">Lotação:</b> '+In('lotacao',140)+' <b style="font-size:12px">Externo:</b> '+In('externo',80))+
   '</div><div class="rcc">'+
-    L('G. Oper.:', In('goper',190), exame && vz('goper'))+
+    L('G. Oper.:', In('goper',190,'','',osGoperPh(e)), exame && vz('goper') && osGoperRegra(e)==='obrigatoria')+
     L('Origem:', In('origem',190))+
     L('Senha:', '<input id="os-f-senha" value="'+esc(senOS)+'" style="width:190px" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', exame && !senOS)+
     L('Dt. Aut.:', In('dataAut',150,'date'), exame && vz('dataAut'))+
@@ -5528,7 +5528,7 @@ async function osBaixaKit(aid){ try{ const r = await sb.rpc('cpe_os_baixa_kit', 
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   const cons = its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||''); if(cons) return f;
-  if(!String(e.goper||'').trim()) f.push('7 - Nº da guia atribuído pela operadora');
+  if(!String(e.goper||'').trim() && osGoperRegra(e)==='obrigatoria') f.push('7 - Nº da guia atribuído pela operadora');
   if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
   if(!e.dataAut) f.push('4 - Data da autorização');
   if(!e.valSenha) f.push('6 - Data de validade da senha');
@@ -5537,6 +5537,9 @@ function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
   const falta = osFaltaAut(e); if(falta.length) return aviso('A guia não foi gerada. Preencha na OS: '+falta.join(' · '),'erro');
+  if(!String(e.goper||'').trim() && osGoperRegra(e)==='auto'){ try{ const r = await sb.rpc('cpe_goper_proximo', { p_op: convOpId(e.conv) });   // v211
+      if(r.error || r.data==null) return aviso('Numeração automática do G. Oper. não configurada ou esgotada neste convênio (Convênios e procedimentos).','erro');
+      e.goper = String(r.data); const o = tissOp(convOpId(e.conv)); if(o) o.goper_prox = +r.data + 1; }catch(er){ return aviso('G. Oper. automático: '+(er.message||er),'erro'); } }
   { const pr = S.tiss.profs.find(x=>x.id===e.profId), op = convOpId(e.conv), c = String(e.codProfOp||'').trim();   // v193: guarda o código do médico neste convênio
     if(pr && op && c && (pr.codigos||{})[op]!==c){ pr.codigos = Object.assign({}, pr.codigos||{}, { [op]:c }); sb.from('tiss_profissionais').update({ codigos: pr.codigos }).eq('id', pr.id).then(()=>{}); } }
   const a = await osGravar(true); if(!a) return;
@@ -8585,6 +8588,12 @@ function tissOpsPP(){ return S.tiss.ops.filter(o=>o.prepago).sort((a,b)=>a.nome.
 function convBalcao(c){ return /^p:/.test(String(c||'')); }   // particular: paga na recepção
 function convPP(c){ return /^pp:/.test(String(c||'')); }        // pré-pago: faturado no fechamento do mês
 function convOpId(c){ c = String(c||''); return c.indexOf('pp:')===0 ? c.slice(3) : c.indexOf('p:')===0 ? '' : c; }
+/* v211 (Renato/Polyana 01/12/2026: "tem plano que exige o G. Oper., outros não, outros geram automático — isso está no Smart"):
+   regra por convênio em tiss_operadoras.goper_regra (obrigatoria · opcional · nao · auto). Valores iniciais pelo que a recepção
+   preencheu no Smart nos últimos 6 meses (osm.osm_tiss_guia_operadora). Automática: numeração do convênio (cpe_goper_proximo). */
+const GOPER_REGRAS = [['obrigatoria','Obrigatória'],['opcional','Opcional'],['nao','Não usa'],['auto','Automática (numeração)']];
+function osGoperRegra(e){ const id = convOpId((e||{}).conv); return id ? ((tissOp(id)||{}).goper_regra||'opcional') : 'nao'; }
+function osGoperPh(e){ const r = osGoperRegra(e); return r==='nao' ? 'não usa neste convênio' : r==='auto' ? 'automática na guia' : r==='opcional' ? 'se houver' : 'obrigatório'; }
 function convPPNome(c){ const id = String(c||'').indexOf('pp:')===0 ? String(c).slice(3) : ''; return id ? (tissOp(id).nome||'Pré-pago') : ''; }
 function tissOpsAtivas(){ return S.tiss.ops.filter(o=>!o.prepago).filter(o=>o.ativo || S.tiss.guias.some(g=>g.operadora_id===o.id)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); }
 
@@ -9871,26 +9880,33 @@ async function rxRecCancelar(id){ if(!confirm('Cancelar este recibo? Ele continu
 /* ---------- convênios e preços ---------- */
 function tissTelaConv(){
   const ops = S.tiss.ops.filter(o=>!o.prepago).sort((a,b)=>(b.ativo-a.ativo) || a.nome.localeCompare(b.nome,'pt-BR'));
-  let h = '<div class="card" style="overflow-x:auto;padding:6px 10px"><table><thead><tr><th>Convênio</th><th>ANS</th><th>Versão TISS</th><th>Faturar como (código do IDAD na operadora)</th><th>Preços</th><th>Último envio pelo Smart</th></tr></thead><tbody>'+
+  let h = '<div class="card" style="overflow-x:auto;padding:6px 10px"><table><thead><tr><th>Convênio</th><th>ANS</th><th>Versão TISS</th><th>Faturar como (código do IDAD na operadora)</th><th>G. Oper.</th><th>Preços</th><th>Último envio pelo Smart</th></tr></thead><tbody>'+
     ops.map(o=>{ const cts = S.tiss.contratos.filter(c=>c.operadora_id===o.id), np = S.tiss.precos.filter(p=>p.operadora_id===o.id).length;
       return '<tr style="cursor:pointer;'+(o.ativo?'':'opacity:.55')+'" onclick="tissConvAbrir(\''+o.id+'\')"><td><b>'+esc(o.nome)+'</b>'+(o.ativo?'':'<br><small>sem envio há mais de 1 ano</small>')+'</td><td>'+o.ans+'</td><td>'+esc(o.versao)+'</td>'+
         '<td>'+cts.map(c=>'<div style="font-size:12.5px">'+(c.principal?'⭐ ':'')+esc(c.origem==='cnpj'?'CNPJ '+(c.cnpj||''):'Cód. '+(c.codigo_operadora||''))+' · CNES '+esc(c.cnes||'—')+(c.ativo?'':' <span style="color:var(--fraco)">(antigo)</span>')+'</div>').join('')+'</td>'+
-        '<td>'+np+'</td><td>'+dataBR(o.ultimo_envio)+'</td></tr>'; }).join('')+'</tbody></table></div>';
+        '<td style="font-size:12.5px;white-space:nowrap">'+goperRot(o)+'</td><td>'+np+'</td><td>'+dataBR(o.ultimo_envio)+'</td></tr>'; }).join('')+'</tbody></table></div>';
   h += '<div class="card" style="font-size:12.5px;color:var(--fraco)">Tudo isto veio dos '+'XML enviados pelo Smart (2025-2026): versão do TISS, código do IDAD em cada operadora, médicos, procedimentos, preços e o kit de materiais de cada exame. '+
     S.tiss.profs.filter(p=>p.ativo).length+' médicos ativos · '+S.tiss.itens.length+' códigos · '+S.tiss.precos.length+' preços · '+S.tiss.kits.length+' kits.</div>';
   const pps = tissOpsPP();   // v164
   if(pps.length) h += '<div class="secao" style="margin-top:14px"><b>PRÉ-PAGO</b><span>Convênios da casa · sem TISS · o paciente paga na recepção pela tabela do convênio</span></div>'+
-    '<div class="card" style="overflow-x:auto;padding:6px 10px"><table><thead><tr><th>Convênio</th><th>Preços</th><th>Origem</th></tr></thead><tbody>'+
-    pps.map(o=>'<tr style="cursor:pointer" onclick="tissConvAbrir(\''+o.id+'\')"><td><b>'+esc(o.nome)+'</b></td><td>'+S.tiss.precos.filter(p=>p.operadora_id===o.id).length+'</td><td style="font-size:12.5px;color:var(--fraco)">Tabela do Smart (26/11/2026)</td></tr>').join('')+'</tbody></table></div>';
+    '<div class="card" style="overflow-x:auto;padding:6px 10px"><table><thead><tr><th>Convênio</th><th>G. Oper.</th><th>Preços</th><th>Origem</th></tr></thead><tbody>'+
+    pps.map(o=>'<tr style="cursor:pointer" onclick="tissConvAbrir(\''+o.id+'\')"><td><b>'+esc(o.nome)+'</b></td><td style="font-size:12.5px">'+goperRot(o)+'</td><td>'+S.tiss.precos.filter(p=>p.operadora_id===o.id).length+'</td><td style="font-size:12.5px;color:var(--fraco)">Tabela do Smart (26/11/2026)</td></tr>').join('')+'</tbody></table></div>';
   return h;
 }
+function goperRot(o){ const r = o.goper_regra||'opcional', c = { obrigatoria:'#b45309', opcional:'#475569', nao:'#94a3b8', auto:'#0e8a9a' }[r];
+  return '<span style="color:'+c+';font-weight:700">'+((GOPER_REGRAS.find(x=>x[0]===r)||['',''])[1])+'</span>'+(r==='auto'&&o.goper_prox!=null?' <small>próx. '+o.goper_prox+'</small>':''); }
+function tissConvGoperMudou(v){ const d = document.getElementById('tc-gonum'); if(d) d.style.display = v==='auto' ? 'flex' : 'none'; }
 function tissConvAbrir(id){
   const o = tissOp(id), pr = S.tiss.precos.filter(p=>p.operadora_id===id), ult = {};
   pr.forEach(p=>{ if(!ult[p.item_id] || ult[p.item_id].vigencia_inicio < p.vigencia_inicio) ult[p.item_id] = p; });
   const l = Object.values(ult).map(p=>({ p, it: tissIt(p.item_id) })).filter(x=>x.it).sort((a,b)=>(a.it.tipo>b.it.tipo?1:-1) || (b.it.usos||0)-(a.it.usos||0));
   let h = '<h2>'+esc(o.nome)+' <small style="font-size:13px;color:var(--fraco)">ANS '+o.ans+'</small></h2>';
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="flex:1;min-width:140px">Versão do TISS<select id="tc-ver">'+['3.02.02','3.03.02','4.01.00','4.02.00','4.03.00'].map(v=>'<option'+(o.versao===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+    '<label style="flex:1;min-width:180px">G. Oper. (guia da operadora)<select id="tc-go" onchange="tissConvGoperMudou(this.value)">'+GOPER_REGRAS.map(r=>'<option value="'+r[0]+'"'+((o.goper_regra||'opcional')===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>'+
     '<label style="flex:1;min-width:140px">Situação<select id="tc-at"><option value="1"'+(o.ativo?' selected':'')+'>Ativo</option><option value="0"'+(o.ativo?'':' selected')+'>Inativo</option></select></label></div>';
+  h += '<div id="tc-gonum" style="display:'+(o.goper_regra==='auto'?'flex':'none')+';gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="flex:1;min-width:120px">Numeração: início<input id="tc-goi" type="number" value="'+(o.goper_ini==null?'':o.goper_ini)+'"></label>'+
+    '<label style="flex:1;min-width:120px">Fim<input id="tc-gof" type="number" value="'+(o.goper_fim==null?'':o.goper_fim)+'"></label><label style="flex:1;min-width:120px">Próximo número<input id="tc-gop" type="number" value="'+(o.goper_prox==null?'':o.goper_prox)+'"></label></div>';
+  h += '<div style="font-size:12px;color:var(--fraco);margin:-2px 0 8px">Obrigatória: a OS fica amarela e a guia não sai sem o número. Opcional: preenche se houver. Não usa: não pede. Automática: o MR põe o próximo número ao gerar a guia.</div>';
   h += '<div class="card" style="padding:8px 10px;max-height:46vh;overflow:auto"><b>Preços ('+l.length+')</b><table style="margin-top:4px"><thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Desde</th></tr></thead><tbody>'+
     l.map(x=>'<tr><td>'+esc(x.it.tabela+' · '+x.it.codigo)+'</td><td style="font-size:12.5px">'+esc(x.it.descricao||'')+'</td><td style="font-size:12px">'+(x.it.tipo==='proc'?'Procedimento':(TISS_DESP[x.it.codigo_despesa]||'Despesa'))+'</td>'+
       '<td style="text-align:right"><input type="number" step="0.01" value="'+x.p.valor+'" data-item="'+x.it.id+'" data-orig="'+x.p.valor+'" class="tc-pr" style="width:100px;margin:0;text-align:right"></td><td style="font-size:12px">'+dataBR(x.p.vigencia_inicio)+'</td></tr>').join('')+'</tbody></table></div>';
@@ -9900,7 +9916,8 @@ function tissConvAbrir(id){
 }
 async function tissConvSalvar(id){
   try{
-    const r = await sb.from('tiss_operadoras').update({ versao: val('tc-ver'), ativo: val('tc-at')==='1' }).eq('id', id); if(r.error) throw r.error;
+    const nb = k => { const v = String(val(k)||'').trim(); return v==='' ? null : Math.trunc(Number(v)); };
+    const r = await sb.from('tiss_operadoras').update({ versao: val('tc-ver'), ativo: val('tc-at')==='1', goper_regra: val('tc-go')||'opcional', goper_ini: nb('tc-goi'), goper_fim: nb('tc-gof'), goper_prox: nb('tc-gop') }).eq('id', id); if(r.error) throw r.error;
     const novos = Array.from(document.querySelectorAll('.tc-pr')).filter(e=>e.value!=='' && Number(e.value)!==Number(e.dataset.orig))
       .map(e=>({ operadora_id:id, item_id:e.dataset.item, valor: tissN(e.value), vigencia_inicio: hojeISO(), origem:'manual' }));
     if(novos.length){ const p = await sb.from('tiss_precos').upsert(novos, { onConflict:'operadora_id,item_id,vigencia_inicio' }); if(p.error) throw p.error; }
