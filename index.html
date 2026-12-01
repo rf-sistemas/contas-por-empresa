@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v208">
+<meta name="rf-versao" content="v209">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v208',
+  versao : 'v209',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5231,7 +5231,7 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
     externo:o.externo||'', tpAtd:o.tpAtd||(a.tipo==='consulta'?'04':'23'), saida:o.saida||'', regime:o.regime||'01', saudeOcup:o.saudeOcup||'', cobertura:o.cobertura||'',
-    ocorrencias:o.ocorrencias||[], itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
+    medTxt:o.medTxt||'', ocorrencias:o.ocorrencias||[], itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
 function pacOpDoConv(conv){ if(!conv) return null; const L = tissOpsAtivas().concat(tissOpsPP()), n = permNorm(conv);
   return L.find(o=>permNorm(o.nome)===n) || L.find(o=>n.indexOf(permNorm(o.nome))>=0 || permNorm(o.nome).indexOf(n)>=0) || null; }
 function osNovaEd(p){ const d = new Date();
@@ -5362,7 +5362,8 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
     L('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'+' <b style="font-size:12px">Data:</b> '+In('data',140,'date')+In('hora',96,'time')+' <b style="font-size:12px">Urg.:</b> '+Se('urg',[['N','N'],['S','S']],56)+' <b style="font-size:12px">Atend.:</b> '+Se('atend',OS_ATEND,130))+
     L('Conv.:', Se('conv',convs,250,';osConvMudou()')+' <button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button> <b style="font-size:12px">Plano:</b> <select id="os-plano" style="width:170px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>')+
     L('Setor:', In('setor',170)+' <b style="font-size:12px">Guia:</b> <input disabled value="'+esc(e.guia||'')+'" placeholder="na geração" style="width:110px"> <b style="font-size:12px">Guia Principal:</b> '+In('guiaPrinc',110))+
-    L('Méd.:', Se('profId',profs,250,';osProfMudou()')+' <b style="font-size:12px">Solic.:</b> '+In('solic',140,'date')+In('solicHora',96,'time'), !e.profId)+
+    L('Méd.:', '<input id="os-f-med" list="os-meds" autocomplete="off" value="'+esc(osMedRot(e))+'" placeholder="digite o nome ou escolha" style="width:250px" onchange="osMedDigitado(this.value)"'+ro+'>'+
+      '<datalist id="os-meds">'+profs.filter(x=>x[0]).map(x=>'<option value="'+esc(x[1])+'">').join('')+'</datalist>'+' <b style="font-size:12px">Solic.:</b> '+In('solic',140,'date')+In('solicHora',96,'time'), !e.profId && !e.medTxt)+
     L('CPF:', In('cpf',140)+' <b style="font-size:12px">Matric.:</b> '+In('matric',190))+
     L('CID:', In('cid',70,'',';osCidMudou()','CID')+In('cidDesc',260), exame && vz('cid') && vz('indClin'))+
     L('Tempo:', In('tempo',55,'number')+Se('tempoUn',[['D','dia(s)'],['M','mês(es)'],['A','ano(s)']],95)+' <b style="font-size:12px">Acidente:</b> '+Se('acidente',[['9','Não definido / não acidente'],['0','Trabalho'],['1','Trânsito'],['2','Outros']],190))+
@@ -5382,6 +5383,11 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
     L('Cob. Esp.:', Se('cobertura',TISS_GC.cobertura,220))+
   '</div></div>'+osCidHist()+'</div>';
   return h; }
+/* v209 (Renato 01/12/2026: "vem exame de fora com outros médicos e CRM… só deixa o campo editável"): o Méd. da recepção aceita digitar.
+   Se o texto for um médico da lista, vale o cadastro; senão fica guardado como digitado (os.medTxt) e o executante sai da linha do item. */
+function osMedRot(e){ const p = S.tiss.profs.find(x=>x.id===e.profId); return p ? p.nome : (e.medTxt||''); }
+function osMedDigitado(v){ const e = _osEd, t = String(v||'').trim(), n = permNorm(t), p = S.tiss.profs.find(x=>permNorm(x.nome)===n);
+  if(p){ e.profId = p.id; e.medTxt = ''; osProfMudou(); } else { e.profId = ''; e.medTxt = t.toUpperCase(); const el = document.getElementById('os-f-med'); if(el) el.value = e.medTxt; } }
 function osMenuHtml(id, ro){
   const e = _osEd;
   if(_osMenu==='atend'){ const l = _pacOS.lista; if(!l.length) return '<div class="vazio">Nenhuma OS anterior.</div>';
@@ -5474,12 +5480,12 @@ async function osGravar(quieto){
   const e = _osEd, p = _pacReg;
   if(!e.conv) return aviso('Escolha o convênio ou o particular.','erro'), false;
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId; if(m) e.profId = m; }   // v190: médico escolhido só na linha do item vale para a OS
-  if(!e.profId) return aviso('Escolha o médico (Méd.).','erro'), false;
+  if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
-  const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens'].forEach(k=>os[k]=e[k]);
+  const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt'].forEach(k=>os[k]=e[k]);
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
   if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
