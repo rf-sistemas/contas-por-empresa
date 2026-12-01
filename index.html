@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v211">
+<meta name="rf-versao" content="v212">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v211',
+  versao : 'v212',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5232,8 +5232,18 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
     externo:o.externo||'', tpAtd:o.tpAtd||(a.tipo==='consulta'?'04':'23'), saida:o.saida||'', regime:o.regime||'01', saudeOcup:o.saudeOcup||'', cobertura:o.cobertura||'',
     medTxt:o.medTxt||'', medCrm:o.medCrm||'', ocorrencias:o.ocorrencias||[], itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
-function pacOpDoConv(conv){ if(!conv) return null; const L = tissOpsAtivas().concat(tissOpsPP()), n = permNorm(conv);
-  return L.find(o=>permNorm(o.nome)===n) || L.find(o=>n.indexOf(permNorm(o.nome))>=0 || permNorm(o.nome).indexOf(n)>=0) || null; }
+/* v212 (Renato 01/12/2026: "no Smart a ficha já tem o convênio; na OS já tem que vir preenchido"): o convênio da ficha vem com o nome
+   curto do Smart (DR SAUDE CENT MEDICO, UNIMED-LOCAL CNU, PLANSER TISS…). Tabela de apelidos + comparação sem acento e por início de palavra. */
+const PAC_CONV_APELIDO = [[/^unimed coopase/,'unimed coopase'],[/^unimed/,'unimed'],[/^planser/,'planserv'],[/^bradesco s operadora/,'bradesco saude operadora de planos'],
+  [/^bradesco/,'bradesco saude'],[/^uniao med/,'uniao medica'],[/^sul ?america/,'sulamerica'],[/^petrobras/,'saude petrobras'],[/^correios/,'postal saude'],
+  [/^capesaude/,'capesaude'],[/^vitallis/,'vitallis (notredame minas)'],[/^dr saude/,'dr saude centro medico'],[/^plan ?assist/,'plan-assist mpf'],[/^clube\+?vida/,'clube+vida ihef'],
+  [/^centro med(ico)? regional/,'centro medico regional'],[/^vale saude/,'vale saude'],[/^saude caixa/,'saude caixa']];
+function convNorm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-.]/g,' ').replace(/\s+/g,' ').trim(); }
+function pacOpDoConv(conv){ if(!conv) return null; const L = tissOpsAtivas().concat(tissOpsPP()), n = convNorm(conv);
+  const ap = PAC_CONV_APELIDO.find(x=>x[0].test(n)); if(ap){ const o = L.find(o=>convNorm(o.nome)===ap[1]) || S.tiss.ops.find(o=>convNorm(o.nome)===ap[1]); if(o) return o; }
+  const pal = n.split(' ');   // cada palavra da ficha é começo de uma palavra do convênio (CENT → CENTRO)
+  return L.find(o=>convNorm(o.nome)===n) || L.find(o=>{ const m = convNorm(o.nome).split(' '); return pal.length<=m.length && pal.every((w,i)=>m[i].indexOf(w)===0); }) ||
+    L.find(o=>{ const m = convNorm(o.nome); return n.indexOf(m)>=0 || m.indexOf(n)>=0; }) || null; }
 function osNovaEd(p){ const d = new Date();
   const op = pacOpDoConv(p.convenio);
   const ed = osDeAgenda({ data:hojeISO(), hora:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'), tipo:'consulta', operadora_id: op?op.id:'', pagamento: p.convenio && /PARTICULAR/i.test(p.convenio) ? 'avista' : op && op.prepago ? 'prepago' : 'convenio', carteira:p.carteirinha, status:'chegou' }, p);
