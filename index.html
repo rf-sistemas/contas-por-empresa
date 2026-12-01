@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v213">
+<meta name="rf-versao" content="v214">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v213',
+  versao : 'v214',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5306,7 +5306,7 @@ function pacOsHtml(id){
     '<span style="text-align:right"><span class="tl" style="display:block">2 - Nº Guia no Prestador</span><b style="font-size:17px">'+esc(e.guia||'na geração')+'</b></span></div><div class="tgg">'+
     T(1,'Registro ANS', RO(opR.ans||''), 2)+T(3,'Nº Guia Principal', Ti('guiaPrinc'), 2)+T(4,'Data da Autorização', Ti('dataAut','date'), 2, exame&&vazio('dataAut'))+
     T(5,'Senha', '<input id="os-f-senha" value="'+esc(senOS)+'" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', 2, exame&&!senOS)+
-    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha'))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper')&&osGoperRegra(e)==='obrigatoria')+'</div>';
+    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha'))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper')&&osGoperObrig(e))+'</div>';
   h += '<div class="tgh">Dados do Beneficiário</div><div class="tgg">'+
     T(8,'Número da Carteira', Ti('matric'), 4)+T(9,'Validade da Carteira', Ti('valCart','date'), 3)+T(89,'Nome Social', RO(String((_pacReg||{}).nome_social||'').toUpperCase()), 5)+
     T(10,'Nome', RO(String((_pacReg||{}).nome||'').toUpperCase()), 10)+T(12,'Atendimento a RN', Ts('rn',[['N','Não'],['S','Sim']]), 2)+'</div>';
@@ -5381,7 +5381,7 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
     L('Ind. Clin.:', In('indClin',200)+' <b style="font-size:12px">Obs. TISS:</b> '+In('obsTiss',170))+
     L('Entrega:', In('entrega',140,'date')+' <b style="font-size:12px">Lotação:</b> '+In('lotacao',140)+' <b style="font-size:12px">Externo:</b> '+In('externo',80))+
   '</div><div class="rcc">'+
-    L('G. Oper.:', In('goper',190,'','',osGoperPh(e)), exame && vz('goper') && osGoperRegra(e)==='obrigatoria')+
+    L('G. Oper.:', In('goper',190,'','',osGoperPh(e)), exame && vz('goper') && osGoperObrig(e))+
     L('Origem:', In('origem',190))+
     L('Senha:', '<input id="os-f-senha" value="'+esc(senOS)+'" style="width:190px" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', exame && !senOS)+
     L('Dt. Aut.:', In('dataAut',150,'date'), exame && vz('dataAut'))+
@@ -5538,7 +5538,7 @@ async function osBaixaKit(aid){ try{ const r = await sb.rpc('cpe_os_baixa_kit', 
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   const cons = its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||''); if(cons) return f;
-  if(!String(e.goper||'').trim() && osGoperRegra(e)==='obrigatoria') f.push('7 - Nº da guia atribuído pela operadora');
+  if(!String(e.goper||'').trim() && osGoperObrig(e)) f.push('7 - Nº da guia atribuído pela operadora');
   if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
   if(!e.dataAut) f.push('4 - Data da autorização');
   if(!e.valSenha) f.push('6 - Data de validade da senha');
@@ -8603,9 +8603,11 @@ function convOpId(c){ c = String(c||''); return c.indexOf('pp:')===0 ? c.slice(3
 /* v211 (Renato/Polyana 01/12/2026: "tem plano que exige o G. Oper., outros não, outros geram automático — isso está no Smart"):
    regra por convênio em tiss_operadoras.goper_regra (obrigatoria · opcional · nao · auto). Valores iniciais pelo que a recepção
    preencheu no Smart nos últimos 6 meses (osm.osm_tiss_guia_operadora). Automática: numeração do convênio (cpe_goper_proximo). */
-const GOPER_REGRAS = [['obrigatoria','Obrigatória'],['opcional','Opcional'],['nao','Não usa'],['auto','Automática (numeração)']];
+const GOPER_REGRAS = [['obrigatoria','Obrigatória'],['exame','Só em exame (consulta não)'],['opcional','Opcional'],['nao','Não usa'],['auto','Automática (numeração)']];
 function osGoperRegra(e){ const id = convOpId((e||{}).conv); return id ? ((tissOp(id)||{}).goper_regra||'opcional') : 'nao'; }
-function osGoperPh(e){ const r = osGoperRegra(e); return r==='nao' ? 'não usa neste convênio' : r==='auto' ? 'automática na guia' : r==='opcional' ? 'se houver' : 'obrigatório'; }
+/* v214: CASSI e GEAP no Smart — consulta nunca leva G. Oper.; exame leva (levantamento de 12 meses das OS, 01/12/2026) */
+function osGoperObrig(e){ const r = osGoperRegra(e); return r==='obrigatoria' || r==='exame'; }
+function osGoperPh(e){ const r = osGoperRegra(e); return r==='exame' ? 'obrigatório em exame' : r==='nao' ? 'não usa neste convênio' : r==='auto' ? 'automática na guia' : r==='opcional' ? 'se houver' : 'obrigatório'; }
 function convPPNome(c){ const id = String(c||'').indexOf('pp:')===0 ? String(c).slice(3) : ''; return id ? (tissOp(id).nome||'Pré-pago') : ''; }
 function tissOpsAtivas(){ return S.tiss.ops.filter(o=>!o.prepago).filter(o=>o.ativo || S.tiss.guias.some(g=>g.operadora_id===o.id)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); }
 
@@ -9905,7 +9907,7 @@ function tissTelaConv(){
     pps.map(o=>'<tr style="cursor:pointer" onclick="tissConvAbrir(\''+o.id+'\')"><td><b>'+esc(o.nome)+'</b></td><td style="font-size:12.5px">'+goperRot(o)+'</td><td>'+S.tiss.precos.filter(p=>p.operadora_id===o.id).length+'</td><td style="font-size:12.5px;color:var(--fraco)">Tabela do Smart (26/11/2026)</td></tr>').join('')+'</tbody></table></div>';
   return h;
 }
-function goperRot(o){ const r = o.goper_regra||'opcional', c = { obrigatoria:'#b45309', opcional:'#475569', nao:'#94a3b8', auto:'#0e8a9a' }[r];
+function goperRot(o){ const r = o.goper_regra||'opcional', c = { obrigatoria:'#b45309', exame:'#b45309', opcional:'#475569', nao:'#94a3b8', auto:'#0e8a9a' }[r];
   return '<span style="color:'+c+';font-weight:700">'+((GOPER_REGRAS.find(x=>x[0]===r)||['',''])[1])+'</span>'+(r==='auto'&&o.goper_prox!=null?' <small>próx. '+o.goper_prox+'</small>':''); }
 function tissConvGoperMudou(v){ const d = document.getElementById('tc-gonum'); if(d) d.style.display = v==='auto' ? 'flex' : 'none'; }
 function tissConvAbrir(id){
@@ -10035,7 +10037,7 @@ function telaIdadAgenda(){
   h += '<div class="card"><div class="kpis">'+kpi('Agendados no dia', String(dl.length))+kpi('Confirmados', String(cnt('confirmado')))+kpi('Na recepção', String(cnt('chegou')))+
     kpi('Atendidos', String(cnt('atendido')))+kpi('Faltas', '<span style="color:'+(cnt('faltou')?'#dc2626':'inherit')+'">'+cnt('faltou')+'</span>')+kpi('Encaixes', String(dl.filter(a=>a.encaixe).length))+'</div></div>';
   const fp = S.ag.lista.filter(agFaltaPagar).sort((x,y)=>(x.data+x.hora).localeCompare(y.data+y.hora));
-  if(fp.length) h += '<div class="card" style="background:var(--er-bg);border-color:var(--er-bd);color:var(--er-tx)"><b>⚠ '+fp.length+' particular'+(fp.length>1?'es':'')+' sem pagamento registrado · '+brl(fp.reduce((s,a)=>s+(+a.valor||0),0))+'</b>'+
+  if(fp.length) h += '<div class="card" style="background:var(--er-bg);border-color:var(--er-bd);color:var(--er-tx)"><b>⚠ '+fp.length+' atendimento'+(fp.length>1?'s':'')+' a cobrar na recepção (particular e pré-pago) · '+brl(fp.reduce((s,a)=>s+(+a.valor||0),0))+'</b>'+
     fp.slice(0,8).map(a=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span style="flex:1;min-width:180px">'+esc(a.paciente_nome)+' · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+(AG_PAG[a.pagamento]||'')+(a.valor!=null?' · '+brl(+a.valor):'')+'</span>'+
       '<button class="bt mini" onclick="agReceber(\''+a.id+'\', '+(a.status==='agendado'||a.status==='confirmado'?'true':'false')+')">💰 Receber</button>'+
       '<button class="bt g mini" onclick="agStatus(\''+a.id+'\',\'cancelado\')">Cancelar</button></div>').join('')+
@@ -10442,7 +10444,7 @@ function agReceberFechar(){
 }
 /* particular que já devia estar pago: marcado na recepção, já chegou/foi atendido, ou o dia já passou */
 function agFaltaPagar(a){
-  if(!a || !a.pagamento || a.pagamento==='convenio' || a.pagamento==='prepago' || a.pago || a.status==='cancelado' || a.status==='faltou') return false;
+  if(!a || !a.pagamento || a.pagamento==='convenio' || a.pago ||   /* v214: pré-pago também é cobrado na recepção */ a.status==='cancelado' || a.status==='faltou') return false;
   return (a.origem||'recepcao')==='recepcao' || a.status==='chegou' || a.status==='atendido' || a.data < hojeISO();
 }
 
