@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v207">
+<meta name="rf-versao" content="v208">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v207',
+  versao : 'v208',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5276,6 +5276,14 @@ function pacOsHtml(id){
     '.tc input:focus,.tc select:focus{background:#eef6ff;outline:1px solid #0a6cf0}.tro{padding:3px 4px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc.req{background:#fff4cc}.ttb{width:100%;border-collapse:collapse;font-size:13px}.ttb th{font-size:10.5px;color:#4d5d68;font-weight:700;text-align:left;padding:3px 6px;border-bottom:1px solid #d3dbe1;background:#f6f8fa}.ttb td{padding:4px 6px;border-bottom:1px solid #eef1f4;font-weight:600}'+
     '.tgtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid #9fb0bb}.tgtit{font-weight:800;font-size:14px;color:#23323c}'+
     '@media(max-width:760px){.tc{grid-column:span 6!important}}</style>';
+  // v208 (Renato 01/12/2026, com a recepção: "para a recepção essa tela é diferente… vamos seguir o fluxo que as meninas usam"):
+  // a mesma OS tem duas visões — RECEPÇÃO (igual à w_atende do Smart) e GUIA TISS (a da v192, do faturamento). O que se digita numa aparece na outra.
+  const vis = osVisao();
+  h += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:var(--fraco)">Visão:</span>'+
+    '<button type="button" class="bt '+(vis==='rec'?'':'g ')+'mini" onclick="osVisaoSet(\'rec\')">🧾 Recepção</button>'+
+    '<button type="button" class="bt '+(vis==='guia'?'':'g ')+'mini" onclick="osVisaoSet(\'guia\')">📄 Guia TISS (faturamento)</button></div>';
+  if(vis==='rec') h += osRecHtml(e, ro, profs, convs, exame, senOS);
+  else {
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
   h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'), F('Data:', In('data',150,'date')+In('hora',100,'time')), F('Atend.:', Se('atend',OS_ATEND,140)),
     F('Conv.:', Se('conv',convs,230,';osConvMudou()')), '<button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button>', F('Plano:', '<select id="os-plano" style="width:200px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>'));
@@ -5317,6 +5325,7 @@ function pacOsHtml(id){
     tb(['48 - Seq. Ref','49 - Grau Part','50 - Código na Operador/CPF','51 - Nome do Profissional','52 - Conselho','53 - Número','54 - UF','55 - CBO'],
       procsOS.map((x,k)=>'<tr><td>'+(k+1)+'</td><td>'+esc(e.grauPart||'12')+'</td><td>'+esc(e.codProfOp||prof.cpf||'')+'</td><td>'+esc(prof.nome||'')+'</td><td>'+(prof.id?'CRM':'')+'</td><td>'+esc(prof.numero||'')+'</td><td>'+(prof.id?osUfSigla(prof.uf):'')+'</td><td>'+esc(prof.cbo||'')+'</td></tr>').join(''))+
     '<div class="tgg">'+T(58,'Observação / Justificativa', Ti('obsTiss'), 12)+'</div></div>';
+  }
   // menu lateral + conteúdo
   const mn = [['itens','Itens da OS'],['atend','Atendimentos'],['docs','Documentos'],['obs','Observação'],['orc','Orçamentos'],['ocor','Ocorrências']];
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+mn.map(m=>'<button type="button" class="bt '+(_osMenu===m[0]?'':'g ')+'mini" onclick="_osMenu=\''+m[0]+'\';pacDesenhar(\''+id+'\')">'+m[1]+'</button>').join('')+'</div><div>'+osMenuHtml(id, ro)+'</div>';   // v155: menu em cima, tabela com a largura toda
@@ -5330,6 +5339,49 @@ function pacOsHtml(id){
       (convBalcao(e.conv) && !e.pago ? '<button class="bt" onclick="osDeposito()">💰 Receber</button>' : '')+'</span></div>';
   return h;
 }
+function osVisao(){ let v = null; try{ v = localStorage.getItem('cpe_os_visao'); }catch(e){}
+  if(v==='rec' || v==='guia') return v;
+  const ab = (S.perfil||{}).abas||[]; return (ab.indexOf('idad:recepcao')>=0 && ab.indexOf('idad:faturamento')<0) ? 'rec' : 'guia'; }
+function osVisaoSet(v){ try{ localStorage.setItem('cpe_os_visao', v); }catch(e){} pacDesenhar(_pacReg.id); }
+/* v208: visão RECEPÇÃO — campos na mesma ordem da tela "Atendimento (w_atende)" do Smart */
+function osRecHtml(e, ro, profs, convs, exame, senOS){
+  const In = (k, w, tipo, extra, ph) => '<input id="os-f-'+k+'"'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(e[k]==null?'':e[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+' style="width:'+w+'px" oninput="_osEd.'+k+'=this.value" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>';
+  const Se = (k, ops, w, extra) => '<select style="width:'+w+'px" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>'+ops.map(o=>{ const v = Array.isArray(o)?o[0]:o, t = Array.isArray(o)?o[1]:o; return '<option value="'+esc(v)+'"'+(String(e[k]||'')===String(v)?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select>';
+  const L = (rot, campo, req) => '<div class="rcl'+(req?' rq':'')+'"><span>'+rot+'</span>'+campo+'</div>';
+  const p = _pacReg||{};
+  let h = '<style>.rcw{border:1px solid #9fb0bb;border-radius:10px;overflow:hidden;margin-bottom:8px;background:#fff}.rch{background:#0e8a9a;color:#fff;font-weight:800;padding:5px 10px;font-size:13px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}'+
+    '.rcg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 18px;padding:8px 10px}.rcc{display:flex;flex-direction:column;gap:5px}'+
+    '.rcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rcl>span{font-size:12px;font-weight:800;min-width:64px;text-align:right;color:#23323c}.rcl input,.rcl select{margin:0;padding:4px 6px;font-size:13.5px;min-height:0}'+
+    '.rcl.rq input,.rcl.rq select{background:#fff4cc}.rcpac{padding:6px 10px;border-bottom:1px solid #d3dbe1;display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px}.rcpac b{font-size:14.5px}'+
+    '@media(max-width:820px){.rcg{grid-template-columns:1fr}.rcl>span{min-width:0;text-align:left}}</style>';
+  h += '<div class="rcw"><div class="rch"><span>Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</span>'+
+    (exame?'<span style="font-weight:600;font-size:12px">em amarelo: obrigatório para gerar a guia</span>':'')+'</div>';
+  h += '<div class="rcpac"><span>Reg.: <b>'+esc(p.prontuario||'—')+'</b></span><span>Nome: <b>'+esc(String(p.nome||'').toUpperCase())+'</b></span><span>Sexo: <b>'+esc(p.sexo||'—')+'</b></span></div>';
+  const vz = k => !String(e[k]||'').trim();
+  h += '<div class="rcg"><div class="rcc">'+
+    L('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'+' <b style="font-size:12px">Data:</b> '+In('data',140,'date')+In('hora',96,'time')+' <b style="font-size:12px">Urg.:</b> '+Se('urg',[['N','N'],['S','S']],56)+' <b style="font-size:12px">Atend.:</b> '+Se('atend',OS_ATEND,130))+
+    L('Conv.:', Se('conv',convs,250,';osConvMudou()')+' <button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button> <b style="font-size:12px">Plano:</b> <select id="os-plano" style="width:170px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>')+
+    L('Setor:', In('setor',170)+' <b style="font-size:12px">Guia:</b> <input disabled value="'+esc(e.guia||'')+'" placeholder="na geração" style="width:110px"> <b style="font-size:12px">Guia Principal:</b> '+In('guiaPrinc',110))+
+    L('Méd.:', Se('profId',profs,250,';osProfMudou()')+' <b style="font-size:12px">Solic.:</b> '+In('solic',140,'date')+In('solicHora',96,'time'), !e.profId)+
+    L('CPF:', In('cpf',140)+' <b style="font-size:12px">Matric.:</b> '+In('matric',190))+
+    L('CID:', In('cid',70,'',';osCidMudou()','CID')+In('cidDesc',260), exame && vz('cid') && vz('indClin'))+
+    L('Tempo:', In('tempo',55,'number')+Se('tempoUn',[['D','dia(s)'],['M','mês(es)'],['A','ano(s)']],95)+' <b style="font-size:12px">Acidente:</b> '+Se('acidente',[['9','Não definido / não acidente'],['0','Trabalho'],['1','Trânsito'],['2','Outros']],190))+
+    L('Ind. Clin.:', In('indClin',200)+' <b style="font-size:12px">Obs. TISS:</b> '+In('obsTiss',170))+
+    L('Entrega:', In('entrega',140,'date')+' <b style="font-size:12px">Lotação:</b> '+In('lotacao',140)+' <b style="font-size:12px">Externo:</b> '+In('externo',80))+
+  '</div><div class="rcc">'+
+    L('G. Oper.:', In('goper',190), exame && vz('goper'))+
+    L('Origem:', In('origem',190))+
+    L('Senha:', '<input id="os-f-senha" value="'+esc(senOS)+'" style="width:190px" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', exame && !senOS)+
+    L('Dt. Aut.:', In('dataAut',150,'date'), exame && vz('dataAut'))+
+    L('Valid. senha:', In('valSenha',150,'date'), exame && vz('valSenha'))+
+    L('Obs.:', '<textarea rows="2" style="width:100%;max-width:330px;margin:0" oninput="_osEd.obs=this.value" onchange="_osEd.obs=this.value"'+ro+'>'+esc(e.obs||'')+'</textarea>')+
+    L('Tp Atd:', Se('tpAtd',OS_TPATD,220))+
+    L('Saída:', Se('saida',OS_SAIDA,220))+
+    L('Regime:', Se('regime',[['01','Ambulatorial'],['02','Internação'],['03','Hospital-dia'],['04','Domiciliar'],['05','Urgência/emergência']],220))+
+    L('Saúde Ocup.:', Se('saudeOcup',TISS_GC.saude,220))+
+    L('Cob. Esp.:', Se('cobertura',TISS_GC.cobertura,220))+
+  '</div></div>'+osCidHist()+'</div>';
+  return h; }
 function osMenuHtml(id, ro){
   const e = _osEd;
   if(_osMenu==='atend'){ const l = _pacOS.lista; if(!l.length) return '<div class="vazio">Nenhuma OS anterior.</div>';
