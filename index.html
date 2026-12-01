@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v206">
-<meta name="rf-data" content="2026-11-30">
+<meta name="rf-versao" content="v207">
+<meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -250,8 +250,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v206',
-  data   : '30/11/2026',
+  versao : 'v207',
+  data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -5440,8 +5440,17 @@ async function osGravar(quieto){
   const j = S.ag.lista.findIndex(x=>x.id===a.id); if(j>=0) S.ag.lista[j] = a; else S.ag.lista.push(a);
   _pacOS.sel = a.id; _osEd = osDeAgenda(a, p); _osEd._pid = p.id;
   if(!quieto) aviso('✔ OS nº '+a.os_numero+' gravada.');
+  osBaixaKit(a.id);   // v207: exame executado → saída do kit da farmácia (uma vez por OS)
   pacDesenhar(p.id); return a;
 }
+/* v207 (Renato 01/12/2026: "o certo é juntar as duas partes"): como no Smart, a farmácia sabe pelo código do exame qual kit usar.
+   Exame executado na OS (ou OS atendida / com guia) → saída automática do kit da Farmácia (idad_kits.exames), uma vez só por OS
+   (função cpe_os_baixa_kit no banco). O faturamento continua pela amarração do convênio (tiss_pacotes): conta aberta leva os itens,
+   pacote leva só o pacote. */
+async function osBaixaKit(aid){ try{ const r = await sb.rpc('cpe_os_baixa_kit', { p_agenda:aid }); if(r.error || !Array.isArray(r.data) || !r.data.length) return;
+    const ok = r.data.filter(x=>x.itens>0); if(!ok.length) return;
+    aviso('🧰 Farmácia: saída automática do '+ok.map(x=>x.kit+' ('+x.itens+' itens)').join(' e ')+'.','ok');
+    if(S.idad && S.idad.carregado!==undefined){ try{ const b = await sb.from('idad_movs').select('*').order('data'); if(!b.error) S.idad.movs = b.data||[]; }catch(e){} } }catch(e){ console.warn('kit OS', e); } }
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   const cons = its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||''); if(cons) return f;
@@ -5854,13 +5863,13 @@ function kitPossiveis(k){ let n = Infinity; (k.itens||[]).forEach(x=>{ const q =
 function kitsHtml(setor){ const ks = kitsDe(setor);
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>🧰 Kits</b>'+
     (podeEditar()?'<button class="bt g mini" onclick="kitAbrir(\''+setor+'\')">+ Novo kit</button>':'')+'</div>'+
-    (ks.length ? '<table class="tb"><thead><tr><th>Kit</th><th>Itens</th><th>Dá para montar</th><th></th></tr></thead><tbody>'+ks.map(k=>{ const n = kitPossiveis(k);
-      return '<tr><td><b>'+esc(k.nome)+'</b></td><td>'+(k.itens||[]).length+'</td><td style="font-weight:800;color:'+(n>0?'#0e9f6e':'#dc2626')+'">'+n+' kit'+(n===1?'':'s')+'</td><td style="white-space:nowrap">'+
+    (ks.length ? '<table class="tb"><thead><tr><th>Kit</th><th>Itens</th><th>Sai sozinho com</th><th>Dá para montar</th><th></th></tr></thead><tbody>'+ks.map(k=>{ const n = kitPossiveis(k);
+      return '<tr><td><b>'+esc(k.nome)+'</b></td><td>'+(k.itens||[]).length+'</td><td style="font-size:12.5px">'+((k.exames||[]).length ? (k.exames||[]).length+' código(s) de exame/pacote' : '<span style="color:var(--fraco)">nenhum exame ligado</span>')+'</td><td style="font-weight:800;color:'+(n>0?'#0e9f6e':'#dc2626')+'">'+n+' kit'+(n===1?'':'s')+'</td><td style="white-space:nowrap">'+
         '<button class="bt g mini" onclick="kitAbrir(\''+setor+'\',\''+k.id+'\')">Ver / editar</button> '+(podeEditar()?'<button class="bt mini" onclick="kitUsarAbrir(\''+k.id+'\')">Usar kit (saída)</button>':'')+'</td></tr>'; }).join('')+'</tbody></table>'
       : '<div style="color:var(--fraco);font-size:13.5px">Nenhum kit cadastrado.</div>')+'</div>'; }
 var _kit = null;
 function kitAbrir(setor, id){ const k = id ? (S.idad.kits||[]).find(x=>x.id===id) : null;
-  _kit = { id:id||null, setor, nome: k?k.nome:'', obs: k?(k.obs||''):'', itens: (k?k.itens:[]).map(x=>({ item_id:x.item_id, nome:((S.idad.itens.find(i=>i.id===x.item_id)||{}).nome)||'', qtd:x.qtd })) };
+  _kit = { id:id||null, setor, nome: k?k.nome:'', obs: k?(k.obs||''):'', exames: k?(k.exames||[]).join(', '):'', itens: (k?k.itens:[]).map(x=>({ item_id:x.item_id, nome:((S.idad.itens.find(i=>i.id===x.item_id)||{}).nome)||'', qtd:x.qtd })) };
   if(!_kit.itens.length) _kit.itens.push({ item_id:null, nome:'', qtd:1 }); kitDesenhar(); }
 function kitDesenhar(){ const its = estItens(_kit.setor), ro = podeEditar() ? '' : ' disabled';
   abrirModal('<style>.modal{max-width:860px}.kt input{margin:0;padding:5px 8px}</style><h2 style="margin-top:0">'+(_kit.id?'Kit':'Novo kit')+'</h2>'+
@@ -5872,6 +5881,7 @@ function kitDesenhar(){ const its = estItens(_kit.setor), ro = podeEditar() ? ''
         '<td>'+esc(it?it.unidade||'':'')+'</td><td><input id="kt-q-'+i+'" type="number" step="any" min="0" value="'+esc(x.qtd)+'" oninput="_kit.itens['+i+'].qtd=this.value"'+ro+'></td>'+
         '<td style="text-align:right">'+(it?fmtQ(estSaldo(it.id)):'—')+'</td><td>'+(ro?'':'<button class="bt g mini" onclick="_kit.itens.splice('+i+',1);kitDesenhar()">✕</button>')+'</td></tr>'; }).join('')+'</tbody></table>'+
     (ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="_kit.itens.push({item_id:null,nome:\'\',qtd:1});kitDesenhar()">+ item</button>')+
+    '<label style="margin-top:10px">Exames que usam este kit <small style="color:var(--fraco)">(códigos do exame ou do pacote, separados por vírgula — ao executar o exame na OS, o kit sai sozinho do estoque)</small></label><textarea id="kt-ex" rows="2" oninput="_kit.exames=this.value"'+ro+'>'+esc(_kit.exames||'')+'</textarea>'+
     '<label style="margin-top:10px">Observação</label><textarea id="kt-obs" rows="2" oninput="_kit.obs=this.value"'+ro+'>'+esc(_kit.obs)+'</textarea>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">A quantidade é na unidade do item (ex.: se o item está em CAIXA, 1 = uma caixa inteira).</div>'+
     '<div style="display:flex;gap:8px;margin-top:14px">'+(ro?'':'<button class="bt" onclick="kitSalvar()">Salvar kit</button>')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
@@ -5882,7 +5892,7 @@ async function kitSalvar(){ const nome = String(_kit.nome||'').trim().toUpperCas
     if(ja){ x.item_id = ja.id; continue; }
     const r = await sb.from('idad_itens').insert({ setor:_kit.setor, nome:nm, unidade:'UN', categoria:'Material', estoque_min:0 }).select().maybeSingle();
     if(r.error) return aviso('Não cadastrou o item '+nm+': '+r.error.message,'erro'); S.idad.itens.push(r.data); x.item_id = r.data.id; }
-  const reg = { setor:_kit.setor, nome, obs:String(_kit.obs||'').trim()||null, itens: linhas.map(x=>({ item_id:x.item_id, qtd:Number(x.qtd) })) };
+  const reg = { setor:_kit.setor, nome, obs:String(_kit.obs||'').trim()||null, exames: Array.from(new Set(String(_kit.exames||'').split(/[,;\s]+/).map(c=>c.replace(/[.\-]/g,'').trim().toUpperCase()).filter(Boolean))), itens: linhas.map(x=>({ item_id:x.item_id, qtd:Number(x.qtd) })) };
   const r = _kit.id ? await sb.from('idad_kits').update(reg).eq('id', _kit.id).select().maybeSingle() : await sb.from('idad_kits').insert(reg).select().maybeSingle();
   if(r.error) return aviso('Não gravou o kit: '+r.error.message,'erro');
   S.idad.kits = (S.idad.kits||[]).filter(k=>k.id!==r.data.id).concat([r.data]).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
