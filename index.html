@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v214">
+<meta name="rf-versao" content="v215">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v214',
+  versao : 'v215',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4740,6 +4740,10 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPP.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pln\').click()">Escolher o arquivo planos_smart.txt</button>'+
     '<input type="file" id="imp-pln" accept=".txt" hidden onchange="impPlanos(this.files[0])"></div>'+
     '<div id="imp-pst" style="margin-top:10px;font-size:13.5px">'+impPlanosHtml()+'</div></div>';
+  h += '<div class="card"><b>Médicos solicitantes do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>medicos_smart_importar.txt</b> (enviado no chat). São os cerca de 13 mil médicos de fora cadastrados no Smart: ao digitar o CRM na OS, o nome aparece sozinho. Pode rodar de novo: não duplica.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPM.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-med\').click()">Escolher o arquivo medicos_smart_importar.txt</button>'+
+    '<input type="file" id="imp-med" accept=".txt,.csv" hidden onchange="impMedicos(this.files[0])"></div>'+
+    '<div id="imp-mst" style="margin-top:10px;font-size:13.5px">'+impMedicosHtml()+'</div></div>';
   h += '<div class="card"><b>Histórico de CID do Smart + tabela CID-10</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>CID_IDAD_importar.csv</b> (enviado no chat). Grava a tabela oficial CID-10 (DATASUS) e, para cada paciente, os CIDs dos atendimentos do Smart com a primeira e a última data. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPC.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-cid\').click()">Escolher o arquivo CID_IDAD_importar.csv</button>'+
     '<input type="file" id="imp-cid" accept=".csv,.txt" hidden onchange="impCids(this.files[0])"></div>'+
@@ -4789,6 +4793,34 @@ function impStatusHtml(){
 /* v171 (Renato, 27/11/2026): o Plano não veio na primeira carga. Arquivo planos_smart.txt: uma linha por plano, "NOME|regs" com os
    Reg. em diferença base 36 separados por ponto. Grava pela função idad_carga_plano (só mestre; só preenche plano vazio). */
 const IMPP = { rodando:false, total:0, feitos:0, gravados:0, erro:'', fim:false };
+/* v215 (Renato 01/12/2026: "os médicos de fora que pedem exame já estão no Smart — traga"): 13 mil médicos (psv) da extração
+   do Smart de 25/11 → idad_medicos_sol (origem 'smart'). Linha do arquivo: CRM[/UF];NOME (sem UF = BA). */
+const IMPM = { rodando:false, total:0, feitos:0, erro:'', fim:false };
+function impMedicosHtml(){ if(!IMPM.total && !IMPM.erro) return '';
+  const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPM.total ? Math.round(IMPM.feitos/IMPM.total*100) : 0;
+  return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
+    (IMPM.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPM.rodando?'Gravando… '+pct+'% · ':'')+'Médicos no arquivo: '+n(IMPM.total)+' · enviados '+n(IMPM.feitos)+
+    (IMPM.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPM.erro)+'</div>':''); }
+function impMedicosAtu(){ const e = document.getElementById('imp-mst'); if(e) e.innerHTML = impMedicosHtml(); }
+async function impMedicos(file){
+  if(!file || IMPM.rodando) return;
+  Object.assign(IMPM, { rodando:true, total:0, feitos:0, erro:'', fim:false }); render();
+  try{
+    const L = [], vistos = new Set();
+    (await file.text()).split(/\r?\n/).forEach(l=>{ const i = l.indexOf(';'); if(i<1) return;
+      const k = l.slice(0,i).split('/'), crm = (k[0]||'').replace(/\D/g,''), uf = (k[1]||'BA').trim().toUpperCase().slice(0,2), nome = l.slice(i+1).trim().toUpperCase();
+      if(!crm || !nome || vistos.has(crm+'/'+uf)) return; vistos.add(crm+'/'+uf); L.push({ crm, uf, nome, origem:'smart' }); });
+    if(!L.length) throw new Error('Este não é o arquivo medicos_smart_importar.txt.');
+    IMPM.total = L.length; impMedicosAtu();
+    for(let i=0;i<L.length;i+=500){
+      const q = await sb.from('idad_medicos_sol').upsert(L.slice(i,i+500), { onConflict:'crm,uf', ignoreDuplicates:true });
+      if(q.error) throw new Error('Parou no lote '+(i/500+1)+': '+q.error.message);
+      IMPM.feitos = Math.min(L.length, i+500); impMedicosAtu();
+    }
+    IMPM.fim = true;
+  }catch(e){ IMPM.erro = e.message||String(e); }
+  IMPM.rodando = false; impMedicosAtu(); render();
+}
 function impPlanosHtml(){ if(!IMPP.total && !IMPP.erro) return '';
   const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPP.total ? Math.round(IMPP.feitos/IMPP.total*100) : 0;
   return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
