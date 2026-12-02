@@ -10767,8 +10767,10 @@ function prepDesenhar(){
 function prepEscolheu(files){ const ok = /\.(pdf|docx?|jpe?g|png|txt|odt|rtf)$/i;
   Array.from(files||[]).forEach(f=>{ if(f.name.charAt(0)==='.' || !ok.test(f.name)) return; if(f.size > 20*1024*1024) return aviso(f.name+' tem mais de 20 MB — não entra.','erro');
     if(_prep.novos.some(x=>x.f.name===f.name && x.f.size===f.size)) return;
+    if((S.prep.lista||[]).some(p=>p.arquivo===f.name && +p.tamanho===f.size)){ _prep.jaTem = (_prep.jaTem||0)+1; return; }   // v245: arquivo já gravado não entra de novo
     const titulo = f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
     _prep.novos.push({ f, titulo, itens: prepSugere(f.name) }); });
+  if(_prep.jaTem){ aviso(_prep.jaTem+' arquivo(s) já estavam gravados e foram ignorados.','ok'); _prep.jaTem = 0; }
   prepDesenhar(); }
 function prepAchaIt(txt){ const k = estChave(txt); return k ? (S.tiss.itens||[]).find(i=>estChave(i.descricao)===k) : null; }
 function prepLiga(i, txt){ const it = prepAchaIt(txt); if(!it) return aviso('Exame não encontrado — escolha da lista.','erro'); const x = _prep.novos[i]; if(x.itens.indexOf(it.id)<0) x.itens.push(it.id); prepDesenhar(); }
