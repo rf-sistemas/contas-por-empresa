@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v215">
+<meta name="rf-versao" content="v216">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v215',
+  versao : 'v216',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4740,6 +4740,10 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPP.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pln\').click()">Escolher o arquivo planos_smart.txt</button>'+
     '<input type="file" id="imp-pln" accept=".txt" hidden onchange="impPlanos(this.files[0])"></div>'+
     '<div id="imp-pst" style="margin-top:10px;font-size:13.5px">'+impPlanosHtml()+'</div></div>';
+  h += '<div class="card"><b>Completar a ficha dos pacientes</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>ficha_smart_importar.txt</b> (enviado no chat). Traz do Smart o que faltou na primeira carga: cidade, estado civil, tratamento, 2º convênio (matrícula, plano e validade), CID, médico, zona e SMS. Preenche só o que está vazio — o que a recepção já digitou não muda. Pode rodar de novo.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-fic\').click()">Escolher o arquivo ficha_smart_importar.txt</button>'+
+    '<input type="file" id="imp-fic" accept=".txt" hidden onchange="impFicha(this.files[0])"></div>'+
+    '<div id="imp-fst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';
   h += '<div class="card"><b>Médicos solicitantes do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>medicos_smart_importar.txt</b> (enviado no chat). São os cerca de 13 mil médicos de fora cadastrados no Smart: ao digitar o CRM na OS, o nome aparece sozinho. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPM.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-med\').click()">Escolher o arquivo medicos_smart_importar.txt</button>'+
     '<input type="file" id="imp-med" accept=".txt,.csv" hidden onchange="impMedicos(this.files[0])"></div>'+
@@ -4796,6 +4800,34 @@ const IMPP = { rodando:false, total:0, feitos:0, gravados:0, erro:'', fim:false 
 /* v215 (Renato 01/12/2026: "os médicos de fora que pedem exame já estão no Smart — traga"): 13 mil médicos (psv) da extração
    do Smart de 25/11 → idad_medicos_sol (origem 'smart'). Linha do arquivo: CRM[/UF];NOME (sem UF = BA). */
 const IMPM = { rodando:false, total:0, feitos:0, erro:'', fim:false };
+/* v216 (Renato/Polyana 01/12/2026: "paciente que já tem cadastro no Smart tem que vir com a ficha toda preenchida"): a carga de 25/11
+   trouxe só nome, nascimento, fones, convênio, endereço e RG. Este arquivo (1 JSON por linha, "p" = Reg.) completa o resto pela
+   função idad_carga_ficha (só mestre; só preenche campo vazio). Observações do Smart não vêm (têm senhas anotadas). */
+const IMPF = { rodando:false, total:0, feitos:0, gravados:0, erro:'', fim:false };
+function impFichaHtml(){ if(!IMPF.total && !IMPF.erro) return '';
+  const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPF.total ? Math.round(IMPF.feitos/IMPF.total*100) : 0;
+  return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
+    (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… '+pct+'% · ':'')+'Fichas no arquivo: '+n(IMPF.total)+' · completadas '+n(IMPF.gravados)+
+    (IMPF.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPF.erro)+'</div>':''); }
+function impFichaAtu(){ const e = document.getElementById('imp-fst'); if(e) e.innerHTML = impFichaHtml(); }
+async function impFicha(file){
+  if(!file || IMPF.rodando) return;
+  Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false }); render();
+  try{
+    const L = [];
+    (await file.text()).split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && o.p) L.push(o); }catch(e){} });
+    if(!L.length) throw new Error('Este não é o arquivo ficha_smart_importar.txt.');
+    IMPF.total = L.length; impFichaAtu();
+    for(let i=0;i<L.length;i+=1000){
+      let q = null;
+      for(let t=0;t<3;t++){ q = await sb.rpc('idad_carga_ficha', { p: L.slice(i,i+1000) }).catch(e=>({ error:e })); if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
+      if(q.error) throw new Error('Parou no lote '+(i/1000+1)+': '+(q.error.message||q.error)+'. Rode de novo: continua sem duplicar.');
+      IMPF.gravados += q.data||0; IMPF.feitos = Math.min(L.length, i+1000); impFichaAtu();
+    }
+    IMPF.fim = true;
+  }catch(e){ IMPF.erro = e.message||String(e); }
+  IMPF.rodando = false; impFichaAtu(); render();
+}
 function impMedicosHtml(){ if(!IMPM.total && !IMPM.erro) return '';
   const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPM.total ? Math.round(IMPM.feitos/IMPM.total*100) : 0;
   return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
