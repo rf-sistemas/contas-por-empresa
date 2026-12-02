@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v219">
+<meta name="rf-versao" content="v220">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v219',
+  versao : 'v220',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5410,7 +5410,8 @@ function pacOsHtml(id){
       (ro?'':'<button class="bt g" onclick="osGravar()">Gravar OS</button>')+'<button class="bt g" onclick="osImprimirAbrir()">🖨 Imprimir (F8)</button>'+
       (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
       (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
-      ((convBalcao(e.conv) || convPP(e.conv)) && !e.pago ? '<button class="bt" onclick="osDeposito()">💰 Receber</button>' : '')+'</span></div>';
+      ((convBalcao(e.conv) || convPP(e.conv)) && !e.pago ? '<button class="bt" onclick="osDeposito()">💰 Receber</button>' : '')+
+      (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ Pago'+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
 }
 function osVisao(){ let v = null; try{ v = localStorage.getItem('cpe_os_visao'); }catch(e){}
@@ -10472,7 +10473,10 @@ async function agReceberSalvar(){
   const erro = t => { const e = document.getElementById('ag-erro'); if(e) e.textContent = '⚠ '+t; };
   if(!(v>0)) return erro('Informe o valor recebido.');
   if(RC_BAND[r.forma] && !r.bandeira) return erro('Escolha a bandeira do cartão.');
+  if(r._salvando) return; r._salvando = true;   // v220: um clique só
   try{
+    const ja = await sb.from('agenda').select('pago,valor_pago,forma_pag').eq('id', a.id).maybeSingle();   // v220: confere no banco antes de lançar (evita pagamento em dobro)
+    if(ja.data && ja.data.pago){ r._salvando = false; return erro('Este atendimento já foi pago ('+brl(+ja.data.valor_pago||0)+' · '+(ja.data.forma_pag||'')+'). Não lancei de novo.'); }
     const emp = idadEmpresa(); if(!emp) throw new Error('CNPJ do IDAD não está cadastrado em Empresas.');
     await rcCfgCarregar();
     const hoje = hojeISO(), pl = rcPlano(r.forma, v, r.parcelas, hoje), it = a.item_id ? tissIt(a.item_id) : null, quem = rcQuem();
@@ -10496,10 +10500,14 @@ async function agReceberSalvar(){
       movimento_id: movs[0]||null, atualizado_em:new Date().toISOString() }).eq('id', a.id).select().maybeSingle();
     if(up.error) throw up.error;
     const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = up.data;
+    if(typeof _osEd!=='undefined' && _osEd && _osEd.id===a.id && _pacReg){ const pid = _osEd._pid, men = _osMenu;   // v220: a OS aberta passa a mostrar "Atendido · Pago" na hora
+      _osEd = osDeAgenda(up.data, _pacReg); _osEd._pid = pid; _osMenu = men;
+      const k = (_pacOS.lista||[]).findIndex(x=>x.id===a.id); if(k>=0) _pacOS.lista[k] = up.data; }
     if(S.rc.carregado) S.rc.lista = S.rc.lista.concat(ins.data||[]);
     if(S.rc.agPend) S.rc.agPend = S.rc.agPend.filter(x=>x.id!==a.id);
     S.modal = null; aviso('✔ Pagamento de '+brl(v)+' ('+r.forma+(r.forma==='Cartão de crédito'?' '+r.parcelas+'x':'')+') registrado'+(movs.length?' e lançado no Financeiro do IDAD':'')+'. Acompanhe em Dinheiro a caminho.');
-  }catch(e){ erro('Não registrou: '+(e.message||e)); }
+    if(typeof _osEd!=='undefined' && _osEd && _osEd.id===a.id && _osEd._pid){ try{ pacDesenhar(_osEd._pid); }catch(x){} }
+  }catch(e){ r._salvando = false; erro('Não registrou: '+(e.message||e)); }
 }
 
 /* ---------- v145 (Renato, 23/11/2026): particular marcado na recepção paga na hora; o que ficar sem pagar fica em vermelho ---------- */
