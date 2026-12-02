@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v222">
+<meta name="rf-versao" content="v223">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v222',
+  versao : 'v223',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5103,6 +5103,12 @@ function pacSexoPorNome(nome){
   if(/[EORSLZUMKDTN]$/.test(s)) return 'M';
   return '';
 }
+/* v223 (Renato, 02/12/2026): REGRA — o Titular repete sempre o nome do paciente. Ao abrir a ficha com Titular vazio ele já vem
+   com o nome; ao digitar o nome, o Titular acompanha (se estava vazio ou igual ao nome anterior). Continua editável. */
+var _pacNomeAnt = '';
+function pacTitularSync(){ const n = document.getElementById('pc-nome'), t = document.getElementById('pc-titular'); if(!n || !t) return;
+  const v = String(n.value||'').trim(); if(!t.value.trim() || t.value.trim()===_pacNomeAnt) t.value = v; _pacNomeAnt = v; }
+document.addEventListener('input', e=>{ if(e.target && e.target.id==='pc-nome') pacTitularSync(); });
 function pacNomeMudou(v){ const sx = document.getElementById('pc-sexo'); if(sx && !sx.value){ const g = pacSexoPorNome(v); if(g){ sx.value = g; if(_pacReg) _pacReg.sexo = g; } } }
 /* v149 (Renato, 24/11/2026): campos que o IDAD NÃO usa ficam em cinza e travados, igual ao Smart */
 const PAC_CINZA = new Set(['arquivo','acomodacao','matr_emp','grupo_sang','altura','peso','email','ramal']);
@@ -5165,7 +5171,8 @@ function pacMsgDuplicado(x){
 function pacCpfPropMudou(){ const a = document.getElementById('pc-cpfprop-aud'); if(a) a.textContent = 'alterado · grava ao salvar'; }
 async function pacCpfSaiu(v){ if(val('pc-id') || val('pc-cpf_proprio')==='T') return; const x = await pacCpfJaExiste(v, null); if(x) pacMsgDuplicado(x); }
 function pacDesenhar(id){
-  setTimeout(pacCores, 0);
+  setTimeout(()=>{ const n = document.getElementById('pc-nome'), t = document.getElementById('pc-titular'); _pacNomeAnt = n ? String(n.value||'').trim() : '';
+    if(n && t && !t.disabled && !t.value.trim() && _pacNomeAnt){ t.value = _pacNomeAnt; if(_pacReg) _pacReg.titular = _pacNomeAnt; } pacCores(); }, 0);   // v223: Titular = nome
   if(id && _pacTela==='os' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'')+(p.convenio?' · '+esc(p.convenio)+(p.carteirinha?' · cart. '+esc(p.carteirinha):''):'')+'</small></h2>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacOsHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
   const p = _pacReg, ro = podeEditar() ? '' : ' disabled';
   const linha = l => l==='linha' ? '<div class="pxsep"></div>' : '<div class="pxr">'+l.map(c=>pacCampo(c,p,ro)).join('')+'</div>';
