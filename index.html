@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v223">
+<meta name="rf-versao" content="v224">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v223',
+  versao : 'v224',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5054,7 +5054,7 @@ const PAC_LINHAS = [
 ];
 const PAC_ABAS = {
   conv2: ['Conv. Secundário', [[['conv2','Conv.','conv',null,240],['conv2_plano','Plano','text',null,200],['conv2_matricula','Matric.','text',null,180],['conv2_validade','Valid.','date',null,150]]]],
-  acomp: ['Acompanhantes', [[['contato_emergencia','Nome','text',null,320],['contato_tel','Fone','tel',null,150]]]]
+  acomp: ['Acompanhantes', []]   // v224: virou a grade do Smart (idad_acompanhantes), desenhada por pacAcompHtml
 };
 const PAC_BOTOES = [['dados','Dados Complementares'],['conv2','Conv. Secundário'],['guias','Guias'],['prontuario','Prontuário'],['quest','Questionários'],['acomp','Acompanhantes'],['trat','Trat. Ambulatorial']];
 function pacTodosCampos(){ const r=[]; PAC_LINHAS.forEach(l=>{ if(Array.isArray(l)) l.forEach(c=>r.push(c)); }); Object.values(PAC_ABAS).forEach(a=>a[1].forEach(l=>l.forEach(c=>r.push(c)))); return r; }
@@ -5141,7 +5141,8 @@ function pacCampo(c, p, ro){
 var _pacAba = null, _pacReg = null;
 function idadPacAbrir(id){
   const p = id ? Object.assign({}, S.idad.pac.find(x=>x.id===id)) : { data_registro: hojeISO(), pais:'Brasil', cidade:'Feira de Santana', uf:'BA', rg_uf:'BA', rg_orgao:'SSP', zona:'Urbana' };
-  _pacReg = p; _pacAba = null; _pacTela = 'ficha'; _osEd = null; _osMenu = 'itens'; if(_pacOS.pid!==id) _pacOS = { pid:null, lista:[], sel:null }; pacDesenhar(id);
+  _pacReg = p; _pacAba = null; _pacTela = 'ficha'; _pacAcomp = { pid:null, lista:[], carregando:false, erro:null };   // v224
+  _osEd = null; _osMenu = 'itens'; if(_pacOS.pid!==id) _pacOS = { pid:null, lista:[], sel:null }; pacDesenhar(id);
   if(!id) pacProximoNumero();
 }
 /* v170 (Renato, 27/11/2026): a ficha nova já mostra o número do Reg. e do Pront. (previsão; o número definitivo nasce no banco ao Salvar) */
@@ -5189,7 +5190,7 @@ function pacDesenhar(id){
     PAC_LINHAS.map(linha).join('')+
     '<div class="pxr" style="align-items:flex-start"><span class="pxl" style="padding-top:8px">Obs.:</span><textarea id="pc-obs"'+ro+' rows="2" style="flex:1;min-width:240px;margin:0">'+esc(p.obs||'')+'</textarea></div>'+
     '<div class="pxbt">'+PAC_BOTOES.map(b=>'<button type="button" class="bt g mini'+(_pacAba===b[0]?' on':'')+'" onclick="pacAba(\''+b[0]+'\',\''+(id||'')+'\')">'+b[1]+'</button>').join('')+'</div>'+
-    (_pacAba ? '<div class="pxaba">'+(PAC_ABAS[_pacAba] ? PAC_ABAS[_pacAba][1].map(linha).join('') : '<div style="color:var(--fraco);font-size:13.5px">'+PAC_BOTOES.find(b=>b[0]===_pacAba)[1]+' — em construção no Sistema MR.</div>')+'</div>' : '')+
+    (_pacAba ? '<div class="pxaba">'+(_pacAba==='acomp' ? pacAcompHtml(id) : PAC_ABAS[_pacAba] ? PAC_ABAS[_pacAba][1].map(linha).join('') : '<div style="color:var(--fraco);font-size:13.5px">'+PAC_BOTOES.find(b=>b[0]===_pacAba)[1]+' — em construção no Sistema MR.</div>')+'</div>' : '')+
     '<div id="pc-salvast" style="display:none;margin-top:14px;padding:10px 12px;border:1px solid;border-radius:10px;font-size:13.5px"></div>'+
     '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">'+
       (podeEditar()?'<button class="bt" id="pc-salvar" onclick="idadPacSalvar()" title="Atalho: F5">Salvar (F5)</button>':'')+
@@ -5260,7 +5261,7 @@ async function pacLerDocumento(inp){
   }catch(e){ msg('<span style="color:var(--vermelho)">✖ '+esc(e.message||e)+'</span>'); }
   finally{ if(inp) inp.value = ''; }
 }
-function pacLerTela(){ pacTodosCampos().forEach(([k,rot,t])=>{ const e = document.getElementById('pc-'+k); if(!e) return;
+function pacLerTela(){ if(document.getElementById('pa-0-nome')) pacAcompLer(); pacTodosCampos().forEach(([k,rot,t])=>{ const e = document.getElementById('pc-'+k); if(!e) return;
   if(t==='check') _pacReg[k] = e.checked; else { let v = String(e.value||'').trim(); if(['cpf','tel','cep'].indexOf(t)>=0) v = soDig(v); if(t==='num') v = v ? Number(v.replace(',','.')) : ''; _pacReg[k] = v==='' ? null : v; } });
   const o = document.getElementById('pc-obs'); if(o) _pacReg.obs = o.value.trim()||null; }
 /* ---------- v148 (Renato, 24/11/2026): Cadastro do paciente com duas abas LIGADAS ao mesmo paciente, como o Smart:
@@ -5778,7 +5779,45 @@ document.addEventListener('keydown', e=>{ // F10 troca Ficha ⇄ Lançamento, co
   if(e.key!=='F10' || !document.getElementById('pc-tabs') || !_pacReg || !_pacReg.id) return;
   e.preventDefault(); pacTrocar(_pacTela==='ficha'?'os':'ficha', _pacReg.id);
 });
-function pacAba(a, id){ pacLerTela(); _pacAba = _pacAba===a ? null : a; pacDesenhar(id||null); }
+function pacAba(a, id){ pacLerTela(); _pacAba = _pacAba===a ? null : a; if(_pacAba==='acomp') pacAcompCarregar(id||null); pacDesenhar(id||null); }
+/* v224 (Renato, 02/12/2026): ACOMPANHANTES igual ao Smart (tabela ACP): vários por paciente — Registro · Parentesco · Acompanhante ·
+   Último comparecimento · Obs. Grava junto com o Salvar (F5) da ficha. Tabela idad_acompanhantes, com auditoria; ninguém apaga pelo app. */
+const PAC_PARENTESCO = ['AMIGO(A)','AVÔ(Ó)','CÔNJUGE','CUIDADOR(A)','FILHO(A)','IRMÃO(Ã)','MÃE','NETO(A)','PAI','PRIMO(A)','SOBRINHO(A)','TIO(A)','OUTRO(A)'];
+var _pacAcomp = { pid:null, lista:[], carregando:false, erro:null };
+async function pacAcompCarregar(id){
+  if(_pacAcomp.pid===(id||'novo') && !_pacAcomp.erro) return;
+  _pacAcomp = { pid:id||'novo', lista:[], carregando:!!id, erro:null }; if(!id) return;
+  const r = await sb.from('idad_acompanhantes').select('*').eq('paciente_id', id).order('registro',{ascending:false}).order('criado_em',{ascending:false});
+  _pacAcomp.carregando = false; if(r.error) _pacAcomp.erro = r.error.message; else _pacAcomp.lista = (r.data||[]).map(x=>Object.assign({}, x, { _orig: JSON.stringify([x.registro,x.parentesco,x.nome,x.ultimo_comparecimento,x.obs]) }));
+  if(_pacAba==='acomp'){ pacLerTela(); pacDesenhar(id); }
+}
+function pacAcompNovo(){ pacLerTela(); _pacAcomp.lista.unshift({ registro: hojeISO(), parentesco:'', nome:'', ultimo_comparecimento: hojeISO(), obs:'' }); pacDesenhar(val('pc-id')||null); setTimeout(()=>{ const e = document.getElementById('pa-0-nome'); if(e) e.focus(); }, 50); }
+function pacAcompLer(){ _pacAcomp.lista.forEach((a,i)=>['registro','parentesco','nome','ultimo_comparecimento','obs'].forEach(k=>{ const e = document.getElementById('pa-'+i+'-'+k); if(e) a[k] = String(e.value||'').trim().toUpperCase() || null; })); _pacAcomp.lista.forEach(a=>{ if(a.registro) a.registro = a.registro.toLowerCase(); if(a.ultimo_comparecimento) a.ultimo_comparecimento = a.ultimo_comparecimento.toLowerCase(); }); }
+function pacAcompHtml(id){
+  if(_pacAcomp.carregando) return '<div style="color:var(--fraco)">Carregando acompanhantes…</div>';
+  const ro = podeEditar() ? '' : ' disabled', th = 'background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;font-weight:700;font-size:13px;padding:7px 8px;text-align:left;white-space:nowrap';
+  const td = 'padding:4px 6px;vertical-align:top', inp = 'margin:0;padding:6px 8px;width:100%';
+  return (_pacAcomp.erro ? '<div style="color:var(--vermelho);margin-bottom:6px">'+esc(_pacAcomp.erro)+'</div>' : '')+
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px"><thead><tr><th style="'+th+';width:150px">Registro</th><th style="'+th+';width:170px">Parentesco</th><th style="'+th+'">Acompanhante</th><th style="'+th+';width:160px">Último comparecimento</th></tr></thead><tbody>'+
+    (_pacAcomp.lista.length ? _pacAcomp.lista.map((a,i)=>{ const op = PAC_PARENTESCO.concat(a.parentesco && PAC_PARENTESCO.indexOf(a.parentesco)<0 ? [a.parentesco] : []);
+      return '<tr style="border-top:1px solid var(--linha)"><td style="'+td+'"><input type="date" id="pa-'+i+'-registro"'+ro+' style="'+inp+'" value="'+esc(a.registro||'')+'"></td>'+
+        '<td style="'+td+'"><select id="pa-'+i+'-parentesco"'+ro+' style="'+inp+'"><option value=""></option>'+op.map(o=>'<option'+(o===a.parentesco?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></td>'+
+        '<td style="'+td+'"><input id="pa-'+i+'-nome"'+ro+' style="'+inp+'" value="'+esc(a.nome||'')+'"></td>'+
+        '<td style="'+td+'"><input type="date" id="pa-'+i+'-ultimo_comparecimento"'+ro+' style="'+inp+'" value="'+esc(a.ultimo_comparecimento||'')+'"></td></tr>'+
+        '<tr><td style="'+td+';text-align:right;font-size:13px;font-weight:700;padding-top:9px">Obs.:</td><td colspan="3" style="'+td+'"><input id="pa-'+i+'-obs"'+ro+' style="'+inp+'" value="'+esc(a.obs||'')+'"></td></tr>'; }).join('')
+      : '<tr><td colspan="4" style="padding:12px 8px;color:var(--fraco);font-size:13.5px">Nenhum acompanhante registrado.</td></tr>')+
+    '</tbody></table></div>'+(podeEditar() ? '<button type="button" class="bt g mini" style="margin-top:8px" onclick="pacAcompNovo()">+ Novo acompanhante</button><span style="font-size:12px;color:var(--fraco);margin-left:10px">Grava junto com o Salvar (F5).</span>' : '');
+}
+async function pacAcompGravar(pid){
+  if(!pid || !_pacAcomp.pid || (_pacAcomp.pid!=='novo' && _pacAcomp.pid!==pid)) return null; if(document.getElementById('pa-0-nome')) pacAcompLer();
+  for(const a of _pacAcomp.lista){ if(!a.nome) continue;
+    const d = { registro:a.registro||hojeISO(), parentesco:a.parentesco||null, nome:a.nome, ultimo_comparecimento:a.ultimo_comparecimento||null, obs:a.obs||null };
+    if(a.id){ if(JSON.stringify([d.registro,d.parentesco,d.nome,d.ultimo_comparecimento,d.obs])===a._orig) continue;
+      const r = await sb.from('idad_acompanhantes').update(Object.assign(d,{ atualizado_em:new Date().toISOString() })).eq('id',a.id); if(r.error) return r.error.message; }
+    else { const r = await sb.from('idad_acompanhantes').insert(Object.assign(d,{ paciente_id:pid })); if(r.error) return r.error.message; }
+  }
+  _pacAcomp.pid = null; return null;
+}
 function pacProprio(){ const set=(k,v)=>{ const e=document.getElementById('pc-'+k); if(e) e.value=v; };
   set('titular', val('pc-nome')); set('titular_cpf', val('pc-cpf')); }
 function mascaraCEP(t){ const d=soDig(t).slice(0,8); return d.length>5 ? d.slice(0,5)+'-'+d.slice(5) : d; }
@@ -5799,7 +5838,7 @@ async function idadPacSalvar(){
   if(reg.cpf && !validaCPF(reg.cpf)) return pacMsg('CPF do paciente inválido — confira os dígitos.','erro');
   if(reg.titular_cpf && !validaCPF(reg.titular_cpf)) return pacMsg('CPF do titular inválido — confira os dígitos.','erro');
   const bt = document.getElementById('pc-salvar'); if(bt){ bt.disabled = true; bt.textContent = 'Salvando…'; }
-  const solta = ()=>{ const b = document.getElementById('pc-salvar'); if(b){ b.disabled = false; b.textContent = 'Salvar'; } };
+  const solta = ()=>{ const b = document.getElementById('pc-salvar'); if(b){ b.disabled = false; b.textContent = 'Salvar (F5)'; } };
   if(reg.cpf && reg.cpf_proprio!=='T'){ const x = await pacCpfJaExiste(reg.cpf, id||null); if(x){ solta(); return pacMsgDuplicado(x); } }
   reg.titular_proprio = !reg.titular || (reg.titular===reg.nome);
   reg.atualizado_em = new Date().toISOString();
@@ -5811,6 +5850,7 @@ async function idadPacSalvar(){
   if(!r.data){ solta(); return pacMsg('Não gravou — este login não tem permissão para cadastrar paciente no IDAD.','erro'); }
   if(id){ const i=S.idad.pac.findIndex(x=>x.id===id); if(i>=0) S.idad.pac[i]=r.data; } else { S.idad.pac.unshift(r.data); S.idad.pacTotal = (S.idad.pacTotal||0)+1; if(Array.isArray(S.idad.doDia) && S.idad.doDia.indexOf(r.data.id)<0) S.idad.doDia.unshift(r.data.id); }
   pacGuardar([r.data]);
+  { const ea = await pacAcompGravar(r.data.id); if(ea){ solta(); return pacMsg('A ficha foi gravada, mas os acompanhantes não: '+esc(ea),'erro'); } }   // v224
   if(id){ S.modal=null; return aviso('Paciente atualizado.','ok'); }
   idadPacAbrir(r.data.id);   // v170: reabre a ficha já gravada, com o Reg. e o Pront. definitivos
   pacMsg('✔ Paciente cadastrado — Reg. <b>'+r.data.prontuario+'</b> · Pront. <b>'+esc(r.data.pront||'')+'</b>.','ok');
