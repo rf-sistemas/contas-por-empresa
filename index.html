@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v243">
+<meta name="rf-versao" content="v244">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v243',
+  versao : 'v244',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -454,10 +454,11 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['medico','🩺','Médico IDAD','agenda e cadastro do paciente (consulta)'],
   ['farmacia','💊','Farmácia IDAD','medicamentos, importar (foto, PDF, XML, Excel) e kits'],
   ['almox','📦','Almoxarifado IDAD','materiais e insumos do almoxarifado'],
-  ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia']];   // v237
+  ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia'],
+  ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento'] };   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'] };   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; return !l || l.some(idadArea); }
@@ -10920,7 +10921,7 @@ async function exPendSalvar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(
    e ATENDIMENTO EM UMA TELA: do horário marcado abre a guia já preenchida; "Finalizar atendimento" grava a guia no Faturamento TISS
    e marca o horário como atendido. Tabelas agenda e agenda_medicos (RLS cpe_ve_agenda: Renato e quem tiver a aba 'agenda' ou 'tiss'). */
 S.ag = { carregado:false, carregando:false, dia:null, vista:'dia', medico:'', lista:[], grade:[], pacs:[], erro:null };
-function agPode(){ const p = S.perfil||{}; return tissPode() || (Array.isArray(p.abas) && (p.abas.indexOf('agenda')>=0 || (p.abas.indexOf('idad')>=0 && (p.abas.indexOf('idad:recepcao')>=0 || p.abas.indexOf('idad:medico')>=0)))); }
+function agPode(){ const p = S.perfil||{}; return tissPode() || (Array.isArray(p.abas) && (p.abas.indexOf('agenda')>=0 || (p.abas.indexOf('idad')>=0 && (p.abas.indexOf('idad:recepcao')>=0 || p.abas.indexOf('idad:medico')>=0 || p.abas.indexOf('idad:exames')>=0)))); }
 const AG_ST = { agendado:['Agendado','#0a6cf0','#e8f1ff'], confirmado:['Confirmado','#0e9f6e','#e6f8f1'], chegou:['Chegou','#7c3aed','#f1eafe'],
   atendido:['Atendido','#047857','#d9f7ea'], faltou:['Faltou','#dc2626','#fdecea'], cancelado:['Cancelado','#6b7280','#f1f2f4'] };
 const AG_TIPO = { consulta:'Consulta', exame:'Exame', cirurgia:'Cirurgia' };
