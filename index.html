@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v218">
+<meta name="rf-versao" content="v219">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v218',
+  versao : 'v219',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5447,7 +5447,7 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
   '</div><div class="rcc">'+
     L('G. Oper.:', In('goper',190,'','',osGoperPh(e)), exame && vz('goper') && osGoperObrig(e))+
     L('Origem:', In('origem',190))+
-    L('Senha:', '<input id="os-f-senha" value="'+esc(senOS)+'" style="width:190px" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', exame && !senOS)+
+    /* v219 (Renato): a Senha fica só na linha de cada item da OS (campo do cabeçalho retirado) */
     L('Dt. Aut.:', In('dataAut',150,'date'), exame && vz('dataAut'))+
     L('Valid. senha:', In('valSenha',150,'date'), exame && vz('valSenha'))+
     L('Obs.:', '<textarea rows="2" style="width:100%;max-width:330px;margin:0" oninput="_osEd.obs=this.value" onchange="_osEd.obs=this.value"'+ro+'>'+esc(e.obs||'')+'</textarea>')+
@@ -5478,7 +5478,7 @@ function osMedRot(e){ const p = S.tiss.profs.find(x=>x.id===e.profId); return p 
 function osMedDigitado(v){ const e = _osEd, t = String(v||'').trim(), n = permNorm(t), p = S.tiss.profs.find(x=>permNorm(x.nome)===n);
   if(p){ e.profId = p.id; e.medTxt = ''; osProfMudou(); } else { e.profId = ''; e.medTxt = t.toUpperCase(); const el = document.getElementById('os-f-med'); if(el) el.value = e.medTxt; } }
 function osMenuHtml(id, ro){
-  const e = _osEd;
+  const e = _osEd, itsE = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsE.length===1 && /CONSULTA/i.test((tissIt(itsE[0].itemId)||{}).descricao||''));   // v219: mesma regra do cabeçalho, para pintar a Senha do item
   if(_osMenu==='atend'){ const l = _pacOS.lista; if(!l.length) return '<div class="vazio">Nenhuma OS anterior.</div>';
     return '<table><thead><tr><th>OS</th><th>Data</th><th>Tipo</th><th>Convênio</th><th>Médico</th><th>Situação</th></tr></thead><tbody>'+l.map(x=>{ const s = AG_ST[x.status]||['','#666'];
       return '<tr style="cursor:pointer'+(x.id===e.id?';background:#e8f1ff':'')+'" onclick="osAbrir(\''+x.id+'\',\''+id+'\')"><td>'+(x.os_numero||'—')+'</td><td>'+dataBR(x.data)+' '+agHM(x.hora)+'</td><td>'+(AG_TIPO[x.tipo]||'')+'</td><td>'+esc(agConvRot(x))+'</td><td>'+esc(agNome(x.profissional_id))+'</td><td style="color:'+s[1]+';font-weight:700">'+s[0]+'</td></tr>'; }).join('')+'</tbody></table>'; }
@@ -5507,7 +5507,7 @@ function osMenuHtml(id, ro){
         '<td style="text-align:right"><input type="number" step="0.01" value="'+(x.valor==null?'':x.valor)+'" style="width:74px;text-align:right" onchange="_osEd.itens['+i+'].valor=this.value===\'\'?null:Number(this.value);_osEd.itens['+i+'].auto=false;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
         '<td><input value="'+esc(x.codConv!=null&&x.codConv!==''?x.codConv:(it?it.codigo:''))+'" style="width:84px" title="Código do procedimento no convênio" onchange="_osEd.itens['+i+'].codConv=this.value"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(it?it.tabela||'':'')+'</td>'+
-        '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" style="width:76px" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
+        '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" placeholder="senha" style="width:76px'+(exame && !x.pacDe && !String(x.senha||'').trim()?';background:#fff4cc':'')+'" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
         '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
     '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
