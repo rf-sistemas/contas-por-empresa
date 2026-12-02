@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v240">
+<meta name="rf-versao" content="v241">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v240',
+  versao : 'v241',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6144,11 +6144,11 @@ function estItens(setor){ return S.idad.itens.filter(x=>x.setor===setor); }
 /* v236 (Renato 02/12/2026: "não pode ter dados iguais repetidos"): mesma chave do banco (idad_nome_chave) — sem acento, sem espaço/pontuação.
    CLORETO DE SÓDIO = CLORETO DE SODIO. O banco tem índice único (setor + chave), então não entra repetido por nenhum caminho. */
 function estChave(n){ return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
-function estAchaNome(setor, nome, foraId){ const k = estChave(nome); return k ? estItens(setor).find(i=>i.id!==foraId && estChave(i.nome)===k) || null : null; }
+function estAchaNome(setor, nome, foraId, localId){ const k = estChave(nome); return k ? estItens(setor).find(i=>i.id!==foraId && estChave(i.nome)===k && (setor!=='almox' || (i.local_setor_id||null)===(localId||null))) || null : null; }
 /* v238 (Renato 02/12/2026, pedido do IDAD): botão que separa MEDICAMENTO de MATERIAL (idad_itens.tipo). Vale na Farmácia e no Centro cirúrgico. */
 function estTipoDe(it){ return it.tipo || (/^(medic|soro|solu)/i.test(it.categoria||'') ? 'medicamento' : 'material'); }
 function estTipoOk(it){ const t = S.idad.estTipo||''; return !t || estTipoDe(it)===t; }
-function estTipoBtns(redesenha){ const t = S.idad.estTipo||'', its = estItens('farmacia'), n = k => its.filter(i=>estTipoDe(i)===k).length;
+function estTipoBtns(redesenha, area){ const t = S.idad.estTipo||'', its = estItens(area||'farmacia').filter(i=>area!=='almox' || !S.idad.almSetor || i.local_setor_id===S.idad.almSetor), n = k => its.filter(i=>estTipoDe(i)===k).length;
   const b = (k, txt) => '<button class="bt'+(t===k?'':' g')+'" onclick="S.idad.estTipo=\''+k+'\';'+redesenha+'">'+txt+'</button>';
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">'+b('','Todos ('+its.length+')')+b('medicamento','💊 Medicamentos ('+n('medicamento')+')')+b('material','🩹 Materiais ('+n('material')+')')+'</div>'; }
 function estErroRepetido(e){ return e && (e.code==='23505' || /idad_itens_nome_unico|duplicate key/i.test(e.message||'')); }
@@ -6181,7 +6181,7 @@ function telaIdadEst(setor){
     kpi('Abaixo do mínimo / sem estoque', String(its.filter(it=>{ const t=estSit(it)[0]; return t==='Abaixo do mínimo'||t==='Sem estoque'; }).length))+
     (farm? kpi('Vencidos ou vencendo (30 dias)', String(venc)) : '')+
     kpi('Movimentos no mês', String(S.idad.movs.filter(m=>(m.local||'farmacia')==='farmacia' && its.some(i=>i.id===m.item_id) && String(m.data).slice(0,7)===mesHoje()).length))+'</div></div>';
-  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+(farm?estTipoBtns('render()'):'')+
+  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+estTipoBtns('render()', setor)+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
     (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+(farm && idadVeTela('idadcc')?'<button class="bt" onclick="irPara(\'idadcc\')">🏥 Centro cirúrgico'+(ccPedAbertos().length?' <span style="background:#fff;color:var(--vermelho);border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px;font-weight:800">'+ccPedAbertos().length+'</span>':'')+'</button>':'')+'<button class="bt g" onclick="estExcluidos(\''+setor+'\')">🗑 Excluídos</button></div>';
   if(!farm) h += almSetoresHtml();   // v240: setores do almoxarifado
@@ -6189,21 +6189,23 @@ function telaIdadEst(setor){
 }
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
 function estListaHtml(setor){
-  const farm = setor==='farmacia', b = permNorm(S.idad.estBusca);
-  const its = estItens(setor).filter(it=>(!farm || estTipoOk(it))).filter(it=>!b || permNorm(it.nome).indexOf(b)>=0 || permNorm(it.categoria).indexOf(b)>=0 || permNorm(it.codigo).indexOf(b)>=0);
+  const farm = setor==='farmacia', b = permNorm(S.idad.estBusca), sel = !farm && S.idad.almSetor ? almSetores().find(x=>x.id===S.idad.almSetor) : null;   // v241: no almox, setor aberto filtra a lista
+  const nomeSet = id => { const x = (S.idad.setores||[]).find(y=>y.id===id); return x ? x.nome : 'Geral'; };
+  const its = estItens(setor).filter(estTipoOk).filter(it=>!sel || it.local_setor_id===sel.id).filter(it=>!b || permNorm(it.nome).indexOf(b)>=0 || permNorm(it.categoria).indexOf(b)>=0 || permNorm(it.codigo).indexOf(b)>=0);
   if(!estItens(setor).length) return '<div class="vazio">Nenhum item cadastrado ainda. Toque em <b>+ Novo item</b>.</div>';
-  if(!its.length) return '<div class="vazio">Nenhum item encontrado.</div>';
-  return '<div class="card" style="overflow-x:auto"><table class="tb"><thead><tr><th>Item</th><th>Categoria</th><th>Unid.</th><th style="text-align:right">Saldo</th><th style="text-align:right">Mínimo</th>'+(farm?'<th>Próx. validade</th>':'')+'<th>Situação</th></tr></thead><tbody>'+
+  if(!its.length) return '<div class="vazio">'+(sel?'Nenhum item cadastrado em '+esc(sel.nome)+'. Use <b>+ 💊 Medicamento</b> ou <b>+ 🩹 Material</b> no quadro do setor.':'Nenhum item encontrado.')+'</div>';
+  return '<div class="card" style="overflow-x:auto">'+(sel?'<b style="display:block;margin-bottom:6px">Itens de '+esc(sel.nome)+'</b>':'')+'<table class="tb"><thead><tr><th>Item</th>'+(farm?'':'<th>Tipo</th>'+(sel?'':'<th>Setor</th>'))+'<th>Categoria</th><th>Unid.</th><th style="text-align:right">Saldo</th><th style="text-align:right">Mínimo</th>'+(farm?'<th>Próx. validade</th>':'')+'<th>Situação</th></tr></thead><tbody>'+
     its.map(it=>{ const st = estSit(it), v = farm ? estProxVal(it.id) : null;
-      return '<tr style="cursor:pointer" onclick="estItemVer(\''+it.id+'\')"><td><b>'+esc(it.nome)+'</b>'+(it.codigo?'<br><small style="color:var(--fraco)">'+esc(it.codigo)+'</small>':'')+'</td><td>'+esc(it.categoria||'—')+'</td><td>'+esc(it.unidade||'—')+'</td>'+
+      return '<tr style="cursor:pointer" onclick="estItemVer(\''+it.id+'\')"><td><b>'+esc(it.nome)+'</b>'+(it.codigo?'<br><small style="color:var(--fraco)">'+esc(it.codigo)+'</small>':'')+'</td>'+(farm?'':'<td>'+(estTipoDe(it)==='medicamento'?'💊 Medicamento':'🩹 Material')+'</td>'+(sel?'':'<td>'+esc(nomeSet(it.local_setor_id))+'</td>'))+'<td>'+esc(it.categoria||'—')+'</td><td>'+esc(it.unidade||'—')+'</td>'+
         '<td style="text-align:right;font-weight:800">'+fmtQ(estSaldo(it.id))+'</td><td style="text-align:right">'+fmtQ(it.estoque_min)+'</td>'+(farm?'<td>'+(v?dataBR(v):'—')+'</td>':'')+
         '<td><span style="color:'+st[1]+';font-weight:700">'+st[0]+'</span></td></tr>'; }).join('')+'</tbody></table></div>';
 }
-function estItemAbrir(setor, id){
-  const it = id ? S.idad.itens.find(x=>x.id===id) : { setor, unidade: setor==='farmacia'?'UN':'UN', estoque_min:0 };
+function estItemAbrir(setor, id, tipo){
+  const it = id ? S.idad.itens.find(x=>x.id===id) : { setor, unidade:'UN', estoque_min:0, tipo: tipo||null, local_setor_id: setor==='almox' ? (S.idad.almSetor||null) : null };
   const cats = {}; estItens(setor).forEach(x=>{ if(x.categoria) cats[x.categoria]=1; });
   abrirModal('<h2>'+(id?'Editar item':'Novo item')+' · '+EST_NOME[it.setor]+'</h2><input type="hidden" id="ei-id" value="'+(id||'')+'"><input type="hidden" id="ei-setor" value="'+it.setor+'">'+
-    (it.setor==='farmacia'?'<label>Tipo *</label><select id="ei-tipo"><option value="medicamento"'+(estTipoDe(it)==='medicamento'&&id?' selected':'')+'>💊 Medicamento</option><option value="material"'+(id&&estTipoDe(it)==='material'?' selected':'')+'>🩹 Material</option></select>':'')+
+    '<div class="lin"><div><label>Tipo *</label><select id="ei-tipo"><option value="medicamento"'+((id||it.tipo)&&estTipoDe(it)==='medicamento'?' selected':'')+'>💊 Medicamento</option><option value="material"'+((id||it.tipo)&&estTipoDe(it)==='material'?' selected':'')+'>🩹 Material</option></select></div>'+
+    (it.setor==='almox'?'<div><label>Setor *</label><select id="ei-local"><option value="">Almoxarifado geral</option>'+almSetores().map(x=>'<option value="'+x.id+'"'+(x.id===it.local_setor_id?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select></div>':'')+'</div>'+
     '<label>Nome do item *</label><input id="ei-nome" value="'+esc(it.nome||'')+'" placeholder="'+(it.setor==='farmacia'?'Ex.: Dipirona 500mg/ml ampola 2ml':'Ex.: Luva de procedimento M')+'">'+
     '<div class="lin"><div><label>Categoria</label><input id="ei-cat" list="ei-cats" value="'+esc(it.categoria||'')+'"><datalist id="ei-cats">'+Object.keys(cats).map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'+
     '<div><label>Unidade</label><input id="ei-un" list="ei-uns" value="'+esc(it.unidade||'')+'"><datalist id="ei-uns">'+['UN','CX','AMP','FR','CP','PCT','ML','G','KG','L','PAR','RL'].map(u=>'<option value="'+u+'">').join('')+'</datalist></div>'+
@@ -6214,10 +6216,11 @@ function estItemAbrir(setor, id){
 async function estItemSalvar(){
   const id = val('ei-id'), reg = { setor: val('ei-setor'), nome: val('ei-nome').trim(), categoria: val('ei-cat').trim()||null, unidade: val('ei-un').trim()||null,
     codigo: val('ei-cod').trim()||null, estoque_min: Number(val('ei-min'))||0, obs: val('ei-obs').trim()||null };
-  if(reg.setor==='farmacia') reg.tipo = val('ei-tipo')||'medicamento';   // v238
+  reg.tipo = val('ei-tipo')||'medicamento';   // v238/v241
+  if(reg.setor==='almox') reg.local_setor_id = val('ei-local')||null;   // v241: item do setor
   if(!reg.nome) return aviso('Informe o nome do item.','erro');
   reg.nome = reg.nome.replace(/\s+/g,' ').toUpperCase();
-  const rep = estAchaNome(reg.setor, reg.nome, id||null); if(rep) return aviso('Já existe o item '+rep.nome+' na '+EST_NOME[reg.setor]+' — não pode cadastrar repetido. Use o que já existe.','erro');
+  const rep = estAchaNome(reg.setor, reg.nome, id||null, reg.local_setor_id); if(rep) return aviso('Já existe o item '+rep.nome+(reg.setor==='almox'?' neste setor':' na '+EST_NOME[reg.setor])+' — não pode cadastrar repetido. Use o que já existe.','erro');
   const r = id ? await sb.from('idad_itens').update(reg).eq('id',id).select().maybeSingle() : await sb.from('idad_itens').insert(reg).select().maybeSingle();
   if(r.error) return aviso(estErroRepetido(r.error) ? 'Já existe um item com esse nome — não pode repetir.' : 'Não gravou: '+r.error.message,'erro');
   if(id){ const i=S.idad.itens.findIndex(x=>x.id===id); S.idad.itens[i]=r.data; } else S.idad.itens.push(r.data);
@@ -6530,7 +6533,7 @@ function icoSetor(n){ const k = estChave(n);
   return '<svg width="40" height="40" viewBox="0 0 48 48">'+icoGrad('gS4')+'<rect x="8" y="10" width="32" height="28" rx="5" fill="url(#gS4)" opacity=".55"/><rect x="8" y="10" width="32" height="8" rx="4" fill="url(#gS4)"/></svg>'; }
 function almSetoresHtml(){ const ss = almSetores(), sel = ss.find(x=>x.id===S.idad.almSetor), mes = mesHoje();
   let h = '<div class="bxs" style="margin-bottom:14px">'+ss.map(x=>{ const ms = almMovsSetor(x.id), nm = ms.filter(m=>String(m.data).slice(0,7)===mes).length, ult = ms.map(m=>m.data).sort().pop();
-      return '<button type="button" class="bx" style="'+(sel&&sel.id===x.id?'outline:3px solid #00b8d9;':'')+'" onclick="S.idad.almSetor=(S.idad.almSetor===\''+x.id+'\'?null:\''+x.id+'\');render()"><div class="ic">'+icoSetor(x.nome)+'</div><div><b>'+esc(x.nome)+'</b><small>'+(nm?nm+' saída(s) no mês':'nenhuma saída no mês')+(ult?' · última '+dataBR(ult):'')+'</small></div><span class="seta">›</span></button>'; }).join('')+
+      return '<button type="button" class="bx" style="'+(sel&&sel.id===x.id?'outline:3px solid #00b8d9;':'')+'" onclick="S.idad.almSetor=(S.idad.almSetor===\''+x.id+'\'?null:\''+x.id+'\');render()"><div class="ic">'+icoSetor(x.nome)+'</div><div><b>'+esc(x.nome)+'</b><small>'+estItens('almox').filter(i=>i.local_setor_id===x.id).length+' item(ns) · '+(nm?nm+' saída(s) no mês':'nenhuma saída no mês')+'</small></div><span class="seta">›</span></button>'; }).join('')+
     (podeEditar()?'<button type="button" class="bx" style="border-style:dashed" onclick="almSetorNovo()"><div class="ic" style="font-size:30px;color:#0a6cf0">＋</div><div><b>Novo setor</b><small>criar outra caixa</small></div></button>':'')+'</div>';
   if(sel) h += almSetorPainel(sel);
   return h; }
@@ -6538,9 +6541,9 @@ function almSetorPainel(x){ const mes = mesHoje(), ms = almMovsSetor(x.id).slice
   const ag = {}; doMes.forEach(m=>{ ag[m.item_id] = (ag[m.item_id]||0) + Number(m.qtd||0); });
   const linhas = Object.keys(ag).map(i=>({ it: S.idad.itens.find(y=>y.id===i)||{}, q: ag[i] })).sort((a,b)=>b.q-a.q);
   return '<div class="card" style="border:2px solid #00b8d9"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:16px">'+esc(x.nome)+'</b><div style="display:flex;gap:8px;flex-wrap:wrap">'+
-    (podeEditar()?'<button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\'almox\',\'saida\')">↑ Saída para '+esc(x.nome)+'</button><button class="bt g" onclick="almSetorEditar(\''+x.id+'\')">Editar setor</button>':'')+
+    (podeEditar()?'<button class="bt g" onclick="estItemAbrir(\'almox\',null,\'medicamento\')">+ 💊 Medicamento</button><button class="bt g" onclick="estItemAbrir(\'almox\',null,\'material\')">+ 🩹 Material</button><button class="bt" onclick="estMovAbrir(\'almox\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\'almox\',\'saida\')">↑ Saída para '+esc(x.nome)+'</button><button class="bt g" onclick="almSetorEditar(\''+x.id+'\')">Editar setor</button>':'')+
     '<button class="bt g" onclick="S.idad.almSetor=null;render()">Fechar</button></div></div>'+
-    '<div class="kpis">'+kpi('Saídas no mês', String(doMes.length))+kpi('Itens diferentes no mês', String(linhas.length))+kpi('Total de saídas', String(ms.length))+'</div>'+
+    '<div class="kpis">'+kpi('Itens cadastrados no setor', String(estItens('almox').filter(i=>i.local_setor_id===x.id).length))+kpi('Saídas no mês', String(doMes.length))+kpi('Itens diferentes no mês', String(linhas.length))+'</div>'+
     (linhas.length?'<h3 style="margin:12px 0 6px">O que o setor recebeu no mês</h3><table class="tb"><tr><th>Item</th><th>Unid.</th><th style="text-align:right">Quantidade</th></tr>'+linhas.map(l=>'<tr><td>'+esc(l.it.nome||'?')+'</td><td>'+esc(l.it.unidade||'')+'</td><td style="text-align:right;font-weight:800">'+fmtQ(l.q)+'</td></tr>').join('')+'</table>':'<div style="color:var(--fraco);font-size:13.5px;margin-top:8px">Nada entregue a este setor no mês.</div>')+
     (ms.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--fraco)">Últimas saídas para o setor</summary><table class="tb"><tr><th>Data</th><th>Item</th><th style="text-align:right">Qtd</th><th>Obs.</th></tr>'+ms.slice(0,40).map(m=>'<tr><td>'+dataBR(m.data)+'</td><td>'+esc((S.idad.itens.find(y=>y.id===m.item_id)||{}).nome||'?')+'</td><td style="text-align:right">'+fmtQ(m.qtd)+'</td><td style="font-size:12.5px">'+esc(m.obs||'')+'</td></tr>').join('')+'</table></details>':'')+'</div>'; }
 async function almSetorNovo(){ const n = String(prompt('Nome do novo setor do almoxarifado:')||'').trim(); if(!n) return;
