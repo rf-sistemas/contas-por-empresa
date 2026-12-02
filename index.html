@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v224">
+<meta name="rf-versao" content="v225">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v224',
+  versao : 'v225',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4740,7 +4740,7 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPP.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pln\').click()">Escolher o arquivo planos_smart.txt</button>'+
     '<input type="file" id="imp-pln" accept=".txt" hidden onchange="impPlanos(this.files[0])"></div>'+
     '<div id="imp-pst" style="margin-top:10px;font-size:13.5px">'+impPlanosHtml()+'</div></div>';
-  h += '<div class="card"><b>Completar a ficha dos pacientes</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>ficha_smart_importar.txt</b> ou <b>cpf_smart_importar.txt</b> (CPF Próprio/Terceiro, v222), enviados no chat. Traz do Smart o que faltou na primeira carga: cidade, estado civil, tratamento, 2º convênio (matrícula, plano e validade), CID, médico, zona e SMS. Preenche só o que está vazio — o que a recepção já digitou não muda. Pode rodar de novo.</div>'+
+  h += '<div class="card"><b>Completar a ficha dos pacientes</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>ficha_smart_importar.txt</b> ou <b>cpf_smart_importar.txt</b> (CPF Próprio/Terceiro) ou <b>acompanhantes_smart_importar.txt</b> (acompanhantes), enviados no chat. Traz do Smart o que faltou na primeira carga: cidade, estado civil, tratamento, 2º convênio (matrícula, plano e validade), CID, médico, zona e SMS. Preenche só o que está vazio — o que a recepção já digitou não muda. Pode rodar de novo.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-fic\').click()">Escolher o arquivo ficha_smart_importar.txt</button>'+
     '<input type="file" id="imp-fic" accept=".txt" hidden onchange="impFicha(this.files[0])"></div>'+
     '<div id="imp-fst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';
@@ -4817,7 +4817,7 @@ async function impFicha(file){
     const L = [];
     (await file.text()).split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && o.p) L.push(o); }catch(e){} });
     if(!L.length) throw new Error('Este não é o arquivo ficha_smart_importar.txt.');
-    const fn = L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt (Próprio/Terceiro + CPF)
+    const fn = L.some(o=>o.a) ? 'idad_carga_acomp' : L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt · v225: acompanhantes_smart_importar.txt
     IMPF.total = L.length; impFichaAtu();
     for(let i=0;i<L.length;i+=1000){
       let q = null;
@@ -5782,7 +5782,8 @@ document.addEventListener('keydown', e=>{ // F10 troca Ficha ⇄ Lançamento, co
 function pacAba(a, id){ pacLerTela(); _pacAba = _pacAba===a ? null : a; if(_pacAba==='acomp') pacAcompCarregar(id||null); pacDesenhar(id||null); }
 /* v224 (Renato, 02/12/2026): ACOMPANHANTES igual ao Smart (tabela ACP): vários por paciente — Registro · Parentesco · Acompanhante ·
    Último comparecimento · Obs. Grava junto com o Salvar (F5) da ficha. Tabela idad_acompanhantes, com auditoria; ninguém apaga pelo app. */
-const PAC_PARENTESCO = ['AMIGO(A)','AVÔ(Ó)','CÔNJUGE','CUIDADOR(A)','FILHO(A)','IRMÃO(Ã)','MÃE','NETO(A)','PAI','PRIMO(A)','SOBRINHO(A)','TIO(A)','OUTRO(A)'];
+// v225: a lista do Smart tem 12 códigos (AMG AVO CON CUI FIL IRM MAE NET PAI PRI SOB TIO); como no Smart, dá para digitar outro (CUNHADA, NORA, SOGRA…)
+const PAC_PARENTESCO = ['AMIGO(A)','AVÔ(Ó)','CÔNJUGE','CUIDADOR(A)','FILHO(A)','IRMÃO(Ã)','MÃE','NETO(A)','PAI','PRIMO(A)','SOBRINHO(A)','TIO(A)'];
 var _pacAcomp = { pid:null, lista:[], carregando:false, erro:null };
 async function pacAcompCarregar(id){
   if(_pacAcomp.pid===(id||'novo') && !_pacAcomp.erro) return;
@@ -5801,12 +5802,12 @@ function pacAcompHtml(id){
     '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px"><thead><tr><th style="'+th+';width:150px">Registro</th><th style="'+th+';width:170px">Parentesco</th><th style="'+th+'">Acompanhante</th><th style="'+th+';width:160px">Último comparecimento</th></tr></thead><tbody>'+
     (_pacAcomp.lista.length ? _pacAcomp.lista.map((a,i)=>{ const op = PAC_PARENTESCO.concat(a.parentesco && PAC_PARENTESCO.indexOf(a.parentesco)<0 ? [a.parentesco] : []);
       return '<tr style="border-top:1px solid var(--linha)"><td style="'+td+'"><input type="date" id="pa-'+i+'-registro"'+ro+' style="'+inp+'" value="'+esc(a.registro||'')+'"></td>'+
-        '<td style="'+td+'"><select id="pa-'+i+'-parentesco"'+ro+' style="'+inp+'"><option value=""></option>'+op.map(o=>'<option'+(o===a.parentesco?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></td>'+
+        '<td style="'+td+'"><input id="pa-'+i+'-parentesco" list="pa-parentescos"'+ro+' style="'+inp+'" value="'+esc(a.parentesco||'')+'" placeholder="escolha ou digite"></td>'+
         '<td style="'+td+'"><input id="pa-'+i+'-nome"'+ro+' style="'+inp+'" value="'+esc(a.nome||'')+'"></td>'+
         '<td style="'+td+'"><input type="date" id="pa-'+i+'-ultimo_comparecimento"'+ro+' style="'+inp+'" value="'+esc(a.ultimo_comparecimento||'')+'"></td></tr>'+
         '<tr><td style="'+td+';text-align:right;font-size:13px;font-weight:700;padding-top:9px">Obs.:</td><td colspan="3" style="'+td+'"><input id="pa-'+i+'-obs"'+ro+' style="'+inp+'" value="'+esc(a.obs||'')+'"></td></tr>'; }).join('')
       : '<tr><td colspan="4" style="padding:12px 8px;color:var(--fraco);font-size:13.5px">Nenhum acompanhante registrado.</td></tr>')+
-    '</tbody></table></div>'+(podeEditar() ? '<button type="button" class="bt g mini" style="margin-top:8px" onclick="pacAcompNovo()">+ Novo acompanhante</button><span style="font-size:12px;color:var(--fraco);margin-left:10px">Grava junto com o Salvar (F5).</span>' : '');
+    '</tbody></table></div><datalist id="pa-parentescos">'+PAC_PARENTESCO.map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist>'+(podeEditar() ? '<button type="button" class="bt g mini" style="margin-top:8px" onclick="pacAcompNovo()">+ Novo acompanhante</button><span style="font-size:12px;color:var(--fraco);margin-left:10px">Grava junto com o Salvar (F5).</span>' : '');
 }
 async function pacAcompGravar(pid){
   if(!pid || !_pacAcomp.pid || (_pacAcomp.pid!=='novo' && _pacAcomp.pid!==pid)) return null; if(document.getElementById('pa-0-nome')) pacAcompLer();
