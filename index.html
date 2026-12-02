@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v237">
+<meta name="rf-versao" content="v238">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v237',
+  versao : 'v238',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6144,6 +6144,12 @@ function estItens(setor){ return S.idad.itens.filter(x=>x.setor===setor); }
    CLORETO DE SÓDIO = CLORETO DE SODIO. O banco tem índice único (setor + chave), então não entra repetido por nenhum caminho. */
 function estChave(n){ return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function estAchaNome(setor, nome, foraId){ const k = estChave(nome); return k ? estItens(setor).find(i=>i.id!==foraId && estChave(i.nome)===k) || null : null; }
+/* v238 (Renato 02/12/2026, pedido do IDAD): botão que separa MEDICAMENTO de MATERIAL (idad_itens.tipo). Vale na Farmácia e no Centro cirúrgico. */
+function estTipoDe(it){ return it.tipo || (/^(medic|soro|solu)/i.test(it.categoria||'') ? 'medicamento' : 'material'); }
+function estTipoOk(it){ const t = S.idad.estTipo||''; return !t || estTipoDe(it)===t; }
+function estTipoBtns(redesenha){ const t = S.idad.estTipo||'', its = estItens('farmacia'), n = k => its.filter(i=>estTipoDe(i)===k).length;
+  const b = (k, txt) => '<button class="bt'+(t===k?'':' g')+'" onclick="S.idad.estTipo=\''+k+'\';'+redesenha+'">'+txt+'</button>';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">'+b('','Todos ('+its.length+')')+b('medicamento','💊 Medicamentos ('+n('medicamento')+')')+b('material','🩹 Materiais ('+n('material')+')')+'</div>'; }
 function estErroRepetido(e){ return e && (e.code==='23505' || /idad_itens_nome_unico|duplicate key/i.test(e.message||'')); }
 function estMovs(itemId){ return S.idad.movs.filter(m=>m.item_id===itemId && (m.local||'farmacia')==='farmacia'); }   // v237: o CC tem estoque próprio (local='cc')
 function estSaldo(itemId){ return estMovs(itemId).reduce((a,m)=>a+(m.tipo==='entrada'?1:-1)*Number(m.qtd||0),0); }
@@ -6174,7 +6180,7 @@ function telaIdadEst(setor){
     kpi('Abaixo do mínimo / sem estoque', String(its.filter(it=>{ const t=estSit(it)[0]; return t==='Abaixo do mínimo'||t==='Sem estoque'; }).length))+
     (farm? kpi('Vencidos ou vencendo (30 dias)', String(venc)) : '')+
     kpi('Movimentos no mês', String(S.idad.movs.filter(m=>(m.local||'farmacia')==='farmacia' && its.some(i=>i.id===m.item_id) && String(m.data).slice(0,7)===mesHoje()).length))+'</div></div>';
-  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+(farm?estTipoBtns('render()'):'')+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
     (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+(farm && idadVeTela('idadcc')?'<button class="bt" onclick="irPara(\'idadcc\')">🏥 Centro cirúrgico'+(ccPedAbertos().length?' <span style="background:#fff;color:var(--vermelho);border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px;font-weight:800">'+ccPedAbertos().length+'</span>':'')+'</button>':'')+'<button class="bt g" onclick="estExcluidos(\''+setor+'\')">🗑 Excluídos</button></div>';
   return h+(farm?ccAvisoFarmacia():'')+(farm?kitsHtml(setor):'')+'<div id="est-lista">'+estListaHtml(setor)+'</div>';   // v204: kits na Farmácia
@@ -6182,7 +6188,7 @@ function telaIdadEst(setor){
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
 function estListaHtml(setor){
   const farm = setor==='farmacia', b = permNorm(S.idad.estBusca);
-  const its = estItens(setor).filter(it=>!b || permNorm(it.nome).indexOf(b)>=0 || permNorm(it.categoria).indexOf(b)>=0 || permNorm(it.codigo).indexOf(b)>=0);
+  const its = estItens(setor).filter(it=>(!farm || estTipoOk(it))).filter(it=>!b || permNorm(it.nome).indexOf(b)>=0 || permNorm(it.categoria).indexOf(b)>=0 || permNorm(it.codigo).indexOf(b)>=0);
   if(!estItens(setor).length) return '<div class="vazio">Nenhum item cadastrado ainda. Toque em <b>+ Novo item</b>.</div>';
   if(!its.length) return '<div class="vazio">Nenhum item encontrado.</div>';
   return '<div class="card" style="overflow-x:auto"><table class="tb"><thead><tr><th>Item</th><th>Categoria</th><th>Unid.</th><th style="text-align:right">Saldo</th><th style="text-align:right">Mínimo</th>'+(farm?'<th>Próx. validade</th>':'')+'<th>Situação</th></tr></thead><tbody>'+
@@ -6195,6 +6201,7 @@ function estItemAbrir(setor, id){
   const it = id ? S.idad.itens.find(x=>x.id===id) : { setor, unidade: setor==='farmacia'?'UN':'UN', estoque_min:0 };
   const cats = {}; estItens(setor).forEach(x=>{ if(x.categoria) cats[x.categoria]=1; });
   abrirModal('<h2>'+(id?'Editar item':'Novo item')+' · '+EST_NOME[it.setor]+'</h2><input type="hidden" id="ei-id" value="'+(id||'')+'"><input type="hidden" id="ei-setor" value="'+it.setor+'">'+
+    (it.setor==='farmacia'?'<label>Tipo *</label><select id="ei-tipo"><option value="medicamento"'+(estTipoDe(it)==='medicamento'&&id?' selected':'')+'>💊 Medicamento</option><option value="material"'+(id&&estTipoDe(it)==='material'?' selected':'')+'>🩹 Material</option></select>':'')+
     '<label>Nome do item *</label><input id="ei-nome" value="'+esc(it.nome||'')+'" placeholder="'+(it.setor==='farmacia'?'Ex.: Dipirona 500mg/ml ampola 2ml':'Ex.: Luva de procedimento M')+'">'+
     '<div class="lin"><div><label>Categoria</label><input id="ei-cat" list="ei-cats" value="'+esc(it.categoria||'')+'"><datalist id="ei-cats">'+Object.keys(cats).map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'+
     '<div><label>Unidade</label><input id="ei-un" list="ei-uns" value="'+esc(it.unidade||'')+'"><datalist id="ei-uns">'+['UN','CX','AMP','FR','CP','PCT','ML','G','KG','L','PAR','RL'].map(u=>'<option value="'+u+'">').join('')+'</datalist></div>'+
@@ -6205,6 +6212,7 @@ function estItemAbrir(setor, id){
 async function estItemSalvar(){
   const id = val('ei-id'), reg = { setor: val('ei-setor'), nome: val('ei-nome').trim(), categoria: val('ei-cat').trim()||null, unidade: val('ei-un').trim()||null,
     codigo: val('ei-cod').trim()||null, estoque_min: Number(val('ei-min'))||0, obs: val('ei-obs').trim()||null };
+  if(reg.setor==='farmacia') reg.tipo = val('ei-tipo')||'medicamento';   // v238
   if(!reg.nome) return aviso('Informe o nome do item.','erro');
   reg.nome = reg.nome.replace(/\s+/g,' ').toUpperCase();
   const rep = estAchaNome(reg.setor, reg.nome, id||null); if(rep) return aviso('Já existe o item '+rep.nome+' na '+EST_NOME[reg.setor]+' — não pode cadastrar repetido. Use o que já existe.','erro');
@@ -6328,7 +6336,7 @@ function telaIdadCC(){
   if(falt.length) h += '<div class="card" style="border:2px solid var(--vermelho)"><b style="color:var(--vermelho)">⚠ Não pode faltar — '+falt.length+' item(ns) abaixo do mínimo no centro cirúrgico</b>'+
     '<div style="font-size:13px;margin:4px 0 8px">'+falt.slice(0,12).map(it=>esc(it.nome)+' ('+fmtQ(ccSaldo(it.id))+' de '+fmtQ(it.cc_min)+')').join(' · ')+(falt.length>12?' …':'')+'</div>'+
     (podeEditar()?'<button class="bt" style="background:var(--vermelho)" onclick="ccRepor()">⚡ Pedir à farmácia o que falta para o mínimo</button>':'')+'</div>';
-  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+estTipoBtns('render()')+
     '<input placeholder="Buscar item" value="'+esc(S.idad.ccBusca||'')+'" oninput="S.idad.ccBusca=this.value;ccLista()" style="flex:1;min-width:200px">'+
     (podeEditar()?'<button class="bt g" onclick="ccPedAbrir()">+ Pedido à farmácia</button><button class="bt" style="background:var(--vermelho)" onclick="ccUsarAbrir()">↑ Usar (saída do CC)</button>':'')+
     '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:0"><input type="checkbox" style="width:auto" '+(S.idad.ccTodos?'checked':'')+' onchange="S.idad.ccTodos=this.checked;ccLista()"> mostrar todos os itens da farmácia</label></div>';
@@ -6341,6 +6349,7 @@ function ccLista(){ const e = document.getElementById('cc-lista'); if(e) e.inner
 function ccListaHtml(){ const b = estChave(S.idad.ccBusca||'');
   let its = estItens('farmacia').filter(it=>S.idad.ccTodos || ccSaldo(it.id)!==0 || (+it.cc_min||0)>0);
   if(b) its = estItens('farmacia').filter(it=>estChave(it.nome).indexOf(b)>=0 || estChave(it.codigo).indexOf(b)>=0);
+  its = its.filter(estTipoOk);   // v238
   if(!its.length) return '<div class="vazio">'+(b?'Nenhum item encontrado.':'O centro cirúrgico ainda não tem estoque. Faça um <b>+ Pedido à farmácia</b> ou marque "mostrar todos" para definir os mínimos.')+'</div>';
   const ord = it => { const t = ccSit(it)[0]; return t==='Em falta'?0:t==='Abaixo do mínimo'?1:2; };
   its = its.slice().sort((a,c)=>ord(a)-ord(c) || a.nome.localeCompare(c.nome,'pt-BR'));
