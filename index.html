@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v227">
+<meta name="rf-versao" content="v228">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v227',
+  versao : 'v228',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5778,6 +5778,7 @@ function filaFechar(){ _fila.aberta = false; const e = document.getElementById('
 async function filaAbrir(){
   if(!filaPode()) return aviso('Este login não tem acesso à agenda do IDAD.','erro');
   _fila.aberta = true; _fila.carregando = true; _fila.erro = null; filaDesenhar();
+  if(!S.tiss || !Array.isArray(S.tiss.ops) || !S.tiss.ops.length){ try{ const q = await sb.from('tiss_operadoras').select('*').order('nome'); if(!q.error){ S.tiss = S.tiss||{}; S.tiss.ops = q.data||[]; } }catch(e){} }   // v228
   if(!S.tiss || !Array.isArray(S.tiss.profs) || !S.tiss.profs.length){ try{ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error){ S.tiss = S.tiss||{}; S.tiss.profs = q.data||[]; } }catch(e){} }   // v227: médico aparecia "—"
   const r = await sb.from('agenda').select('*').eq('data', hojeISO()).neq('status','cancelado').order('hora');
   if(r.error){ _fila.erro = r.error.message; _fila.carregando = false; return filaDesenhar(); }
@@ -5827,10 +5828,11 @@ function filaDesenhar(){
       '<div style="width:190px;display:flex;flex-direction:column;gap:6px"><b style="font-size:12.5px;color:var(--fraco)">Filtro · Convênio</b>'+
         '<div style="border:1px solid var(--linha);border-radius:8px;overflow:auto;max-height:52vh">'+['',...convs].map(c=>'<div onclick="_fila.conv=\''+esc(c)+'\';filaDesenhar()" style="padding:5px 8px;font-size:12.5px;cursor:pointer;'+(_fila.conv===c?'background:#0b8fa8;color:#fff;font-weight:700':'')+'">'+(c?esc(c):'Todos')+'</div>').join('')+'</div></div>'+
     '</div>'+
+    (_fila.novo ? filaNovoHtml() : '')+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
       (sel && (sel.status==='agendado'||sel.status==='confirmado') ? '<button class="bt g" onclick="filaNaFila()">➕ Adicionar na fila</button>' : '')+
-      (_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (_fila.aba==='fila' ? '<button class="bt" onclick="filaNovoAbrir()">+ Colocar paciente na fila</button><button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">Abrir ficha (OK)</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
 }
 /* v227 (Renato, 02/12/2026): FILA DE ESPERA no modelo do Smart ("Fila de Espera (RECEPÇÃO IDAD)"): por médico, em três blocos —
@@ -5888,6 +5890,40 @@ async function filaChamar(id){
   if(await filaUpd(a, { atend_inicio: new Date().toISOString() })){ _fila.sel = a.id; aviso('📣 Chamado: '+(a.paciente_nome||'paciente')+' · '+agNome(a.profissional_id),'ok'); filaDesenhar(); } }
 async function filaEncerrar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a || !a.atend_inicio) return;
   if(await filaUpd(a, { atend_fim: new Date().toISOString() })){ aviso('✔ Atendimento encerrado: '+(a.paciente_nome||''),'ok'); filaDesenhar(); } }
+/* v228 (Renato/recepção, 02/12/2026): COLOCAR PACIENTE NA FILA sem agendamento, como no Smart — busca o paciente (nome, registro
+   ou CPF), escolhe o médico e o procedimento/observação; entra como encaixe de hoje, "chegou" agora, no fim da fila do médico. */
+function filaNovoAbrir(){ _fila.novo = { busca:'', res:[], pac:null, med:_fila.med||'', tipo:'consulta', obs:'', buscando:false }; filaDesenhar(); setTimeout(()=>{ const e = document.getElementById('fn-busca'); if(e) e.focus(); }, 30); }
+var _fnT = null;
+function filaNovoBuscar(v){ _fila.novo.busca = v; clearTimeout(_fnT); _fnT = setTimeout(async ()=>{
+  const t = String(v||'').trim(); if(t.length<3){ _fila.novo.res = []; return filaNovoLista(); }
+  let q = sb.from('idad_pacientes').select('*').limit(15);
+  const d = soDig(t);
+  if(/^\d+$/.test(t) && d.length<=7) q = q.eq('prontuario', +d); else if(d.length===11 && /^[\d.\-\s]+$/.test(t)) q = q.eq('cpf', d); else q = q.ilike('nome', t.toUpperCase().replace(/\s+/g,'%')+'%').order('nome');
+  const r = await q; _fila.novo.res = r.error ? [] : (r.data||[]); filaNovoLista(); }, 300); }
+function filaNovoLista(){ const e = document.getElementById('fn-res'); if(!e) return;
+  e.innerHTML = _fila.novo.res.map(p=>'<div onclick="filaNovoEscolher(\''+p.id+'\')" style="padding:6px 8px;cursor:pointer;border-top:1px solid var(--linha);font-size:13px"><b>'+esc(p.nome||'')+'</b> · Reg. '+esc(String(p.prontuario||''))+(p.nascimento?' · '+idadeDe(p.nascimento)+' anos':'')+(p.convenio?' · '+esc(p.convenio):'')+'</div>').join('') ||
+    (String(_fila.novo.busca||'').trim().length>=3 ? '<div style="padding:8px;font-size:13px;color:var(--fraco)">Nenhum paciente encontrado. <a href="#" onclick="filaFechar();idadPacAbrir(null);return false">Cadastrar paciente novo</a></div>' : ''); }
+function filaNovoEscolher(id){ const p = _fila.novo.res.find(x=>x.id===id); if(!p) return; _fila.novo.pac = p; _fila.pac[p.id] = p; pacGuardar([p]); filaDesenhar(); }
+function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter(x=>x.ativo!==false);
+  return '<div style="margin:0 16px 10px;padding:12px;border:2px solid #0b8fa8;border-radius:10px;background:#f0fbfd">'+
+    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;color:#0a5bb5">Colocar paciente na fila (encaixe de hoje)</b><button class="bt g mini" onclick="_fila.novo=null;filaDesenhar()">Cancelar</button></div>'+
+    (n.pac ? '<div style="font-size:14px;margin-bottom:8px">Paciente: <b>'+esc(n.pac.nome||'')+'</b> · Reg. '+esc(String(n.pac.prontuario||''))+(n.pac.convenio?' · '+esc(n.pac.convenio):'')+' <a href="#" onclick="_fila.novo.pac=null;filaDesenhar();return false">trocar</a></div>'
+      : '<input id="fn-busca" placeholder="Buscar paciente: nome, registro ou CPF" value="'+esc(n.busca)+'" oninput="filaNovoBuscar(this.value)" style="margin:0 0 4px;width:100%"><div id="fn-res" style="max-height:180px;overflow:auto;background:#fff;border-radius:6px"></div>')+
+    (n.pac ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+      '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Médico:</b><select id="fn-med" onchange="_fila.novo.med=this.value" style="margin:0"><option value="">— escolha —</option>'+profs.map(x=>'<option value="'+x.id+'"'+(n.med===x.id?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select></label>'+
+      '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Tipo:</b><select onchange="_fila.novo.tipo=this.value" style="margin:0">'+[['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']].map(([k,r])=>'<option value="'+k+'"'+(n.tipo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label>'+
+      '<input placeholder="Procedimento / observação" value="'+esc(n.obs)+'" oninput="_fila.novo.obs=this.value" style="margin:0;flex:1;min-width:220px">'+
+      '<button class="bt" onclick="filaNovoGravar()">Colocar na fila</button></div>' : '')+'</div>'; }
+async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; if(!n.med) return aviso('Escolha o médico.','erro');
+  const p = n.pac, op = pacOpDoConv(p.convenio), agora = new Date(), hh = String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
+  const part = !op || /particular/i.test(p.convenio||'');
+  const reg = { profissional_id:n.med, data:hojeISO(), hora:hh, duracao:20, tipo:n.tipo||'consulta', encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
+    paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone:soDig(p.celular||p.telefone)||null, carteira:p.carteirinha||null,
+    operadora_id: part ? null : op.id, pagamento: part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs:n.obs||null, atualizado_em:agora.toISOString() };
+  const r = await sb.from('agenda').insert(reg).select().maybeSingle();
+  if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
+  _fila.lista.push(r.data); (S.ag.lista = S.ag.lista||[]).push(r.data); _fila.novo = null; _fila.aba = 'fila'; _fila.sel = r.data.id;
+  aviso('✔ '+reg.paciente_nome+' na fila de '+agNome(n.med)+'.','ok'); filaDesenhar(); }
 async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
   const up = { status:'chegou', atualizado_em:new Date().toISOString() }; up.chegou_em = up.atualizado_em;
   const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
@@ -5901,8 +5937,8 @@ async function filaFicha(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(
   filaFechar(); idadPacAbrir(a.paciente_id); }
 document.addEventListener('keydown', e=>{
   if(e.key==='F6'){ if(!filaPode()) return; e.preventDefault(); filaToggle(); return; }
-  if(_fila.aberta && e.key==='Escape'){ e.preventDefault(); filaFechar(); return; }
-  if(_fila.aberta && e.key==='Enter' && _fila.sel && e.target && e.target.id!=='fila-busca'){ e.preventDefault(); filaFicha(); }
+  if(_fila.aberta && e.key==='Escape'){ e.preventDefault(); if(_fila.novo){ _fila.novo = null; filaDesenhar(); } else filaFechar(); return; }
+  if(_fila.aberta && !_fila.novo && e.key==='Enter' && _fila.sel && e.target && e.target.id!=='fila-busca'){ e.preventDefault(); filaFicha(); }
 });
 /* v222 (Renato, 02/12/2026): F5 SALVA, como no Smart (a recepção está acostumada). Ficha → Salvar; OS → Gravar OS.
    Com a janela do paciente aberta o F5 nunca recarrega a página (não perde o que foi digitado). */
