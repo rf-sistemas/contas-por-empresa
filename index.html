@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v242">
+<meta name="rf-versao" content="v243">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v242',
+  versao : 'v243',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -10697,6 +10697,98 @@ async function tissConferir(files){
 }
 
 
+/* ===== v243 (Renato 02/12/2026: os preparos/orientações dos exames ficam numa pasta no computador da Sandra — "muito ruim e estranho"):
+   PREPAROS DENTRO DO MR. A recepção sobe a PASTA INTEIRA de uma vez (ou vários arquivos); o sistema sugere o exame de cada arquivo pelo nome,
+   ela confere e grava. Arquivos no bucket 'preparos' (privado), cadastro em idad_preparos (itens = exames ligados).
+   Na marcação do exame: abrir o preparo ou mandar o link pelo WhatsApp do paciente (link válido 7 dias). */
+S.prep = { lista:null, carregando:false };
+async function prepCarregar(){ if(S.prep.carregando) return; S.prep.carregando = true;
+  const r = await sb.from('idad_preparos').select('*').eq('ativo',true).order('titulo'); S.prep.lista = r.error ? [] : (r.data||[]); S.prep.carregando = false;
+  if(S.tela==='idadexames') render(); }
+function prepDoItem(itemId){ return (S.prep.lista||[]).filter(p=>itemId && (p.itens||[]).indexOf(itemId)>=0); }
+const PREP_SIN = { EDA:'ENDOSCOPIA', ENDOSCOPIA:'ENDOSCOPIA', COLONO:'COLONOSCOPIA', COLONOSCOPIA:'COLONOSCOPIA', PH:'PHMETRIA', PHMETRIA:'PHMETRIA', MANOMETRIA:'MANOMETRIA',
+  ELETROMANOMETRIA:'MANOMETRIA', RETOSSIGMOIDOSCOPIA:'RETOSSIGMOIDOSCOPIA', RETO:'RETOSSIGMOIDOSCOPIA', ANUSCOPIA:'ANUSCOPIA', ANUOSCOPIA:'ANUSCOPIA', ARGONIO:'ARGONIO', PLASMA:'ARGONIO',
+  POLIPECTOMIA:'POLIPECTOMIA', LIGADURA:'LIGADURA', ELASTICA:'LIGADURA', CAPSULA:'CAPSULA', BIOPSIA:'BIOPSIA', ESOFAGICA:'ESOFAG', ESOFAGO:'ESOFAG', ANORRETAL:'ANORRETAL', ANORETAL:'ANORRETAL', ANESTESIA:'ANESTESIA', SEDACAO:'ANESTESIA' };
+function prepTokens(t){ return Array.from(new Set(String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\.[A-Z0-9]{2,5}$/,'').split(/[^A-Z0-9]+/).map(w=>PREP_SIN[w]||(w.length>=5?w:'')).filter(Boolean))); }
+function prepExamesBase(){ // exames que aparecem na agenda primeiro, depois os demais procedimentos
+  const usados = new Set(S.ag.lista.filter(a=>a.item_id && a.tipo!=='consulta').map(a=>a.item_id));
+  const its = (S.tiss.itens||[]).filter(i=>i.descricao); return its.filter(i=>usados.has(i.id)).concat(its.filter(i=>!usados.has(i.id))); }
+const PREP_STOP = ['ANESTESIA','BIOPSIA','PREPARO','PREPAROS','ORIENTACAO','ORIENTACOES','EXAME','EXAMES','PACIENTE','INSTRUCAO','INSTRUCOES','ATUALIZADO','FINAL','COPIA'];
+function prepSugere(nome){ const tk = prepTokens(nome).filter(t=>PREP_STOP.indexOf(t)<0); if(!tk.length) return [];
+  const usados = new Set(S.ag.lista.filter(a=>a.item_id && a.tipo!=='consulta').map(a=>a.item_id));
+  return prepExamesBase().filter(i=>usados.has(i.id)).filter(i=>{ const it = prepTokens(i.descricao); return tk.every(t=>it.indexOf(t)>=0); }).map(i=>i.id).slice(0,8); }
+var _prep = null;
+function prepAbrir(){ if(S.prep.lista===null) prepCarregar(); _prep = { novos:[], gravando:false, editar:null }; prepDesenhar(); }
+function prepNomeIt(id){ const i = tissIt(id); return i ? i.descricao : '?'; }
+function prepDesenhar(){
+  const exs = prepExamesBase().slice(0,3000), L = S.prep.lista||[];
+  let h = '<style>.modal{max-width:1050px}.prt input{margin:0;padding:4px 8px}</style><h2 style="margin:0 0 4px">📚 Preparos e orientações dos exames</h2>'+
+    '<div style="font-size:13.5px;color:var(--fraco);margin-bottom:10px">Suba a pasta inteira de uma vez. O sistema sugere o exame de cada arquivo pelo nome; confira, ajuste e grave.</div>'+
+    '<datalist id="prep-exs">'+exs.map(i=>'<option value="'+esc(i.descricao)+'">').join('')+'</datalist>'+
+    (podeEditar()?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="bt" onclick="document.getElementById(\'prep-dir\').click()">📂 Escolher a PASTA inteira</button>'+
+      '<button class="bt g" onclick="document.getElementById(\'prep-arq\').click()">📄 Escolher arquivos</button>'+
+      '<input type="file" id="prep-dir" webkitdirectory directory multiple hidden onchange="prepEscolheu(this.files)">'+
+      '<input type="file" id="prep-arq" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt,.odt,.rtf" hidden onchange="prepEscolheu(this.files)"></div>':'');
+  if(_prep.novos.length){
+    h += '<div class="card" style="border:2px solid #00b8d9"><b>'+_prep.novos.length+' arquivo(s) para gravar</b> <small style="color:var(--fraco)">— '+_prep.novos.filter(x=>x.itens.length).length+' já com exame ligado</small>'+
+      '<div style="overflow-x:auto;max-height:46vh;overflow-y:auto"><table class="tb prt"><thead><tr><th>Arquivo</th><th>Título do preparo</th><th>Exames que usam este preparo</th><th></th></tr></thead><tbody>'+
+      _prep.novos.map((x,i)=>'<tr><td style="font-size:12px;max-width:180px;word-break:break-word">'+esc(x.f.name)+'<br><small style="color:var(--fraco)">'+Math.ceil(x.f.size/1024)+' KB</small></td>'+
+        '<td><input value="'+esc(x.titulo)+'" style="width:220px" oninput="_prep.novos['+i+'].titulo=this.value"></td>'+
+        '<td>'+x.itens.map((id,j)=>'<span style="display:inline-block;background:#e0f7fb;border-radius:6px;padding:2px 6px;margin:2px;font-size:12px">'+esc(prepNomeIt(id))+' <a href="#" onclick="event.preventDefault();_prep.novos['+i+'].itens.splice('+j+',1);prepDesenhar()">✕</a></span>').join('')+
+          (x.itens.length?'':'<span style="color:#dc2626;font-size:12px">nenhum exame ligado</span>')+
+          '<br><input list="prep-exs" placeholder="+ ligar exame (digite)" style="width:260px;margin-top:4px" onchange="prepLiga('+i+',this.value)"></td>'+
+        '<td><button class="bt g mini" onclick="_prep.novos.splice('+i+',1);prepDesenhar()">Tirar</button></td></tr>').join('')+'</tbody></table></div>'+
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="bt" '+(_prep.gravando?'disabled':'')+' onclick="prepGravar()">'+(_prep.gravando?'Gravando… '+esc(_prep.msg||''):'Gravar os '+_prep.novos.length+' preparo(s)')+'</button><button class="bt g" onclick="_prep.novos=[];prepDesenhar()">Descartar</button></div></div>';
+  }
+  h += '<h3 style="margin:12px 0 6px">Preparos cadastrados ('+L.length+')</h3>'+(S.prep.lista===null?'<div class="vazio">Carregando…</div>':!L.length?'<div class="vazio">Nenhum preparo ainda.</div>':
+    '<div style="max-height:40vh;overflow:auto"><table class="tb"><thead><tr><th>Preparo</th><th>Exames</th><th></th></tr></thead><tbody>'+L.map(p=>'<tr><td><b>'+esc(p.titulo)+'</b><br><small style="color:var(--fraco)">'+esc(p.arquivo)+'</small></td>'+
+      '<td style="font-size:12.5px">'+((p.itens||[]).length?(p.itens||[]).map(id=>esc(prepNomeIt(id))).join(' · '):'<span style="color:#dc2626">sem exame ligado</span>')+
+        (podeEditar()?'<br><input list="prep-exs" placeholder="+ ligar exame" style="width:240px;margin:4px 0 0;padding:3px 6px" onchange="prepLigaSalvo(\''+p.id+'\',this.value)">':'')+'</td>'+
+      '<td style="white-space:nowrap"><button class="bt g mini" onclick="prepVer(\''+p.id+'\')">Abrir</button>'+(podeEditar()?' <button class="bt g mini" onclick="prepEditar(\''+p.id+'\')">Editar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>');
+  abrirModal(h+'<div style="margin-top:12px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+function prepEscolheu(files){ const ok = /\.(pdf|docx?|jpe?g|png|txt|odt|rtf)$/i;
+  Array.from(files||[]).forEach(f=>{ if(f.name.charAt(0)==='.' || !ok.test(f.name)) return; if(f.size > 20*1024*1024) return aviso(f.name+' tem mais de 20 MB — não entra.','erro');
+    if(_prep.novos.some(x=>x.f.name===f.name && x.f.size===f.size)) return;
+    const titulo = f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
+    _prep.novos.push({ f, titulo, itens: prepSugere(f.name) }); });
+  prepDesenhar(); }
+function prepAchaIt(txt){ const k = estChave(txt); return k ? (S.tiss.itens||[]).find(i=>estChave(i.descricao)===k) : null; }
+function prepLiga(i, txt){ const it = prepAchaIt(txt); if(!it) return aviso('Exame não encontrado — escolha da lista.','erro'); const x = _prep.novos[i]; if(x.itens.indexOf(it.id)<0) x.itens.push(it.id); prepDesenhar(); }
+async function prepLigaSalvo(id, txt){ const it = prepAchaIt(txt), p = S.prep.lista.find(x=>x.id===id); if(!it || !p) return aviso('Exame não encontrado — escolha da lista.','erro');
+  if((p.itens||[]).indexOf(it.id)>=0) return; const r = await sb.from('idad_preparos').update({ itens:(p.itens||[]).concat([it.id]) }).eq('id', id).select().maybeSingle();
+  if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.prep.lista = S.prep.lista.map(x=>x.id===id?r.data:x); prepDesenhar(); }
+async function prepGravar(){ if(!_prep.novos.length) return; _prep.gravando = true; let ok = 0, erro = '';
+  for(const x of _prep.novos.slice()){ _prep.msg = (ok+1)+' de '+_prep.novos.length; prepDesenhar();
+    const seguro = x.f.name.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9.\-_]+/g,'_'), path = 'p/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'-'+seguro;
+    const up = await sb.storage.from('preparos').upload(path, x.f, { contentType: x.f.type||'application/octet-stream', upsert:false });
+    if(up.error){ erro = x.f.name+': '+up.error.message; break; }
+    const r = await sb.from('idad_preparos').insert({ titulo: String(x.titulo||x.f.name).trim(), arquivo: x.f.name, path, mime: x.f.type||null, tamanho: x.f.size, itens: x.itens }).select().maybeSingle();
+    if(r.error){ erro = x.f.name+': '+r.error.message; break; }
+    (S.prep.lista = S.prep.lista||[]).push(r.data); _prep.novos.splice(_prep.novos.indexOf(x),1); ok++; }
+  _prep.gravando = false; S.prep.lista.sort((a,b)=>a.titulo.localeCompare(b.titulo,'pt-BR')); prepDesenhar();
+  aviso(erro ? 'Parou com erro em '+erro+' (gravados: '+ok+')' : '✔ '+ok+' preparo(s) gravado(s).', erro?'erro':'ok'); }
+async function prepLink(p, dias){ const r = await sb.storage.from('preparos').createSignedUrl(p.path, (dias||1)*86400); return r.error ? null : r.data.signedUrl; }
+async function prepVer(id){ const p = (S.prep.lista||[]).find(x=>x.id===id); if(!p) return; const w = window.open('', '_blank'); const u = await prepLink(p, 1);
+  if(!u){ if(w) w.close(); return aviso('Não abriu o arquivo.','erro'); } if(w) w.location = u; else location.href = u; }
+function prepEditar(id){ const p = S.prep.lista.find(x=>x.id===id); if(!p) return;
+  abrirModal('<h2 style="margin-top:0">Editar preparo</h2><label>Título</label><input id="pe-t" value="'+esc(p.titulo)+'">'+
+    '<label>Exames ligados</label><div>'+(p.itens||[]).map(i=>'<label style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:inherit"><input type="checkbox" class="pe-it" value="'+i+'" checked style="width:auto"> '+esc(prepNomeIt(i))+'</label>').join('')+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="prepEditarSalvar(\''+id+'\')">Salvar</button><button class="bt g" style="color:var(--vermelho)" onclick="prepEditarSalvar(\''+id+'\',true)">Desativar preparo</button><button class="bt g" onclick="prepAbrir()">Voltar</button></div>'); }
+async function prepEditarSalvar(id, desativa){ const itens = Array.from(document.querySelectorAll('.pe-it')).filter(c=>c.checked).map(c=>c.value);
+  const reg = desativa ? { ativo:false } : { titulo: String(val('pe-t')||'').trim()||'Preparo', itens };
+  const r = await sb.from('idad_preparos').update(reg).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  S.prep.lista = desativa ? S.prep.lista.filter(x=>x.id!==id) : S.prep.lista.map(x=>x.id===id?r.data:x); aviso(desativa?'Preparo desativado (fica no histórico).':'Preparo salvo.','ok'); prepAbrir(); }
+/* na marcação do exame */
+function prepBotoes(a){ const ps = prepDoItem(a.item_id); if(!a.item_id) return '';
+  if(!ps.length) return '<div style="font-size:12.5px;color:#d97706;margin-top:8px">📋 Este exame ainda não tem preparo cadastrado — <a href="#" onclick="event.preventDefault();prepAbrir()">cadastrar preparos</a>.</div>';
+  return '<div style="margin-top:10px;padding:8px 10px;background:#e0f7fb;border-radius:8px"><b>📋 Preparo:</b> '+ps.map(p=>esc(p.titulo)+' <button class="bt g mini" onclick="prepVer(\''+p.id+'\')">Abrir</button>'+
+    (soDig(a.telefone||'')?' <button class="bt mini" onclick="prepEnviar(\''+a.id+'\',\''+p.id+'\')">📱 Mandar no WhatsApp</button>':'')).join(' · ')+'</div>'; }
+async function prepEnviar(agId, pid){ const a = S.ag.lista.find(x=>x.id===agId), p = (S.prep.lista||[]).find(x=>x.id===pid); if(!a || !p) return;
+  const w = window.open('', '_blank'); const u = await prepLink(p, 7); if(!u){ if(w) w.close(); return aviso('Não gerou o link do preparo.','erro'); }
+  const tel = soDig(a.telefone||'').replace(/^55(?=\d{10,11}$)/,''), nome = String(a.paciente_nome||'').split(' ')[0].toLowerCase().replace(/^./,c=>c.toUpperCase());
+  const txt = 'Olá, '+nome+'! Aqui é do IDAD. Segue o preparo/orientação do seu exame marcado para '+dataBR(a.data)+' às '+agHM(a.hora)+': '+p.titulo+'\n\n'+u+'\n\n(O link vale por 7 dias.) Qualquer dúvida, é só responder.';
+  const link = 'https://wa.me/55'+tel+'?text='+encodeURIComponent(txt); if(w) w.location = link; else location.href = link; }
+
 /* ===== v242 (Renato 02/12/2026, levantamento com a Sandra Perazzo no IDAD): AGENDA DE EXAMES — no molde da "Consulta Agenda do Médico" do Smart.
    Esquerda: calendário do mês + prestadores. Direita: contadores (Horários, Disponíveis, Marcações, Extras/Máx. 6) e uma linha por horário
    (serviço, paciente, convênio, presença = fila de espera, Obs.). Em cada exame, as PENDÊNCIAS da marcação — muitas são feitas por telefone/WhatsApp:
@@ -10727,6 +10819,7 @@ function telaIdadExames(){
   if(!agPode()) return '<div class="card">Você não tem acesso à Agenda.</div>';
   if(!S.ag.carregado && !S.ag.carregando) agCarregar();
   if(S.ex===undefined) S.ex = { med:'', verPend:false, cobra:null };
+  if(S.prep.lista===null && !S.prep.carregando) prepCarregar();   // v243
   if(S.ex.cobra===null){ S.ex.cobra = false; sb.from('robos_config').select('exame_cobra_paciente').eq('id',1).maybeSingle().then(r=>{ if(r.data){ S.ex.cobra = !!r.data.exame_cobra_paciente; if(S.tela==='idadexames') render(); } }); }
   let h = '<div class="secao"><b>AGENDA DE EXAMES</b><span>Hospital IDAD · marcação, solicitação, autorização e preparo — no lugar da agenda do Smart</span></div>';
   if(S.ag.erro) return h+'<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(S.ag.erro)+'</b></div>';
@@ -10780,7 +10873,7 @@ function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) 
   return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
       '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EX_MAX_EXTRAS]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
-    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EX_MAX_EXTRAS?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários do médico</button>'+
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EX_MAX_EXTRAS?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button>'+
       '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia')+'</small></div>'+
     (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
 function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="6"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
@@ -10807,7 +10900,7 @@ function exPendDesenhar(){ const a = S.ag.lista.find(x=>x.id===_exp.id), it = a.
       (a.origem?' · marcado por '+esc(AG_ORIG[a.origem]||a.origem):'')+'</div>'+
     (ex ? grp('soli', EX_SOLI, '📄 Solicitação médica')+(exConv(a)?'':grp('cart', EX_CART, '💳 Carteirinha')+grp('aut', EX_AUT, '✅ Autorização do plano')+
       (_exp.aut==='autorizada'||_exp.aut==='pedida'?'<div class="lin"><div><label>Nº da autorização / guia</label><input id="ex-num" value="'+esc(_exp.num)+'" oninput="_exp.num=this.value"></div><div><label>Senha</label><input id="ex-senha" value="'+esc(_exp.senha)+'" oninput="_exp.senha=this.value"></div><div><label>Validade da senha</label><input id="ex-val" type="date" value="'+esc(_exp.val)+'" onchange="_exp.val=this.value"></div></div>':''))
-       : '<div style="font-size:13px;color:var(--fraco)">Esta marcação é '+AG_TIPO[a.tipo].toLowerCase()+' — as pendências valem para exame.</div>')+
+       : '<div style="font-size:13px;color:var(--fraco)">Esta marcação é '+AG_TIPO[a.tipo].toLowerCase()+' — as pendências valem para exame.</div>')+(a.tipo!=='consulta'?prepBotoes(a):'')+
     '<label>Obs.</label><textarea id="ex-obs" rows="2" oninput="_exp.obs=this.value">'+esc(_exp.obs)+'</textarea>'+
     '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="exPendSalvar()">Salvar</button>'+
       (link && ex && falta.length?'<a class="bt g" style="text-decoration:none" target="_blank" href="'+link+'">📱 Cobrar o paciente no WhatsApp</a>':'')+
