@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v235">
+<meta name="rf-versao" content="v236">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v235',
+  versao : 'v236',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6136,6 +6136,11 @@ function icoAlmox(){ return '<svg width="46" height="46" viewBox="0 0 48 48" ari
   '<path d="M24 5 L42 14 L24 23 L6 14 Z" fill="url(#gAlm)"/><path d="M6 14 L24 23 L24 43 L6 34 Z" fill="url(#gAlm)" opacity=".55"/><path d="M42 14 L24 23 L24 43 L42 34 Z" fill="url(#gAlm)" opacity=".8"/>'+
   '<path d="M15 9.5 L33 18.5 L33 25" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/></svg>'; }
 function estItens(setor){ return S.idad.itens.filter(x=>x.setor===setor); }
+/* v236 (Renato 02/12/2026: "não pode ter dados iguais repetidos"): mesma chave do banco (idad_nome_chave) — sem acento, sem espaço/pontuação.
+   CLORETO DE SÓDIO = CLORETO DE SODIO. O banco tem índice único (setor + chave), então não entra repetido por nenhum caminho. */
+function estChave(n){ return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function estAchaNome(setor, nome, foraId){ const k = estChave(nome); return k ? estItens(setor).find(i=>i.id!==foraId && estChave(i.nome)===k) || null : null; }
+function estErroRepetido(e){ return e && (e.code==='23505' || /idad_itens_nome_unico|duplicate key/i.test(e.message||'')); }
 function estMovs(itemId){ return S.idad.movs.filter(m=>m.item_id===itemId); }
 function estSaldo(itemId){ return estMovs(itemId).reduce((a,m)=>a+(m.tipo==='entrada'?1:-1)*Number(m.qtd||0),0); }
 function estLotes(itemId){ const L = {};
@@ -6167,7 +6172,7 @@ function telaIdadEst(setor){
     kpi('Movimentos no mês', String(S.idad.movs.filter(m=>its.some(i=>i.id===m.item_id) && String(m.data).slice(0,7)===mesHoje()).length))+'</div></div>';
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
-    (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+'</div>';
+    (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+'<button class="bt g" onclick="estExcluidos(\''+setor+'\')">🗑 Excluídos</button></div>';
   return h+(farm?kitsHtml(setor):'')+'<div id="est-lista">'+estListaHtml(setor)+'</div>';   // v204: kits na Farmácia
 }
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
@@ -6197,8 +6202,10 @@ async function estItemSalvar(){
   const id = val('ei-id'), reg = { setor: val('ei-setor'), nome: val('ei-nome').trim(), categoria: val('ei-cat').trim()||null, unidade: val('ei-un').trim()||null,
     codigo: val('ei-cod').trim()||null, estoque_min: Number(val('ei-min'))||0, obs: val('ei-obs').trim()||null };
   if(!reg.nome) return aviso('Informe o nome do item.','erro');
+  reg.nome = reg.nome.replace(/\s+/g,' ').toUpperCase();
+  const rep = estAchaNome(reg.setor, reg.nome, id||null); if(rep) return aviso('Já existe o item '+rep.nome+' na '+EST_NOME[reg.setor]+' — não pode cadastrar repetido. Use o que já existe.','erro');
   const r = id ? await sb.from('idad_itens').update(reg).eq('id',id).select().maybeSingle() : await sb.from('idad_itens').insert(reg).select().maybeSingle();
-  if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  if(r.error) return aviso(estErroRepetido(r.error) ? 'Já existe um item com esse nome — não pode repetir.' : 'Não gravou: '+r.error.message,'erro');
   if(id){ const i=S.idad.itens.findIndex(x=>x.id===id); S.idad.itens[i]=r.data; } else S.idad.itens.push(r.data);
   S.idad.itens.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); S.modal=null; aviso('Item salvo.','ok');
 }
@@ -6211,7 +6218,34 @@ function estItemVer(id){
     '<h3 style="margin:14px 0 6px">Movimentos</h3>'+(ms.length? '<div style="max-height:300px;overflow:auto"><table class="tb"><tr><th>Data</th><th>Tipo</th><th style="text-align:right">Qtd</th><th>Detalhe</th></tr>'+ms.map(m=>{ const pac = m.paciente_id ? (S.idad.pac.find(p=>p.id===m.paciente_id)||{}).nome : '';
       return '<tr><td>'+dataBR(m.data)+'</td><td style="color:'+(m.tipo==='entrada'?'var(--verde)':'var(--vermelho)')+';font-weight:700">'+(m.tipo==='entrada'?'Entrada':'Saída')+'</td><td style="text-align:right">'+fmtQ(m.qtd)+'</td><td style="font-size:12.5px">'+
         esc([m.lote?'Lote '+m.lote:'', m.validade?'val. '+dataBR(m.validade):'', m.fornecedor, m.nf?'NF '+m.nf:'', m.valor_unit?brl(+m.valor_unit)+'/un':'', m.destino, pac, m.obs].filter(Boolean).join(' · '))+'</td></tr>'; }).join('')+'</table></div>' : '<div class="vazio">Nenhum movimento ainda.</div>')+
-    '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">'+(podeEditar()?'<button class="bt" onclick="estMovAbrir(\''+it.setor+'\',\'entrada\',\''+id+'\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+it.setor+'\',\'saida\',\''+id+'\')">↑ Saída</button><button class="bt g" onclick="estItemAbrir(\''+it.setor+'\',\''+id+'\')">Editar item</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+    '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">'+(podeEditar()?'<button class="bt" onclick="estMovAbrir(\''+it.setor+'\',\'entrada\',\''+id+'\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+it.setor+'\',\'saida\',\''+id+'\')">↑ Saída</button><button class="bt g" onclick="estItemAbrir(\''+it.setor+'\',\''+id+'\')">Editar item</button><button class="bt g" style="color:var(--vermelho);border-color:var(--vermelho)" onclick="estItemExcluir(\''+id+'\')">🗑 Excluir item</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+}
+/* v236 (Renato 02/12/2026): EXCLUIR ITEM com registro. Pede o motivo, grava o motivo no item e exclui — o gatilho do banco guarda na
+   cpe_auditoria quem excluiu, quando e o item inteiro (nada se perde). Só exclui com saldo zero e fora de kit. */
+function estItemExcluir(id){ const it = S.idad.itens.find(x=>x.id===id); if(!it) return; if(!podeEditar()) return aviso('Seu login não pode excluir itens.','erro');
+  const sd = estSaldo(id); if(sd!==0) return aviso('Não dá para excluir: '+it.nome+' tem saldo '+fmtQ(sd)+' '+(it.unidade||'')+'. Dê a saída (ou acerte o estoque) antes.','erro');
+  const kits = (S.idad.kits||[]).filter(k=>(k.itens||[]).some(x=>x.item_id===id)); if(kits.length) return aviso('Não dá para excluir: '+it.nome+' está no '+kits.map(k=>k.nome).join(' e ')+'. Tire do kit antes.','erro');
+  const nm = estMovs(id).length;
+  abrirModal('<h2 style="margin-top:0;color:var(--vermelho)">Excluir item</h2><div style="font-size:15px;margin-bottom:8px"><b>'+esc(it.nome)+'</b> · '+EST_NOME[it.setor]+(it.unidade?' · '+esc(it.unidade):'')+'</div>'+
+    (nm?'<div style="font-size:13px;color:#d97706;margin-bottom:8px">Este item tem '+nm+' movimento(s) (saldo zero). Eles saem junto, mas ficam guardados no registro de exclusão.</div>':'')+
+    '<label>Motivo da exclusão *</label><input id="ex-mot" placeholder="Ex.: cadastrado em duplicidade, item não usado mais">'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Fica registrado quem excluiu, quando e o motivo. Dá para ver em 🗑 Excluídos.</div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" style="background:var(--vermelho)" onclick="estItemExcluirOk(\''+id+'\')">Excluir</button><button class="bt g" onclick="estItemVer(\''+id+'\')">Voltar</button></div>'); }
+async function estItemExcluirOk(id){ const it = S.idad.itens.find(x=>x.id===id), mot = String(val('ex-mot')||'').trim(); if(!it) return;
+  if(mot.length<3) return aviso('Escreva o motivo da exclusão.','erro');
+  const u = await sb.from('idad_itens').update({ obs: 'EXCLUÍDO por '+((S.user&&S.user.email)||'')+' em '+new Date().toLocaleString('pt-BR')+' — motivo: '+mot+(it.obs?' | obs anterior: '+it.obs:'') }).eq('id', id);
+  if(u.error) return aviso('Não excluiu: '+u.error.message,'erro');
+  const r = await sb.from('idad_itens').delete().eq('id', id).select();
+  if(r.error || !(r.data||[]).length) return aviso('Não excluiu: '+(r.error?r.error.message:'sem permissão no banco'),'erro');
+  S.idad.itens = S.idad.itens.filter(x=>x.id!==id); S.idad.movs = S.idad.movs.filter(m=>m.item_id!==id); S.modal = null; aviso('🗑 '+it.nome+' excluído — ficou registrado.','ok'); }
+async function estExcluidos(setor){
+  abrirModal('<style>.modal{max-width:760px}</style><h2 style="margin:0 0 4px">🗑 Itens excluídos · '+EST_NOME[setor]+'</h2><div style="font-size:12.5px;color:var(--fraco);margin-bottom:8px">Quem excluiu, quando e o motivo. Este registro não pode ser apagado.</div><div id="ex-l" style="max-height:65vh;overflow:auto">Carregando…</div><div style="margin-top:12px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+  const r = await sb.from('cpe_auditoria').select('*').eq('tabela','idad_itens').eq('acao','DELETE').order('em',{ascending:false}).limit(300);
+  const el = document.getElementById('ex-l'); if(!el) return;
+  const ls = (r.data||[]).filter(a=>a.antes && a.antes.setor===setor);
+  el.innerHTML = r.error ? '<span style="color:var(--vermelho)">'+esc(r.error.message)+'</span>' : !ls.length ? '<div style="color:var(--fraco)">Nenhum item excluído.</div>' :
+    '<table class="tb"><thead><tr><th>Item</th><th>Excluído em</th><th>Por</th><th>Motivo</th></tr></thead><tbody>'+ls.map(a=>{ const o = String(a.antes.obs||''), m = o.match(/motivo: (.*?)(?: \| obs anterior:|$)/);
+      return '<tr><td><b>'+esc(a.antes.nome)+'</b><br><small style="color:var(--fraco)">'+esc([a.antes.categoria,a.antes.unidade].filter(Boolean).join(' · '))+'</small></td><td>'+new Date(a.em).toLocaleString('pt-BR')+'</td><td>'+esc(a.usuario_email||'sistema (limpeza de repetidos)')+'</td><td>'+esc(m?m[1]:(a.usuario_email?'—':'cadastro repetido'))+'</td></tr>'; }).join('')+'</tbody></table>';
 }
 function estMovAbrir(setor, tipo, itemId){
   const its = estItens(setor).filter(x=>x.ativo!==false), farm = setor==='farmacia', ent = tipo==='entrada';
@@ -6290,7 +6324,7 @@ function fiUnSel(u, i){ const v = fiUn(u), ops = FI_UN.some(x=>x[0]===v) ? FI_UN
   return '<select id="fi-unidade-'+i+'" style="width:110px;margin:0;padding:4px 6px;font-size:13px;min-height:0" onchange="_fi.linhas['+i+'].unidade=this.value">'+ops.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>'; }
 function fiCasar(x){ const cod = String(x.ean||x.codigo||'').replace(/\D/g,''), nm = permNorm(x.nome);
   const its = estItens('farmacia');
-  return (cod.length>=6 && its.find(i=>String(i.codigo||'').replace(/\D/g,'')===cod)) || its.find(i=>permNorm(i.nome)===nm) || null; }
+  return (cod.length>=6 && its.find(i=>String(i.codigo||'').replace(/\D/g,'')===cod)) || estAchaNome('farmacia', x.nome) || null; }   // v236: casa sem acento/espaço
 function fiLinhas(arr){ return (arr||[]).filter(x=>String(x.nome||'').trim()).map(x=>{ const l = { sel:true, nome:String(x.nome).trim().toUpperCase(), codigo:String(x.ean||x.codigo||'').replace(/^SEM GTIN$/i,'').trim(), ean:x.ean||'',
     unidade:fiUn(x.unidade), qtd:fiNum(x.quantidade), lote:String(x.lote||'').trim(), validade:fiData(x.validade), vu:fiNum(x.valor_unit), categoria:String(x.categoria||'Medicamento').trim() };
     const it = fiCasar(l); l.itemId = it ? it.id : null; return l; }); }
@@ -6341,7 +6375,7 @@ async function fiGravar(){ const L = _fi.linhas.filter(x=>x.sel); if(!L.length) 
   try{
     for(const x of L){ if(!x.itemId){ const ja = fiCasar(x); if(ja) x.itemId = ja.id; }
       if(!x.itemId){ const r = await sb.from('idad_itens').insert({ setor:'farmacia', nome:String(x.nome).trim().toUpperCase(), unidade:String(x.unidade||'UN').toUpperCase(), categoria:x.categoria||'Medicamento', codigo:String(x.codigo||'').trim()||null, estoque_min:0 }).select().maybeSingle();
-        if(r.error){ erro = r.error.message; break; } S.idad.itens.push(r.data); x.itemId = r.data.id; novos++; }
+        if(r.error){ erro = estErroRepetido(r.error) ? x.nome+' já existe no cadastro (não pode repetir) — recarregue a tela' : r.error.message; break; } S.idad.itens.push(r.data); x.itemId = r.data.id; novos++; }
       const q = fiNum(x.qtd);
       if(_fi.entrada && q>0){ const r = await sb.from('idad_movs').insert({ item_id:x.itemId, tipo:'entrada', qtd:q, data:_fi.data||hojeISO(), lote:String(x.lote||'').trim()||null, validade:x.validade||null,
           valor_unit: fiNum(x.vu), fornecedor:String(_fi.fornecedor||'').trim()||null, nf:String(_fi.nf||'').trim()||null, obs:'Importado de '+_fi.arq }).select().maybeSingle();
@@ -6372,7 +6406,7 @@ function kitDesenhar(){ const its = estItens(_kit.setor), ro = podeEditar() ? ''
     '<label>Nome do kit *</label><input id="kt-nome" value="'+esc(_kit.nome)+'" oninput="_kit.nome=this.value" placeholder="Ex.: KIT ENDOSCOPIA"'+ro+'>'+
     '<datalist id="kt-its">'+its.map(i=>'<option value="'+esc(i.nome)+'">').join('')+'</datalist>'+
     '<table class="kt" style="margin-top:10px"><thead><tr><th>Item</th><th>Unid.</th><th style="width:90px">Qtd por kit</th><th style="text-align:right">Saldo</th><th></th></tr></thead><tbody>'+
-    _kit.itens.map((x,i)=>{ const it = its.find(y=>y.id===x.item_id) || its.find(y=>y.nome===String(x.nome||'').trim().toUpperCase());
+    _kit.itens.map((x,i)=>{ const it = its.find(y=>y.id===x.item_id) || estAchaNome(_kit.setor, x.nome);
       return '<tr><td><input id="kt-it-'+i+'" list="kt-its" value="'+esc(x.nome)+'" style="width:100%" oninput="_kit.itens['+i+'].nome=this.value;_kit.itens['+i+'].item_id=null" onchange="kitItemMudou('+i+')"'+ro+'>'+(it||!String(x.nome||'').trim()?'':'<small style="color:#0a6cf0">novo — será cadastrado ao salvar</small>')+'</td>'+
         '<td>'+esc(it?it.unidade||'':'')+'</td><td><input id="kt-q-'+i+'" type="number" step="any" min="0" value="'+esc(x.qtd)+'" oninput="_kit.itens['+i+'].qtd=this.value"'+ro+'></td>'+
         '<td style="text-align:right">'+(it?fmtQ(estSaldo(it.id)):'—')+'</td><td>'+(ro?'':'<button class="bt g mini" onclick="_kit.itens.splice('+i+',1);kitDesenhar()">✕</button>')+'</td></tr>'; }).join('')+'</tbody></table>'+
@@ -6381,10 +6415,10 @@ function kitDesenhar(){ const its = estItens(_kit.setor), ro = podeEditar() ? ''
     '<label style="margin-top:10px">Observação</label><textarea id="kt-obs" rows="2" oninput="_kit.obs=this.value"'+ro+'>'+esc(_kit.obs)+'</textarea>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">A quantidade é na unidade do item (ex.: se o item está em CAIXA, 1 = uma caixa inteira).</div>'+
     '<div style="display:flex;gap:8px;margin-top:14px">'+(ro?'':'<button class="bt" onclick="kitSalvar()">Salvar kit</button>')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
-function kitItemMudou(i){ const x = _kit.itens[i], it = estItens(_kit.setor).find(y=>y.nome===String(x.nome||'').trim().toUpperCase()); x.item_id = it ? it.id : null; if(it) x.nome = it.nome; kitDesenhar(); }
+function kitItemMudou(i){ const x = _kit.itens[i], it = estAchaNome(_kit.setor, x.nome); x.item_id = it ? it.id : null; if(it) x.nome = it.nome; kitDesenhar(); }
 async function kitSalvar(){ const nome = String(_kit.nome||'').trim().toUpperCase(); if(!nome) return aviso('Informe o nome do kit.','erro');
   const linhas = _kit.itens.filter(x=>String(x.nome||'').trim() && Number(x.qtd)>0); if(!linhas.length) return aviso('Coloque pelo menos um item com quantidade.','erro');
-  for(const x of linhas){ if(x.item_id) continue; const nm = String(x.nome).trim().toUpperCase(), ja = estItens(_kit.setor).find(y=>y.nome===nm);
+  for(const x of linhas){ if(x.item_id) continue; const nm = String(x.nome).trim().replace(/\s+/g,' ').toUpperCase(), ja = estAchaNome(_kit.setor, nm);
     if(ja){ x.item_id = ja.id; continue; }
     const r = await sb.from('idad_itens').insert({ setor:_kit.setor, nome:nm, unidade:'UN', categoria:'Material', estoque_min:0 }).select().maybeSingle();
     if(r.error) return aviso('Não cadastrou o item '+nm+': '+r.error.message,'erro'); S.idad.itens.push(r.data); x.item_id = r.data.id; }
