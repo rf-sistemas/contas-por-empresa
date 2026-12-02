@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v239">
+<meta name="rf-versao" content="v240">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v239',
+  versao : 'v240',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4642,12 +4642,13 @@ async function idadCarregar(){
   try{ const a = await sb.from('idad_itens').select('*').order('nome'), b = await sb.from('idad_movs').select('*').order('data');
     S.idad.itens = a.data||[]; S.idad.movs = b.data||[]; }catch(e){}
   try{ const k = await sb.from('idad_kits').select('*').order('nome'); if(!k.error) S.idad.kits = k.data||[]; }catch(e){}   // v204
+  try{ const st = await sb.from('idad_setores').select('*').order('ordem').order('nome'); if(!st.error) S.idad.setores = st.data||[]; }catch(e){}   // v240
   try{ const pd = await sb.from('idad_pedidos').select('*').order('criado_em',{ascending:false}).limit(300); if(!pd.error) S.idad.pedidos = pd.data||[]; }catch(e){}   // v237
   try{ const o = await sb.from('idad_obra').select('*').order('data',{ascending:false}); S.idad.obra = o.data||[]; }catch(e){}
   try{ const fx = await sb.from('idad_obra_fixas').select('*'); S.idad.fixas = fx.data||[]; }catch(e){ S.idad.fixas = []; }
   try{ const cx = await sb.from('idad_fixa_caixas').select('*').order('ordem'); S.idad.fixaCaixas = cx.data||[]; }catch(e){ S.idad.fixaCaixas = []; }
   try{ const f = await sb.from('cartao_faturas').select('*').order('vencimento',{ascending:false}); S.idad.faturas = f.data||[]; }catch(e){ S.idad.faturas = []; }   // v124
-  S.idad.carregado = true; S.idad.carregando = false; if(S.tela==='idad' || S.tela==='idadpac' || S.tela==='idadobra' || S.tela==='idadfixas' || S.tela==='idadfarm' || S.tela==='idadcc') render();
+  S.idad.carregado = true; S.idad.carregando = false; if(S.tela==='idad' || S.tela==='idadpac' || S.tela==='idadobra' || S.tela==='idadfixas' || S.tela==='idadfarm' || S.tela==='idadcc' || S.tela==='idadalmox') render();
 }
 function idadAbrirFinanceiro(){ const e = idadEmpresa(); if(!e) return aviso('CNPJ do IDAD não está cadastrado em Empresas.','erro'); irPara('painel'); S.aberta = e.id; render(); }
 function telaIdad(){
@@ -6183,6 +6184,7 @@ function telaIdadEst(setor){
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+(farm?estTipoBtns('render()'):'')+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
     (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+(farm && idadVeTela('idadcc')?'<button class="bt" onclick="irPara(\'idadcc\')">🏥 Centro cirúrgico'+(ccPedAbertos().length?' <span style="background:#fff;color:var(--vermelho);border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px;font-weight:800">'+ccPedAbertos().length+'</span>':'')+'</button>':'')+'<button class="bt g" onclick="estExcluidos(\''+setor+'\')">🗑 Excluídos</button></div>';
+  if(!farm) h += almSetoresHtml();   // v240: setores do almoxarifado
   return h+(farm?ccAvisoFarmacia():'')+(farm?kitsHtml(setor):'')+'<div id="est-lista">'+estListaHtml(setor)+'</div>';   // v204: kits na Farmácia
 }
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
@@ -6312,8 +6314,9 @@ function estMovAbrir(setor, tipo, itemId){
     (farm ? (ent ? '<div><label>Lote</label><input id="em-lote"></div><div><label>Validade</label><input id="em-val" type="date"></div>'
                  : '<div><label>Lote</label><select id="em-lote"><option value="">—</option>'+lotesSel(itemId||its[0].id)+'</select></div>') : '')+'</div>'+
     (ent ? '<div class="lin"><div><label>Fornecedor</label><input id="em-forn"></div><div><label>Nota fiscal</label><input id="em-nf"></div><div><label>Valor unitário (R$)</label><input id="em-vu" type="number" step="0.01"></div></div>'
-         : '<div class="lin"><div><label>Destino / setor</label><input id="em-dest" list="em-dests" placeholder="Ex.: Centro cirúrgico, Enfermaria"><datalist id="em-dests">'+['Centro cirúrgico','Enfermaria','Ambulatório','Consultório','Recepção','Limpeza','Administração'].map(d=>'<option value="'+d+'">').join('')+'</datalist></div>'+
-           (farm ? '<div><label>Paciente (opcional)</label><select id="em-pac"><option value="">—</option>'+S.idad.pac.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · Reg. '+p.prontuario+'</option>').join('')+'</select></div>' : '')+'</div>')+
+         : (!farm ? '<div class="lin"><div><label>Setor *</label><select id="em-setor">'+almSetores().map(x=>'<option value="'+x.id+'"'+(x.id===S.idad.almSetor?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select></div></div>' :
+           '<div class="lin"><div><label>Destino / setor</label><input id="em-dest" list="em-dests" placeholder="Ex.: Centro cirúrgico, Enfermaria"><datalist id="em-dests">'+['Centro cirúrgico','Enfermaria','Ambulatório','Consultório','Recepção','Limpeza','Administração'].map(d=>'<option value="'+d+'">').join('')+'</datalist></div>'+
+           (farm ? '<div><label>Paciente (opcional)</label><select id="em-pac"><option value="">—</option>'+S.idad.pac.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+' · Reg. '+p.prontuario+'</option>').join('')+'</select></div>' : '')+'</div>'))+
     '<label>Observação</label><input id="em-obs">'+
     '<div style="display:flex;gap:8px;margin-top:16px"><button class="bt"'+(ent?'':' style="background:var(--vermelho)"')+' onclick="estMovSalvar()">Lançar '+(ent?'entrada':'saída')+'</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>');
 }
@@ -6326,6 +6329,7 @@ async function estMovSalvar(){
   const g = id => { const e=document.getElementById(id); return e ? (String(e.value||'').trim()||null) : null; };
   const reg = { item_id:item, tipo, qtd, data: g('em-data')||hojeISO(), lote:g('em-lote'), validade:g('em-val'), fornecedor:g('em-forn'), nf:g('em-nf'),
     valor_unit: g('em-vu') ? Number(g('em-vu')) : null, destino:g('em-dest'), paciente_id:g('em-pac'), obs:g('em-obs') };
+  if(tipo==='saida' && document.getElementById('em-setor')){ const st = almSetores().find(x=>x.id===val('em-setor')); if(!st) return aviso('Escolha o setor.','erro'); reg.setor_id = st.id; reg.destino = st.nome; }   // v240
   const r = await sb.from('idad_movs').insert(reg).select().maybeSingle();
   if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   S.idad.movs.push(r.data); S.modal=null; aviso((tipo==='entrada'?'Entrada':'Saída')+' lançada.','ok');
@@ -6512,6 +6516,47 @@ async function ccUsar(){ const u = _ccu, n = Number(u.qtd)||0; if(!(n>0)) return
     obs:[k?n+' '+k.nome:'', String(u.obs||'').trim()].filter(Boolean).join(' · ')||null }));
   const r = await sb.from('idad_movs').insert(ins).select(); if(r.error) return aviso('Não lançou: '+r.error.message,'erro');
   S.idad.movs.push(...(r.data||[])); S.modal = null; aviso('✔ Saída do centro cirúrgico lançada.','ok'); }
+
+
+/* ===== v240 (Renato 02/12/2026): SETORES DO ALMOXARIFADO — caixas Recepção, Sala cirúrgica, Consultório (+ novos no futuro).
+   Tabela idad_setores (area='almox'); a saída do almoxarifado vai para um setor (idad_movs.setor_id + destino com o nome).
+   Tocar na caixa abre o painel do setor: o que ele recebeu no mês, por item, e os últimos movimentos. */
+function almSetores(){ return (S.idad.setores||[]).filter(x=>x.area==='almox' && x.ativo!==false); }
+function almMovsSetor(id){ return S.idad.movs.filter(m=>m.setor_id===id && m.tipo==='saida'); }
+function icoSetor(n){ const k = estChave(n);
+  if(/RECEP/.test(k)) return '<svg width="40" height="40" viewBox="0 0 48 48">'+icoGrad('gS1')+'<rect x="6" y="24" width="36" height="16" rx="3" fill="url(#gS1)"/><circle cx="24" cy="13" r="7" fill="url(#gS1)" opacity=".7"/></svg>';
+  if(/CIRUR/.test(k)) return '<svg width="40" height="40" viewBox="0 0 48 48">'+icoGrad('gS2')+'<rect x="8" y="8" width="32" height="32" rx="6" fill="url(#gS2)" opacity=".3"/><rect x="21" y="13" width="6" height="22" rx="1.5" fill="url(#gS2)"/><rect x="13" y="21" width="22" height="6" rx="1.5" fill="url(#gS2)"/></svg>';
+  if(/CONSULT/.test(k)) return '<svg width="40" height="40" viewBox="0 0 48 48">'+icoGrad('gS3')+'<path d="M14 6v14a10 10 0 0 0 20 0V6" fill="none" stroke="url(#gS3)" stroke-width="4"/><path d="M24 30v6a6 6 0 0 0 12 0v-4" fill="none" stroke="url(#gS3)" stroke-width="4"/><circle cx="36" cy="30" r="4" fill="url(#gS3)"/></svg>';
+  return '<svg width="40" height="40" viewBox="0 0 48 48">'+icoGrad('gS4')+'<rect x="8" y="10" width="32" height="28" rx="5" fill="url(#gS4)" opacity=".55"/><rect x="8" y="10" width="32" height="8" rx="4" fill="url(#gS4)"/></svg>'; }
+function almSetoresHtml(){ const ss = almSetores(), sel = ss.find(x=>x.id===S.idad.almSetor), mes = mesHoje();
+  let h = '<div class="bxs" style="margin-bottom:14px">'+ss.map(x=>{ const ms = almMovsSetor(x.id), nm = ms.filter(m=>String(m.data).slice(0,7)===mes).length, ult = ms.map(m=>m.data).sort().pop();
+      return '<button type="button" class="bx" style="'+(sel&&sel.id===x.id?'outline:3px solid #00b8d9;':'')+'" onclick="S.idad.almSetor=(S.idad.almSetor===\''+x.id+'\'?null:\''+x.id+'\');render()"><div class="ic">'+icoSetor(x.nome)+'</div><div><b>'+esc(x.nome)+'</b><small>'+(nm?nm+' saída(s) no mês':'nenhuma saída no mês')+(ult?' · última '+dataBR(ult):'')+'</small></div><span class="seta">›</span></button>'; }).join('')+
+    (podeEditar()?'<button type="button" class="bx" style="border-style:dashed" onclick="almSetorNovo()"><div class="ic" style="font-size:30px;color:#0a6cf0">＋</div><div><b>Novo setor</b><small>criar outra caixa</small></div></button>':'')+'</div>';
+  if(sel) h += almSetorPainel(sel);
+  return h; }
+function almSetorPainel(x){ const mes = mesHoje(), ms = almMovsSetor(x.id).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))), doMes = ms.filter(m=>String(m.data).slice(0,7)===mes);
+  const ag = {}; doMes.forEach(m=>{ ag[m.item_id] = (ag[m.item_id]||0) + Number(m.qtd||0); });
+  const linhas = Object.keys(ag).map(i=>({ it: S.idad.itens.find(y=>y.id===i)||{}, q: ag[i] })).sort((a,b)=>b.q-a.q);
+  return '<div class="card" style="border:2px solid #00b8d9"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:16px">'+esc(x.nome)+'</b><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+    (podeEditar()?'<button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\'almox\',\'saida\')">↑ Saída para '+esc(x.nome)+'</button><button class="bt g" onclick="almSetorEditar(\''+x.id+'\')">Editar setor</button>':'')+
+    '<button class="bt g" onclick="S.idad.almSetor=null;render()">Fechar</button></div></div>'+
+    '<div class="kpis">'+kpi('Saídas no mês', String(doMes.length))+kpi('Itens diferentes no mês', String(linhas.length))+kpi('Total de saídas', String(ms.length))+'</div>'+
+    (linhas.length?'<h3 style="margin:12px 0 6px">O que o setor recebeu no mês</h3><table class="tb"><tr><th>Item</th><th>Unid.</th><th style="text-align:right">Quantidade</th></tr>'+linhas.map(l=>'<tr><td>'+esc(l.it.nome||'?')+'</td><td>'+esc(l.it.unidade||'')+'</td><td style="text-align:right;font-weight:800">'+fmtQ(l.q)+'</td></tr>').join('')+'</table>':'<div style="color:var(--fraco);font-size:13.5px;margin-top:8px">Nada entregue a este setor no mês.</div>')+
+    (ms.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--fraco)">Últimas saídas para o setor</summary><table class="tb"><tr><th>Data</th><th>Item</th><th style="text-align:right">Qtd</th><th>Obs.</th></tr>'+ms.slice(0,40).map(m=>'<tr><td>'+dataBR(m.data)+'</td><td>'+esc((S.idad.itens.find(y=>y.id===m.item_id)||{}).nome||'?')+'</td><td style="text-align:right">'+fmtQ(m.qtd)+'</td><td style="font-size:12.5px">'+esc(m.obs||'')+'</td></tr>').join('')+'</table></details>':'')+'</div>'; }
+async function almSetorNovo(){ const n = String(prompt('Nome do novo setor do almoxarifado:')||'').trim(); if(!n) return;
+  if(almSetores().some(x=>estChave(x.nome)===estChave(n))) return aviso('Já existe o setor '+n+'.','erro');
+  const r = await sb.from('idad_setores').insert({ area:'almox', nome:n, ordem: almSetores().length+1 }).select().maybeSingle();
+  if(r.error) return aviso(estErroRepetido(r.error)||/idad_setores_nome_unico/.test(r.error.message||'') ? 'Já existe um setor com esse nome (talvez desativado).' : 'Não criou: '+r.error.message,'erro');
+  S.idad.setores = (S.idad.setores||[]).concat([r.data]); S.idad.almSetor = r.data.id; aviso('✔ Setor '+n+' criado.','ok'); }
+function almSetorEditar(id){ const x = almSetores().find(y=>y.id===id); if(!x) return;
+  abrirModal('<h2 style="margin-top:0">Editar setor</h2><label>Nome *</label><input id="as-nome" value="'+esc(x.nome)+'"><label>Ordem da caixa</label><input id="as-ord" type="number" value="'+(x.ordem||0)+'">'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Desativar tira a caixa da tela; o histórico de saídas continua guardado.</div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="almSetorSalvar(\''+id+'\')">Salvar</button><button class="bt g" style="color:var(--vermelho)" onclick="almSetorSalvar(\''+id+'\',true)">Desativar setor</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>'); }
+async function almSetorSalvar(id, desativa){ const n = String(val('as-nome')||'').trim(); if(!n) return aviso('Informe o nome.','erro');
+  if(desativa && !confirm('Desativar este setor? O histórico continua guardado.')) return;
+  const reg = desativa ? { ativo:false } : { nome:n, ordem:Number(val('as-ord'))||0 };
+  const r = await sb.from('idad_setores').update(reg).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  S.idad.setores = S.idad.setores.map(y=>y.id===id?r.data:y).sort((a,b)=>(a.ordem||0)-(b.ordem||0)); if(desativa) S.idad.almSetor = null; S.modal = null; aviso(desativa?'Setor desativado.':'Setor salvo.','ok'); }
 
 /* ===== v201 (Renato 30/11/2026: "parte de farmácia, cadastra os medicamentos — preciso de um local para ler foto, PDF, XML e Excel"):
    IMPORTAR MEDICAMENTOS. XML da NF-e e planilha (Excel/CSV) são lidos no próprio aparelho, sem IA. Foto e PDF vão para a
