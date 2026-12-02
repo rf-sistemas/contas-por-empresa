@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v216">
+<meta name="rf-versao" content="v217">
 <meta name="rf-data" content="2026-12-01">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v216',
+  versao : 'v217',
   data   : '01/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4820,7 +4820,7 @@ async function impFicha(file){
     IMPF.total = L.length; impFichaAtu();
     for(let i=0;i<L.length;i+=1000){
       let q = null;
-      for(let t=0;t<3;t++){ q = await sb.rpc('idad_carga_ficha', { p: L.slice(i,i+1000) }).catch(e=>({ error:e })); if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
+      for(let t=0;t<3;t++){ try{ q = await sb.rpc('idad_carga_ficha', { p: L.slice(i,i+1000) }); }catch(e){ q = { error:e }; } if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
       if(q.error) throw new Error('Parou no lote '+(i/1000+1)+': '+(q.error.message||q.error)+'. Rode de novo: continua sem duplicar.');
       IMPF.gravados += q.data||0; IMPF.feitos = Math.min(L.length, i+1000); impFichaAtu();
     }
