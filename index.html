@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v236">
+<meta name="rf-versao" content="v237">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v236',
+  versao : 'v237',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -453,10 +453,11 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['faturamento','🧾','Faturamento IDAD','faturamento TISS (guias, pré-fatura, fatura, XML), convênios e procedimentos, relatórios'],
   ['medico','🩺','Médico IDAD','agenda e cadastro do paciente (consulta)'],
   ['farmacia','💊','Farmácia IDAD','medicamentos, importar (foto, PDF, XML, Excel) e kits'],
-  ['almox','📦','Almoxarifado IDAD','materiais e insumos do almoxarifado']];
+  ['almox','📦','Almoxarifado IDAD','materiais e insumos do almoxarifado'],
+  ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia']];   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'] };   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'] };   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; return !l || l.some(idadArea); }
@@ -515,7 +516,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -592,6 +593,7 @@ function renderBase(){
   else if(S.tela==='idadpac')  corpo = telaIdadPac();
   else if(S.tela==='idadimport') corpo = telaIdadImport();
   else if(S.tela==='idadfarm')  corpo = telaIdadEst('farmacia');
+  else if(S.tela==='idadcc')  corpo = telaIdadCC();
   else if(S.tela==='idadalmox') corpo = telaIdadEst('almox');
   else if(S.tela==='idadobra')  corpo = telaIdadObra();
   else if(S.tela==='idadfixas')  corpo = telaIdadFixas();
@@ -4091,7 +4093,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4640,11 +4642,12 @@ async function idadCarregar(){
   try{ const a = await sb.from('idad_itens').select('*').order('nome'), b = await sb.from('idad_movs').select('*').order('data');
     S.idad.itens = a.data||[]; S.idad.movs = b.data||[]; }catch(e){}
   try{ const k = await sb.from('idad_kits').select('*').order('nome'); if(!k.error) S.idad.kits = k.data||[]; }catch(e){}   // v204
+  try{ const pd = await sb.from('idad_pedidos').select('*').order('criado_em',{ascending:false}).limit(300); if(!pd.error) S.idad.pedidos = pd.data||[]; }catch(e){}   // v237
   try{ const o = await sb.from('idad_obra').select('*').order('data',{ascending:false}); S.idad.obra = o.data||[]; }catch(e){}
   try{ const fx = await sb.from('idad_obra_fixas').select('*'); S.idad.fixas = fx.data||[]; }catch(e){ S.idad.fixas = []; }
   try{ const cx = await sb.from('idad_fixa_caixas').select('*').order('ordem'); S.idad.fixaCaixas = cx.data||[]; }catch(e){ S.idad.fixaCaixas = []; }
   try{ const f = await sb.from('cartao_faturas').select('*').order('vencimento',{ascending:false}); S.idad.faturas = f.data||[]; }catch(e){ S.idad.faturas = []; }   // v124
-  S.idad.carregado = true; S.idad.carregando = false; if(S.tela==='idad' || S.tela==='idadpac' || S.tela==='idadobra' || S.tela==='idadfixas') render();
+  S.idad.carregado = true; S.idad.carregando = false; if(S.tela==='idad' || S.tela==='idadpac' || S.tela==='idadobra' || S.tela==='idadfixas' || S.tela==='idadfarm' || S.tela==='idadcc') render();
 }
 function idadAbrirFinanceiro(){ const e = idadEmpresa(); if(!e) return aviso('CNPJ do IDAD não está cadastrado em Empresas.','erro'); irPara('painel'); S.aberta = e.id; render(); }
 function telaIdad(){
@@ -4659,6 +4662,7 @@ function telaIdad(){
     (idadVeTela('idadconc')?'<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadpac')?'<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadfarm')?'<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>':'')+
+    (!idadVeTela('idadfarm') && idadVeTela('idadcc')?'<button type="button" class="bx" onclick="irPara(\'idadcc\')"><div class="ic">'+icoCC()+'</div><div><b>Centro cirúrgico</b><small>'+ccResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadalmox')?'<button type="button" class="bx" onclick="irPara(\'idadalmox\')"><div class="ic">'+icoAlmox()+'</div><div><b>Almoxarifado</b><small>'+estResumo('almox')+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadobra')?'<button type="button" class="bx" onclick="irPara(\'idadobra\')"><div class="ic">'+icoObra()+'</div><div><b>Obra do IDAD</b><small>'+obraResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadconv')?'<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>':'')+
@@ -6141,7 +6145,7 @@ function estItens(setor){ return S.idad.itens.filter(x=>x.setor===setor); }
 function estChave(n){ return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function estAchaNome(setor, nome, foraId){ const k = estChave(nome); return k ? estItens(setor).find(i=>i.id!==foraId && estChave(i.nome)===k) || null : null; }
 function estErroRepetido(e){ return e && (e.code==='23505' || /idad_itens_nome_unico|duplicate key/i.test(e.message||'')); }
-function estMovs(itemId){ return S.idad.movs.filter(m=>m.item_id===itemId); }
+function estMovs(itemId){ return S.idad.movs.filter(m=>m.item_id===itemId && (m.local||'farmacia')==='farmacia'); }   // v237: o CC tem estoque próprio (local='cc')
 function estSaldo(itemId){ return estMovs(itemId).reduce((a,m)=>a+(m.tipo==='entrada'?1:-1)*Number(m.qtd||0),0); }
 function estLotes(itemId){ const L = {};
   estMovs(itemId).forEach(m=>{ const k = m.lote||''; if(!L[k]) L[k] = { lote:k, validade:null, saldo:0 };
@@ -6169,11 +6173,11 @@ function telaIdadEst(setor){
   h += '<div class="card"><div class="kpis">'+kpi('Itens cadastrados', String(its.length))+
     kpi('Abaixo do mínimo / sem estoque', String(its.filter(it=>{ const t=estSit(it)[0]; return t==='Abaixo do mínimo'||t==='Sem estoque'; }).length))+
     (farm? kpi('Vencidos ou vencendo (30 dias)', String(venc)) : '')+
-    kpi('Movimentos no mês', String(S.idad.movs.filter(m=>its.some(i=>i.id===m.item_id) && String(m.data).slice(0,7)===mesHoje()).length))+'</div></div>';
+    kpi('Movimentos no mês', String(S.idad.movs.filter(m=>(m.local||'farmacia')==='farmacia' && its.some(i=>i.id===m.item_id) && String(m.data).slice(0,7)===mesHoje()).length))+'</div></div>';
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
     '<input placeholder="Buscar item" value="'+esc(S.idad.estBusca)+'" oninput="S.idad.estBusca=this.value;estLista(\''+setor+'\')" style="flex:1;min-width:200px">'+
-    (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+'<button class="bt g" onclick="estExcluidos(\''+setor+'\')">🗑 Excluídos</button></div>';
-  return h+(farm?kitsHtml(setor):'')+'<div id="est-lista">'+estListaHtml(setor)+'</div>';   // v204: kits na Farmácia
+    (podeEditar()? '<button class="bt g" onclick="estItemAbrir(\''+setor+'\')">+ Novo item</button><button class="bt" onclick="estMovAbrir(\''+setor+'\',\'entrada\')">↓ Entrada</button><button class="bt" style="background:var(--vermelho)" onclick="estMovAbrir(\''+setor+'\',\'saida\')">↑ Saída</button>'+(farm?'<button class="bt" onclick="fiAbrir()">📥 Importar (foto, PDF, XML, Excel)</button>':'') : '')+(farm && idadVeTela('idadcc')?'<button class="bt" onclick="irPara(\'idadcc\')">🏥 Centro cirúrgico'+(ccPedAbertos().length?' <span style="background:#fff;color:var(--vermelho);border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px;font-weight:800">'+ccPedAbertos().length+'</span>':'')+'</button>':'')+'<button class="bt g" onclick="estExcluidos(\''+setor+'\')">🗑 Excluídos</button></div>';
+  return h+(farm?ccAvisoFarmacia():'')+(farm?kitsHtml(setor):'')+'<div id="est-lista">'+estListaHtml(setor)+'</div>';   // v204: kits na Farmácia
 }
 function estLista(setor){ const e=document.getElementById('est-lista'); if(e) e.innerHTML = estListaHtml(setor); }
 function estListaHtml(setor){
@@ -6223,6 +6227,7 @@ function estItemVer(id){
 /* v236 (Renato 02/12/2026): EXCLUIR ITEM com registro. Pede o motivo, grava o motivo no item e exclui — o gatilho do banco guarda na
    cpe_auditoria quem excluiu, quando e o item inteiro (nada se perde). Só exclui com saldo zero e fora de kit. */
 function estItemExcluir(id){ const it = S.idad.itens.find(x=>x.id===id); if(!it) return; if(!podeEditar()) return aviso('Seu login não pode excluir itens.','erro');
+  const sc = ccSaldo(id); if(sc!==0) return aviso('Não dá para excluir: '+it.nome+' tem saldo '+fmtQ(sc)+' no centro cirúrgico.','erro');
   const sd = estSaldo(id); if(sd!==0) return aviso('Não dá para excluir: '+it.nome+' tem saldo '+fmtQ(sd)+' '+(it.unidade||'')+'. Dê a saída (ou acerte o estoque) antes.','erro');
   const kits = (S.idad.kits||[]).filter(k=>(k.itens||[]).some(x=>x.item_id===id)); if(kits.length) return aviso('Não dá para excluir: '+it.nome+' está no '+kits.map(k=>k.nome).join(' e ')+'. Tire do kit antes.','erro');
   const nm = estMovs(id).length;
@@ -6275,6 +6280,187 @@ async function estMovSalvar(){
   if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   S.idad.movs.push(r.data); S.modal=null; aviso((tipo==='entrada'?'Entrada':'Saída')+' lançada.','ok');
 }
+
+/* ===== v237 (Renato 02/12/2026: "criar um botão chamado centro cirúrgico — lá também fica medicamento, e muitos; não pode faltar
+   medicamento e é de lá que vêm os pedidos de medicamentos/kit"): CENTRO CIRÚRGICO do Hospital IDAD.
+   • Estoque próprio: os itens são os da Farmácia; o saldo do CC são os movimentos com idad_movs.local = 'cc'.
+   • Mínimo do CC por item (idad_itens.cc_min) — abaixo do mínimo fica em vermelho e o "Repor o mínimo" monta o pedido sozinho.
+   • Pedido à Farmácia (idad_pedidos): itens e/ou kits (o kit é aberto nos itens). A Farmácia atende (função cpe_cc_atender):
+     saída da Farmácia + entrada no CC no mesmo passo. Atendimento parcial fica em aberto até completar.
+   • Uso no CC: saída do estoque do CC (item ou kit), com paciente/observação. Tudo com auditoria. */
+function icoCC(){ return '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">'+icoGrad('gCC')+
+  '<rect x="6" y="10" width="36" height="30" rx="6" fill="url(#gCC)" opacity=".3"/><rect x="6" y="10" width="36" height="30" rx="6" fill="none" stroke="url(#gCC)" stroke-width="2.5"/>'+
+  '<rect x="21" y="16" width="6" height="18" rx="1.5" fill="url(#gCC)"/><rect x="15" y="22" width="18" height="6" rx="1.5" fill="url(#gCC)"/><rect x="18" y="5" width="12" height="6" rx="2" fill="url(#gCC)"/></svg>'; }
+function ccMovs(itemId){ return S.idad.movs.filter(m=>m.item_id===itemId && m.local==='cc'); }
+function ccSaldo(itemId){ return ccMovs(itemId).reduce((a,m)=>a+(m.tipo==='entrada'?1:-1)*Number(m.qtd||0),0); }
+function ccPedidos(){ return S.idad.pedidos||[]; }
+function ccPedAbertos(){ return ccPedidos().filter(p=>p.status==='aberto'||p.status==='parcial'); }
+function ccSit(it){ const sd = ccSaldo(it.id), mn = +it.cc_min||0;
+  if(sd<=0 && mn>0) return ['Em falta','var(--vermelho)'];
+  if(mn>0 && sd<mn) return ['Abaixo do mínimo','var(--vermelho)'];
+  if(sd<=0) return ['Sem estoque','var(--fraco)'];
+  return ['OK','var(--verde)']; }
+function ccFaltas(){ return estItens('farmacia').filter(it=>(+it.cc_min||0)>0 && ccSaldo(it.id) < +it.cc_min); }
+function ccResumo(){ if(!S.idad.carregado) return 'carregando…'; const f = ccFaltas().length, p = ccPedAbertos().length;
+  return (f?f+' abaixo do mínimo · ':'')+(p?p+' pedido(s) em aberto · ':'')+'estoque e pedidos à farmácia'; }
+function ccPodeAtender(){ return podeEditar() && idadArea('farmacia'); }
+function ccPedTxtItens(p){ return (p.itens||[]).map(x=>{ const it = S.idad.itens.find(i=>i.id===x.item_id)||{}; return (it.nome||'?')+' ×'+fmtQ(x.qtd); }).join(', '); }
+function ccStatus(p){ const m = { aberto:['Aguardando farmácia','#d97706'], parcial:['Atendido em parte','#0a6cf0'], atendido:['Atendido','var(--verde)'], cancelado:['Cancelado','var(--fraco)'] }; return m[p.status]||[p.status,'inherit']; }
+/* aviso dentro da Farmácia: pedidos do CC esperando */
+function ccAvisoFarmacia(){ const ab = ccPedAbertos(); if(!ab.length || !idadVeTela('idadcc')) return '';
+  return '<div class="card" style="border:2px solid #d97706"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b>📋 Pedidos do Centro cirúrgico esperando a farmácia: '+ab.length+'</b>'+
+    '<button class="bt g mini" onclick="irPara(\'idadcc\')">Abrir o Centro cirúrgico</button></div>'+ccPedTabela(ab)+'</div>'; }
+function ccPedTabela(ls){ return '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Nº</th><th>Pedido em</th><th>Quem pediu</th><th>Itens</th><th>Situação</th><th></th></tr></thead><tbody>'+
+  ls.map(p=>{ const st = ccStatus(p);
+    return '<tr><td><b>'+p.numero+'</b>'+(p.prioridade==='urgente'?'<br><span style="color:var(--vermelho);font-weight:800;font-size:12px">URGENTE</span>':'')+'</td><td>'+new Date(p.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</td><td style="font-size:12.5px">'+esc(p.solicitante||'—')+'</td>'+
+      '<td style="font-size:12.5px;max-width:420px">'+((p.kits||[]).length?'<b>'+esc(p.kits.map(k=>k.nome+' ×'+fmtQ(k.qtd)).join(', '))+'</b><br>':'')+esc(ccPedTxtItens(p))+'</td>'+
+      '<td><span style="color:'+st[1]+';font-weight:700">'+st[0]+'</span></td><td style="white-space:nowrap">'+
+      ((p.status==='aberto'||p.status==='parcial') && ccPodeAtender()?'<button class="bt mini" onclick="ccAtenderAbrir(\''+p.id+'\')">Atender</button> ':'')+
+      '<button class="bt g mini" onclick="ccPedVer(\''+p.id+'\')">Ver</button></td></tr>'; }).join('')+'</tbody></table></div>'; }
+function telaIdadCC(){
+  if(!S.idad.carregado) idadCarregar();
+  let h = '<div class="secao"><b>CENTRO CIRÚRGICO</b><span>Hospital IDAD · estoque do centro cirúrgico e pedidos à farmácia</span></div>';
+  if(!S.idad.carregado) return h+'<div class="vazio">Carregando…</div>';
+  const its = estItens('farmacia'), com = its.filter(it=>ccSaldo(it.id)>0), falt = ccFaltas(), ab = ccPedAbertos();
+  const usos = S.idad.movs.filter(m=>m.local==='cc' && m.tipo==='saida' && String(m.data).slice(0,7)===mesHoje()).length;
+  h += '<div class="card"><div class="kpis">'+kpi('Itens no centro cirúrgico', String(com.length))+kpi('Abaixo do mínimo / em falta', '<span style="color:'+(falt.length?'var(--vermelho)':'inherit')+'">'+falt.length+'</span>')+
+    kpi('Pedidos em aberto', String(ab.length))+kpi('Usos no mês', String(usos))+'</div></div>';
+  if(falt.length) h += '<div class="card" style="border:2px solid var(--vermelho)"><b style="color:var(--vermelho)">⚠ Não pode faltar — '+falt.length+' item(ns) abaixo do mínimo no centro cirúrgico</b>'+
+    '<div style="font-size:13px;margin:4px 0 8px">'+falt.slice(0,12).map(it=>esc(it.nome)+' ('+fmtQ(ccSaldo(it.id))+' de '+fmtQ(it.cc_min)+')').join(' · ')+(falt.length>12?' …':'')+'</div>'+
+    (podeEditar()?'<button class="bt" style="background:var(--vermelho)" onclick="ccRepor()">⚡ Pedir à farmácia o que falta para o mínimo</button>':'')+'</div>';
+  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+    '<input placeholder="Buscar item" value="'+esc(S.idad.ccBusca||'')+'" oninput="S.idad.ccBusca=this.value;ccLista()" style="flex:1;min-width:200px">'+
+    (podeEditar()?'<button class="bt g" onclick="ccPedAbrir()">+ Pedido à farmácia</button><button class="bt" style="background:var(--vermelho)" onclick="ccUsarAbrir()">↑ Usar (saída do CC)</button>':'')+
+    '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:0"><input type="checkbox" style="width:auto" '+(S.idad.ccTodos?'checked':'')+' onchange="S.idad.ccTodos=this.checked;ccLista()"> mostrar todos os itens da farmácia</label></div>';
+  const ult = ccPedidos().filter(p=>p.status!=='aberto' && p.status!=='parcial').slice(0,8);
+  h += '<div class="card"><b>📋 Pedidos à farmácia</b>'+(ab.length? '<div style="margin-top:6px">'+ccPedTabela(ab)+'</div>' : '<div style="color:var(--fraco);font-size:13.5px;margin-top:4px">Nenhum pedido em aberto.</div>')+
+    (ult.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--fraco)">Últimos atendidos / cancelados</summary>'+ccPedTabela(ult)+'</details>':'')+'</div>';
+  return h+'<div id="cc-lista">'+ccListaHtml()+'</div>';
+}
+function ccLista(){ const e = document.getElementById('cc-lista'); if(e) e.innerHTML = ccListaHtml(); }
+function ccListaHtml(){ const b = estChave(S.idad.ccBusca||'');
+  let its = estItens('farmacia').filter(it=>S.idad.ccTodos || ccSaldo(it.id)!==0 || (+it.cc_min||0)>0);
+  if(b) its = estItens('farmacia').filter(it=>estChave(it.nome).indexOf(b)>=0 || estChave(it.codigo).indexOf(b)>=0);
+  if(!its.length) return '<div class="vazio">'+(b?'Nenhum item encontrado.':'O centro cirúrgico ainda não tem estoque. Faça um <b>+ Pedido à farmácia</b> ou marque "mostrar todos" para definir os mínimos.')+'</div>';
+  const ord = it => { const t = ccSit(it)[0]; return t==='Em falta'?0:t==='Abaixo do mínimo'?1:2; };
+  its = its.slice().sort((a,c)=>ord(a)-ord(c) || a.nome.localeCompare(c.nome,'pt-BR'));
+  return '<div class="card" style="overflow-x:auto"><table class="tb"><thead><tr><th>Item</th><th>Unid.</th><th style="text-align:right">Saldo no CC</th><th style="text-align:right">Mínimo no CC</th><th style="text-align:right">Na farmácia</th><th>Situação</th></tr></thead><tbody>'+
+    its.map(it=>{ const st = ccSit(it);
+      return '<tr style="cursor:pointer" onclick="ccItemVer(\''+it.id+'\')"><td><b>'+esc(it.nome)+'</b></td><td>'+esc(it.unidade||'—')+'</td><td style="text-align:right;font-weight:800">'+fmtQ(ccSaldo(it.id))+'</td>'+
+        '<td style="text-align:right">'+fmtQ(it.cc_min)+'</td><td style="text-align:right;color:var(--fraco)">'+fmtQ(estSaldo(it.id))+'</td><td><span style="color:'+st[1]+';font-weight:700">'+st[0]+'</span></td></tr>'; }).join('')+'</tbody></table></div>'; }
+function ccItemVer(id){ const it = S.idad.itens.find(x=>x.id===id); if(!it) return;
+  const ms = ccMovs(id).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data)) || String(b.criado_em||'').localeCompare(String(a.criado_em||'')));
+  abrirModal('<h2>'+esc(it.nome)+'</h2><div style="color:var(--fraco);font-size:13px;margin-bottom:10px">Centro cirúrgico'+(it.unidade?' · '+esc(it.unidade):'')+'</div>'+
+    '<div class="kpis">'+kpi('Saldo no CC', fmtQ(ccSaldo(id))+' '+esc(it.unidade||''))+kpi('Mínimo no CC', fmtQ(it.cc_min))+kpi('Na farmácia', fmtQ(estSaldo(id)))+kpi('Situação', ccSit(it)[0])+'</div>'+
+    (podeEditar()?'<div class="lin" style="align-items:end"><div><label>Mínimo que o centro cirúrgico precisa ter</label><input id="cc-min" type="number" step="any" min="0" value="'+(+it.cc_min||0)+'"></div><div><button class="bt g" onclick="ccMinSalvar(\''+id+'\')">Salvar mínimo</button></div></div>':'')+
+    '<h3 style="margin:14px 0 6px">Movimentos no centro cirúrgico</h3>'+(ms.length?'<div style="max-height:280px;overflow:auto"><table class="tb"><tr><th>Data</th><th>Tipo</th><th style="text-align:right">Qtd</th><th>Detalhe</th></tr>'+ms.map(m=>{ const pac = m.paciente_id ? (S.idad.pac.find(p=>p.id===m.paciente_id)||{}).nome : '';
+      return '<tr><td>'+dataBR(m.data)+'</td><td style="color:'+(m.tipo==='entrada'?'var(--verde)':'var(--vermelho)')+';font-weight:700">'+(m.tipo==='entrada'?'Recebeu':'Usou')+'</td><td style="text-align:right">'+fmtQ(m.qtd)+'</td><td style="font-size:12.5px">'+esc([m.obs, pac].filter(Boolean).join(' · '))+'</td></tr>'; }).join('')+'</table></div>':'<div class="vazio">Nenhum movimento ainda.</div>')+
+    '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">'+(podeEditar()?'<button class="bt g" onclick="ccPedAbrir([{item_id:\''+id+'\',qtd:\'\'}])">+ Pedir à farmácia</button><button class="bt" style="background:var(--vermelho)" onclick="ccUsarAbrir(\''+id+'\')">↑ Usar</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+async function ccMinSalvar(id){ const v = Number(val('cc-min'))||0; if(v<0) return aviso('Mínimo inválido.','erro');
+  const r = await sb.from('idad_itens').update({ cc_min:v }).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  const i = S.idad.itens.findIndex(x=>x.id===id); S.idad.itens[i] = r.data; aviso('Mínimo do centro cirúrgico salvo.','ok'); ccItemVer(id); }
+/* ---- pedido à farmácia ---- */
+var _ccp = null;
+function ccPedAbrir(linhas){ if(!podeEditar()) return aviso('Seu login não pode fazer pedidos.','erro');
+  _ccp = { prioridade:'normal', obs:'', kits:[], itens:(linhas||[]).map(x=>({ item_id:x.item_id, nome:((S.idad.itens.find(i=>i.id===x.item_id)||{}).nome)||'', qtd:x.qtd })) };
+  if(!_ccp.itens.length) _ccp.itens.push({ item_id:null, nome:'', qtd:'' }); ccPedDesenhar(); }
+function ccRepor(){ const f = ccFaltas(); if(!f.length) return aviso('Nada abaixo do mínimo.','ok');
+  const jaPedido = id => ccPedAbertos().reduce((a,p)=>a+(p.itens||[]).filter(x=>x.item_id===id).reduce((s,x)=>s+Math.max(0,(+x.qtd||0)-(+x.atendido||0)),0),0);
+  const ls = f.map(it=>({ item_id:it.id, qtd: Math.max(0, (+it.cc_min) - ccSaldo(it.id) - jaPedido(it.id)) })).filter(x=>x.qtd>0);
+  if(!ls.length) return aviso('O que falta já está pedido à farmácia (pedido em aberto).','ok');
+  ccPedAbrir(ls); _ccp.obs = 'Reposição do mínimo do centro cirúrgico'; ccPedDesenhar(); }
+function ccPedDesenhar(){ const its = estItens('farmacia').filter(x=>x.ativo!==false), ks = kitsDe('farmacia');
+  abrirModal('<style>.modal{max-width:860px}.ccp input,.ccp select{margin:0;padding:5px 8px}</style><h2 style="margin-top:0">📋 Pedido à farmácia · Centro cirúrgico</h2>'+
+    '<datalist id="ccp-its">'+its.map(i=>'<option value="'+esc(i.nome)+'">').join('')+'</datalist>'+
+    (ks.length?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:13.5px">Pedir kit:</b>'+ks.map(k=>'<button class="bt g mini" onclick="ccPedKit(\''+k.id+'\')">🧰 + '+esc(k.nome)+'</button>').join('')+
+      ((_ccp.kits||[]).length?'<span style="font-size:13px;color:var(--fraco)">no pedido: '+esc(_ccp.kits.map(k=>k.nome+' ×'+k.qtd).join(', '))+'</span>':'')+'</div>':'')+
+    '<table class="ccp"><thead><tr><th>Medicamento / item</th><th>Unid.</th><th style="width:100px">Quantidade</th><th style="text-align:right">No CC</th><th style="text-align:right">Na farmácia</th><th></th></tr></thead><tbody>'+
+    _ccp.itens.map((x,i)=>{ const it = its.find(y=>y.id===x.item_id) || estAchaNome('farmacia', x.nome);
+      return '<tr><td><input id="ccp-it-'+i+'" list="ccp-its" value="'+esc(x.nome)+'" style="width:100%" oninput="_ccp.itens['+i+'].nome=this.value;_ccp.itens['+i+'].item_id=null" onchange="ccPedItem('+i+')">'+(it||!String(x.nome||'').trim()?'':'<small style="color:var(--vermelho)">não cadastrado na farmácia</small>')+'</td>'+
+        '<td>'+esc(it?it.unidade||'':'')+'</td><td><input id="ccp-q-'+i+'" type="number" step="any" min="0" value="'+esc(x.qtd)+'" oninput="_ccp.itens['+i+'].qtd=this.value"></td>'+
+        '<td style="text-align:right">'+(it?fmtQ(ccSaldo(it.id)):'—')+'</td><td style="text-align:right">'+(it?fmtQ(estSaldo(it.id)):'—')+'</td><td><button class="bt g mini" onclick="_ccp.itens.splice('+i+',1);ccPedDesenhar()">✕</button></td></tr>'; }).join('')+'</tbody></table>'+
+    '<button class="bt g mini" style="margin-top:6px" onclick="_ccp.itens.push({item_id:null,nome:\'\',qtd:\'\'});ccPedDesenhar()">+ item</button>'+
+    '<div class="lin" style="margin-top:10px"><div><label>Prioridade</label><select id="ccp-pri" onchange="_ccp.prioridade=this.value"><option value="normal"'+(_ccp.prioridade==='normal'?' selected':'')+'>Normal</option><option value="urgente"'+(_ccp.prioridade==='urgente'?' selected':'')+'>URGENTE</option></select></div>'+
+    '<div style="flex:3"><label>Observação</label><input id="ccp-obs" value="'+esc(_ccp.obs)+'" oninput="_ccp.obs=this.value" placeholder="Ex.: cirurgia das 14h, sala 2"></div></div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" onclick="ccPedGravar()">Enviar pedido à farmácia</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>'); }
+function ccPedItem(i){ const x = _ccp.itens[i], it = estAchaNome('farmacia', x.nome); x.item_id = it ? it.id : null; if(it) x.nome = it.nome; ccPedDesenhar(); }
+function ccPedKit(kid){ const k = (S.idad.kits||[]).find(x=>x.id===kid); if(!k) return;
+  const kk = _ccp.kits.find(x=>x.kit_id===kid); if(kk) kk.qtd++; else _ccp.kits.push({ kit_id:kid, nome:k.nome, qtd:1 });
+  _ccp.itens = _ccp.itens.filter(x=>String(x.nome||'').trim() || x.item_id);
+  (k.itens||[]).forEach(e=>{ const q = Number(e.qtd)||0; if(!(q>0)) return; const l = _ccp.itens.find(x=>x.item_id===e.item_id);
+    if(l) l.qtd = (Number(l.qtd)||0) + q; else _ccp.itens.push({ item_id:e.item_id, nome:((S.idad.itens.find(i=>i.id===e.item_id)||{}).nome)||'', qtd:q }); });
+  ccPedDesenhar(); }
+async function ccPedGravar(){ const ls = _ccp.itens.filter(x=>String(x.nome||'').trim() && Number(x.qtd)>0);
+  if(!ls.length) return aviso('Coloque pelo menos um item com quantidade.','erro');
+  for(const x of ls){ if(!x.item_id){ const it = estAchaNome('farmacia', x.nome); if(!it) return aviso(x.nome+' não está cadastrado na farmácia. Peça à farmácia para cadastrar.','erro'); x.item_id = it.id; } }
+  const ag = {}; ls.forEach(x=>{ ag[x.item_id] = (ag[x.item_id]||0) + Number(x.qtd); });   // mesmo item duas vezes vira uma linha só
+  const reg = { solicitante:(S.user&&S.user.email)||null, prioridade:_ccp.prioridade, obs:String(_ccp.obs||'').trim()||null, kits:_ccp.kits,
+    itens: Object.keys(ag).map(k=>({ item_id:k, qtd:ag[k], atendido:0 })) };
+  const r = await sb.from('idad_pedidos').insert(reg).select().maybeSingle(); if(r.error) return aviso('Não enviou: '+r.error.message,'erro');
+  S.idad.pedidos = [r.data].concat(ccPedidos()); S.modal = null; aviso('✔ Pedido nº '+r.data.numero+' enviado à farmácia.','ok'); }
+function ccPedVer(id){ const p = ccPedidos().find(x=>x.id===id); if(!p) return; const st = ccStatus(p);
+  abrirModal('<h2 style="margin-top:0">Pedido nº '+p.numero+(p.prioridade==='urgente'?' <span style="color:var(--vermelho)">· URGENTE</span>':'')+'</h2>'+
+    '<div style="font-size:13.5px;margin-bottom:8px">Pedido por <b>'+esc(p.solicitante||'—')+'</b> em '+new Date(p.criado_em).toLocaleString('pt-BR')+' · <span style="color:'+st[1]+';font-weight:700">'+st[0]+'</span>'+
+      (p.atendido_por?'<br>Atendido por <b>'+esc(p.atendido_por)+'</b> em '+new Date(p.atendido_em).toLocaleString('pt-BR'):'')+(p.cancelado_por?'<br>Cancelado por <b>'+esc(p.cancelado_por)+'</b> — '+esc(p.cancelado_motivo||''):'')+'</div>'+
+    ((p.kits||[]).length?'<div style="font-size:13.5px;margin-bottom:6px">Kits: <b>'+esc(p.kits.map(k=>k.nome+' ×'+k.qtd).join(', '))+'</b></div>':'')+
+    '<table class="tb"><tr><th>Item</th><th style="text-align:right">Pedido</th><th style="text-align:right">Enviado</th><th style="text-align:right">Falta</th></tr>'+(p.itens||[]).map(x=>{ const it = S.idad.itens.find(i=>i.id===x.item_id)||{}, f = Math.max(0,(+x.qtd||0)-(+x.atendido||0));
+      return '<tr><td>'+esc(it.nome||'?')+' <small style="color:var(--fraco)">'+esc(it.unidade||'')+'</small></td><td style="text-align:right">'+fmtQ(x.qtd)+'</td><td style="text-align:right">'+fmtQ(x.atendido)+'</td><td style="text-align:right;font-weight:700;color:'+(f?'var(--vermelho)':'var(--verde)')+'">'+fmtQ(f)+'</td></tr>'; }).join('')+'</table>'+
+    (p.obs?'<div style="font-size:13px;margin-top:8px">Obs.: '+esc(p.obs)+'</div>':'')+
+    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'+((p.status==='aberto'||p.status==='parcial') && ccPodeAtender()?'<button class="bt" onclick="ccAtenderAbrir(\''+p.id+'\')">Atender</button>':'')+
+      ((p.status==='aberto'||p.status==='parcial') && podeEditar()?'<button class="bt g" style="color:var(--vermelho)" onclick="ccPedCancelar(\''+p.id+'\')">Cancelar pedido</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+async function ccPedCancelar(id){ const mot = prompt('Motivo do cancelamento:'); if(!mot || mot.trim().length<3) return aviso('Escreva o motivo para cancelar.','erro');
+  const r = await sb.from('idad_pedidos').update({ status:'cancelado', cancelado_por:(S.user&&S.user.email)||null, cancelado_motivo:mot.trim() }).eq('id', id).select().maybeSingle();
+  if(r.error) return aviso('Não cancelou: '+r.error.message,'erro'); S.idad.pedidos = ccPedidos().map(p=>p.id===id?r.data:p); S.modal = null; aviso('Pedido cancelado — ficou registrado.','ok'); }
+/* ---- a Farmácia atende ---- */
+var _cca = null;
+function ccAtenderAbrir(id){ const p = ccPedidos().find(x=>x.id===id); if(!p) return; if(!ccPodeAtender()) return aviso('Só a Farmácia atende pedidos.','erro');
+  _cca = { id, env: (p.itens||[]).map(x=>{ const f = Math.max(0,(+x.qtd||0)-(+x.atendido||0)); return { item_id:x.item_id, falta:f, qtd: Math.max(0, Math.min(f, estSaldo(x.item_id))) }; }) };
+  abrirModal('<style>.modal{max-width:820px}.cca input{margin:0;padding:5px 8px;width:100px}</style><h2 style="margin-top:0">Atender pedido nº '+p.numero+(p.prioridade==='urgente'?' <span style="color:var(--vermelho)">· URGENTE</span>':'')+'</h2>'+
+    '<div style="font-size:13px;color:var(--fraco);margin-bottom:8px">Sai do estoque da farmácia e entra no centro cirúrgico. O que não tiver saldo fica pendente no pedido.</div>'+
+    '<table class="tb cca"><thead><tr><th>Item</th><th style="text-align:right">Falta enviar</th><th style="text-align:right">Na farmácia</th><th>Enviar agora</th></tr></thead><tbody>'+
+    _cca.env.map((x,i)=>{ const it = S.idad.itens.find(y=>y.id===x.item_id)||{}, sd = estSaldo(x.item_id);
+      return '<tr'+(sd<x.falta?' style="background:#fdecec"':'')+'><td>'+esc(it.nome||'?')+' <small style="color:var(--fraco)">'+esc(it.unidade||'')+'</small></td><td style="text-align:right">'+fmtQ(x.falta)+'</td><td style="text-align:right;color:'+(sd<x.falta?'var(--vermelho)':'inherit')+'">'+fmtQ(sd)+'</td>'+
+        '<td><input type="number" step="any" min="0" value="'+x.qtd+'" oninput="_cca.env['+i+'].qtd=this.value"'+(x.falta?'':' disabled')+'></td></tr>'; }).join('')+'</tbody></table>'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" id="cca-ok" onclick="ccAtender()">Enviar ao centro cirúrgico</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>'); }
+async function ccAtender(){ const env = _cca.env.filter(x=>Number(x.qtd)>0).map(x=>({ item_id:x.item_id, qtd:Number(x.qtd) }));
+  if(!env.length) return aviso('Informe quanto enviar.','erro');
+  for(const x of env){ const lin = _cca.env.find(y=>y.item_id===x.item_id); if(x.qtd > lin.falta) return aviso('Quantidade maior que a pedida.','erro');
+    if(x.qtd > estSaldo(x.item_id)) return aviso('Saldo insuficiente na farmácia: '+((S.idad.itens.find(i=>i.id===x.item_id)||{}).nome||''),'erro'); }
+  const b = document.getElementById('cca-ok'); if(b) b.disabled = true;
+  const r = await sb.rpc('cpe_cc_atender', { p_pedido:_cca.id, p_envios:env });
+  if(r.error){ if(b) b.disabled = false; return aviso('Não enviou: '+r.error.message,'erro'); }
+  try{ const [m, pd] = await Promise.all([ sb.from('idad_movs').select('*').order('data'), sb.from('idad_pedidos').select('*').order('criado_em',{ascending:false}).limit(300) ]);
+    if(!m.error) S.idad.movs = m.data||[]; if(!pd.error) S.idad.pedidos = pd.data||[]; }catch(e){}
+  S.modal = null; aviso(r.data && r.data.status==='parcial' ? '✔ Enviado em parte — o restante continua pendente no pedido.' : '✔ Pedido atendido — já está no centro cirúrgico.','ok'); }
+/* ---- uso no centro cirúrgico (saída do CC) ---- */
+var _ccu = null;
+function ccUsarAbrir(itemId){ if(!podeEditar()) return aviso('Seu login não pode lançar.','erro');
+  _ccu = { modo:'item', item_id:itemId||'', kit_id:'', qtd:'', data:hojeISO(), pac:'', obs:'' }; ccUsarDesenhar(); }
+function ccUsarDesenhar(){ const its = estItens('farmacia').filter(it=>ccSaldo(it.id)>0), ks = kitsDe('farmacia'), u = _ccu;
+  let corpo = '';
+  if(u.modo==='item') corpo = '<label>Item *</label><select id="ccu-it" onchange="_ccu.item_id=this.value"><option value="">— escolha —</option>'+its.map(i=>'<option value="'+i.id+'"'+(i.id===u.item_id?' selected':'')+'>'+esc(i.nome)+' — no CC: '+fmtQ(ccSaldo(i.id))+' '+esc(i.unidade||'')+'</option>').join('')+'</select>';
+  else { const k = ks.find(x=>x.id===u.kit_id), n = Number(u.qtd)||0;
+    corpo = '<label>Kit *</label><select id="ccu-kit" onchange="_ccu.kit_id=this.value;ccUsarDesenhar()"><option value="">— escolha —</option>'+ks.map(x=>'<option value="'+x.id+'"'+(x.id===u.kit_id?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select>'+
+      (k?'<table class="tb" style="margin-top:6px"><tr><th>Item</th><th style="text-align:right">Sai</th><th style="text-align:right">No CC</th></tr>'+(k.itens||[]).filter(e=>+e.qtd>0).map(e=>{ const it = S.idad.itens.find(i=>i.id===e.item_id)||{}, pre = (+e.qtd)*(n||1), sd = ccSaldo(e.item_id);
+        return '<tr'+(pre>sd?' style="background:#fdecec"':'')+'><td>'+esc(it.nome||'?')+'</td><td style="text-align:right">'+fmtQ(pre)+'</td><td style="text-align:right">'+fmtQ(sd)+'</td></tr>'; }).join('')+'</table>':''); }
+  abrirModal('<h2 style="margin-top:0">↑ Usar no centro cirúrgico</h2>'+
+    '<div style="display:flex;gap:6px;margin-bottom:8px"><button class="bt'+(u.modo==='item'?'':' g')+' mini" onclick="_ccu.modo=\'item\';ccUsarDesenhar()">Item</button><button class="bt'+(u.modo==='kit'?'':' g')+' mini" onclick="_ccu.modo=\'kit\';ccUsarDesenhar()">Kit</button></div>'+corpo+
+    '<div class="lin"><div><label>Quantidade'+(u.modo==='kit'?' de kits':'')+' *</label><input id="ccu-q" type="number" step="any" min="0" value="'+esc(u.qtd)+'" oninput="_ccu.qtd=this.value"'+(u.modo==='kit'?' onchange="ccUsarDesenhar()"':'')+'></div><div><label>Data</label><input id="ccu-d" type="date" value="'+esc(u.data)+'" onchange="_ccu.data=this.value"></div>'+
+    '<div><label>Paciente (opcional)</label><select id="ccu-p" onchange="_ccu.pac=this.value"><option value="">—</option>'+S.idad.pac.map(p=>'<option value="'+p.id+'"'+(p.id===u.pac?' selected':'')+'>'+esc(p.nome)+' · Reg. '+p.prontuario+'</option>').join('')+'</select></div></div>'+
+    '<label>Observação</label><input id="ccu-o" value="'+esc(u.obs)+'" oninput="_ccu.obs=this.value" placeholder="Ex.: cirurgia sala 1, Dr. …">'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" style="background:var(--vermelho)" onclick="ccUsar()">Dar saída do centro cirúrgico</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>'); }
+async function ccUsar(){ const u = _ccu, n = Number(u.qtd)||0; if(!(n>0)) return aviso('Informe a quantidade.','erro');
+  let regs = [];
+  if(u.modo==='item'){ if(!u.item_id) return aviso('Escolha o item.','erro'); if(n > ccSaldo(u.item_id)) return aviso('Saldo insuficiente no centro cirúrgico ('+fmtQ(ccSaldo(u.item_id))+').','erro');
+    regs = [{ item_id:u.item_id, qtd:n }]; }
+  else { const k = (S.idad.kits||[]).find(x=>x.id===u.kit_id); if(!k) return aviso('Escolha o kit.','erro');
+    regs = (k.itens||[]).filter(e=>+e.qtd>0).map(e=>({ item_id:e.item_id, qtd:(+e.qtd)*n, kit_id:k.id }));
+    const f = regs.find(x=>x.qtd > ccSaldo(x.item_id)); if(f) return aviso('Saldo insuficiente no centro cirúrgico: '+((S.idad.itens.find(i=>i.id===f.item_id)||{}).nome||'')+'. Faça o pedido à farmácia.','erro'); }
+  const k = u.modo==='kit' ? (S.idad.kits||[]).find(x=>x.id===u.kit_id) : null;
+  const ins = regs.map(x=>({ item_id:x.item_id, tipo:'saida', qtd:x.qtd, data:u.data||hojeISO(), local:'cc', destino:'Centro cirúrgico', kit_id:x.kit_id||null, paciente_id:u.pac||null,
+    obs:[k?n+' '+k.nome:'', String(u.obs||'').trim()].filter(Boolean).join(' · ')||null }));
+  const r = await sb.from('idad_movs').insert(ins).select(); if(r.error) return aviso('Não lançou: '+r.error.message,'erro');
+  S.idad.movs.push(...(r.data||[])); S.modal = null; aviso('✔ Saída do centro cirúrgico lançada.','ok'); }
 
 /* ===== v201 (Renato 30/11/2026: "parte de farmácia, cadastra os medicamentos — preciso de um local para ler foto, PDF, XML e Excel"):
    IMPORTAR MEDICAMENTOS. XML da NF-e e planilha (Excel/CSV) são lidos no próprio aparelho, sem IA. Foto e PDF vão para a
