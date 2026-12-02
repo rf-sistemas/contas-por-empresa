@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v245">
+<meta name="rf-versao" content="v246">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v245',
+  versao : 'v246',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -10723,7 +10723,10 @@ S.prep = { lista:null, carregando:false };
 async function prepCarregar(){ if(S.prep.carregando) return; S.prep.carregando = true;
   const r = await sb.from('idad_preparos').select('*').eq('ativo',true).order('titulo'); S.prep.lista = r.error ? [] : (r.data||[]); S.prep.carregando = false;
   if(S.tela==='idadexames') render(); }
-function prepDoItem(itemId){ return (S.prep.lista||[]).filter(p=>itemId && (p.itens||[]).indexOf(itemId)>=0); }
+function prepDoItem(itemId){ return (S.prep.lista||[]).filter(p=>(p.tipo||'preparo')==='preparo' && itemId && (p.itens||[]).indexOf(itemId)>=0); }
+/* v246 (Renato: "tem muitos documentos, inclusive códigos de cobrança"): duas pastas — PREPAROS (podem ir ao paciente) e DOCUMENTOS INTERNOS
+   (códigos de cobrança, valores, avisos, planilhas: nunca saem; só a área de Exames, faturamento/financeiro do IDAD e o mestre veem). */
+const PREP_INTERNO_RX = /(valor|valores|c[oó]digo|cobran|repasse|tabela|planilha|agenda|aviso|conv[eê]nio|pre.?pago|autoriza|procedimentos? cir|para dr)/i;
 const PREP_SIN = { EDA:'ENDOSCOPIA', ENDOSCOPIA:'ENDOSCOPIA', COLONO:'COLONOSCOPIA', COLONOSCOPIA:'COLONOSCOPIA', PH:'PHMETRIA', PHMETRIA:'PHMETRIA', MANOMETRIA:'MANOMETRIA',
   ELETROMANOMETRIA:'MANOMETRIA', RETOSSIGMOIDOSCOPIA:'RETOSSIGMOIDOSCOPIA', RETO:'RETOSSIGMOIDOSCOPIA', ANUSCOPIA:'ANUSCOPIA', ANUOSCOPIA:'ANUSCOPIA', ARGONIO:'ARGONIO', PLASMA:'ARGONIO',
   POLIPECTOMIA:'POLIPECTOMIA', LIGADURA:'LIGADURA', ELASTICA:'LIGADURA', CAPSULA:'CAPSULA', BIOPSIA:'BIOPSIA', ESOFAGICA:'ESOFAG', ESOFAGO:'ESOFAG', ANORRETAL:'ANORRETAL', ANORETAL:'ANORRETAL', ANESTESIA:'ANESTESIA', SEDACAO:'ANESTESIA' };
@@ -10736,32 +10739,34 @@ function prepSugere(nome){ const tk = prepTokens(nome).filter(t=>PREP_STOP.index
   const usados = new Set(S.ag.lista.filter(a=>a.item_id && a.tipo!=='consulta').map(a=>a.item_id));
   return prepExamesBase().filter(i=>usados.has(i.id)).filter(i=>{ const it = prepTokens(i.descricao); return tk.every(t=>it.indexOf(t)>=0); }).map(i=>i.id).slice(0,8); }
 var _prep = null;
-function prepAbrir(){ if(S.prep.lista===null) prepCarregar(); _prep = { novos:[], gravando:false, editar:null }; prepDesenhar(); }
+function prepAbrir(aba){ if(S.prep.lista===null) prepCarregar(); _prep = { novos:[], gravando:false, editar:null, aba: aba||(_prep&&_prep.aba)||'preparo' }; prepDesenhar(); }
 function prepNomeIt(id){ const i = tissIt(id); return i ? i.descricao : '?'; }
 function prepDesenhar(){
-  const exs = prepExamesBase().slice(0,3000), L = S.prep.lista||[];
+  const exs = prepExamesBase().slice(0,3000), aba = _prep.aba||'preparo', L = (S.prep.lista||[]).filter(p=>(p.tipo||'preparo')===aba), nI = (S.prep.lista||[]).filter(p=>p.tipo==='interno').length, nP = (S.prep.lista||[]).length - nI;
   let h = '<style>.modal{max-width:1050px}.prt input{margin:0;padding:4px 8px}</style><h2 style="margin:0 0 4px">📚 Preparos e orientações dos exames</h2>'+
-    '<div style="font-size:13.5px;color:var(--fraco);margin-bottom:10px">Suba a pasta inteira de uma vez. O sistema sugere o exame de cada arquivo pelo nome; confira, ajuste e grave.</div>'+
+    '<div style="font-size:13.5px;color:var(--fraco);margin-bottom:8px">Suba a pasta inteira de uma vez. O sistema separa o que é preparo e o que é documento interno, e sugere o exame de cada preparo; confira e grave.</div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="bt'+(aba==='preparo'?'':' g')+'" onclick="_prep.aba=\'preparo\';prepDesenhar()">📋 Preparos — vão ao paciente ('+nP+')</button><button class="bt'+(aba==='interno'?'':' g')+'" onclick="_prep.aba=\'interno\';prepDesenhar()">🔒 Documentos internos — não saem ('+nI+')</button></div>'+
     '<datalist id="prep-exs">'+exs.map(i=>'<option value="'+esc(i.descricao)+'">').join('')+'</datalist>'+
     (podeEditar()?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="bt" onclick="document.getElementById(\'prep-dir\').click()">📂 Escolher a PASTA inteira</button>'+
       '<button class="bt g" onclick="document.getElementById(\'prep-arq\').click()">📄 Escolher arquivos</button>'+
       '<input type="file" id="prep-dir" webkitdirectory directory multiple hidden onchange="prepEscolheu(this.files)">'+
       '<input type="file" id="prep-arq" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt,.odt,.rtf" hidden onchange="prepEscolheu(this.files)"></div>':'');
   if(_prep.novos.length){
-    h += '<div class="card" style="border:2px solid #00b8d9"><b>'+_prep.novos.length+' arquivo(s) para gravar</b> <small style="color:var(--fraco)">— '+_prep.novos.filter(x=>x.itens.length).length+' já com exame ligado</small>'+
-      '<div style="overflow-x:auto;max-height:46vh;overflow-y:auto"><table class="tb prt"><thead><tr><th>Arquivo</th><th>Título do preparo</th><th>Exames que usam este preparo</th><th></th></tr></thead><tbody>'+
+    h += '<div class="card" style="border:2px solid #00b8d9"><b>'+_prep.novos.length+' arquivo(s) para gravar</b> <small style="color:var(--fraco)">— '+_prep.novos.filter(x=>x.tipo==='preparo').length+' preparo(s), '+_prep.novos.filter(x=>x.tipo==='interno').length+' interno(s)</small>'+
+      '<div style="overflow-x:auto;max-height:46vh;overflow-y:auto"><table class="tb prt"><thead><tr><th>Arquivo</th><th>Pasta</th><th>Título</th><th>Exames que usam este preparo</th><th></th></tr></thead><tbody>'+
       _prep.novos.map((x,i)=>'<tr><td style="font-size:12px;max-width:180px;word-break:break-word">'+esc(x.f.name)+'<br><small style="color:var(--fraco)">'+Math.ceil(x.f.size/1024)+' KB</small></td>'+
+        '<td><select style="margin:0;padding:4px" onchange="_prep.novos['+i+'].tipo=this.value;prepDesenhar()"><option value="preparo"'+(x.tipo==='preparo'?' selected':'')+'>📋 Preparo</option><option value="interno"'+(x.tipo==='interno'?' selected':'')+'>🔒 Interno</option></select></td>'+
         '<td><input value="'+esc(x.titulo)+'" style="width:220px" oninput="_prep.novos['+i+'].titulo=this.value"></td>'+
-        '<td>'+x.itens.map((id,j)=>'<span style="display:inline-block;background:#e0f7fb;border-radius:6px;padding:2px 6px;margin:2px;font-size:12px">'+esc(prepNomeIt(id))+' <a href="#" onclick="event.preventDefault();_prep.novos['+i+'].itens.splice('+j+',1);prepDesenhar()">✕</a></span>').join('')+
+        '<td>'+(x.tipo==='interno'?'<small style="color:var(--fraco)">documento interno — não vai ao paciente</small>':x.itens.map((id,j)=>'<span style="display:inline-block;background:#e0f7fb;border-radius:6px;padding:2px 6px;margin:2px;font-size:12px">'+esc(prepNomeIt(id))+' <a href="#" onclick="event.preventDefault();_prep.novos['+i+'].itens.splice('+j+',1);prepDesenhar()">✕</a></span>').join('')+
           (x.itens.length?'':'<span style="color:#dc2626;font-size:12px">nenhum exame ligado</span>')+
-          '<br><input list="prep-exs" placeholder="+ ligar exame (digite)" style="width:260px;margin-top:4px" onchange="prepLiga('+i+',this.value)"></td>'+
+          '<br><input list="prep-exs" placeholder="+ ligar exame (digite)" style="width:260px;margin-top:4px" onchange="prepLiga('+i+',this.value)">')+'</td>'+
         '<td><button class="bt g mini" onclick="_prep.novos.splice('+i+',1);prepDesenhar()">Tirar</button></td></tr>').join('')+'</tbody></table></div>'+
       '<div style="display:flex;gap:8px;margin-top:10px"><button class="bt" '+(_prep.gravando?'disabled':'')+' onclick="prepGravar()">'+(_prep.gravando?'Gravando… '+esc(_prep.msg||''):'Gravar os '+_prep.novos.length+' preparo(s)')+'</button><button class="bt g" onclick="_prep.novos=[];prepDesenhar()">Descartar</button></div></div>';
   }
-  h += '<h3 style="margin:12px 0 6px">Preparos cadastrados ('+L.length+')</h3>'+(S.prep.lista===null?'<div class="vazio">Carregando…</div>':!L.length?'<div class="vazio">Nenhum preparo ainda.</div>':
-    '<div style="max-height:40vh;overflow:auto"><table class="tb"><thead><tr><th>Preparo</th><th>Exames</th><th></th></tr></thead><tbody>'+L.map(p=>'<tr><td><b>'+esc(p.titulo)+'</b><br><small style="color:var(--fraco)">'+esc(p.arquivo)+'</small></td>'+
-      '<td style="font-size:12.5px">'+((p.itens||[]).length?(p.itens||[]).map(id=>esc(prepNomeIt(id))).join(' · '):'<span style="color:#dc2626">sem exame ligado</span>')+
-        (podeEditar()?'<br><input list="prep-exs" placeholder="+ ligar exame" style="width:240px;margin:4px 0 0;padding:3px 6px" onchange="prepLigaSalvo(\''+p.id+'\',this.value)">':'')+'</td>'+
+  h += '<h3 style="margin:12px 0 6px">'+(aba==='interno'?'🔒 Documentos internos':'📋 Preparos cadastrados')+' ('+L.length+')</h3>'+(S.prep.lista===null?'<div class="vazio">Carregando…</div>':!L.length?'<div class="vazio">Nada nesta pasta.</div>':
+    '<div style="max-height:40vh;overflow:auto"><table class="tb"><thead><tr><th>'+(aba==='interno'?'Documento':'Preparo')+'</th><th>'+(aba==='interno'?'':'Exames')+'</th><th></th></tr></thead><tbody>'+L.map(p=>'<tr><td><b>'+esc(p.titulo)+'</b><br><small style="color:var(--fraco)">'+esc(p.arquivo)+'</small></td>'+
+      '<td style="font-size:12.5px">'+(aba==='interno'?'<small style="color:var(--fraco)">uso interno — não vai ao paciente</small>':(p.itens||[]).length?(p.itens||[]).map(id=>esc(prepNomeIt(id))).join(' · '):'<span style="color:#dc2626">sem exame ligado</span>')+
+        (podeEditar() && aba!=='interno'?'<br><input list="prep-exs" placeholder="+ ligar exame" style="width:240px;margin:4px 0 0;padding:3px 6px" onchange="prepLigaSalvo(\''+p.id+'\',this.value)">':'')+'</td>'+
       '<td style="white-space:nowrap"><button class="bt g mini" onclick="prepVer(\''+p.id+'\')">Abrir</button>'+(podeEditar()?' <button class="bt g mini" onclick="prepEditar(\''+p.id+'\')">Editar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>');
   abrirModal(h+'<div style="margin-top:12px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
 function prepEscolheu(files){ const ok = /\.(pdf|docx?|jpe?g|png|txt|odt|rtf)$/i;
@@ -10769,7 +10774,8 @@ function prepEscolheu(files){ const ok = /\.(pdf|docx?|jpe?g|png|txt|odt|rtf)$/i
     if(_prep.novos.some(x=>x.f.name===f.name && x.f.size===f.size)) return;
     if((S.prep.lista||[]).some(p=>p.arquivo===f.name && +p.tamanho===f.size)){ _prep.jaTem = (_prep.jaTem||0)+1; return; }   // v245: arquivo já gravado não entra de novo
     const titulo = f.name.replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
-    _prep.novos.push({ f, titulo, itens: prepSugere(f.name) }); });
+    const tipo = PREP_INTERNO_RX.test(f.name) ? 'interno' : 'preparo';
+    _prep.novos.push({ f, titulo, tipo, itens: tipo==='preparo' ? prepSugere(f.name) : [] }); });
   if(_prep.jaTem){ aviso(_prep.jaTem+' arquivo(s) já estavam gravados e foram ignorados.','ok'); _prep.jaTem = 0; }
   prepDesenhar(); }
 function prepAchaIt(txt){ const k = estChave(txt); return k ? (S.tiss.itens||[]).find(i=>estChave(i.descricao)===k) : null; }
@@ -10782,7 +10788,7 @@ async function prepGravar(){ if(!_prep.novos.length) return; _prep.gravando = tr
     const seguro = x.f.name.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9.\-_]+/g,'_'), path = 'p/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'-'+seguro;
     const up = await sb.storage.from('preparos').upload(path, x.f, { contentType: x.f.type||'application/octet-stream', upsert:false });
     if(up.error){ erro = x.f.name+': '+up.error.message; break; }
-    const r = await sb.from('idad_preparos').insert({ titulo: String(x.titulo||x.f.name).trim(), arquivo: x.f.name, path, mime: x.f.type||null, tamanho: x.f.size, itens: x.itens }).select().maybeSingle();
+    const r = await sb.from('idad_preparos').insert({ titulo: String(x.titulo||x.f.name).trim(), arquivo: x.f.name, path, mime: x.f.type||null, tamanho: x.f.size, tipo: x.tipo||'preparo', itens: x.tipo==='interno' ? [] : x.itens }).select().maybeSingle();
     if(r.error){ erro = x.f.name+': '+r.error.message; break; }
     (S.prep.lista = S.prep.lista||[]).push(r.data); _prep.novos.splice(_prep.novos.indexOf(x),1); ok++; }
   _prep.gravando = false; S.prep.lista.sort((a,b)=>a.titulo.localeCompare(b.titulo,'pt-BR')); prepDesenhar();
@@ -10792,12 +10798,13 @@ async function prepVer(id){ const p = (S.prep.lista||[]).find(x=>x.id===id); if(
   if(!u){ if(w) w.close(); return aviso('Não abriu o arquivo.','erro'); } if(w) w.location = u; else location.href = u; }
 function prepEditar(id){ const p = S.prep.lista.find(x=>x.id===id); if(!p) return;
   abrirModal('<h2 style="margin-top:0">Editar preparo</h2><label>Título</label><input id="pe-t" value="'+esc(p.titulo)+'">'+
+    '<label>Pasta</label><select id="pe-tipo"><option value="preparo"'+((p.tipo||'preparo')==='preparo'?' selected':'')+'>📋 Preparo — pode ir ao paciente</option><option value="interno"'+(p.tipo==='interno'?' selected':'')+'>🔒 Documento interno — não sai</option></select>'+
     '<label>Exames ligados</label><div>'+(p.itens||[]).map(i=>'<label style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:inherit"><input type="checkbox" class="pe-it" value="'+i+'" checked style="width:auto"> '+esc(prepNomeIt(i))+'</label>').join('')+'</div>'+
     '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="prepEditarSalvar(\''+id+'\')">Salvar</button><button class="bt g" style="color:var(--vermelho)" onclick="prepEditarSalvar(\''+id+'\',true)">Desativar preparo</button><button class="bt g" onclick="prepAbrir()">Voltar</button></div>'); }
 async function prepEditarSalvar(id, desativa){ const itens = Array.from(document.querySelectorAll('.pe-it')).filter(c=>c.checked).map(c=>c.value);
-  const reg = desativa ? { ativo:false } : { titulo: String(val('pe-t')||'').trim()||'Preparo', itens };
+  const tp = val('pe-tipo')||'preparo', reg = desativa ? { ativo:false } : { titulo: String(val('pe-t')||'').trim()||'Preparo', tipo: tp, itens: tp==='interno' ? [] : itens };
   const r = await sb.from('idad_preparos').update(reg).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
-  S.prep.lista = desativa ? S.prep.lista.filter(x=>x.id!==id) : S.prep.lista.map(x=>x.id===id?r.data:x); aviso(desativa?'Preparo desativado (fica no histórico).':'Preparo salvo.','ok'); prepAbrir(); }
+  S.prep.lista = desativa ? S.prep.lista.filter(x=>x.id!==id) : S.prep.lista.map(x=>x.id===id?r.data:x); aviso(desativa?'Desativado (fica no histórico).':'Salvo.','ok'); prepAbrir(); }
 /* na marcação do exame */
 function prepBotoes(a){ const ps = prepDoItem(a.item_id); if(!a.item_id) return '';
   if(!ps.length) return '<div style="font-size:12.5px;color:#d97706;margin-top:8px">📋 Este exame ainda não tem preparo cadastrado — <a href="#" onclick="event.preventDefault();prepAbrir()">cadastrar preparos</a>.</div>';
@@ -10893,7 +10900,7 @@ function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) 
   return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
       '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EX_MAX_EXTRAS]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
-    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EX_MAX_EXTRAS?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button>'+
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EX_MAX_EXTRAS?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button>'+
       '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia')+'</small></div>'+
     (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
 function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="6"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
