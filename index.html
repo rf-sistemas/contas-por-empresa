@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v234">
+<meta name="rf-versao" content="v235">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v234',
+  versao : 'v235',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5541,7 +5541,7 @@ function osMenuHtml(id, ro){
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
         '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
     '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
-    '<div style="text-align:right;margin-top:6px">Totais ('+e.itens.length+' ite'+(e.itens.length===1?'m':'ns')+'): <b>'+brl(tot)+'</b></div>';
+    '<div style="text-align:right;margin-top:6px">Totais ('+e.itens.filter(x=>x.itemId).length+' ite'+(e.itens.filter(x=>x.itemId).length===1?'m':'ns')+'): <b>'+brl(tot)+'</b></div>';
 }
 function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; e.itens.splice(i,1);
   if(x.itemId && !x.pacDe){ const l = e.itens.filter(y=>y.pacDe===x.itemId); if(l.length && confirm('Tirar também o pacote que entrou junto com este exame?')) e.itens = e.itens.filter(y=>y.pacDe!==x.itemId); }
@@ -5659,8 +5659,8 @@ function servOk(){ const x = servFiltrar()[_serv.sel]; if(!x) return;
   if(!x.its.length) return aviso('O procedimento '+x.cod+' ('+(x.rot||x.nome)+') existe no Smart, mas ainda não está cadastrado no MR. Cadastre em Convênios e procedimentos.','erro');
   const e = _osEd||{}, opId = convOpId(e.conv), it = x.its.find(t=>opId ? tissPreco(opId, t.id, e.data)!=null : true) || x.its[0], i = _serv.i;
   servFechar(); osItemSet(i, it.codigo);
-  // v234: como no Smart — OK preenche a linha (código, descrição, valor) e já abre a linha seguinte com o cursor no código
-  if(_osEd && _osEd.itens[i] && _osEd.itens[i].itemId) setTimeout(osNovoItem, 60); }
+  // v235 (Renato): o OK só PREENCHE a linha escolhida — não abre outra linha (parecia item duplicado). Linha nova continua no + item (F3).
+}
 function osInfoConv(){ const e = _osEd; if(!e.conv) return aviso('Escolha o convênio.','erro'); if(e.conv.indexOf('pp:')===0) return aviso('Pré-pago · '+convPPNome(e.conv)+': o paciente paga na recepção pela tabela do convênio (💰 Receber, como o Recebimento Direto do Smart). Não vai para o TISS.'); if(e.conv.indexOf('p:')===0) return aviso('Particular: pagamento na recepção (à vista ou cartão).');
   const o = tissOp(e.conv), ct = S.tiss.contratos.filter(c=>c.operadora_id===o.id);
   aviso(o.nome+' · ANS '+o.ans+' · TISS '+(o.versao||'?')+(ct.length?' · faturar como: '+ct.map(c=>c.rotulo).join(' / '):'')); }
