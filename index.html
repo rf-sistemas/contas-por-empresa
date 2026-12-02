@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v241">
+<meta name="rf-versao" content="v242">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v241',
+  versao : 'v242',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -457,7 +457,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia']];   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'] };   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento'] };   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; return !l || l.some(idadArea); }
@@ -516,7 +516,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -594,6 +594,7 @@ function renderBase(){
   else if(S.tela==='idadimport') corpo = telaIdadImport();
   else if(S.tela==='idadfarm')  corpo = telaIdadEst('farmacia');
   else if(S.tela==='idadcc')  corpo = telaIdadCC();
+  else if(S.tela==='idadexames')  corpo = telaIdadExames();
   else if(S.tela==='idadalmox') corpo = telaIdadEst('almox');
   else if(S.tela==='idadobra')  corpo = telaIdadObra();
   else if(S.tela==='idadfixas')  corpo = telaIdadFixas();
@@ -647,7 +648,7 @@ function trocarTema(){ const novo = temaAtual()==='escuro'?'claro':'escuro';
   try{ localStorage.setItem('cpe_tema',novo); }catch(e){} aplicarTema(); render(); }
 
 function aba(id,rot){ return '<button class="'+(S.tela===id?'on':'')+'" onclick="irPara(\''+id+'\')">'+rot+'</button>'; }
-function irPara(t){ if((t==='idadagenda'||t==='idadreceb') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
+function irPara(t){ if((t==='idadagenda'||t==='idadreceb'||t==='idadexames') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
   if(t==='pessoais' && S.tela!=='pessoais' && !/^fin(hub|ent|sai|deb|cred|obr)$/.test(S.tela) && pesMinhas().length>1){   // v161: voltando das caixas do financeiro pessoal, fica na mesma pessoa
   S.pesDono=null; S.pesCat=''; }   // v100: ao entrar, mostra as áreas de todos (não fica preso na última aberta)
   S.tela=t; S.msg=null; render(); }
@@ -4093,7 +4094,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4661,6 +4662,7 @@ function telaIdad(){
   h += '<div class="bxs">'+
     (idadVeTela('idadfin')?'<button type="button" class="bx" onclick="irPara(\'idadfin\')"><div class="ic">'+icoFinIdad()+'</div><div><b>Financeiro do IDAD</b><small>'+ifinResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadconc')?'<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>':'')+
+    (agPode() && idadVeTela('idadexames')?'<button type="button" class="bx" onclick="irPara(\'idadexames\')"><div class="ic">'+icoExames()+'</div><div><b>Agenda de exames</b><small>'+exResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadpac')?'<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadfarm')?'<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>':'')+
     (!idadVeTela('idadfarm') && idadVeTela('idadcc')?'<button type="button" class="bx" onclick="irPara(\'idadcc\')"><div class="ic">'+icoCC()+'</div><div><b>Centro cirúrgico</b><small>'+ccResumo()+'</small></div><span class="seta">›</span></button>':'')+
@@ -5321,10 +5323,10 @@ function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_
   if(gf) return [...(gf.procs||[]), ...(gf.desps||[])].map(x=>({ itemId:x.itemId, qtd:x.qtd||1, valor:x.valor, red:x.red||1, stExe:'Executado', setor:'CON', profId:gf.profId||a.profissional_id, senha:gf.senha||'', auto:x.auto }));
   if(!a.item_id) return [];
   const part = a.pagamento && a.pagamento!=='convenio';
-  return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:'', auto:!part }]; }
+  return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
   return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, data:a.data, hora:agHM(a.hora),
-    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||'', rn:o.rn||'N', tipoCons:o.tipoCons||'1', solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
+    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
@@ -10695,6 +10697,131 @@ async function tissConferir(files){
 }
 
 
+/* ===== v242 (Renato 02/12/2026, levantamento com a Sandra Perazzo no IDAD): AGENDA DE EXAMES — no molde da "Consulta Agenda do Médico" do Smart.
+   Esquerda: calendário do mês + prestadores. Direita: contadores (Horários, Disponíveis, Marcações, Extras/Máx. 6) e uma linha por horário
+   (serviço, paciente, convênio, presença = fila de espera, Obs.). Em cada exame, as PENDÊNCIAS da marcação — muitas são feitas por telefone/WhatsApp:
+   solicitação médica (falta trazer → recebida), carteirinha (falta → conferida) e autorização (não pedida → pedida → autorizada/negada, nº, senha, validade).
+   O AGENTE de pendências (robo 'exames', função robo_exames_rodar a cada 15 min) cobra a recepção pelas exceções do Vini e, se ligado
+   (robos_config.exame_cobra_paciente), cobra o paciente pelo WhatsApp 2x ao dia (cpe_cobrar_pacientes_exame) — no máximo 1 mensagem por dia e 3 no total. */
+const EX_MAX_EXTRAS = 6;
+const EX_SOLI = { falta:['Falta trazer','#dc2626'], recebida:['Recebida','#0e9f6e'], nao_precisa:['Não precisa','#6b7280'] };
+const EX_CART = { falta:['Falta trazer','#dc2626'], conferida:['Conferida','#0e9f6e'], nao_precisa:['Não precisa','#6b7280'] };
+const EX_AUT = { nao_pedida:['Não pedida','#dc2626'], pedida:['Pedida ao plano','#d97706'], autorizada:['Autorizada','#0e9f6e'], negada:['NEGADA','#991b1b'], nao_precisa:['Não precisa','#6b7280'] };
+function exConv(a){ return a.pagamento && a.pagamento!=='convenio'; }
+function exPend(a){ if(a.tipo!=='exame') return [];
+  const f = []; if((a.soli_status||'falta')==='falta') f.push('solicitação');
+  if(a.carteira_status==='falta' && !exConv(a)) f.push('carteirinha');
+  if(!exConv(a) && ['nao_pedida','pedida','negada'].indexOf(a.aut_status||'nao_pedida')>=0) f.push('autorização'+(a.aut_status==='negada'?' NEGADA':a.aut_status==='pedida'?' (pedida)':''));
+  return f; }
+function exChip(rot, st, mapa){ const m = mapa[st] || mapa[Object.keys(mapa)[0]];
+  return '<span title="'+rot+': '+m[0]+'" style="display:inline-block;font-size:11px;font-weight:800;color:#fff;background:'+m[1]+';border-radius:5px;padding:1px 6px;margin:1px 2px 1px 0;white-space:nowrap">'+rot+'</span>'; }
+function exChips(a){ if(a.tipo!=='exame') return '<span style="color:var(--fraco);font-size:12px">'+AG_TIPO[a.tipo]+'</span>';
+  return exChip('Solic.', a.soli_status||'falta', EX_SOLI)+(exConv(a)?'':exChip('Cart.', a.carteira_status||'nao_precisa', Object.assign({}, EX_CART, { nao_precisa:['—','#9ca3af'] }))+exChip('Aut.', a.aut_status||'nao_pedida', EX_AUT)); }
+function exResumo(){ if(!S.ag.carregado) return 'agenda por médico, autorização e preparo';
+  const h = hojeISO(), l = S.ag.lista.filter(a=>a.tipo==='exame' && a.status!=='cancelado' && a.data>=h && a.data<=agSomaDias(h,7) && exPend(a).length);
+  return (l.length?l.length+' exame(s) com pendência nos próximos 7 dias · ':'')+'agenda por médico, autorização e preparo'; }
+function icoExames(){ return '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">'+icoGrad('gEx')+
+  '<rect x="8" y="6" width="26" height="34" rx="4" fill="url(#gEx)" opacity=".3"/><rect x="8" y="6" width="26" height="34" rx="4" fill="none" stroke="url(#gEx)" stroke-width="2.5"/>'+
+  '<rect x="13" y="13" width="16" height="3" rx="1.5" fill="url(#gEx)"/><rect x="13" y="20" width="12" height="3" rx="1.5" fill="url(#gEx)"/><circle cx="34" cy="33" r="8" fill="#fff" stroke="url(#gEx)" stroke-width="3"/><path d="M40 39l5 5" stroke="#0a6cf0" stroke-width="3.5" stroke-linecap="round"/></svg>'; }
+function telaIdadExames(){
+  if(!agPode()) return '<div class="card">Você não tem acesso à Agenda.</div>';
+  if(!S.ag.carregado && !S.ag.carregando) agCarregar();
+  if(S.ex===undefined) S.ex = { med:'', verPend:false, cobra:null };
+  if(S.ex.cobra===null){ S.ex.cobra = false; sb.from('robos_config').select('exame_cobra_paciente').eq('id',1).maybeSingle().then(r=>{ if(r.data){ S.ex.cobra = !!r.data.exame_cobra_paciente; if(S.tela==='idadexames') render(); } }); }
+  let h = '<div class="secao"><b>AGENDA DE EXAMES</b><span>Hospital IDAD · marcação, solicitação, autorização e preparo — no lugar da agenda do Smart</span></div>';
+  if(S.ag.erro) return h+'<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(S.ag.erro)+'</b></div>';
+  if(!S.ag.carregado || !S.tiss.carregado) return h+'<div class="vazio">Carregando…</div>';
+  if(!S.ex.med){ const m = agMedicos().find(p=>S.ag.lista.some(a=>a.data===S.ag.dia && a.profissional_id===p.id && a.tipo==='exame')) || agMedicos()[0]; S.ex.med = m ? m.id : ''; }
+  h += exPendCard();
+  h += '<div style="display:grid;grid-template-columns:270px 1fr;gap:12px;align-items:start">'+exLateral()+'<div>'+exAgendaMed()+'</div></div>';
+  return h;
+}
+function exPendCard(){ const h0 = hojeISO(), l = S.ag.lista.filter(a=>a.tipo==='exame' && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && a.data>=h0 && a.data<=agSomaDias(h0,7) && exPend(a).length).sort((x,y)=>(x.data+x.hora).localeCompare(y.data+y.hora));
+  const mestre = papel()==='mestre';
+  let h = '<div class="card" style="border:2px solid '+(l.length?'#dc2626':'#0e9f6e')+'"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+    '<b style="font-size:15px;color:'+(l.length?'#dc2626':'#0e9f6e')+'">🤖 Agente de pendências · '+(l.length?l.length+' exame(s) com pendência nos próximos 7 dias':'nenhuma pendência nos próximos 7 dias')+'</b><span style="flex:1"></span>'+
+    (l.length?'<button class="bt g mini" onclick="S.ex.verPend=!S.ex.verPend;render()">'+(S.ex.verPend?'Esconder':'Ver a lista')+'</button>':'')+
+    '<span style="font-size:12.5px">Cobrar o paciente no WhatsApp: <b style="color:'+(S.ex.cobra?'#0e9f6e':'#6b7280')+'">'+(S.ex.cobra?'LIGADO':'DESLIGADO')+'</b></span>'+
+    (mestre?'<button class="bt'+(S.ex.cobra?' g':'')+' mini" onclick="exCobraTroca()">'+(S.ex.cobra?'Desligar':'Ligar')+'</button>':'')+'</div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:4px">A recepção é cobrada pelo Vini (exceções de 15 em 15 minutos). '+
+      (S.ex.cobra?'O paciente recebe no WhatsApp o pedido da solicitação/carteirinha às 9h e às 16h (1 por dia, até 3 vezes).':'Com a cobrança ligada, o paciente recebe no WhatsApp o pedido da solicitação e da carteirinha (às 9h e às 16h, 1 por dia, até 3 vezes).')+'</div>';
+  if(S.ex.verPend && l.length) h += '<table class="tb" style="margin-top:8px"><thead><tr><th>Dia</th><th>Paciente</th><th>Médico</th><th>Falta</th><th></th></tr></thead><tbody>'+l.map(a=>
+    '<tr><td><b>'+dataBR(a.data).slice(0,5)+'</b> '+agHM(a.hora)+'</td><td>'+esc(a.paciente_nome)+'<br><small style="color:var(--fraco)">'+esc(a.telefone?mascaraTel(soDig(a.telefone)):'sem telefone')+'</small></td><td style="font-size:12.5px">'+esc(agNome(a.profissional_id))+'</td>'+
+    '<td>'+exChips(a)+'<br><small style="color:#dc2626">'+esc(exPend(a).join(', '))+'</small></td><td><button class="bt mini" onclick="exPendAbrir(\''+a.id+'\')">Resolver</button></td></tr>').join('')+'</tbody></table>';
+  return h+'</div>'; }
+async function exCobraTroca(){ const v = !S.ex.cobra;
+  if(v && !confirm('Ligar a cobrança automática? O Vini vai mandar mensagem no WhatsApp dos pacientes com exame marcado que ainda não entregaram a solicitação ou a carteirinha.')) return;
+  const r = await sb.from('robos_config').update({ exame_cobra_paciente:v }).eq('id',1).select().maybeSingle();
+  if(r.error || !r.data) return aviso('Não mudou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
+  S.ex.cobra = v; aviso(v?'Cobrança do paciente LIGADA.':'Cobrança do paciente desligada.','ok'); }
+function exLateral(){ const d = S.ag.dia, y = +d.slice(0,4), m = +d.slice(5,7)-1, ini = new Date(y,m,1), nd = new Date(y,m+1,0).getDate(), off = ini.getDay();
+  const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const iso = k => y+'-'+String(m+1).padStart(2,'0')+'-'+String(k).padStart(2,'0');
+  let cal = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="bt g mini" onclick="agIrDia(agSomaDias(\''+iso(1)+'\',-1).slice(0,8)+\'01\')">‹</button><b>'+meses[m]+' '+y+'</b><button class="bt g mini" onclick="agIrDia(agSomaDias(\''+iso(nd)+'\',1))">›</button></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px">'+['D','S','T','Q','Q','S','S'].map((x,i)=>'<b style="color:'+(i===0?'#dc2626':'var(--fraco)')+'">'+x+'</b>').join('')+
+    Array(off).fill('<span></span>').join('')+Array.from({length:nd},(_,i)=>{ const k = i+1, dd = iso(k), sel = dd===d, hj = dd===hojeISO(), tem = S.ag.lista.some(a=>a.data===dd && a.tipo==='exame' && a.status!=='cancelado' && (!S.ex.med || a.profissional_id===S.ex.med));
+      return '<button onclick="agIrDia(\''+dd+'\')" style="border:0;border-radius:6px;padding:5px 0;cursor:pointer;font-weight:'+(tem||sel?'800':'500')+';background:'+(sel?'linear-gradient(135deg,#13b981,#0a6cf0)':hj?'#e8f1ff':'transparent')+';color:'+(sel?'#fff':new Date(dd+'T12:00:00').getDay()===0?'#dc2626':'inherit')+'">'+k+(tem&&!sel?'<span style="display:block;width:4px;height:4px;border-radius:2px;background:#00b8d9;margin:1px auto 0"></span>':'')+'</button>'; }).join('')+'</div>'+
+    '<button class="bt g mini" style="margin-top:6px;width:100%" onclick="agIrDia(hojeISO())">Hoje</button>';
+  const meds = agMedicos();
+  const lista = meds.map(p=>{ const n = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado').length, pe = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado' && exPend(a).length).length;
+    return '<button onclick="S.ex.med=\''+p.id+'\';render()" style="display:flex;width:100%;text-align:left;gap:6px;align-items:center;border:0;border-radius:7px;padding:6px 8px;margin:1px 0;cursor:pointer;background:'+(S.ex.med===p.id?'#e0f7fb':'transparent')+';font-weight:'+(S.ex.med===p.id?'800':'500')+'">'+
+      '<span style="flex:1">'+esc(p.nome)+'</span>'+(n?'<small style="background:#0a6cf0;color:#fff;border-radius:9px;padding:0 6px">'+n+'</small>':'')+(pe?'<small style="background:#dc2626;color:#fff;border-radius:9px;padding:0 6px">'+pe+'</small>':'')+'</button>'; }).join('');
+  return '<div class="card" style="padding:10px">'+cal+'<div style="font-weight:800;margin:12px 0 4px;font-size:13px;color:var(--fraco)">PRESTADORES</div>'+(lista||'<div style="color:var(--fraco);font-size:13px">Nenhum médico cadastrado.</div>')+'</div>'; }
+function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) return '<div class="vazio">Escolha um prestador.</div>';
+  const d = S.ag.dia, g = agGrade(p.id), trabalha = g.ativo && (g.dias||[]).indexOf(agDiaSemana(d))>=0;
+  const ags = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado').sort((a,b)=>agMin(a.hora)-agMin(b.hora));
+  const slots = []; if(trabalha) for(let m = agMin(g.inicio); m + g.duracao <= agMin(g.fim); m += g.duracao) slots.push(m);
+  const usados = new Set(), linhas = [];
+  slots.forEach(m=>{ const aqui = ags.filter(a=>agMin(a.hora)>=m && agMin(a.hora)<m+g.duracao); aqui.forEach(a=>usados.add(a.id));
+    if(aqui.length) aqui.forEach(a=>linhas.push(exLinha(a))); else linhas.push(exLivre(p.id, agHora(m))); });
+  ags.filter(a=>!usados.has(a.id)).forEach(a=>linhas.push(exLinha(a, true)));
+  linhas.sort((x,y)=>x.k-y.k);
+  const ocup = slots.filter(m=>ags.some(a=>agMin(a.hora)>=m && agMin(a.hora)<m+g.duracao)).length, extras = ags.filter(a=>a.encaixe || !usados.has(a.id)).length;
+  return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
+      '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EX_MAX_EXTRAS]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EX_MAX_EXTRAS?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários do médico</button>'+
+      '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia')+'</small></div>'+
+    (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
+function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="6"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
+function exLinha(a, extra){ const s = AG_ST[a.status]||AG_ST.agendado, it = a.item_id ? tissIt(a.item_id) : null, pres = a.status==='chegou' || a.status==='atendido', pend = exPend(a);
+  return { k: agMin(a.hora)+0.5, h: '<tr style="cursor:pointer;'+(pend.length?'background:#fff7f7':'')+'" onclick="exPendAbrir(\''+a.id+'\')"><td><b'+(extra||a.encaixe?' style="color:#d97706"':'')+'>'+agHM(a.hora)+'</b>'+(extra||a.encaixe?'<br><small style="color:#d97706;font-weight:800">EXTRA</small>':'')+'</td>'+
+    '<td style="font-size:12.5px;max-width:220px">'+esc(it?it.descricao:AG_TIPO[a.tipo]||'')+'</td>'+
+    '<td><b>'+esc(a.paciente_nome)+'</b>'+(a.origem==='whatsapp'?' <small>📱</small>':a.origem==='telefone'?' <small>☎️</small>':'')+'</td><td style="font-size:12.5px">'+esc(agConvRot(a))+'</td>'+
+    '<td style="text-align:center" onclick="event.stopPropagation()"><input type="checkbox" style="width:auto;transform:scale(1.3)" '+(pres?'checked':'')+(a.status==='atendido'?' disabled':'')+' onchange="agStatus(\''+a.id+'\', this.checked?\'chegou\':\'confirmado\')" title="Chegou — vai para a fila de espera"></td>'+
+    '<td style="white-space:nowrap">'+exChips(a)+'</td><td><small style="color:'+s[1]+';font-weight:800">'+s[0]+'</small></td></tr>'+
+    (a.obs?'<tr onclick="exPendAbrir(\''+a.id+'\')" style="cursor:pointer"><td></td><td colspan="6" style="font-size:12px;color:var(--fraco);padding-top:0"><b>Obs:</b> '+esc(a.obs)+'</td></tr>':'') }; }
+function exNovo(pid, hora, encaixe){ agNovo(pid, hora, encaixe); if(_agEd){ _agEd.tipo = 'exame'; agModal(); } }
+/* ---- pendências de uma marcação ---- */
+var _exp = null;
+function exPendAbrir(id){ const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
+  _exp = { id, soli:a.soli_status||'falta', cart:a.carteira_status||(exConv(a)?'nao_precisa':'nao_precisa'), aut:a.aut_status||(exConv(a)?'nao_precisa':'nao_pedida'), num:a.aut_numero||'', senha:a.aut_senha||'', val:a.aut_validade||'', obs:a.obs||'' }; exPendDesenhar(); }
+function exPendDesenhar(){ const a = S.ag.lista.find(x=>x.id===_exp.id), it = a.item_id ? tissIt(a.item_id) : null, ex = a.tipo==='exame';
+  const grp = (k, mapa, rot) => '<div style="margin:8px 0"><b style="font-size:13.5px">'+rot+'</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+Object.keys(mapa).map(v=>
+    '<button class="bt mini'+(_exp[k]===v?'':' g')+'" style="'+(_exp[k]===v?'background:'+mapa[v][1]+';':'')+'" onclick="_exp.'+k+'=\''+v+'\';exPendDesenhar()">'+mapa[v][0]+'</button>').join('')+'</div></div>';
+  const tel = soDig(a.telefone||''), falta = [ _exp.soli==='falta'?'a solicitação médica (pedido do exame)':'', _exp.cart==='falta'?'a carteirinha do convênio':'' ].filter(Boolean);
+  const msg = 'Olá, '+String(a.paciente_nome||'').split(' ')[0].toLowerCase().replace(/^./,c=>c.toUpperCase())+'! Aqui é do IDAD. Seu exame'+(it?' ('+it.descricao.toLowerCase()+')':'')+' está marcado para '+dataBR(a.data)+' às '+agHM(a.hora)+'.'+
+    (falta.length?' Para liberarmos a autorização com o seu plano, ainda precisamos de '+falta.join(' e ')+'. Pode mandar uma foto aqui por este WhatsApp?':'')+' Qualquer dúvida, é só responder. Obrigado!';
+  const link = tel ? 'https://wa.me/55'+tel.replace(/^55(?=\d{10,11}$)/,'')+'?text='+encodeURIComponent(msg) : '';
+  abrirModal('<style>.modal{max-width:720px}</style><h2 style="margin:0 0 2px">'+esc(a.paciente_nome)+'</h2><div style="font-size:13.5px;color:var(--fraco);margin-bottom:6px">'+AG_DS[agDiaSemana(a.data)]+', '+dataBR(a.data)+' às '+agHM(a.hora)+' · '+esc(agNome(a.profissional_id))+' · '+esc(it?it.descricao:AG_TIPO[a.tipo])+' · '+esc(agConvRot(a))+
+      (a.origem?' · marcado por '+esc(AG_ORIG[a.origem]||a.origem):'')+'</div>'+
+    (ex ? grp('soli', EX_SOLI, '📄 Solicitação médica')+(exConv(a)?'':grp('cart', EX_CART, '💳 Carteirinha')+grp('aut', EX_AUT, '✅ Autorização do plano')+
+      (_exp.aut==='autorizada'||_exp.aut==='pedida'?'<div class="lin"><div><label>Nº da autorização / guia</label><input id="ex-num" value="'+esc(_exp.num)+'" oninput="_exp.num=this.value"></div><div><label>Senha</label><input id="ex-senha" value="'+esc(_exp.senha)+'" oninput="_exp.senha=this.value"></div><div><label>Validade da senha</label><input id="ex-val" type="date" value="'+esc(_exp.val)+'" onchange="_exp.val=this.value"></div></div>':''))
+       : '<div style="font-size:13px;color:var(--fraco)">Esta marcação é '+AG_TIPO[a.tipo].toLowerCase()+' — as pendências valem para exame.</div>')+
+    '<label>Obs.</label><textarea id="ex-obs" rows="2" oninput="_exp.obs=this.value">'+esc(_exp.obs)+'</textarea>'+
+    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="exPendSalvar()">Salvar</button>'+
+      (link && ex && falta.length?'<a class="bt g" style="text-decoration:none" target="_blank" href="'+link+'">📱 Cobrar o paciente no WhatsApp</a>':'')+
+      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button><button class="bt g" onclick="fecharModal()">Fechar</button></div>'+
+    (ex?'<div style="font-size:12px;color:var(--fraco);margin-top:8px">O nº da autorização, a senha e a validade vão sozinhos para a OS e a guia no atendimento.</div>':'')); }
+async function exPendSalvar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(!a) return;
+  const up = { obs: String(_exp.obs||'').trim()||null, atualizado_em: new Date().toISOString() };
+  if(a.tipo==='exame'){ Object.assign(up, { soli_status:_exp.soli, carteira_status:_exp.cart, aut_status:_exp.aut, aut_numero:String(_exp.num||'').trim()||null, aut_senha:String(_exp.senha||'').trim()||null, aut_validade:_exp.val||null });
+    if(_exp.aut==='pedida' && a.aut_status!=='pedida') up.aut_pedida_em = up.atualizado_em; }
+  const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
+  if(r.error || !r.data) return aviso('Não gravou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
+  const i = S.ag.lista.findIndex(x=>x.id===a.id); S.ag.lista[i] = r.data; S.modal = null;
+  const f = exPend(r.data); aviso(f.length ? 'Salvo — ainda falta: '+f.join(', ')+'.' : '✔ Salvo — exame sem pendências.','ok'); }
+
 /* ===== v141 (Renato, 23/11/2026): AGENDA E RECEPÇÃO do Hospital IDAD — substitui o Smart Agenda + Ordem de Serviço =====
    Agenda por médico (dia e semana), consulta/exame/cirurgia, encaixe, situação do horário, confirmação pelo WhatsApp (link pronto),
    e ATENDIMENTO EM UMA TELA: do horário marcado abre a guia já preenchida; "Finalizar atendimento" grava a guia no Faturamento TISS
@@ -10743,7 +10870,7 @@ async function agCarregar(){
     const pp = await sb.from('particular_precos').select('*');
     Object.assign(S.ag, { lista:a.data, grade:g.data, pacs:(p.data||[]), ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
   }catch(e){ S.ag.erro = e.message||String(e); }
-  S.ag.carregando = false; if(S.tela==='idadagenda' || S.tela==='idad') render();
+  S.ag.carregando = false; if(S.tela==='idadagenda' || S.tela==='idad' || S.tela==='idadexames') render();
 }
 function agIrDia(d){ S.ag.dia = d; if(!S.ag.ini || d < S.ag.ini || d > S.ag.fim){ S.ag.carregado = false; agCarregar(); } render(); }
 function agMedicos(){ return S.tiss.profs.filter(p=>p.ativo).sort((a,b)=>a.nome.localeCompare(b.nome)); }
