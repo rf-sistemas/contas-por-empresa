@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v229">
+<meta name="rf-versao" content="v230">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v229',
+  versao : 'v230',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -564,6 +564,7 @@ function render(){ // v152: guarda o que foi digitado na janela aberta e devolve
   if(S.tela===telaAnt) sujo.forEach(([id,v])=>{ const e = document.getElementById(id); if(e && !e.closest('.modal')) e.value = v; });
   if(mesmo) salvo.forEach(([id,v,c])=>{ const e = document.getElementById(id); if(!e) return; if(c!==null) e.checked = c; else if(v!==null) e.value = v; });
   if(document.getElementById('pc-id') && typeof pacCores==='function') pacCores();
+  if(typeof filaBotaoGlobal==='function') filaBotaoGlobal();   // v230
 }
 function renderBase(){
   const app = document.getElementById('app');
@@ -5773,6 +5774,17 @@ function osEtiquetas(){
    Abrir ficha (OK / duplo clique) e Adicionar na fila (marca a chegada). Janela fora do render() — não some quando a tela redesenha. */
 var _fila = { med:'', aba:'agenda', lista:[], pac:{}, conv:'', busca:'', sel:null, carregando:false, aberta:false, erro:null };
 function filaPode(){ try{ return !!S.perfil && agPode(); }catch(e){ return false; } }
+/* v230 (Polyana/Renato, 02/12/2026): a Fila de espera NÃO depende de abrir um paciente — no Smart é um botão/comando direto.
+   Botão fixo "👥 Fila de espera" no canto da tela, em qualquer tela do sistema, para quem tem acesso à agenda do IDAD (e F6). */
+function filaBotaoGlobal(){
+  let b = document.getElementById('fila-fab');
+  const pode = !!S.user && !S.mfa && !S.anesTok && filaPode();
+  if(!pode){ if(b) b.remove(); return; }
+  if(!b){ b = document.createElement('button'); b.id = 'fila-fab'; b.type = 'button'; b.title = 'Pacientes do dia / Fila de espera (F6)';
+    b.onclick = ()=>filaAbrir();
+    b.style.cssText = 'position:fixed;right:18px;bottom:46px;z-index:9000;border:0;border-radius:999px;padding:12px 18px;font-weight:800;font-size:15px;color:#fff;cursor:pointer;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);box-shadow:0 6px 18px rgba(10,108,240,.35)';
+    b.textContent = '👥 Fila de espera'; document.body.appendChild(b); }
+}
 function filaToggle(){ if(_fila.aberta) return filaFechar(); filaAbrir(); }
 function filaFechar(){ _fila.aberta = false; const e = document.getElementById('fila-win'); if(e) e.remove(); }
 async function filaAbrir(){
