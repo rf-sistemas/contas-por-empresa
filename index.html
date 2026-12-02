@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v238">
+<meta name="rf-versao" content="v239">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v238',
+  versao : 'v239',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6234,19 +6234,61 @@ function estItemVer(id){
 }
 /* v236 (Renato 02/12/2026): EXCLUIR ITEM com registro. Pede o motivo, grava o motivo no item e exclui — o gatilho do banco guarda na
    cpe_auditoria quem excluiu, quando e o item inteiro (nada se perde). Só exclui com saldo zero e fora de kit. */
+/* v239 (Renato 02/12/2026: "não deixou excluir, mesmo sabendo que está repetido"): item REPETIDO pode ser excluído mesmo com saldo.
+   Escolhe-se o item que fica; o saldo ou é apagado junto (já está contado no outro) ou é SOMADO no que fica (por lote, e o do CC no CC).
+   Se o repetido está em kit, o kit passa a usar o item que fica. Item que não é repetido continua só saindo com saldo zero. */
+function estParecido(it){ const ws = n => new Set(estChave(n).length ? String(n).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().split(/[^A-Z0-9]+/).filter(w=>w.length>1) : []);
+  const a = ws(it.nome); let best = null, bs = 0;
+  estItens(it.setor).forEach(o=>{ if(o.id===it.id) return; const b = ws(o.nome); let c = 0; a.forEach(w=>{ if(b.has(w)) c++; }); const sc = c / Math.max(1, Math.min(a.size, b.size)); if(sc>bs){ bs = sc; best = o; } });
+  return bs>=0.6 ? best : null; }
+var _exc = null;
 function estItemExcluir(id){ const it = S.idad.itens.find(x=>x.id===id); if(!it) return; if(!podeEditar()) return aviso('Seu login não pode excluir itens.','erro');
-  const sc = ccSaldo(id); if(sc!==0) return aviso('Não dá para excluir: '+it.nome+' tem saldo '+fmtQ(sc)+' no centro cirúrgico.','erro');
-  const sd = estSaldo(id); if(sd!==0) return aviso('Não dá para excluir: '+it.nome+' tem saldo '+fmtQ(sd)+' '+(it.unidade||'')+'. Dê a saída (ou acerte o estoque) antes.','erro');
-  const kits = (S.idad.kits||[]).filter(k=>(k.itens||[]).some(x=>x.item_id===id)); if(kits.length) return aviso('Não dá para excluir: '+it.nome+' está no '+kits.map(k=>k.nome).join(' e ')+'. Tire do kit antes.','erro');
-  const nm = estMovs(id).length;
-  abrirModal('<h2 style="margin-top:0;color:var(--vermelho)">Excluir item</h2><div style="font-size:15px;margin-bottom:8px"><b>'+esc(it.nome)+'</b> · '+EST_NOME[it.setor]+(it.unidade?' · '+esc(it.unidade):'')+'</div>'+
-    (nm?'<div style="font-size:13px;color:#d97706;margin-bottom:8px">Este item tem '+nm+' movimento(s) (saldo zero). Eles saem junto, mas ficam guardados no registro de exclusão.</div>':'')+
-    '<label>Motivo da exclusão *</label><input id="ex-mot" placeholder="Ex.: cadastrado em duplicidade, item não usado mais">'+
+  const sug = estParecido(it); _exc = { id, rep: sug ? 'sim' : 'nao', alvo: sug ? sug.id : '', saldo: 'apaga' }; estExcDesenhar(); }
+function estExcDesenhar(){ const it = S.idad.itens.find(x=>x.id===_exc.id), id = it.id, sd = estSaldo(id), sc = ccSaldo(id), nm = S.idad.movs.filter(m=>m.item_id===id).length;
+  const kits = (S.idad.kits||[]).filter(k=>(k.itens||[]).some(x=>x.item_id===id)), temSaldo = sd!==0 || sc!==0, rep = _exc.rep==='sim';
+  const outros = estItens(it.setor).filter(o=>o.id!==id), alvo = outros.find(o=>o.id===_exc.alvo);
+  const rd = (k,v,txt) => '<label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;margin:6px 0;cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;color:inherit"><input type="radio" style="width:auto;margin-top:3px" name="ex-'+k+'" '+(_exc[k]===v?'checked':'')+' onchange="_exc.'+k+'=\''+v+'\';estExcDesenhar()"> <span>'+txt+'</span></label>';
+  let h = '<h2 style="margin-top:0;color:var(--vermelho)">Excluir item</h2><div style="font-size:15px;margin-bottom:8px"><b>'+esc(it.nome)+'</b> · '+EST_NOME[it.setor]+(it.unidade?' · '+esc(it.unidade):'')+
+    ' · saldo <b>'+fmtQ(sd)+'</b>'+(sc?' · no centro cirúrgico <b>'+fmtQ(sc)+'</b>':'')+'</div>'+
+    '<div style="font-weight:700;margin-top:6px">Este item é repetido (cadastrado duas vezes)?</div>'+
+    rd('rep','sim','Sim, é repetido de outro item')+rd('rep','nao','Não');
+  if(rep){
+    h += '<label>Qual item fica (o certo) *</label><select id="ex-alvo" onchange="_exc.alvo=this.value;estExcDesenhar()"><option value="">— escolha —</option>'+outros.map(o=>'<option value="'+o.id+'"'+(o.id===_exc.alvo?' selected':'')+'>'+esc(o.nome)+' — saldo '+fmtQ(estSaldo(o.id))+' '+esc(o.unidade||'')+'</option>').join('')+'</select>';
+    if(temSaldo) h += '<div style="font-weight:700;margin-top:10px">E o saldo de '+fmtQ(sd)+(sc?' (+ '+fmtQ(sc)+' no CC)':'')+' deste item?</div>'+
+      rd('saldo','apaga','É o mesmo estoque, já está contado no item que fica — <u>apagar junto</u>')+
+      rd('saldo','soma','É estoque a mais — <u>somar</u> no item que fica'+(alvo?' (fica '+fmtQ(estSaldo(alvo.id)+sd)+')':''));
+    if(kits.length) h += '<div style="font-size:13px;color:#0a6cf0;margin-top:6px">Está no '+esc(kits.map(k=>k.nome).join(' e '))+' — o kit passa a usar o item que fica.</div>';
+  } else {
+    if(temSaldo) h += '<div style="color:var(--vermelho);font-weight:700;margin-top:8px">Não dá para excluir: tem saldo. Dê a saída (ou acerte o estoque) antes.</div>';
+    if(kits.length) h += '<div style="color:var(--vermelho);font-weight:700;margin-top:8px">Não dá para excluir: está no '+esc(kits.map(k=>k.nome).join(' e '))+'. Tire do kit antes.</div>';
+  }
+  const pode = rep ? !!_exc.alvo : (!temSaldo && !kits.length);
+  if(nm && pode) h += '<div style="font-size:12.5px;color:#d97706;margin-top:8px">Os '+nm+' movimento(s) deste item saem junto, mas ficam guardados no registro de exclusão.</div>';
+  h += '<label>Motivo da exclusão *</label><input id="ex-mot" value="'+esc(rep?'Cadastrado em duplicidade'+(alvo?' — o certo é '+alvo.nome:''):'')+'">'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Fica registrado quem excluiu, quando e o motivo. Dá para ver em 🗑 Excluídos.</div>'+
-    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" style="background:var(--vermelho)" onclick="estItemExcluirOk(\''+id+'\')">Excluir</button><button class="bt g" onclick="estItemVer(\''+id+'\')">Voltar</button></div>'); }
-async function estItemExcluirOk(id){ const it = S.idad.itens.find(x=>x.id===id), mot = String(val('ex-mot')||'').trim(); if(!it) return;
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" style="background:var(--vermelho)" '+(pode?'':'disabled')+' onclick="estItemExcluirOk()">Excluir</button><button class="bt g" onclick="estItemVer(\''+id+'\')">Voltar</button></div>';
+  abrirModal(h); }
+async function estItemExcluirOk(){ const id = _exc.id, it = S.idad.itens.find(x=>x.id===id), mot = String(val('ex-mot')||'').trim(); if(!it) return;
   if(mot.length<3) return aviso('Escreva o motivo da exclusão.','erro');
-  const u = await sb.from('idad_itens').update({ obs: 'EXCLUÍDO por '+((S.user&&S.user.email)||'')+' em '+new Date().toLocaleString('pt-BR')+' — motivo: '+mot+(it.obs?' | obs anterior: '+it.obs:'') }).eq('id', id);
+  const rep = _exc.rep==='sim', alvo = rep ? S.idad.itens.find(x=>x.id===_exc.alvo) : null;
+  if(rep && !alvo) return aviso('Escolha o item que fica.','erro');
+  const sd = estSaldo(id), sc = ccSaldo(id);
+  if(!rep && (sd!==0 || sc!==0)) return aviso('Tem saldo — não dá para excluir.','erro');
+  const quem = (S.user&&S.user.email)||'';
+  // 1) somar o saldo no item que fica (antes de apagar)
+  if(rep && _exc.saldo==='soma' && (sd>0 || sc>0)){ const ins = [];
+    estLotes(id).forEach(l=>{ if(l.saldo>0) ins.push({ item_id:alvo.id, tipo:'entrada', qtd:l.saldo, data:hojeISO(), local:'farmacia', lote:l.lote||null, validade:l.validade||null, obs:'Saldo somado de '+it.nome+' (excluído por duplicidade)' }); });
+    if(sc>0) ins.push({ item_id:alvo.id, tipo:'entrada', qtd:sc, data:hojeISO(), local:'cc', destino:'Centro cirúrgico', obs:'Saldo do CC somado de '+it.nome+' (excluído por duplicidade)' });
+    if(ins.length){ const r = await sb.from('idad_movs').insert(ins).select(); if(r.error) return aviso('Não somou o saldo: '+r.error.message,'erro'); S.idad.movs.push(...(r.data||[])); } }
+  // 2) kits passam a usar o item que fica
+  if(rep){ for(const k of (S.idad.kits||[]).filter(k=>(k.itens||[]).some(x=>x.item_id===id))){
+      const m = {}; (k.itens||[]).forEach(x=>{ const iid = x.item_id===id ? alvo.id : x.item_id; m[iid] = (m[iid]||0) + (Number(x.qtd)||0); });
+      const itens = Object.keys(m).map(i=>({ item_id:i, qtd:m[i] }));
+      const r = await sb.from('idad_kits').update({ itens }).eq('id', k.id).select().maybeSingle(); if(r.error) return aviso('Não atualizou o '+k.nome+': '+r.error.message,'erro');
+      S.idad.kits = S.idad.kits.map(x=>x.id===k.id?r.data:x); } }
+  // 3) grava o motivo e exclui (o banco guarda tudo na auditoria)
+  const det = rep ? ' · repetido de '+alvo.nome+((sd||sc)?(_exc.saldo==='soma'?' · saldo somado nele':' · saldo apagado junto (já contado no outro)'):'') : '';
+  const u = await sb.from('idad_itens').update({ obs: 'EXCLUÍDO por '+quem+' em '+new Date().toLocaleString('pt-BR')+' — motivo: '+mot+det+(it.obs?' | obs anterior: '+it.obs:'') }).eq('id', id);
   if(u.error) return aviso('Não excluiu: '+u.error.message,'erro');
   const r = await sb.from('idad_itens').delete().eq('id', id).select();
   if(r.error || !(r.data||[]).length) return aviso('Não excluiu: '+(r.error?r.error.message:'sem permissão no banco'),'erro');
