@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v231">
+<meta name="rf-versao" content="v232">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v231',
+  versao : 'v232',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5779,7 +5779,7 @@ function filaPode(){ try{ return !!S.perfil && agPode(); }catch(e){ return false
 function filaIdadTela(){ return /^idad/.test(String(S.tela||'')); }
 function filaBotaoGlobal(){
   let b = document.getElementById('fila-fab');
-  const pode = !!S.user && !S.mfa && !S.anesTok && filaIdadTela() && filaPode();   // v231: só dentro do IDAD (o MR é o ecossistema; o IDAD é individual)
+  const pode = !!S.user && !S.mfa && !S.anesTok && !S.modal && filaIdadTela() && filaPode();   // v232: some com janela aberta (ficha/OS têm o botão "Fila do dia" no topo) — não fica por cima do Receber   // v231: só dentro do IDAD (o MR é o ecossistema; o IDAD é individual)
   if(!pode){ if(b) b.remove(); return; }
   if(!b){ b = document.createElement('button'); b.id = 'fila-fab'; b.type = 'button'; b.title = 'Pacientes do dia / Fila de espera';
     b.onclick = ()=>filaAbrir();
