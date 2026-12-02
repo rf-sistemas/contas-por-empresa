@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v233">
+<meta name="rf-versao" content="v234">
 <meta name="rf-data" content="2026-12-02">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -250,7 +250,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v233',
+  versao : 'v234',
   data   : '02/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5526,7 +5526,7 @@ function osMenuHtml(id, ro){
   return '<div style="overflow-x:auto"><table class="ostb" style="font-size:13px"><thead><tr><th>Tp</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Setor</th><th>St</th><th>Médico</th><th>Auxiliar</th><th>CH</th><th style="text-align:right">Valor</th><th>Cód. Conv</th><th>Tab.</th><th>Senha</th><th>Status Fat.</th><th></th></tr></thead><tbody>'+
     e.itens.map((x,i)=>{ const it = tissIt(x.itemId);
       return '<tr'+(it?'':' style="background:#cfe6ff"')+'><td>'+(it ? (it.tipo==='proc'?'S':(it.codigo_despesa==='02'?'D':'M')) : 'S')+'</td>'+
-        '<td><input id="os-cod-'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(it?it.codigo:'')+'" placeholder="código+Enter" style="width:92px" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey||event.metaKey)){event.preventDefault();servAbrir('+i+',this.value);return;} if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="osItemSet('+i+',this.value)"'+ro+'>'+(ro?'':'<button type="button" class="bt g mini" title="Procurar procedimento (Ctrl+Enter)" style="padding:3px 6px;margin-left:2px" onclick="servAbrir('+i+',document.getElementById(\'os-cod-'+i+'\').value)">🔍</button>')+'</td>'+
+        '<td style="white-space:nowrap"><input id="os-cod-'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(it?it.codigo:'')+'" placeholder="código+Enter" style="width:92px" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey||event.metaKey)){event.preventDefault();servAbrir('+i+',this.value);return;} if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="osItemSet('+i+',this.value)"'+ro+'>'+(ro?'':'<button type="button" class="bt g mini" title="Procurar procedimento (Ctrl+Enter)" style="padding:3px 6px;margin-left:2px" onclick="servAbrir('+i+',document.getElementById(\'os-cod-'+i+'\').value)">🔍</button>')+'</td>'+
         '<td style="min-width:130px;font-weight:600;line-height:1.2;font-size:12.5px">'+(x.pacDe?'<span title="Pacote incluído automaticamente com o exame" style="color:#0e8a9a">📦 </span>':'')+esc(it?it.descricao||'':'')+'</td>'+
         '<td><input type="number" step="any" value="'+(x.qtd||1)+'" style="width:44px" onchange="_osEd.itens['+i+'].qtd=Number(this.value)||1;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
         '<td><select style="width:78px" title="Setor" onchange="_osEd.itens['+i+'].setor=this.value"'+ro+'>'+OS_SETORES.map(o=>'<option value="'+o[0]+'"'+((x.setor||'CON')===o[0]?' selected':'')+'>'+o[0]+' - '+o[1]+'</option>').join('')+((x.setor && !OS_SETORES.some(o=>o[0]===x.setor))?'<option selected>'+esc(x.setor)+'</option>':'')+'</select></td>'+
@@ -5611,15 +5611,16 @@ async function servCarregar(){
 async function servAbrir(i, txt){ if(!_osEd) return; _serv.i = i; _serv.txt = String(txt||'').trim(); _serv.sel = 0;
   servDesenhar(); await servCarregar(); servDesenhar(); setTimeout(()=>{ const e = document.getElementById('sv-txt'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }, 30); }
 function servFechar(){ const w = document.getElementById('serv-win'); if(w) w.remove(); _serv.i = null; }
-function servPreco(x){ const e = _osEd||{}, opId = convOpId(e.conv); if(!x.its.length) return null;
-  if(!opId) return x.its.some(it=>((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor!=null) ? 1 : null;
-  return x.its.some(it=>tissPreco(opId, it.id, e.data)!=null) ? 1 : null; }
+function servPreco(x){ const e = _osEd||{}, opId = convOpId(e.conv); if(!x.its.length) return null;   // v234: devolve o VALOR (não só se tem preço)
+  for(const it of x.its){ const v = opId ? tissPreco(opId, it.id, e.data) : ((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor; if(v!=null && v!=='') return +v; }
+  return null; }
+function servConvNome(){ const e = _osEd||{}, opId = convOpId(e.conv); return opId ? (tissOp(opId).nome||'convênio') : convPP(e.conv) ? 'pré-pago' : 'Particular'; }
 function servFiltrar(){ const t = String(_serv.txt||'').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); const n = v => String(v||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   let L = _serv.lista||[];
   if(t){ const c = _serv.campo, pal = t.split(/\s+/);
     L = L.filter(x=>{ const campos = c==='cod' ? [x.cod] : c==='rot' ? [x.rot] : c==='nome' ? [x.nome] : c==='tuss' ? [x.tuss, x.amb] : [x.cod, x.rot, x.nome, x.tuss, x.amb];
       const txt = campos.map(n).join(' '); return c==='cod' || c==='tuss' ? campos.some(v=>n(v).replace(/[\s.\-]/g,'').indexOf(t.replace(/[\s.\-]/g,''))===0) : pal.every(p=>txt.indexOf(p)>=0); }); }
-  if(!_serv.semPreco) L = L.filter(x=>servPreco(x));
+  if(!_serv.semPreco) L = L.filter(x=>servPreco(x)!=null);
   return L.slice(0, 300); }
 function servDesenhar(){
   if(_serv.i===null) return;
@@ -5634,19 +5635,20 @@ function servDesenhar(){
       '<label style="display:flex;align-items:center;gap:6px;margin:0"><b style="font-size:13px">Buscar pelo:</b><select onchange="_serv.campo=this.value;_serv.sel=0;servLista()" style="margin:0">'+[['todos','Todos'],['cod','1 - Código'],['rot','2 - Rótulo'],['nome','3 - Nome'],['tuss','4 - TUSS / AMB']].map(([k,r])=>'<option value="'+k+'"'+(_serv.campo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label></div>'+
     '<div id="sv-lista" style="flex:1;overflow:auto;margin:0 14px;border:1px solid var(--linha);border-radius:8px;min-height:280px">'+servListaHtml(L, th)+'</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px">'+
-      '<label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;flex:1"><input type="checkbox"'+(_serv.semPreco?' checked':'')+' onchange="_serv.semPreco=this.checked;_serv.sel=0;servLista()" style="width:auto;margin:0"> Exibir itens sem preço <span style="color:var(--fraco)">· * item não encontrado na tabela de preço do convênio da OS</span></label>'+
+      '<label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;flex:1"><input type="checkbox"'+(_serv.semPreco?' checked':'')+' onchange="_serv.semPreco=this.checked;_serv.sel=0;servLista()" style="width:auto;margin:0"> Exibir itens sem preço <span style="color:var(--fraco)">· * sem preço na tabela de '+esc(servConvNome())+' (convênio da OS)</span></label>'+
       '<button class="bt" onclick="servOk()">OK</button><button class="bt g" onclick="servFechar()">Cancelar</button></div></div>';
 }
 function servListaHtml(L, th){
   th = th || 'background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;font-size:12px;font-weight:700;padding:6px 7px;text-align:left;position:sticky;top:0;white-space:nowrap';
   if(_serv.carregando || !_serv.lista) return '<div style="padding:14px;color:var(--fraco)">Carregando a lista de procedimentos…</div>';
   const td = 'padding:5px 7px;white-space:nowrap';
-  return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Código','Rótulo','Nome','TUSS','SUS Unific.','Cód. AMB','Setor'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
-    (L.length ? L.map((x,k)=>{ const sp = !servPreco(x);
+  return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Código','Rótulo','Nome','Valor · '+esc(servConvNome()),'TUSS','SUS Unific.','Cód. AMB','Setor'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
+    (L.length ? L.map((x,k)=>{ const pv = servPreco(x), sp = pv==null;
       return '<tr id="sv-r'+k+'" onclick="_serv.sel='+k+';servLista()" ondblclick="_serv.sel='+k+';servOk()" style="cursor:pointer;border-top:1px solid var(--linha);'+(k===_serv.sel?'background:#dbeafe':'')+(x.its.length?'':';color:#94a3b8')+'">'+
         '<td style="'+td+';font-weight:700">'+(sp?'* ':'')+esc(x.cod)+'</td><td style="'+td+'">'+esc(x.rot)+'</td><td style="padding:5px 7px;min-width:260px">'+esc(x.nome)+(x.its.length?'':' <small>(não cadastrado no MR)</small>')+'</td>'+
+        '<td style="'+td+';text-align:right;font-weight:800;color:'+(sp?'#94a3b8':'#0e6b3a')+'">'+(sp?'—':brl(pv))+'</td>'+
         '<td style="'+td+'">'+esc(x.tuss)+'</td><td style="'+td+'">'+esc(x.sus)+'</td><td style="'+td+'">'+esc(x.amb)+'</td><td style="'+td+';font-size:12px">'+esc(x.setor)+'</td></tr>'; }).join('')
-      : '<tr><td colspan="7" style="padding:12px;color:var(--fraco)">Nenhum procedimento com esse filtro.</td></tr>')+'</tbody></table>'+(L.length>=300?'<div style="padding:6px 8px;font-size:12px;color:var(--fraco)">Mostrando os 300 primeiros — digite mais para filtrar.</div>':''); }
+      : '<tr><td colspan="8" style="padding:12px;color:var(--fraco)">Nenhum procedimento com esse filtro.</td></tr>')+'</tbody></table>'+(L.length>=300?'<div style="padding:6px 8px;font-size:12px;color:var(--fraco)">Mostrando os 300 primeiros — digite mais para filtrar.</div>':''); }
 function servLista(){ const e = document.getElementById('sv-lista'); if(!e) return servDesenhar(); e.innerHTML = servListaHtml(servFiltrar()); const r = document.getElementById('sv-r'+_serv.sel); if(r) r.scrollIntoView({ block:'nearest' }); }
 function servTecla(ev){ const n = servFiltrar().length;
   if(ev.key==='ArrowDown'){ ev.preventDefault(); _serv.sel = Math.min(n-1, _serv.sel+1); servLista(); }
@@ -5656,7 +5658,9 @@ function servTecla(ev){ const n = servFiltrar().length;
 function servOk(){ const x = servFiltrar()[_serv.sel]; if(!x) return;
   if(!x.its.length) return aviso('O procedimento '+x.cod+' ('+(x.rot||x.nome)+') existe no Smart, mas ainda não está cadastrado no MR. Cadastre em Convênios e procedimentos.','erro');
   const e = _osEd||{}, opId = convOpId(e.conv), it = x.its.find(t=>opId ? tissPreco(opId, t.id, e.data)!=null : true) || x.its[0], i = _serv.i;
-  servFechar(); osItemSet(i, it.codigo); }
+  servFechar(); osItemSet(i, it.codigo);
+  // v234: como no Smart — OK preenche a linha (código, descrição, valor) e já abre a linha seguinte com o cursor no código
+  if(_osEd && _osEd.itens[i] && _osEd.itens[i].itemId) setTimeout(osNovoItem, 60); }
 function osInfoConv(){ const e = _osEd; if(!e.conv) return aviso('Escolha o convênio.','erro'); if(e.conv.indexOf('pp:')===0) return aviso('Pré-pago · '+convPPNome(e.conv)+': o paciente paga na recepção pela tabela do convênio (💰 Receber, como o Recebimento Direto do Smart). Não vai para o TISS.'); if(e.conv.indexOf('p:')===0) return aviso('Particular: pagamento na recepção (à vista ou cartão).');
   const o = tissOp(e.conv), ct = S.tiss.contratos.filter(c=>c.operadora_id===o.id);
   aviso(o.nome+' · ANS '+o.ans+' · TISS '+(o.versao||'?')+(ct.length?' · faturar como: '+ct.map(c=>c.rotulo).join(' / '):'')); }
