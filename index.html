@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v257">
+<meta name="rf-versao" content="v258">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v257',
+  versao : 'v258',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5408,7 +5408,7 @@ var _osEd = null, _osMenu = 'itens';
 /* v154: setores (salas) do IDAD — mesma lista e siglas do Smart */
 const OS_SETORES = [['3','COMPRAS'],['CON','CONSULTÓRIOS'],['DUP','DUPLEX SCAN'],['REC','RECEPÇÃO'],['RE2','RECEPÇÃO 2'],['RDO','RECEPÇÃO DOPPLER'],['REX','RECEPÇÃO IDAD'],['SCI','SALA DE CIRURGIA'],['SCP','SALA DE CIRURGIA PH/MANO'],['SPR','SALA DE PROCEDIMENTOS'],['SMR','SALA MANOMETRIA ANO RETAL'],['ULT','ULTRASOM']];
 const OS_ATEND = ['Assistencial','Ocupacional','Cortesia','Retorno'];
-const OS_TPATD = [['04','04 - Consulta'],['23','23 - Exame'],['05','05 - Exame ambulatorial'],['03','03 - Outras terapias'],['07','07 - Pequena cirurgia'],['22','22 - Telessaúde']];
+const OS_TPATD = [['','— escolha —'],['04','04 - Consulta'],['23','23 - Exame'],['05','05 - Exame ambulatorial'],['03','03 - Outras terapias'],['07','07 - Pequena cirurgia'],['22','22 - Telessaúde']];
 const OS_SAIDA = [['','—'],['1','1 - Retorno'],['2','2 - Retorno com SADT'],['3','3 - Referência'],['4','4 - Internação'],['5','5 - Alta'],['6','6 - Óbito']];
 function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form;
   if(gf) return [...(gf.procs||[]), ...(gf.desps||[])].map(x=>({ itemId:x.itemId, qtd:x.qtd||1, valor:x.valor, red:x.red||1, stExe:'Executado', setor:'CON', profId:gf.profId||a.profissional_id, senha:gf.senha||'', auto:x.auto }));
@@ -5439,7 +5439,9 @@ function osNovaEd(p){ const d = new Date();
   const op = pacOpDoConv(p.convenio);
   const ed = osDeAgenda({ data:hojeISO(), hora:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'), tipo:'consulta', operadora_id: op?op.id:'', pagamento: p.convenio && /PARTICULAR/i.test(p.convenio) ? 'avista' : op && op.prepago ? 'prepago' : 'convenio', carteira:p.carteirinha, status:'chegou' }, p);
   ed.id = null; ed.os_numero = null; ed.status = 'chegou';
-  if(ed.conv && !convBalcao(ed.conv)){ const oc = convOpId(ed.conv), it = tissItensDoConv(oc,'proc').find(i=>/CONSULTA/i.test(i.descricao||'') && S.tiss.precos.some(p=>p.operadora_id===oc && p.item_id===i.id)) || tissItensDoConv(oc,'proc').find(i=>/CONSULTA/i.test(i.descricao||'')); if(it) ed.itens = [{ itemId:it.id, qtd:1, valor:tissPreco(oc, it.id, ed.data), stExe:'Pendente', setor:'CON', profId:'', senha:'', auto:true }]; }
+  /* v258 (Renato/Polyana 03/12/2026): "sempre que pedir uma nova OS os dados ficam zerados, exceto os dados do paciente — uma nova OS pode ser com médico e exames novos".
+     Antes a OS nova já vinha com a CONSULTA do convênio como item e o Tp Atd 04. Agora: sem item, sem médico, Tp Atd em branco; só vêm os dados da ficha (convênio, plano, matrícula, CPF, CID, lotação). */
+  ed.itens = []; ed.tpAtd = ''; ed.profId = ''; ed.medTxt = ''; ed.medCrm = ''; ed.obs = ''; ed.goper = ''; ed.dataAut = ''; ed.valSenha = ''; ed.guiaPrinc = ''; ed.origem = ''; ed.indClin = ''; ed.obsTiss = ''; ed.tempo = ''; ed.entrega = ''; ed.externo = ''; ed.ocorrencias = [];
   return ed; }
 function pacOsHtml(id){
   const p = _pacReg;
@@ -5684,6 +5686,7 @@ function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')
   x.valor = opId ? tissPreco(opId, it.id, e.data) : (((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor ?? x.valor);
   if(i===0) e.tipo = /CONSULTA/i.test(it.descricao||'') ? 'consulta' : e.tipo==='consulta' ? 'exame' : e.tipo;
   if(i===0 && e.tipo==='exame' && e.tpAtd==='04') e.tpAtd = '23';
+  if(i===0 && !e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258: OS nova começa com o Tp Atd em branco
   const pcs = osPacotes(i);   // v189: pacote do convênio entra junto
   pacDesenhar(_pacReg.id);
   if(pcs.length) aviso('📦 Pacote incluído junto: '+pcs.map(p=>p.codigo+' – '+p.descricao).join(' · '));
@@ -5770,6 +5773,7 @@ async function osGravar(quieto){
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId; if(m) e.profId = m; }   // v190: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
+  if(!e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
