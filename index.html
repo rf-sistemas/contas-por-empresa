@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v252">
+<meta name="rf-versao" content="v253">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v252',
+  versao : 'v253',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4789,6 +4789,10 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-fic\').click()">Escolher o arquivo ficha_smart_importar.txt</button>'+
     '<input type="file" id="imp-fic" accept=".txt" hidden onchange="impFicha(this.files[0])"></div>'+
     '<div id="imp-fst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';
+  h += '<div class="card"><b>Histórico de atendimentos do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>historico_smart_importar.txt.gz</b> (enviado no chat, não precisa descompactar). São cerca de 631 mil atendimentos de 2005 até 25/11/2026 — aparecem na aba "Histórico no IDAD" da ficha do paciente. Leva alguns minutos; pode rodar de novo: não duplica.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-his\').click()">Escolher o arquivo historico_smart_importar.txt.gz</button>'+
+    '<input type="file" id="imp-his" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
+    '<div id="imp-hst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';   // v253
   h += '<div class="card"><b>Médicos solicitantes do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>medicos_smart_importar.txt</b> (enviado no chat). São os cerca de 13 mil médicos de fora cadastrados no Smart: ao digitar o CRM na OS, o nome aparece sozinho. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPM.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-med\').click()">Escolher o arquivo medicos_smart_importar.txt</button>'+
     '<input type="file" id="imp-med" accept=".txt,.csv" hidden onchange="impMedicos(this.files[0])"></div>'+
@@ -4852,23 +4856,26 @@ const IMPF = { rodando:false, total:0, feitos:0, gravados:0, erro:'', fim:false 
 function impFichaHtml(){ if(!IMPF.total && !IMPF.erro) return '';
   const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPF.total ? Math.round(IMPF.feitos/IMPF.total*100) : 0;
   return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
-    (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… '+pct+'% · ':'')+'Fichas no arquivo: '+n(IMPF.total)+' · completadas '+n(IMPF.gravados)+
+    (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… '+pct+'% · ':'')+'Linhas no arquivo: '+n(IMPF.total)+' · gravadas '+n(IMPF.gravados)+
     (IMPF.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPF.erro)+'</div>':''); }
-function impFichaAtu(){ const e = document.getElementById('imp-fst'); if(e) e.innerHTML = impFichaHtml(); }
+function impFichaAtu(){ ['imp-fst','imp-hst'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(); }); }
 async function impFicha(file){
   if(!file || IMPF.rodando) return;
   Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false }); render();
   try{
     const L = [];
-    (await file.text()).split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && o.p) L.push(o); }catch(e){} });
+    let txt = '';   // v253: aceita o arquivo compactado (.gz) — o histórico do Smart tem 631 mil linhas
+    if(/\.gz$/i.test(file.name) && window.DecompressionStream) txt = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text(); else txt = await file.text();
+    txt.split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && (o.p || o.h)) L.push(o); }catch(e){} });
     if(!L.length) throw new Error('Este não é o arquivo ficha_smart_importar.txt.');
-    const fn = L.some(o=>o.a) ? 'idad_carga_acomp' : L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt · v225: acompanhantes_smart_importar.txt
+    const fn = L.some(o=>o.h) ? 'idad_carga_hist' : L.some(o=>o.a) ? 'idad_carga_acomp' : L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt · v225: acompanhantes_smart_importar.txt
     IMPF.total = L.length; impFichaAtu();
-    for(let i=0;i<L.length;i+=1000){
+    const LT = fn==='idad_carga_hist' ? 2000 : 1000;
+    for(let i=0;i<L.length;i+=LT){
       let q = null;
-      for(let t=0;t<3;t++){ try{ q = await sb.rpc(fn, { p: L.slice(i,i+1000) }); }catch(e){ q = { error:e }; } if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
-      if(q.error) throw new Error('Parou no lote '+(i/1000+1)+': '+(q.error.message||q.error)+'. Rode de novo: continua sem duplicar.');
-      IMPF.gravados += q.data||0; IMPF.feitos = Math.min(L.length, i+1000); impFichaAtu();
+      for(let t=0;t<3;t++){ try{ q = await sb.rpc(fn, { p: L.slice(i,i+LT) }); }catch(e){ q = { error:e }; } if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
+      if(q.error) throw new Error('Parou no lote '+(i/LT+1)+': '+(q.error.message||q.error)+'. Rode de novo: continua sem duplicar.');
+      IMPF.gravados += q.data||0; IMPF.feitos = Math.min(L.length, i+LT); impFichaAtu();
     }
     IMPF.fim = true;
   }catch(e){ IMPF.erro = e.message||String(e); }
@@ -5220,6 +5227,7 @@ async function pacCpfSaiu(v){ if(val('pc-id') || val('pc-cpf_proprio')==='T') re
 function pacDesenhar(id){
   setTimeout(()=>{ const n = document.getElementById('pc-nome'), t = document.getElementById('pc-titular'); _pacNomeAnt = n ? String(n.value||'').trim() : '';
     if(n && t && !t.disabled && !t.value.trim() && _pacNomeAnt){ t.value = _pacNomeAnt; if(_pacReg) _pacReg.titular = _pacNomeAnt; } pacCores(); }, 0);   // v223: Titular = nome
+  if(id && _pacTela==='hist' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'—')+'</small></h2>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacHistHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
   if(id && _pacTela==='os' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'')+(p.convenio?' · '+esc(p.convenio)+(p.carteirinha?' · cart. '+esc(p.carteirinha):''):'')+'</small></h2>'+'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera" style="margin-right:6px">👥 Fila do dia</button>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacOsHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
   const p = _pacReg, ro = podeEditar() ? '' : ' disabled';
   const linha = l => l==='linha' ? '<div class="pxsep"></div>' : '<div class="pxr">'+l.map(c=>pacCampo(c,p,ro)).join('')+'</div>';
@@ -5312,17 +5320,57 @@ function pacLerTela(){ if(document.getElementById('pa-0-nome')) pacAcompLer(); p
   const o = document.getElementById('pc-obs'); if(o) _pacReg.obs = o.value.trim()||null; }
 /* ---------- v148 (Renato, 24/11/2026): Cadastro do paciente com duas abas LIGADAS ao mesmo paciente, como o Smart:
    1 · Ficha do paciente  ·  2 · Lançamento (ordem de serviço) — F10 troca de uma para a outra. Cada atendimento (linha da agenda) é uma OS. ---------- */
+
+/* ===== v253 (Renato 03/12/2026: "quero ver o histórico do paciente, as últimas vezes que teve no IDAD") =====
+   Aba "Histórico no IDAD" na ficha: atendimentos do Smart (idad_historico, 2005 até 25/11/2026, pelo Reg./prontuário)
+   + os agendamentos e atendimentos feitos no MR (tabela agenda). Mais recente primeiro. */
+var _pacHist = { pid:null, smart:[], mr:[], total:0, carregando:false, erro:null, todos:false };
+async function pacHistCarregar(id, todos){
+  const p = _pacReg || {}; _pacHist = { pid:id, smart:[], mr:[], total:0, carregando:true, erro:null, todos:!!todos };
+  try{
+    const qs = p.prontuario ? sb.from('idad_historico').select('dthr,convenio,medico,procedimentos,atend,setor,smart_os', { count:'exact' }).eq('prontuario', p.prontuario).order('dthr', { ascending:false }).limit(todos ? 2000 : 30) : null;
+    const qm = sb.from('agenda').select('id,data,hora,tipo,status,profissional_id,operadora_id,pagamento,item_id,encaixe,obs').eq('paciente_id', id).order('data', { ascending:false }).limit(300);
+    const [a, b] = await Promise.all([ qs || Promise.resolve({ data:[], count:0 }), qm ]);
+    if(a.error) throw a.error; if(b.error) throw b.error;
+    Object.assign(_pacHist, { smart:a.data||[], total:a.count||0, mr:(b.data||[]).filter(x=>!/^Smart 25\/11/.test(x.obs||'')) });
+  }catch(e){ _pacHist.erro = e.message||String(e); }
+  _pacHist.carregando = false; if(_pacTela==='hist' && _pacHist.pid===id) pacDesenhar(id);
+}
+function pacHistHtml(id){
+  const H = _pacHist;
+  if(H.pid!==id || H.carregando) return '<div class="vazio">Carregando o histórico…</div>';
+  if(H.erro) return '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(H.erro)+'</div>';
+  const ST = { agendado:'Agendado', confirmado:'Confirmado', chegou:'Na recepção', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
+  const linhas = H.smart.map(x=>({ k:String(x.dthr).replace('T',' ').slice(0,16), med:x.medico||'', oq:x.procedimentos||'', conv:x.convenio||'', sit:'Atendido', ori:'Smart' }))
+    .concat(H.mr.map(a=>{ const it = a.item_id && tissIt(a.item_id), pr = S.tiss.profs.find(p=>p.id===a.profissional_id);
+      return { k:a.data+' '+agHM(a.hora), med: pr ? agApelido(pr) : '', oq: (it ? it.descricao : (AG_TIPO[a.tipo]||'')), conv: agConvRot(a), sit: ST[a.status]||a.status, ori:'MR', fut: a.data > hojeISO() && ['agendado','confirmado'].indexOf(a.status)>=0 }; }))
+    .sort((x,y)=>y.k.localeCompare(x.k));
+  const passados = linhas.filter(l=>!l.fut && l.sit!=='Cancelado' && l.sit!=='Faltou' && l.sit!=='Agendado' && l.sit!=='Confirmado'), ult = passados[0];
+  const prox = linhas.filter(l=>l.fut).sort((x,y)=>x.k.localeCompare(y.k))[0];
+  const dias = ult ? Math.round((new Date(hojeISO()+'T12:00:00') - new Date(ult.k.slice(0,10)+'T12:00:00'))/864e5) : null;
+  const tot = H.total + H.mr.filter(a=>a.status==='atendido').length, prim = H.smart.length && H.total ? null : null;
+  let h = '<div class="card" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;border-left:4px solid #0a6cf0">'+
+    '<div><small style="color:var(--fraco)">Última vez no IDAD</small><br><b style="font-size:17px">'+(ult ? dataBR(ult.k.slice(0,10)) : '—')+'</b>'+(ult ? ' <small style="color:var(--fraco)">'+(dias===0?'hoje':dias===1?'ontem':'há '+dias+' dias')+'</small>' : '')+(ult && ult.med ? '<br><small>'+esc(ult.med)+'</small>' : '')+'</div>'+
+    '<div><small style="color:var(--fraco)">Atendimentos</small><br><b style="font-size:17px">'+tot.toLocaleString('pt-BR')+'</b></div>'+
+    '<div><small style="color:var(--fraco)">Próximo agendamento</small><br><b style="font-size:17px">'+(prox ? dataBR(prox.k.slice(0,10))+' '+prox.k.slice(11) : '—')+'</b>'+(prox && prox.med ? '<br><small>'+esc(prox.med)+'</small>' : '')+'</div></div>';
+  if(!linhas.length) return h+'<div class="vazio">Nenhum atendimento encontrado para este paciente'+(_pacReg && _pacReg.prontuario ? '' : ' (sem Reg./prontuário)')+'.</div>';
+  h += '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Data</th><th>Médico</th><th>Atendimento</th><th>Convênio</th><th>Situação</th><th></th></tr></thead><tbody>'+linhas.map(l=>
+    '<tr'+(l.fut?' style="background:#eef6ff"':'')+'><td style="white-space:nowrap"><b>'+dataBR(l.k.slice(0,10))+'</b> '+esc(l.k.slice(11))+'</td><td style="white-space:nowrap">'+esc(l.med)+'</td><td style="font-size:12.5px;max-width:420px">'+esc(l.oq)+'</td><td style="font-size:12.5px">'+esc(l.conv)+'</td>'+
+    '<td style="font-size:12.5px;white-space:nowrap">'+esc(l.sit)+'</td><td><small style="color:var(--fraco)">'+l.ori+'</small></td></tr>').join('')+'</tbody></table></div>';
+  if(!H.todos && H.total > H.smart.length) h += '<div style="text-align:center;margin-top:8px"><button class="bt g mini" onclick="pacHistCarregar(\''+id+'\', true)">Ver todos os '+H.total.toLocaleString('pt-BR')+' atendimentos do Smart</button></div>';
+  return h+'<div style="font-size:12px;color:var(--fraco);margin-top:6px">Smart = histórico trazido do sistema antigo (até 25/11/2026). MR = agendamentos e atendimentos feitos no Sistema MR. Em azul, agendamentos futuros.</div>';
+}
 var _pacTela = 'ficha', _pacOS = { pid:null, lista:[], sel:null, carregando:false, erro:null };
 function pacAbasHtml(id){
   if(!id || !agPode()) return '';
   const t = (k, ico, rot, extra) => '<button type="button" onclick="pacTrocar(\''+k+'\',\''+id+'\')" style="background:none;border:0;border-bottom:3px solid '+(_pacTela===k?'#0a6cf0':'transparent')+';color:'+(_pacTela===k?'#0a6cf0':'var(--fraco)')+';font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">'+ico+' '+rot+(extra||'')+'</button>';
   return '<div id="pc-tabs" style="display:flex;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 12px;flex-wrap:wrap">'+
-    t('ficha','🪪','1 · Ficha do paciente')+t('os','📋','2 · Lançamento (OS)',' <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F10</span>')+
+    t('ficha','🪪','1 · Ficha do paciente')+t('hist','🕘','Histórico no IDAD')+t('os','📋','2 · Lançamento (OS)',' <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F10</span>')+
     '<button type="button" onclick="pacAgendar(\''+id+'\')" style="background:none;border:0;border-bottom:3px solid transparent;color:var(--fraco);font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">📅 3 · Agendar consulta / exame <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 5px">F6</span></button></div>';
 }
 function pacTrocar(t, id){
   if(_pacTela==='ficha' && document.getElementById('pc-nome')){ pacLerTela(); const o = document.getElementById('pc-obs'); if(o) _pacReg.obs = o.value; }
-  _pacTela = t; if(t==='os' && _pacOS.pid!==id) pacOsCarregar(id); pacDesenhar(id);
+  _pacTela = t; if(t==='os' && _pacOS.pid!==id) pacOsCarregar(id); if(t==='hist') pacHistCarregar(id); pacDesenhar(id);
 }
 async function pacOsCarregar(id){
   _pacOS = { pid:id, lista:[], sel:null, carregando:true, erro:null }; _osEd = null;
