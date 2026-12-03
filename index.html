@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v260">
+<meta name="rf-versao" content="v261">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v260',
+  versao : 'v261',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11964,24 +11964,22 @@ const rsmLinAg = a => ({ Data:dataBR(a.data), Hora:agHM(a.hora), 'Médico':rsmMe
 function rsmAgrupa(rows, chave){ const g = {}; rows.forEach(r=>{ (g[r[chave]] = g[r[chave]]||[]).push(r); }); return Object.keys(g).sort().map(k=>({ titulo:k, rows:g[k] })); }
 async function rsmRodar(){
   const R = S.rsm; if(!R.sel) return; if(!R.de || !R.ate || R.ate < R.de) return aviso('Confira o período (de / até).','erro');
-  const w = window.open('', '_blank'); if(!w) return aviso('O navegador bloqueou a janela do relatório. Libere os pop-ups deste site.','erro');
-  w.document.write('<p style="font-family:Arial;padding:30px">Gerando o relatório…</p>');
   R.rodando = true; R.erro = null; R.res = null; render();
   const F = { de:R.de, ate:R.ate, med:R.med, conv:R.conv }, n = R.sel, nome = (RSM_LISTA.find(x=>x[0]===n)||[])[1];
   if(!rsmVeValor() && RSM_SO_FIN.indexOf(n)>=0){ R.rodando=false; render(); return aviso('Este relatório tem valores e é só do financeiro.','erro'); }
   try{ const out = rsmSemValor(await rsmGerar(n, F)); R.res = Object.assign({ n, nome, prov: RSM_PROV[n]||'', F }, out); }catch(e){ R.erro = e.message||String(e); }
   R.rodando = false; render();
-  if(R.res) rsmMostrar(w, R.res); else { try{ w.close(); }catch(e){} }
+  if(R.res) rsmMostrar(R.res);
 }
 /* v260: o relatório abre na janela própria (como no Smart) — a tela fica só com a escolha do relatório e os filtros. */
-function rsmMostrar(w, res){
-  const corpo = rsmResHtml(res).replace(/<button[\s\S]*?<\/button>/g,'');
-  w.document.open();
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(String(res.n).padStart(2,'0')+') '+res.nome)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}.barra{position:sticky;top:0;background:#fff;padding:6px 0 10px;display:flex;gap:8px}.barra button{font-size:13px;padding:7px 14px;border-radius:8px;border:1px solid #0e9f8a;background:#0e9f8a;color:#fff;cursor:pointer}.barra button.g{background:#fff;color:#0e7a4f}@media print{.barra{display:none}@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
-    '<div class="barra"><button onclick="window.print()">🖨 Imprimir / PDF</button><button class="g" onclick="try{opener.rsmCsv()}catch(e){alert(\'Volte ao sistema para baixar o Excel.\')}">📊 Excel</button><button class="g" onclick="window.close()">Fechar</button></div>'+
-    '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
-  w.document.close();
+function rsmMostrar(res){   // v261: abre DENTRO do sistema (no tablet/app a janela nova jogava para o navegador)
+  rsmFechar(); const d = document.createElement('div'); d.id = 'rsm-ov';
+  d.style.cssText = 'position:fixed;inset:0;z-index:10002;background:rgba(15,23,42,.55);overflow:auto;padding:14px';
+  d.innerHTML = '<div style="max-width:1200px;margin:0 auto;background:var(--card,#fff);border-radius:14px;padding:12px">'+
+    '<div style="display:flex;justify-content:flex-end;margin-bottom:4px"><button class="bt" onclick="rsmFechar()">✕ Fechar</button></div>'+rsmResHtml(res)+'</div>';
+  document.body.appendChild(d);
 }
+function rsmFechar(){ const e = document.getElementById('rsm-ov'); if(e) e.remove(); }
 async function rsmGerar(n, F){
   const ativo = a => a.status!=='cancelado';
   if(n===1||n===2||n===3){ let l = (await rsmAgenda(F)).filter(ativo);
@@ -12067,13 +12065,13 @@ function rsmResHtml(res){
     '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+esc(filt)+'</div>'+
     (res.prov?'<div style="font-size:12.5px;background:#fff7e6;border:1px solid #f3d36b;border-radius:8px;padding:6px 10px;margin-bottom:8px">Modelo provisório: <b>'+esc(res.prov)+'</b>. Será ajustado ao modelo do Smart quando a tabela de relatórios (RPT) for exportada.</div>':'')+
     (res.nota?'<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(res.nota)+'</div>':'');
-  if(res.atestado) h += (res.rows.length ? '<table class="tb"><thead><tr>'+res.cols.map(c=>'<th>'+c+'</th>').join('')+'<th></th></tr></thead><tbody>'+res.rows.map((r,i)=>'<tr>'+res.cols.map(c=>'<td>'+esc(r[c]==null?'':String(r[c]))+'</td>').join('')+'<td><a href="#" onclick="opener.rsmAtestado('+i+');return false">📄 Atestado</a></td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum paciente atendido no período.</div>');
+  if(res.atestado) h += (res.rows.length ? '<table class="tb"><thead><tr>'+res.cols.map(c=>'<th>'+c+'</th>').join('')+'<th></th></tr></thead><tbody>'+res.rows.map((r,i)=>'<tr>'+res.cols.map(c=>'<td>'+esc(r[c]==null?'':String(r[c]))+'</td>').join('')+'<td><button class="bt mini" onclick="rsmAtestado('+i+')">📄 Atestado</button></td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum paciente atendido no período.</div>');
   else h += rsmCorpo(res);
   if(res.protocolo && (res.rows||[]).length) h += '<div style="margin-top:30px;display:flex;gap:40px;flex-wrap:wrap"><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Entregue por (IDAD)</div><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Recebido por (convênio) · data</div></div>';
   return h+'</div>';
 }
-function rsmJanela(titulo, corpo){ const w = window.open('', '_blank'); if(!w) return aviso('O navegador bloqueou a janela de impressão. Libere os pop-ups deste site.','erro');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
+function rsmJanela(titulo, corpo){ const old = document.getElementById('rsm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'rsm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
+  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
     '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
 function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'')); }
