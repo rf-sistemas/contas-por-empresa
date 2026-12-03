@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v259">
+<meta name="rf-versao" content="v260">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v259',
+  versao : 'v260',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -552,7 +552,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -639,6 +639,7 @@ function renderBase(){
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
+  else if(S.tela==='idadrelsm') corpo = telaRelSm();   // v260
   else if(S.tela==='idadrel')   corpo = telaIdadRel();   // v167
   else if(S.tela==='idadfin')   corpo = telaIdadFin();
   else if(S.tela==='idadconc')  corpo = telaIdadConc();
@@ -684,7 +685,7 @@ function trocarTema(){ const novo = temaAtual()==='escuro'?'claro':'escuro';
   try{ localStorage.setItem('cpe_tema',novo); }catch(e){} aplicarTema(); render(); }
 
 function aba(id,rot){ return '<button class="'+(S.tela===id?'on':'')+'" onclick="irPara(\''+id+'\')">'+rot+'</button>'; }
-function irPara(t){ if((t==='idadagenda'||t==='idadreceb'||t==='idadexames') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
+function irPara(t){ if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
   if(t==='pessoais' && S.tela!=='pessoais' && !/^fin(hub|ent|sai|deb|cred|obr)$/.test(S.tela) && pesMinhas().length>1){   // v161: voltando das caixas do financeiro pessoal, fica na mesma pessoa
   S.pesDono=null; S.pesCat=''; }   // v100: ao entrar, mostra as áreas de todos (não fica preso na última aberta)
   S.tela=t; S.msg=null; render(); }
@@ -4130,7 +4131,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4707,6 +4708,7 @@ function telaIdad(){
     (idadVeTela('idadobra')?'<button type="button" class="bx" onclick="irPara(\'idadobra\')"><div class="ic">'+icoObra()+'</div><div><b>Obra do IDAD</b><small>'+obraResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadconv')?'<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (agPode() && idadVeTela('idadreceb') ? '<button type="button" class="bx" onclick="irPara(\'idadreceb\')"><div class="ic" style="font-size:30px">💰</div><div><b>Dinheiro a caminho <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+rcResumo()+'</small></div><span class="seta">›</span></button>' : '')+
+    (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')+   // v260
     (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
     (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
   '</div>';
@@ -11898,6 +11900,192 @@ async function bqDesbloquear(id){
   if(r.error || !r.data) return aviso('Não desbloqueou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   S.ag.bloq = (S.ag.bloq||[]).filter(x=>x.id!==id); aviso('✔ Agenda desbloqueada.'); bqModal();
 }
+
+/* ===== v260 (Renato 03/12/2026): EMISSÃO DE RELATÓRIOS — a tela "Selecione o Relatório" do Smart, com os 28 relatórios.
+   "Sei que elas não vão usar todos, mas temos que colocar." Cada relatório roda com os dados do MR (agenda/OS, guias TISS, lotes,
+   recebimentos do caixa) e com o histórico do Smart (idad_historico) quando faz sentido. Filtros: período, médico e convênio.
+   Saída: tabela na tela, Imprimir/PDF e Excel (CSV). Os marcados "modelo provisório" ainda não têm o modelo do Smart (tabela RPT). */
+S.rsm = { sel:0, busca:'', de:null, ate:null, med:'', conv:'', res:null, rodando:false, erro:null };
+const RSM_LISTA = [
+ [1,'Agendas Marcadas - Exames sob Anestesia','agenda'],[2,'Agendas Marcadas Exames OBSERVAÇÕES','agenda'],[3,'Agendas Marcadas OBSERVAÇÕES','agenda'],
+ [4,'ATESTADO MEDICO NEW','doc'],[5,'CONFERÊNCIA CAIXA - Relatório de Produção','caixa'],[6,'Consistência de Ambulatorio OS ABERTA E PENDENTE','os'],
+ [7,'D Report','prov'],[8,'DIÁRIO DE ACOMPANHAMENTO','os'],[9,'Evolução de Consultas','hist'],[10,'FAT - Ordens de Serviço por Convênio - ORIGINAL','os'],
+ [11,'FAT - Relatório Guias MAIDA PLANSERV','guia'],[12,'FAT - Relatório Guias UNIMED CNU','guia'],[13,'FAT - Relatório Senhas Geral','os'],
+ [14,'GER - Repasse de Caixa Geral - NOVO (normal e taxas)','caixa'],[15,'LERMEDP7','prov'],[16,'LERMEDP8','prov'],[17,'REC - Ordens de Serviço por Convênio GERAL','os'],
+ [18,'rel_acomp_psic2','prov'],[19,'REL_ACOMP_PSIC3','prov'],[20,'RELACPSI1','prov'],[21,'RELACPSI2','prov'],[22,'RELACPSI4','prov'],[23,'RELACPSI5','prov'],
+ [24,'Relatório de Médico - 1','os'],[25,'Relatório de Produção por Agendamento Médico Auxiliar (Sem LIsta)','agenda'],[26,'Relatório de protocolo de convênios','guia'],
+ [27,'Relatório Guias TISS 4.01.00','guia'],[28,'RELATORIO PACIENTES FALTOSOS POR MÉDICO - ANALÍTICO','agenda'] ];
+const RSM_PROV = { 7:'Resumo do dia (produção por médico, tipo e convênio)', 15:'Pacientes por médico — consultas', 16:'Pacientes por médico — exames',
+  18:'Acompanhamento — sessões por paciente', 19:'Acompanhamento — sessões por profissional', 20:'Acompanhamento — pacientes em acompanhamento (2+ atendimentos)',
+  21:'Acompanhamento — primeira e última vinda', 22:'Acompanhamento — retornos no período', 23:'Acompanhamento — pacientes que não voltaram há 60+ dias' };
+/* v260: valor é dado exclusivo — só quem vê "Relatórios e repasse" (financeiro) vê valores; o resto vê só quantidades. */
+const RSM_SO_FIN = [5,14];
+function rsmVeValor(){ return tissPode() && idadVeTela('idadrel'); }
+const RSM_COL_VALOR = /Valor|Bruto|Taxa|Líquido/;
+function rsmSemValor(out){ if(rsmVeValor()) return out; const ok = c => !RSM_COL_VALOR.test(c);
+  out.cols = (out.cols||[]).filter(ok); if(out.soma){ out.soma = out.soma.filter(ok); if(!out.soma.length) delete out.soma; }
+  const limpa = r => { Object.keys(r).forEach(k=>{ if(RSM_COL_VALOR.test(k)) delete r[k]; }); return r; };
+  (out.rows||[]).forEach(limpa); (out.grupos||[]).forEach(g=>g.rows.forEach(limpa)); return out; }
+function telaRelSm(){
+  if(!agPode()) return '<div class="card">Você não tem acesso aos relatórios do IDAD.</div>';
+  const R = S.rsm; if(!R.de){ const h = hojeISO(); R.de = h.slice(0,8)+'01'; R.ate = h; }
+  if(!S.tiss.carregado){ tissCarregar().then(()=>{ if(S.tela==='idadrelsm') render(); }); return '<div class="vazio">Carregando…</div>'; }
+  const q = (R.busca||'').toUpperCase(), lista = RSM_LISTA.filter(r=>rsmVeValor() || RSM_SO_FIN.indexOf(r[0])<0).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0);
+  const meds = S.tiss.profs.slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))), ops = S.tiss.ops.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+  let h = '<div class="secao"><b>EMISSÃO DE RELATÓRIOS</b><span>Hospital IDAD · os relatórios do Smart ("Selecione o Relatório")</span></div>';
+  h += '<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>Descrição:</b><input value="'+esc(R.busca)+'" oninput="S.rsm.busca=this.value;rsmLista()" placeholder="procurar o relatório" style="margin:0;flex:1;min-width:220px"></div>'+
+    '<div id="rsm-lista" style="border:1px solid var(--linha);border-radius:8px;max-height:300px;overflow:auto">'+rsmListaHtml(lista)+'</div>'+
+    '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:10px"><label>De<input type="date" value="'+R.de+'" onchange="S.rsm.de=this.value" style="margin:0"></label><label>Até<input type="date" value="'+R.ate+'" onchange="S.rsm.ate=this.value" style="margin:0"></label>'+
+    '<label>Médico<select onchange="S.rsm.med=this.value" style="margin:0;min-width:200px;display:block"><option value="">Todos</option>'+meds.map(m=>'<option value="'+m.id+'"'+(R.med===m.id?' selected':'')+'>'+esc(agApelido(m))+'</option>').join('')+'</select></label>'+
+    '<label>Convênio<select onchange="S.rsm.conv=this.value" style="margin:0;min-width:200px;display:block"><option value="">Todos</option><option value="part"'+(R.conv==='part'?' selected':'')+'>PARTICULAR</option>'+ops.map(o=>'<option value="'+o.id+'"'+(R.conv===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select></label>'+
+    '<span style="flex:1"></span><button class="bt" '+(R.sel&&!R.rodando?'':'disabled')+' onclick="rsmRodar()">'+(R.rodando?'Gerando…':'OK · Gerar relatório')+'</button></div></div>';
+  if(R.erro) h += '<div class="card" style="color:var(--vermelho)">Não gerou: '+esc(R.erro)+'</div>';
+  return h;
+}
+function rsmListaHtml(lista){ const R = S.rsm; return lista.map(r=>'<div onclick="S.rsm.sel='+r[0]+';S.rsm.res=null;render()" ondblclick="S.rsm.sel='+r[0]+';rsmRodar()" style="display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--linha);'+(R.sel===r[0]?'background:#e0f2fe;font-weight:700':'')+'">'+
+  '<span style="width:30px;color:var(--fraco)">'+String(r[0]).padStart(2,'0')+')</span><span style="flex:1;color:#0e7a4f">'+esc(r[1])+'</span>'+(r[2]==='prov'?'<small style="color:#b45309">modelo provisório</small>':'')+'</div>').join('') || '<div style="padding:10px;color:var(--fraco)">Nenhum relatório com esse nome.</div>'; }
+function rsmLista(){ const q = (S.rsm.busca||'').toUpperCase(), e = document.getElementById('rsm-lista'); if(e) e.innerHTML = rsmListaHtml(RSM_LISTA.filter(r=>rsmVeValor() || RSM_SO_FIN.indexOf(r[0])<0).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0)); }
+/* ---- dados ---- */
+async function rsmAgenda(F, extra){   // agenda/OS do período, com paciente
+  let q = sb.from('agenda').select('*').gte('data', F.de).lte('data', F.ate).order('data').order('hora').limit(20000);
+  if(F.med) q = q.eq('profissional_id', F.med);
+  const r = await q; if(r.error) throw r.error;
+  let l = (r.data||[]).filter(a=>!F.conv || (F.conv==='part' ? (a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago') : a.operadora_id===F.conv));
+  const ids = [...new Set(l.map(a=>a.paciente_id).filter(Boolean))], pac = {};
+  for(let i=0;i<ids.length;i+=200){ const x = await sb.from('idad_pacientes').select('id,prontuario,celular,telefone,nascimento,sexo,cpf').in('id', ids.slice(i,i+200)); (x.data||[]).forEach(p=>pac[p.id]=p); }
+  l.forEach(a=>a._p = pac[a.paciente_id]||{}); return l;
+}
+const rsmMed = id => { const p = S.tiss.profs.find(x=>x.id===id); return p ? agApelido(p) : '—'; };
+const rsmConv = a => a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' ? 'PARTICULAR' : (tissOp(a.operadora_id).nome || '—');
+const rsmProc = a => { const its = ((a.os||{}).itens||[]).filter(x=>x.itemId).map(x=>(tissIt(x.itemId)||{}).descricao).filter(Boolean); if(its.length) return its.join('; '); const it = a.item_id && tissIt(a.item_id); return it ? it.descricao : (AG_TIPO[a.tipo]||''); };
+const rsmVal = a => { const its = ((a.os||{}).itens||[]).filter(x=>x.itemId); if(its.length) return its.reduce((s,x)=>s+(+x.valor||0)*(+x.qtd||1),0); return a.valor!=null ? +a.valor : (a.valor_pago!=null ? +a.valor_pago : 0); };
+const RSM_ST = { agendado:'Agendado', confirmado:'Confirmado', chegou:'Chegou', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
+const rsmLinAg = a => ({ Data:dataBR(a.data), Hora:agHM(a.hora), 'Médico':rsmMed(a.profissional_id), Paciente:a.paciente_nome||'', 'Pront.':a._p.prontuario||'', Telefone: a.telefone||a._p.celular||a._p.telefone ? mascaraTel(soDig(a.telefone||a._p.celular||a._p.telefone)) : '', 'Convênio':rsmConv(a), Procedimento:rsmProc(a), 'Situação':RSM_ST[a.status]||a.status, Obs:a.obs||'' });
+function rsmAgrupa(rows, chave){ const g = {}; rows.forEach(r=>{ (g[r[chave]] = g[r[chave]]||[]).push(r); }); return Object.keys(g).sort().map(k=>({ titulo:k, rows:g[k] })); }
+async function rsmRodar(){
+  const R = S.rsm; if(!R.sel) return; if(!R.de || !R.ate || R.ate < R.de) return aviso('Confira o período (de / até).','erro');
+  const w = window.open('', '_blank'); if(!w) return aviso('O navegador bloqueou a janela do relatório. Libere os pop-ups deste site.','erro');
+  w.document.write('<p style="font-family:Arial;padding:30px">Gerando o relatório…</p>');
+  R.rodando = true; R.erro = null; R.res = null; render();
+  const F = { de:R.de, ate:R.ate, med:R.med, conv:R.conv }, n = R.sel, nome = (RSM_LISTA.find(x=>x[0]===n)||[])[1];
+  if(!rsmVeValor() && RSM_SO_FIN.indexOf(n)>=0){ R.rodando=false; render(); return aviso('Este relatório tem valores e é só do financeiro.','erro'); }
+  try{ const out = rsmSemValor(await rsmGerar(n, F)); R.res = Object.assign({ n, nome, prov: RSM_PROV[n]||'', F }, out); }catch(e){ R.erro = e.message||String(e); }
+  R.rodando = false; render();
+  if(R.res) rsmMostrar(w, R.res); else { try{ w.close(); }catch(e){} }
+}
+/* v260: o relatório abre na janela própria (como no Smart) — a tela fica só com a escolha do relatório e os filtros. */
+function rsmMostrar(w, res){
+  const corpo = rsmResHtml(res).replace(/<button[\s\S]*?<\/button>/g,'');
+  w.document.open();
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(String(res.n).padStart(2,'0')+') '+res.nome)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}.barra{position:sticky;top:0;background:#fff;padding:6px 0 10px;display:flex;gap:8px}.barra button{font-size:13px;padding:7px 14px;border-radius:8px;border:1px solid #0e9f8a;background:#0e9f8a;color:#fff;cursor:pointer}.barra button.g{background:#fff;color:#0e7a4f}@media print{.barra{display:none}@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
+    '<div class="barra"><button onclick="window.print()">🖨 Imprimir / PDF</button><button class="g" onclick="try{opener.rsmCsv()}catch(e){alert(\'Volte ao sistema para baixar o Excel.\')}">📊 Excel</button><button class="g" onclick="window.close()">Fechar</button></div>'+
+    '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
+  w.document.close();
+}
+async function rsmGerar(n, F){
+  const ativo = a => a.status!=='cancelado';
+  if(n===1||n===2||n===3){ let l = (await rsmAgenda(F)).filter(ativo);
+    if(n===1) l = l.filter(a=>a.tipo!=='consulta' && /ANEST|SEDA/i.test(rsmProc(a)+' '+(a.obs||'')+' '+JSON.stringify((a.os||{}).itens||[])));
+    if(n===2) l = l.filter(a=>a.tipo!=='consulta' && String(a.obs||'').trim());
+    if(n===3) l = l.filter(a=>String(a.obs||'').trim());
+    return { grupos: rsmAgrupa(l.map(rsmLinAg), 'Data'), cols:['Hora','Médico','Paciente','Pront.','Telefone','Convênio','Procedimento','Situação','Obs'] }; }
+  if(n===4){ const l = (await rsmAgenda(F)).filter(a=>['chegou','atendido'].indexOf(a.status)>=0);
+    return { atestado:true, rows:l.map(a=>Object.assign(rsmLinAg(a), { _id:a.id, _a:a })), cols:['Data','Hora','Médico','Paciente','Pront.','Procedimento'] }; }
+  if(n===5||n===14){ let q = sb.from('idad_receb').select('*').gte('recebido_em', F.de+'T00:00:00').lte('recebido_em', F.ate+'T23:59:59').order('recebido_em').limit(20000);
+    const r = await q; if(r.error) throw r.error; const l = r.data||[];
+    const FORMA = { dinheiro:'Dinheiro', pix:'Pix', debito:'Cartão de débito', credito:'Cartão de crédito', cartao:'Cartão de crédito', avista:'À vista' };
+    const rows = l.map(x=>({ Data:dataBR(String(x.recebido_em||x.criado_em).slice(0,10)), Paciente:x.paciente_nome||'', Forma: FORMA[x.forma]||x.forma||'', Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : '', Bruto:+x.bruto||0, 'Taxa %':x.taxa_pct!=null?(+x.taxa_pct).toFixed(2):'', Taxa:(+x.bruto||0)-(+x.liquido||0), 'Líquido':+x.liquido||0, Etapa:x.etapa||'' }));
+    if(n===5) return { grupos: rsmAgrupa(rows,'Data'), cols:['Paciente','Forma','Bandeira','Parcela','Bruto','Taxa %','Taxa','Líquido','Etapa'], soma:['Bruto','Taxa','Líquido'] };
+    return { grupos: rsmAgrupa(rows,'Forma'), cols:['Data','Paciente','Bandeira','Parcela','Bruto','Taxa %','Taxa','Líquido'], soma:['Bruto','Taxa','Líquido'], nota:'Normal = valor bruto recebido · Taxas = desconto da maquininha · Líquido = o que cai na conta.' }; }
+  if(n===6){ const l = (await rsmAgenda(F)).filter(a=>ativo(a) && (a.os_numero || a.status==='chegou' || a.status==='atendido') && !a.guia_id && a.status!=='faltou');
+    return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { OS:a.os_numero||'', Pendência: !a.os_numero ? 'sem OS' : a.status==='chegou' ? 'OS aberta (não finalizada)' : 'sem guia' })), 'Médico'), cols:['Data','Hora','OS','Paciente','Pront.','Convênio','Procedimento','Pendência'] }; }
+  if(n===8){ const l = (await rsmAgenda(F)).filter(a=>['chegou','atendido'].indexOf(a.status)>=0);
+    const hm = t => t ? new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '';
+    return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { Chegada:hm(a.chegou_em), 'Início':hm(a.atend_inicio), Fim:hm(a.atend_fim) })), 'Data'), cols:['Hora','Chegada','Início','Fim','Médico','Paciente','Pront.','Convênio','Procedimento','Situação'] }; }
+  if(n===9){ const m = {}; const add = (mes, med, k) => { const x = (m[mes+'|'+med] = m[mes+'|'+med] || { 'Mês':mes, 'Médico':med, Consultas:0, Exames:0 }); x[k]++; };
+    let q = sb.from('idad_historico').select('dthr,medico,procedimentos').gte('dthr', F.de).lte('dthr', F.ate+' 23:59').limit(50000);
+    const h = await q; (h.data||[]).forEach(x=>{ if(F.med && x.medico!==rsmMed(F.med)) return; add(String(x.dthr).slice(0,7), x.medico||'—', /CONSULTA/i.test(x.procedimentos||'') ? 'Consultas' : 'Exames'); });
+    (await rsmAgenda(F)).filter(a=>a.status==='atendido' && a.data>'2026-11-25').forEach(a=>add(a.data.slice(0,7), rsmMed(a.profissional_id), a.tipo==='consulta'?'Consultas':'Exames'));
+    const rows = Object.values(m).map(x=>Object.assign(x, { 'Mês': x['Mês'].slice(5)+'/'+x['Mês'].slice(0,4), _k:x['Mês'], Total:x.Consultas+x.Exames })).sort((a,b)=>(a._k+a['Médico']).localeCompare(b._k+b['Médico']));
+    return { grupos: rsmAgrupa(rows,'Mês'), cols:['Médico','Consultas','Exames','Total'], soma:['Consultas','Exames','Total'], nota:'Até 25/11/2026 vem do histórico do Smart; depois, dos atendimentos do MR. O filtro de convênio não vale para o histórico do Smart.' }; }
+  if(n===10||n===17){ const l = (await rsmAgenda(F)).filter(a=>ativo(a) && a.os_numero);
+    const rows = l.map(a=>Object.assign(rsmLinAg(a), { OS:a.os_numero, Valor:rsmVal(a) }));
+    if(n===10) return { grupos: rsmAgrupa(rows,'Convênio'), cols:['Data','OS','Paciente','Pront.','Médico','Procedimento','Situação','Valor'], soma:['Valor'] };
+    const g = {}; rows.forEach(r=>{ const x = (g[r['Convênio']] = g[r['Convênio']] || { 'Convênio':r['Convênio'], 'Qtd OS':0, Valor:0 }); x['Qtd OS']++; x.Valor += r.Valor; });
+    return { rows:Object.values(g).sort((a,b)=>b.Valor-a.Valor), cols:['Convênio','Qtd OS','Valor'], soma:['Qtd OS','Valor'] }; }
+  if(n===11||n===12||n===27){ let q = sb.from('tiss_guias').select('*').gte('data_atendimento', F.de).lte('data_atendimento', F.ate).order('data_atendimento').limit(20000); if(F.med) q = q.eq('profissional_id', F.med);
+    const r = await q; if(r.error) throw r.error; let l = r.data||[];
+    if(n===11) l = l.filter(g=>/PLANSERV|MAIDA/i.test(tissOp(g.operadora_id).nome||'')); if(n===12) l = l.filter(g=>/UNIMED/i.test(tissOp(g.operadora_id).nome||'')); if(F.conv && F.conv!=='part') l = l.filter(g=>g.operadora_id===F.conv);
+    const f = g => ((g.dados||{}).form)||{};
+    const rows = l.map(g=>({ Data:dataBR(g.data_atendimento), 'Convênio':tissOp(g.operadora_id).nome||'', Tipo: g.tipo==='consulta'?'Consulta':'SP/SADT', 'Guia prestador':g.numero_guia_prestador||'', 'Guia operadora':f(g).numeroGuiaOperadora||'', Senha:f(g).senha||'', Paciente:g.paciente_nome||'', Carteira:g.carteira||'', 'Médico':rsmMed(g.profissional_id), Valor:+g.valor_total||0, Status: g.lote_id ? 'Em lote' : (g.status||'') }));
+    return { grupos: n===27 ? rsmAgrupa(rows,'Convênio') : null, rows: n===27 ? null : rows, cols: n===27 ? ['Data','Tipo','Guia prestador','Guia operadora','Paciente','Carteira','Médico','Valor','Status'] : ['Data','Guia prestador','Guia operadora','Senha','Paciente','Carteira','Médico','Valor','Status'], soma:['Valor'] }; }
+  if(n===13){ const l = (await rsmAgenda(F)).filter(a=>ativo(a) && (a.aut_senha || a.aut_numero || (a.os||{}).goper || a.aut_status));
+    return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { 'G. Oper.':(a.os||{}).goper||a.aut_numero||'', Senha:a.aut_senha||'', Validade: a.aut_validade ? dataBR(a.aut_validade) : ((a.os||{}).valSenha ? dataBR((a.os||{}).valSenha) : ''), 'Autorização':a.aut_status||'' })), 'Convênio'), cols:['Data','Paciente','Pront.','Procedimento','G. Oper.','Senha','Validade','Autorização'] }; }
+  if(n===24){ const l = (await rsmAgenda(F)).filter(a=>a.status==='atendido');
+    return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { Valor:rsmVal(a) })), 'Médico'), cols:['Data','Hora','Paciente','Pront.','Convênio','Procedimento','Valor'], soma:['Valor'] }; }
+  if(n===25){ const l = (await rsmAgenda(F)).filter(ativo); const g = {};
+    l.forEach(a=>{ const k = rsmMed(a.profissional_id), x = (g[k] = g[k] || { 'Médico':k, Agendados:0, Atendidos:0, Faltas:0, Extras:0, 'Em aberto':0, Valor:0 }); x.Agendados++; if(a.status==='atendido'){ x.Atendidos++; x.Valor += rsmVal(a); } else if(a.status==='faltou') x.Faltas++; else x['Em aberto']++; if(a.encaixe) x.Extras++; });
+    return { rows:Object.values(g).sort((a,b)=>a['Médico'].localeCompare(b['Médico'])), cols:['Médico','Agendados','Atendidos','Faltas','Extras','Em aberto','Valor'], soma:['Agendados','Atendidos','Faltas','Extras','Em aberto','Valor'] }; }
+  if(n===26){ const r = await sb.from('tiss_lotes').select('*').gte('criado_em', F.de+'T00:00:00').lte('criado_em', F.ate+'T23:59:59').order('criado_em').limit(5000); if(r.error) throw r.error;
+    let l = r.data||[]; if(F.conv && F.conv!=='part') l = l.filter(x=>x.operadora_id===F.conv);
+    return { protocolo:true, rows:l.map(x=>({ Data:dataBR(String(x.criado_em).slice(0,10)), 'Convênio':tissOp(x.operadora_id).nome||'', Lote:x.numero_lote||'', Tipo:x.tipo_guia||'', 'Qtd guias':x.qtd_guias||0, Valor:+x.valor_total||0, Arquivo:x.nome_arquivo||'', Status:x.status||'' })), cols:['Data','Convênio','Lote','Tipo','Qtd guias','Valor','Arquivo','Status'], soma:['Qtd guias','Valor'] }; }
+  if(n===28){ const l = (await rsmAgenda(F)).filter(a=>a.status==='faltou');
+    return { grupos: rsmAgrupa(l.map(rsmLinAg),'Médico'), cols:['Data','Hora','Paciente','Pront.','Telefone','Convênio','Procedimento','Obs'] }; }
+  /* provisórios */
+  if(n===7){ const l = (await rsmAgenda(F)).filter(ativo); const g = {};
+    l.forEach(a=>{ const k = rsmMed(a.profissional_id)+'|'+(AG_TIPO[a.tipo]||a.tipo)+'|'+rsmConv(a), x = (g[k] = g[k] || { 'Médico':rsmMed(a.profissional_id), Tipo:AG_TIPO[a.tipo]||a.tipo, 'Convênio':rsmConv(a), Marcados:0, Atendidos:0, Faltas:0, Valor:0 }); x.Marcados++; if(a.status==='atendido'){ x.Atendidos++; x.Valor += rsmVal(a); } if(a.status==='faltou') x.Faltas++; });
+    return { grupos: rsmAgrupa(Object.values(g),'Médico'), cols:['Tipo','Convênio','Marcados','Atendidos','Faltas','Valor'], soma:['Marcados','Atendidos','Faltas','Valor'] }; }
+  if(n===15||n===16){ const l = (await rsmAgenda(F)).filter(a=>ativo(a) && (n===15 ? a.tipo==='consulta' : a.tipo!=='consulta'));
+    return { grupos: rsmAgrupa(l.map(rsmLinAg),'Médico'), cols:['Data','Hora','Paciente','Pront.','Telefone','Convênio','Procedimento','Situação'] }; }
+  if(n>=18 && n<=23){ const l = (await rsmAgenda({ de:'2000-01-01', ate:F.ate, med:F.med, conv:F.conv })).filter(a=>['atendido','chegou'].indexOf(a.status)>=0);
+    const pp = {}; l.forEach(a=>{ const k = a.paciente_id||a.paciente_nome; const x = (pp[k] = pp[k] || { Paciente:a.paciente_nome||'', 'Pront.':a._p.prontuario||'', Telefone: a.telefone ? mascaraTel(soDig(a.telefone)) : '', 'Médico':rsmMed(a.profissional_id), _d:[], 'Convênio':rsmConv(a) }); x._d.push(a.data); x['Médico'] = rsmMed(a.profissional_id); });
+    let rows = Object.values(pp).map(x=>{ const d = x._d.sort(), noPer = d.filter(v=>v>=F.de && v<=F.ate); return Object.assign(x, { 'Sessões no período':noPer.length, 'Total de vindas':d.length, 'Primeira':dataBR(d[0]), 'Última':dataBR(d[d.length-1]), _ult:d[d.length-1], 'Dias sem vir': Math.round((new Date(hojeISO()+'T12:00:00')-new Date(d[d.length-1]+'T12:00:00'))/864e5) }); });
+    if(n===18) return { rows: rows.filter(x=>x['Sessões no período']).sort((a,b)=>b['Sessões no período']-a['Sessões no período']), cols:['Paciente','Pront.','Médico','Convênio','Sessões no período','Total de vindas','Última'], soma:['Sessões no período'] };
+    if(n===19){ const g = {}; rows.filter(x=>x['Sessões no período']).forEach(x=>{ const y = (g[x['Médico']] = g[x['Médico']] || { 'Médico':x['Médico'], Pacientes:0, 'Sessões':0 }); y.Pacientes++; y['Sessões'] += x['Sessões no período']; }); return { rows:Object.values(g), cols:['Médico','Pacientes','Sessões'], soma:['Pacientes','Sessões'] }; }
+    if(n===20) return { grupos: rsmAgrupa(rows.filter(x=>x['Sessões no período'] && x['Total de vindas']>=2),'Médico'), cols:['Paciente','Pront.','Telefone','Convênio','Sessões no período','Total de vindas','Primeira','Última'] };
+    if(n===21) return { grupos: rsmAgrupa(rows.filter(x=>x['Sessões no período']),'Médico'), cols:['Paciente','Pront.','Convênio','Primeira','Última','Total de vindas'] };
+    if(n===22) return { grupos: rsmAgrupa(rows.filter(x=>x['Sessões no período'] && x._d[0] < F.de),'Médico'), cols:['Paciente','Pront.','Telefone','Convênio','Sessões no período','Primeira','Última'] };
+    return { grupos: rsmAgrupa(rows.filter(x=>x['Dias sem vir']>=60),'Médico'), cols:['Paciente','Pront.','Telefone','Convênio','Última','Dias sem vir','Total de vindas'], nota:'Pacientes atendidos no MR que estão há 60 dias ou mais sem voltar.' }; }
+  return { rows:[], cols:[] };
+}
+/* ---- saída ---- */
+const rsmFmt = (c, v) => typeof v==='number' && /Valor|Bruto|Taxa$|Líquido/.test(c) ? brl(v) : (v==null ? '' : String(v));
+function rsmTabela(cols, rows, soma){
+  let h = '<table class="tb"><thead><tr>'+cols.map(c=>'<th'+(rows.length && typeof rows[0][c]==='number'?' style="text-align:right"':'')+'>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td'+(typeof r[c]==='number'?' style="text-align:right"':'')+'>'+esc(rsmFmt(c, r[c]))+'</td>').join('')+'</tr>').join('')+'</tbody>';
+  if(soma && rows.length) h += '<tfoot><tr>'+cols.map((c,i)=>'<td style="font-weight:800;'+(soma.indexOf(c)>=0?'text-align:right':'')+'">'+(soma.indexOf(c)>=0 ? esc(rsmFmt(c, rows.reduce((s,r)=>s+(+r[c]||0),0))) : (i===0?'Total ('+rows.length+')':''))+'</td>').join('')+'</tr></tfoot>';
+  return h+'</table>';
+}
+function rsmCorpo(res){
+  if(res.grupos) return res.grupos.length ? res.grupos.map(g=>'<div style="font-weight:800;margin:12px 0 4px;color:#0a5bb5">'+esc(g.titulo)+' <small style="color:var(--fraco);font-weight:600">('+g.rows.length+')</small></div>'+rsmTabela(res.cols, g.rows, res.soma)).join('') +
+    (res.soma ? '<div style="margin-top:10px;font-weight:800">Total geral: '+res.soma.map(c=>esc(c)+' '+esc(rsmFmt(c, res.grupos.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+(+r[c]||0),0),0)))).join(' · ')+'</div>' : '') : '<div class="vazio">Nada encontrado no período.</div>';
+  return (res.rows||[]).length ? rsmTabela(res.cols, res.rows, res.soma) : '<div class="vazio">Nada encontrado no período.</div>';
+}
+function rsmResHtml(res){
+  const F = res.F, filt = 'Período: '+dataBR(F.de)+' a '+dataBR(F.ate)+(F.med?' · Médico: '+rsmMed(F.med):'')+(F.conv?' · Convênio: '+(F.conv==='part'?'PARTICULAR':tissOp(F.conv).nome||''):'');
+  let h = '<div class="card" id="rsm-res"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px;flex:1">'+String(res.n).padStart(2,'0')+') '+esc(res.nome)+'</b>'+
+    '<button class="bt g mini" onclick="rsmImprimir()">🖨 Imprimir / PDF</button><button class="bt g mini" onclick="rsmCsv()">📊 Excel</button></div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+esc(filt)+'</div>'+
+    (res.prov?'<div style="font-size:12.5px;background:#fff7e6;border:1px solid #f3d36b;border-radius:8px;padding:6px 10px;margin-bottom:8px">Modelo provisório: <b>'+esc(res.prov)+'</b>. Será ajustado ao modelo do Smart quando a tabela de relatórios (RPT) for exportada.</div>':'')+
+    (res.nota?'<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(res.nota)+'</div>':'');
+  if(res.atestado) h += (res.rows.length ? '<table class="tb"><thead><tr>'+res.cols.map(c=>'<th>'+c+'</th>').join('')+'<th></th></tr></thead><tbody>'+res.rows.map((r,i)=>'<tr>'+res.cols.map(c=>'<td>'+esc(r[c]==null?'':String(r[c]))+'</td>').join('')+'<td><a href="#" onclick="opener.rsmAtestado('+i+');return false">📄 Atestado</a></td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum paciente atendido no período.</div>');
+  else h += rsmCorpo(res);
+  if(res.protocolo && (res.rows||[]).length) h += '<div style="margin-top:30px;display:flex;gap:40px;flex-wrap:wrap"><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Entregue por (IDAD)</div><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Recebido por (convênio) · data</div></div>';
+  return h+'</div>';
+}
+function rsmJanela(titulo, corpo){ const w = window.open('', '_blank'); if(!w) return aviso('O navegador bloqueou a janela de impressão. Libere os pop-ups deste site.','erro');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
+    '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
+  w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
+function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'')); }
+function rsmCsv(){ const res = S.rsm.res; if(!res) return; const rows = res.grupos ? res.grupos.flatMap(g=>g.rows) : (res.rows||[]); const cols = res.grupos && res.cols.indexOf('Data')<0 && rows.length && rows[0].Data!==undefined ? ['Data'].concat(res.cols) : res.cols;
+  const csv = '﻿'+[cols.join(';')].concat(rows.map(r=>cols.map(c=>{ let v = r[c]; if(typeof v==='number') v = String(v.toFixed ? (Math.round(v*100)/100) : v).replace('.',','); return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }).join(';'))).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download = String(res.n).padStart(2,'0')+'_'+res.nome.replace(/[^A-Za-z0-9]+/g,'_').slice(0,50)+'_'+res.F.de+'_'+res.F.ate+'.csv'; a.click(); }
+function rsmAtestado(i){ const r = S.rsm.res.rows[i], a = r._a, p = S.tiss.profs.find(x=>x.id===a.profissional_id)||{};
+  const hi = a.chegou_em ? new Date(a.chegou_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : agHM(a.hora), hf = a.atend_fim ? new Date(a.atend_fim).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '____:____';
+  rsmJanela('Atestado - '+r.Paciente, '<div style="max-width:640px;margin:40px auto;font-size:14px;line-height:1.8"><h1 style="text-align:center;font-size:20px;margin-bottom:30px">ATESTADO</h1>'+
+    '<p>Atesto, para os devidos fins, que <b>'+esc(r.Paciente)+'</b>'+(r['Pront.']?' (prontuário '+esc(r['Pront.'])+')':'')+' esteve nesta unidade no dia <b>'+esc(r.Data)+'</b>, das <b>'+esc(hi)+'</b> às <b>'+esc(hf)+'</b>, para '+esc((r.Procedimento||'atendimento').toLowerCase())+'.</p>'+
+    '<p>Período de afastamento: ________ dia(s).  CID (com autorização do paciente): __________</p><p style="margin-top:30px">Feira de Santana/BA, '+esc(r.Data)+'.</p>'+
+    '<div style="margin-top:70px;text-align:center;border-top:1px solid #333;width:60%;margin-left:20%;padding-top:4px">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div>'); }
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
 function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
