@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v249">
+<meta name="rf-versao" content="v250">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v249',
+  versao : 'v250',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -10923,9 +10923,13 @@ function exLateral(){ const d = S.ag.dia, y = +d.slice(0,4), m = +d.slice(5,7)-1
       '<span style="flex:1">'+esc(p.nome)+'</span>'+(n?'<small style="background:#0a6cf0;color:#fff;border-radius:9px;padding:0 6px">'+n+'</small>':'')+(pe?'<small style="background:#dc2626;color:#fff;border-radius:9px;padding:0 6px">'+pe+'</small>':'')+'</button>'; }).join('');
   return '<div class="card" style="padding:10px">'+cal+'<div style="font-weight:800;margin:12px 0 4px;font-size:13px;color:var(--fraco)">PRESTADORES</div>'+(lista||'<div style="color:var(--fraco);font-size:13px">Nenhum médico cadastrado.</div>')+'</div>'; }
 function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) return '<div class="vazio">Escolha um prestador.</div>';
-  const d = S.ag.dia, g = agGrade(p.id), trabalha = g.ativo && (g.dias||[]).indexOf(agDiaSemana(d))>=0;
+  const d = S.ag.dia, g0 = agGrade(p.id), sm = agTemGradeSmart(p.id), gdx = agGd(p.id, d);
+  const g = sm ? { ativo:true, dias:[0,1,2,3,4,5,6], inicio:'00:00', fim:'00:00', duracao:1 } : g0;   // v250: com grade do Smart, o horário casa exato
+  const trabalha = sm ? !!(gdx && (gdx.horarios||[]).length) : (g.ativo && (g.dias||[]).indexOf(agDiaSemana(d))>=0);
   const ags = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado').sort((a,b)=>agMin(a.hora)-agMin(b.hora));
-  const slots = []; if(trabalha) for(let m = agMin(g.inicio); m + g.duracao <= agMin(g.fim); m += g.duracao) slots.push(m);
+  const slots = []; if(sm) agSlotsDia(p.id, d).filter(m=>{ const t = ((gdx&&gdx.tipos)||{})[agHora(m)]; return !t || t!=='consulta'; }).forEach(m=>slots.push(m));
+  else if(trabalha) for(let m = agMin(g.inicio); m + g.duracao <= agMin(g.fim); m += g.duracao) slots.push(m);
+  const EXLIM = sm ? (gdx ? (+gdx.limite_extra||0) : 0) : EX_MAX_EXTRAS;
   const usados = new Set(), linhas = [];
   slots.forEach(m=>{ const aqui = ags.filter(a=>agMin(a.hora)>=m && agMin(a.hora)<m+g.duracao); aqui.forEach(a=>usados.add(a.id));
     if(aqui.length) aqui.forEach(a=>linhas.push(exLinha(a))); else linhas.push(exLivre(p.id, agHora(m))); });
@@ -10934,9 +10938,9 @@ function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) 
   const ocup = slots.filter(m=>ags.some(a=>agMin(a.hora)>=m && agMin(a.hora)<m+g.duracao)).length, extras = ags.filter(a=>a.encaixe || !usados.has(a.id)).length;
   return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
       '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
-      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EX_MAX_EXTRAS]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
-    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EX_MAX_EXTRAS?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button>'+
-      '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia')+'</small></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EXLIM]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EXLIM?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="hmAbrir(\''+p.id+'\')">⚙ Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button>'+
+      '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(sm ? (trabalha?slots.length+' horários de exame (grade do dia)':'sem agenda neste dia') : (trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia'))+'</small></div>'+
     (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
 function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="6"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
 function exLinha(a, extra){ const s = AG_ST[a.status]||AG_ST.agendado, it = a.item_id ? tissIt(a.item_id) : null, pres = a.status==='chegou' || a.status==='atendido', pend = exPend(a);
@@ -11023,7 +11027,7 @@ async function agCarregar(){
       sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').order('atualizado_em',{ascending:false}).limit(300) ]);   // v163: o resto vem pela busca
     if(a.error) throw a.error; if(g.error) throw g.error;
     const pp = await sb.from('particular_precos').select('*');
-    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
+    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra,tipos').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
     let pacs = (p.data||[]); const falt = [...new Set(a.data.map(x=>x.paciente_id).filter(id=>id && !pacs.some(q=>q.id===id)))];
     for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
     Object.assign(S.ag, { lista:a.data, grade:g.data, gdia:(gd.data||[]), pacs, ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
@@ -11205,7 +11209,7 @@ function agSmartHtml(){
       '</div></div>'+
       '<div class="agsm-grade"><table><thead><tr><th style="width:12px"></th><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Atd</th><th>Presença</th><th>Confirmação</th><th>Prontuário</th><th>Unidade</th><th>Convênio</th></tr></thead><tbody>'+
       (linhas.filter(vis).map((l,i)=>{ const a = l.a, hora = dBR+' '+agHora(l.m);
-        if(!a) return '<tr class="livre" ondblclick="agNovo(\''+pid+'\',\''+agHora(l.m)+'\')" onclick="agSmSel(this,()=>agNovo(\''+pid+'\',\''+agHora(l.m)+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td><span class="cx"></span></td><td><span class="cx lg"></span></td>'+
+        if(!a) return '<tr class="livre" ondblclick="agNovo(\''+pid+'\',\''+agHora(l.m)+'\')" onclick="agSmSel(this,()=>agNovo(\''+pid+'\',\''+agHora(l.m)+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td><span class="cx" style="color:#9aa3a6;font-style:italic">'+esc(({consulta:'consulta',exame:'exame',ambos:''})[((agGd(pid,d)||{}).tipos||{})[agHora(l.m)]]||'')+'</span></td><td><span class="cx lg"></span></td>'+
           '<td><span class="cx pq">ASS</span><span class="cx pq">IDD</span></td><td style="text-align:center"><input type="checkbox" disabled></td><td><span class="cx">Em Aberto</span></td><td><span class="cx"></span></td><td><span class="cx"></span></td><td><span class="cx"></span></td></tr>';
         const it = a.item_id && tissIt(a.item_id), pc = agSmPac(a), st = AG_ST[a.status]||AG_ST.agendado;
         return '<tr class="ocup'+(l.extra||a.encaixe?' extra':'')+'" style="--st:'+st[1]+'" ondblclick="agEditar(\''+a.id+'\')" onclick="agSmSel(this,()=>agEditar(\''+a.id+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td>'+
@@ -11217,7 +11221,7 @@ function agSmartHtml(){
         '<tr><td colspan="10" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
       '</tbody></table></div>'+
       '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
-        '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="agGradeAbrir(\''+pid+'\')">Horários</button></div>'+
+        '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
     '</div></div></div>';
   return t;
 }
@@ -11305,7 +11309,8 @@ async function agNovoSm(pid, hora, encaixe){   // v249: botões da agenda — an
 function agNovo(pid, hora, encaixe){
   pid = pid || S.ag.medico || (agMedicos()[0]||{}).id || '';
   if(!hora && !encaixe) hora = agProxLivre(pid, S.ag.dia);
-  _agEd = { id:null, profissional_id: pid || S.ag.medico || (agMedicos()[0]||{}).id || '', data: S.ag.dia, hora: hora || '', duracao: agGrade(pid||'').duracao||20, tipo:'consulta', encaixe: !!encaixe,
+  const tpH = ((agGd(pid, S.ag.dia)||{}).tipos||{})[hora||''];   // v250: o tipo vem da escala do horário
+  _agEd = { id:null, profissional_id: pid || S.ag.medico || (agMedicos()[0]||{}).id || '', data: S.ag.dia, hora: hora || '', duracao: agGrade(pid||'').duracao||20, tipo: tpH==='exame' ? 'exame' : 'consulta', encaixe: !!encaixe,
     paciente_id:null, paciente_nome:'', telefone:'', carteira:'', operadora_id:'', item_id:'', origem:'recepcao', obs:'', status:'agendado', pagamento:'convenio', valor:null };
   agModal();
 }
@@ -11428,6 +11433,152 @@ async function agGradeSalvar(pid){
   const i = S.ag.grade.findIndex(g=>g.profissional_id===pid); if(i>=0) S.ag.grade[i] = r.data; else S.ag.grade.push(r.data);
   S.modal = null; aviso('Horários salvos.'); }
 
+
+/* ===== v250 (Renato com a Polyana, 03/12/2026): HORÁRIOS DOS MÉDICOS — "agendar os horários médicos: médico novo e agenda nova,
+   ou a agenda do médico será mudada; isso ocorre tanto nas consultas como nos exames".
+   Escala semanal (agenda_escala: dia da semana · tipo consulta/exame · início · fim · intervalo · extras · vigência) →
+   "Gerar agenda" monta os horários de cada dia (agenda_grade_dia), como o "gerar agenda" do Smart.
+   Também: fechar período (férias/folga), ajustar um dia e cadastrar médico novo. */
+S.hm = { pid:'', lin:[], carregando:false, ger:null, blq:null, dia:null, novo:null };
+const HM_TIPO = { consulta:'Consulta', exame:'Exame', ambos:'Consulta e exame' };
+function hmPode(){ return agPode() && podeEditar(); }
+async function hmAbrir(pid){
+  if(!hmPode()) return aviso('Só quem tem permissão de edição muda os horários dos médicos.','erro');
+  const h = hojeISO(), fimMes = (()=>{ const x = new Date(h+'T12:00:00'); x.setMonth(x.getMonth()+2, 0); return x.toISOString().slice(0,10); })();
+  Object.assign(S.hm, { pid: pid || S.ag.medico || '', ger:{ de: agSomaDias(h,1), ate: fimMes, feriados:true }, blq:{ de:h, ate:h, motivo:'' }, dia:{ data: S.ag.dia || h, horas:null }, novo:null });
+  await hmCarregar(); hmModal();
+}
+async function hmCarregar(){
+  if(!S.hm.pid){ S.hm.lin = []; return; }
+  const r = await sb.from('agenda_escala').select('*').eq('profissional_id', S.hm.pid).eq('ativo', true).order('dia').order('inicio');
+  S.hm.lin = (r.data||[]).map(x=>Object.assign({}, x, { inicio: agHM(x.inicio), fim: agHM(x.fim) }));
+}
+function hmProfs(){ const ids = new Set((S.ag.gdia||[]).map(g=>g.profissional_id));
+  return S.tiss.profs.filter(p=>p.ativo || ids.has(p.id)).slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))); }
+function hmModal(){
+  const E = S.hm, p = S.tiss.profs.find(x=>x.id===E.pid);
+  const sel = '<select onchange="hmTrocar(this.value)" style="margin:0;min-width:240px"><option value="">— escolha o médico —</option>'+hmProfs().map(x=>'<option value="'+x.id+'"'+(x.id===E.pid?' selected':'')+'>'+esc(agApelido(x))+(x.ativo?'':' (inativo)')+'</option>').join('')+'</select>';
+  let h = '<h2>⚙ Horários dos médicos</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>Médico:</b>'+sel+'<button class="bt g mini" onclick="hmNovoMed()">+ Médico novo</button></div>';
+  if(E.novo) return abrirModal(h+hmNovoHtml());
+  if(!p) return abrirModal(h+'<div class="vazio">Escolha o médico ou cadastre um médico novo.</div><div style="text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+  h += '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(p.nome)+' · CRM '+esc(p.numero||'—')+(p.especialidade?' · '+esc(p.especialidade):'')+'</div>';
+  // 1) escala semanal
+  h += '<div class="card" style="padding:10px"><b>1. Escala da semana</b> <small style="color:var(--fraco)">— os dias e horários em que o médico atende (consulta e/ou exame)</small>'+
+    '<div style="overflow-x:auto"><table class="tb" style="margin-top:6px;min-width:760px"><thead><tr><th>Dia</th><th>Tipo</th><th>Início</th><th>Fim</th><th>Intervalo (min)</th><th>Extras/dia</th><th>Vale de</th><th>até</th><th></th></tr></thead><tbody>'+
+    (E.lin.length ? E.lin.map((l,i)=>'<tr><td><select onchange="hmSet('+i+',\'dia\',+this.value)" style="margin:0;min-width:78px;width:auto">'+AG_DS.map((n,k)=>'<option value="'+k+'"'+(+l.dia===k?' selected':'')+'>'+n+'</option>').join('')+'</select></td>'+
+      '<td><select onchange="hmSet('+i+',\'tipo\',this.value)" style="margin:0;min-width:165px;width:auto">'+Object.keys(HM_TIPO).map(k=>'<option value="'+k+'"'+(l.tipo===k?' selected':'')+'>'+HM_TIPO[k]+'</option>').join('')+'</select></td>'+
+      '<td><input type="time" value="'+l.inicio+'" onchange="hmSet('+i+',\'inicio\',this.value)" style="margin:0"></td><td><input type="time" value="'+l.fim+'" onchange="hmSet('+i+',\'fim\',this.value)" style="margin:0"></td>'+
+      '<td><input type="number" min="5" step="5" value="'+l.duracao+'" onchange="hmSet('+i+',\'duracao\',+this.value)" style="margin:0;width:80px"></td>'+
+      '<td><input type="number" min="0" value="'+(l.limite_extra||0)+'" onchange="hmSet('+i+',\'limite_extra\',+this.value)" style="margin:0;width:70px"></td>'+
+      '<td><input type="date" value="'+(l.vig_ini||'')+'" onchange="hmSet('+i+',\'vig_ini\',this.value||null)" style="margin:0"></td><td><input type="date" value="'+(l.vig_fim||'')+'" onchange="hmSet('+i+',\'vig_fim\',this.value||null)" style="margin:0"></td>'+
+      '<td><button class="bt g mini" title="Tirar esta linha" onclick="hmTirar('+i+')">✕</button></td></tr>').join('')
+      : '<tr><td colspan="9" style="color:var(--fraco)">Sem escala. Clique em "+ Linha" para montar os horários deste médico.</td></tr>')+
+    '</tbody></table></div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="bt g mini" onclick="hmMais()">+ Linha</button><span style="flex:1"></span>'+
+    '<small style="color:var(--fraco);align-self:center">Vigência em branco = vale sempre.</small><button class="bt mini" onclick="hmSalvar()">Salvar escala</button></div></div>';
+  // 2) gerar agenda
+  const G = E.ger;
+  h += '<div class="card" style="padding:10px"><b>2. Gerar a agenda</b> <small style="color:var(--fraco)">— monta os horários de cada dia a partir da escala (como o "gerar agenda" do Smart)</small>'+
+    '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px"><label>De<input type="date" value="'+G.de+'" onchange="S.hm.ger.de=this.value" style="margin:0"></label><label>Até<input type="date" value="'+G.ate+'" onchange="S.hm.ger.ate=this.value" style="margin:0"></label>'+
+    '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox"'+(G.feriados?' checked':'')+' onchange="S.hm.ger.feriados=this.checked" style="width:auto;margin:0"> não abrir agenda em feriado</label>'+
+    '<button class="bt mini" onclick="hmGerar()">Gerar agenda</button></div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:4px">Os dias do período passam a seguir a escala. Pacientes já marcados não são apagados: quem ficar fora dos novos horários aparece como EXTRA e é listado para a recepção remarcar.</div></div>';
+  // 3) fechar período
+  const B = E.blq;
+  h += '<div class="card" style="padding:10px"><b>3. Fechar período</b> <small style="color:var(--fraco)">— férias, folga, congresso: o médico não atende</small>'+
+    '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px"><label>De<input type="date" value="'+B.de+'" onchange="S.hm.blq.de=this.value" style="margin:0"></label><label>Até<input type="date" value="'+B.ate+'" onchange="S.hm.blq.ate=this.value" style="margin:0"></label>'+
+    '<label style="flex:1;min-width:160px">Motivo<input value="'+esc(B.motivo)+'" oninput="S.hm.blq.motivo=this.value" placeholder="ex.: férias" style="margin:0"></label><button class="bt mini" style="background:#b42318" onclick="hmFechar()">Fechar período</button></div></div>';
+  // 4) ajustar um dia
+  const D = E.dia, gd = agGd(E.pid, D.data), hs = D.horas || ((gd&&gd.horarios)||[]).slice();
+  h += '<div class="card" style="padding:10px"><b>4. Ajustar um dia</b> <small style="color:var(--fraco)">— tirar ou incluir horário só naquele dia</small>'+
+    '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px"><label>Dia<input type="date" value="'+D.data+'" onchange="S.hm.dia={data:this.value,horas:null};hmModal()" style="margin:0"></label>'+
+    '<label>Incluir horário<input type="time" id="hm-novah" style="margin:0"></label><button class="bt g mini" onclick="hmDiaMais()">+ Incluir</button></div>'+
+    '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">'+(hs.length ? hs.map(x=>'<span style="border:1px solid var(--linha);border-radius:7px;padding:3px 8px;font-size:13px">'+x+' <a href="javascript:void 0" style="color:#b42318;text-decoration:none" onclick="hmDiaTirar(\''+x+'\')">✕</a></span>').join('') : '<span style="color:var(--fraco);font-size:13px">Sem horários neste dia (o médico não atende).</span>')+'</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="bt mini" onclick="hmDiaSalvar()">Salvar o dia</button></div></div>';
+  h += '<div style="text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>';
+  abrirModal(h);
+}
+async function hmTrocar(pid){ S.hm.pid = pid; S.hm.novo = null; S.hm.dia.horas = null; await hmCarregar(); hmModal(); }
+function hmSet(i, k, v){ S.hm.lin[i][k] = v; S.hm._sujo = true; }
+function hmMais(){ const u = S.hm.lin[S.hm.lin.length-1]; S.hm.lin.push({ id:null, profissional_id:S.hm.pid, dia: u ? (+u.dia%6)+1 : 1, tipo: u ? u.tipo : 'consulta', inicio: u ? u.inicio : '08:00', fim: u ? u.fim : '12:00', duracao: u ? u.duracao : 15, limite_extra: u ? u.limite_extra : 0, vig_ini:null, vig_fim:null, ativo:true }); S.hm._sujo = true; hmModal(); }
+function hmTirar(i){ const l = S.hm.lin[i]; (S.hm._tirar = S.hm._tirar||[]).push(l.id); S.hm.lin.splice(i,1); S.hm._sujo = true; hmModal(); }
+function hmValida(l){ if(!l.inicio || !l.fim || agMin(l.fim) <= agMin(l.inicio)) return AG_DS[l.dia]+': o fim tem que ser depois do início.'; if(!(+l.duracao>=5)) return AG_DS[l.dia]+': intervalo mínimo de 5 minutos.'; if(l.vig_ini && l.vig_fim && l.vig_fim < l.vig_ini) return AG_DS[l.dia]+': vigência "até" antes do "de".'; return ''; }
+async function hmSalvar(silencio){
+  const E = S.hm; for(const l of E.lin){ const e = hmValida(l); if(e){ aviso(e,'erro'); return false; } }
+  const tirar = (E._tirar||[]).filter(Boolean);
+  if(tirar.length){ const r = await sb.from('agenda_escala').update({ ativo:false, atualizado_em:new Date().toISOString() }).in('id', tirar); if(r.error){ aviso('Não salvou: '+r.error.message,'erro'); return false; } }
+  for(const l of E.lin){ const reg = { profissional_id:E.pid, dia:+l.dia, tipo:l.tipo, inicio:l.inicio, fim:l.fim, duracao:+l.duracao, limite_extra:+l.limite_extra||0, vig_ini:l.vig_ini||null, vig_fim:l.vig_fim||null, ativo:true, atualizado_em:new Date().toISOString() };
+    const r = l.id ? await sb.from('agenda_escala').update(reg).eq('id', l.id) : await sb.from('agenda_escala').insert(Object.assign(reg, { origem:'MR' }));
+    if(r.error){ aviso('Não salvou: '+r.error.message,'erro'); return false; } }
+  E._tirar = []; E._sujo = false; await hmCarregar(); if(!silencio){ aviso('✔ Escala salva. Agora use "Gerar agenda" para aplicar nos dias.'); hmModal(); } return true;
+}
+function hmSlotsDoDia(d){   // horários, tipos e extras que a escala dá para o dia d
+  const ds = agDiaSemana(d), hor = {}, tipos = {}; let lim = 0;
+  S.hm.lin.filter(l=>+l.dia===ds && (!l.vig_ini || d>=l.vig_ini) && (!l.vig_fim || d<=l.vig_fim)).forEach(l=>{ lim += +l.limite_extra||0;
+    for(let m = agMin(l.inicio); m + (+l.duracao) <= agMin(l.fim); m += +l.duracao){ const k = agHora(m); hor[k] = 1; tipos[k] = tipos[k] && tipos[k]!==l.tipo ? 'ambos' : l.tipo; } });
+  return { horarios:Object.keys(hor).sort(), tipos, limite_extra:lim };
+}
+async function hmForaDaGrade(pid, de, ate, novaDe){   // pacientes marcados que ficariam fora dos novos horários
+  const r = await sb.from('agenda').select('id,data,hora,paciente_nome,encaixe,status').eq('profissional_id', pid).gte('data', de).lte('data', ate).in('status',['agendado','confirmado']);
+  return (r.data||[]).filter(a=>!a.encaixe && (novaDe(a.data).horarios||[]).indexOf(agHM(a.hora))<0);
+}
+async function hmGerar(){
+  const E = S.hm, G = E.ger; if(!G.de || !G.ate || G.ate < G.de) return aviso('Informe o período (de / até).','erro');
+  if(E._sujo && !(await hmSalvar(true))) return;
+  if(!E.lin.length) return aviso('Monte a escala da semana antes de gerar.','erro');
+  const dias = []; for(let d = G.de; d <= G.ate; d = agSomaDias(d,1)) dias.push(d);
+  if(dias.length > 400) return aviso('Período grande demais (máximo de 400 dias).','erro');
+  const nova = d => (G.feriados && agFeriado(d)) ? { horarios:[], tipos:{}, limite_extra:0 } : hmSlotsDoDia(d);
+  const fora = await hmForaDaGrade(E.pid, G.de, G.ate, nova), nm = agApelido(S.tiss.profs.find(p=>p.id===E.pid));
+  const comAg = dias.filter(d=>nova(d).horarios.length).length;
+  if(!confirm('Gerar a agenda de '+nm+' de '+dataBR(G.de)+' a '+dataBR(G.ate)+'?\n\n• '+comAg+' dia(s) com atendimento, '+(dias.length-comAg)+' sem.\n• A grade desses dias será trocada pela escala.'+
+    (fora.length ? '\n• ATENÇÃO: '+fora.length+' paciente(s) marcado(s) ficam fora dos novos horários (viram EXTRA e precisam ser remarcados).' : '\n• Nenhum paciente marcado fica fora.'))) return;
+  const regs = dias.map(d=>{ const n = nova(d); return { profissional_id:E.pid, data:d, horarios:n.horarios, tipos:n.tipos, limite_extra:n.limite_extra, origem:'MR escala '+dataBR(hojeISO()), atualizado_em:new Date().toISOString() }; });
+  for(let i=0;i<regs.length;i+=200){ const r = await sb.from('agenda_grade_dia').upsert(regs.slice(i,i+200), { onConflict:'profissional_id,data' }); if(r.error) return aviso('Não gerou: '+r.error.message,'erro'); }
+  await hmRecarregarGrade();
+  if(fora.length) hmMostraFora(fora, 'Agenda gerada. Estes pacientes ficaram fora dos novos horários — remarcar:'); else { aviso('✔ Agenda de '+nm+' gerada ('+comAg+' dias com atendimento).'); hmModal(); }
+}
+async function hmFechar(){
+  const E = S.hm, B = E.blq; if(!B.de || !B.ate || B.ate < B.de) return aviso('Informe o período (de / até).','erro');
+  const nm = agApelido(S.tiss.profs.find(p=>p.id===E.pid));
+  const r = await sb.from('agenda').select('id,data,hora,paciente_nome,encaixe,status').eq('profissional_id', E.pid).gte('data', B.de).lte('data', B.ate).in('status',['agendado','confirmado']);
+  const marc = r.data||[];
+  if(!confirm('Fechar a agenda de '+nm+' de '+dataBR(B.de)+' a '+dataBR(B.ate)+(B.motivo?' ('+B.motivo+')':'')+'?\n\n'+(marc.length?'ATENÇÃO: '+marc.length+' paciente(s) marcado(s) no período precisam ser remarcados.':'Nenhum paciente marcado no período.'))) return;
+  const regs = []; for(let d = B.de; d <= B.ate; d = agSomaDias(d,1)) regs.push({ profissional_id:E.pid, data:d, horarios:[], tipos:{}, limite_extra:0, origem:'Fechado'+(B.motivo?': '+B.motivo:'')+' ('+dataBR(hojeISO())+')', atualizado_em:new Date().toISOString() });
+  for(let i=0;i<regs.length;i+=200){ const x = await sb.from('agenda_grade_dia').upsert(regs.slice(i,i+200), { onConflict:'profissional_id,data' }); if(x.error) return aviso('Não fechou: '+x.error.message,'erro'); }
+  await hmRecarregarGrade();
+  if(marc.length) hmMostraFora(marc, 'Período fechado. Pacientes marcados nesses dias — remarcar:'); else { aviso('✔ Agenda fechada no período.'); hmModal(); }
+}
+function hmDiaMais(){ const v = val('hm-novah'); if(!v) return; const D = S.hm.dia, gd = agGd(S.hm.pid, D.data); D.horas = D.horas || ((gd&&gd.horarios)||[]).slice(); if(D.horas.indexOf(v)<0) D.horas.push(v); D.horas.sort(); hmModal(); }
+function hmDiaTirar(x){ const D = S.hm.dia, gd = agGd(S.hm.pid, D.data); D.horas = (D.horas || ((gd&&gd.horarios)||[]).slice()).filter(h=>h!==x); hmModal(); }
+async function hmDiaSalvar(){
+  const E = S.hm, D = E.dia, gd = agGd(E.pid, D.data); if(!D.horas) return aviso('Nada mudou neste dia.');
+  const tp = Object.assign({}, (gd&&gd.tipos)||{}), esc0 = hmSlotsDoDia(D.data); const tipos = {}; D.horas.forEach(h=>{ tipos[h] = tp[h] || esc0.tipos[h] || 'ambos'; });
+  const r0 = await sb.from('agenda').select('id,data,hora,paciente_nome,encaixe,status').eq('profissional_id', E.pid).eq('data', D.data).in('status',['agendado','confirmado']);
+  const fora = (r0.data||[]).filter(a=>!a.encaixe && D.horas.indexOf(agHM(a.hora))<0);
+  if(fora.length && !confirm(fora.length+' paciente(s) marcado(s) ficam fora dos horários deste dia (viram EXTRA e precisam ser remarcados). Continuar?')) return;
+  const r = await sb.from('agenda_grade_dia').upsert({ profissional_id:E.pid, data:D.data, horarios:D.horas, tipos, limite_extra: gd ? (+gd.limite_extra||0) : esc0.limite_extra, origem:'MR ajuste do dia '+dataBR(hojeISO()), atualizado_em:new Date().toISOString() }, { onConflict:'profissional_id,data' });
+  if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
+  D.horas = null; await hmRecarregarGrade(); if(fora.length) hmMostraFora(fora, 'Dia ajustado. Remarcar:'); else { aviso('✔ Horários de '+dataBR(D.data)+' salvos.'); hmModal(); }
+}
+async function hmRecarregarGrade(){ const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra,tipos').gte('data', agJanelaIni()).order('data').limit(20000); if(!gd.error) S.ag.gdia = gd.data||[]; }
+function hmMostraFora(l, tit){
+  abrirModal('<h2>⚠ '+esc(tit)+'</h2><table class="tb"><thead><tr><th>Dia</th><th>Hora</th><th>Paciente</th><th></th></tr></thead><tbody>'+l.sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).map(a=>
+    '<tr><td>'+dataBR(a.data)+'</td><td>'+agHM(a.hora)+'</td><td>'+esc(a.paciente_nome)+'</td><td><button class="bt mini" onclick="fecharModal();agIrDia(\''+a.data+'\')">Abrir o dia</button></td></tr>').join('')+
+    '</tbody></table><div style="text-align:right;margin-top:8px"><button class="bt g" onclick="hmModal()">Voltar aos horários</button> <button class="bt" onclick="fecharModal()">Fechar</button></div>');
+}
+/* médico novo */
+function hmNovoMed(){ S.hm.novo = { nome:'', numero:'', apelido:'', especialidade:'', cpf:'' }; hmModal(); }
+function hmNovoHtml(){ const N = S.hm.novo, f = (k, t, ph) => '<label style="flex:1;min-width:200px">'+t+'<input value="'+esc(N[k]||'')+'" oninput="S.hm.novo.'+k+'=this.value" placeholder="'+(ph||'')+'"></label>';
+  return '<div class="card" style="padding:10px"><b>Médico novo</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+f('nome','Nome completo','como no conselho')+f('numero','CRM','só o número')+f('apelido','Nome na agenda','ex.: VALDEMIR OLIVEIRA')+f('especialidade','Especialidade','ex.: Gastroenterologia')+f('cpf','CPF (para a guia TISS)','')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco)">Depois de salvar, monte a escala da semana e gere a agenda.</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="S.hm.novo=null;hmModal()">Cancelar</button><button class="bt" onclick="hmNovoSalvar()">Salvar médico</button></div></div>'; }
+async function hmNovoSalvar(){ const N = S.hm.novo, nome = String(N.nome||'').trim().toUpperCase(), crm = soDig(N.numero);
+  if(nome.split(' ').length < 2) return aviso('Informe o nome completo do médico.','erro'); if(!crm) return aviso('Informe o CRM.','erro');
+  if(S.tiss.profs.some(p=>soDig(p.numero)===crm)) return aviso('Já existe médico com o CRM '+crm+' — escolha ele na lista.','erro');
+  const ap = String(N.apelido||'').trim().toUpperCase() || (nome.split(' ')[0]+' '+nome.split(' ').slice(-1)[0]);
+  const r = await sb.from('tiss_profissionais').insert({ nome, numero:crm, cpf: soDig(N.cpf)||null, especialidade: String(N.especialidade||'').trim()||null, ativo:true, codigos:{ smart_apelido: ap } }).select().maybeSingle();
+  if(r.error || !r.data) return aviso('Não cadastrou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
+  S.tiss.profs.push(r.data); S.hm.novo = null; S.hm.pid = r.data.id; S.hm.lin = []; aviso('✔ '+ap+' cadastrado. Agora monte a escala da semana.'); hmMais(); }
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
 function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
