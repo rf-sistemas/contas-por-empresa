@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v256">
+<meta name="rf-versao" content="v257">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v256',
+  versao : 'v257',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6199,6 +6199,67 @@ document.addEventListener('keydown', e=>{
   if(e.key==='F8'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; e.preventDefault(); if(_hx.aberta) return hxFechar(); return hxAbrir(); }
   if(_hx.aberta && e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); hxFechar(); }
 }, true);
+
+/* ===== v257 (Renato/Polyana 03/12/2026): "a câmera do notebook delas não abre porque é uma câmera externa" =====
+   No computador, o campo de foto (input com capture) só abre a pasta de arquivos — o navegador não liga a webcam.
+   Agora, no computador (mouse/teclado), todo botão "Tirar foto" abre uma janela com a câmera ao vivo, deixa escolher qual câmera
+   (a externa USB aparece na lista) e lembra a escolha. A foto tirada entra no mesmo campo, como se fosse um arquivo escolhido.
+   No tablet/celular nada muda (a câmera do aparelho abre como antes). Também dá para "Escolher arquivo" na mesma janela. */
+var _cam = { input:null, stream:null, devs:[] };
+function camEhComputador(){ try{ return !(window.matchMedia && matchMedia('(pointer:coarse)').matches) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }catch(e){ return false; } }
+document.addEventListener('click', e=>{
+  const i = e.target; if(!i || i.tagName!=='INPUT' || i.type!=='file' || !i.hasAttribute('capture') || i._camDireto) return;
+  if(!camEhComputador()) return;
+  e.preventDefault(); e.stopPropagation(); camAbrir(i);
+}, true);
+function camParar(){ try{ if(_cam.stream) _cam.stream.getTracks().forEach(t=>t.stop()); }catch(e){} _cam.stream = null; }
+function camFechar(){ camParar(); const w = document.getElementById('cam-win'); if(w) w.remove(); _cam.input = null; }
+async function camAbrir(input){
+  _cam.input = input;
+  let w = document.getElementById('cam-win'); if(!w){ w = document.createElement('div'); w.id = 'cam-win'; document.body.appendChild(w); }
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:10010" onclick="camFechar()"></div>'+
+    '<div style="position:fixed;z-index:10011;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);background:var(--carta,#fff);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden">'+
+    '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--linha)"><b style="flex:1;color:#0a5bb5;font-size:16px">📷 Tirar foto do documento</b><button class="bt g mini" onclick="camFechar()">✕</button></div>'+
+    '<div style="padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:13px">Câmera:</b><select id="cam-dev" onchange="camLigar(this.value)" style="margin:0;flex:1;min-width:220px"><option>carregando…</option></select></div>'+
+    '<div style="position:relative;background:#111;border-radius:10px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center"><video id="cam-vid" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain"></video>'+
+    '<div id="cam-msg" style="position:absolute;color:#fff;font-size:14px;text-align:center;padding:20px">Ligando a câmera… se o navegador perguntar, clique em <b>Permitir</b>.</div></div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:6px">Segure o documento a uns 25–30 cm da câmera, enchendo a imagem, com boa luz e sem reflexo (câmeras como a Logitech 720p têm foco fixo: colado nela fica borrado). Frente e verso: uma foto de cada vez.</div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="bt g" onclick="camArquivo()">📁 Escolher arquivo</button><span style="flex:1"></span><button class="bt g" onclick="camFechar()">Cancelar</button><button class="bt" id="cam-tirar" onclick="camTirar()" disabled>📸 Tirar foto</button></div></div></div>';
+  let pref = ''; try{ pref = localStorage.getItem('mr_camera') || ''; }catch(e){}
+  await camLigar(pref);
+}
+async function camLigar(devId){
+  camParar(); const m = document.getElementById('cam-msg'), v = document.getElementById('cam-vid'), b = document.getElementById('cam-tirar');
+  if(b) b.disabled = true; if(m){ m.style.display = ''; m.innerHTML = 'Ligando a câmera…'; }
+  try{
+    const vid = devId ? { deviceId:{ exact:devId }, width:{ ideal:1920 }, height:{ ideal:1080 } } : { width:{ ideal:1920 }, height:{ ideal:1080 } };
+    let st; try{ st = await navigator.mediaDevices.getUserMedia({ video:vid, audio:false }); }catch(e){ if(devId){ st = await navigator.mediaDevices.getUserMedia({ video:true, audio:false }); } else throw e; }
+    _cam.stream = st; if(!document.getElementById('cam-win')){ camParar(); return; }
+    if(v){ v.srcObject = st; await v.play().catch(()=>{}); }
+    const atual = (st.getVideoTracks()[0] && st.getVideoTracks()[0].getSettings().deviceId) || devId || '';
+    try{ if(atual) localStorage.setItem('mr_camera', atual); }catch(e){}
+    _cam.devs = (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    const sel = document.getElementById('cam-dev');
+    if(sel) sel.innerHTML = _cam.devs.map((d,i)=>'<option value="'+d.deviceId+'"'+(d.deviceId===atual?' selected':'')+'>'+esc(d.label || ('Câmera '+(i+1)))+'</option>').join('') || '<option>nenhuma câmera encontrada</option>';
+    if(m) m.style.display = 'none'; if(b) b.disabled = false;
+  }catch(e){
+    const nome = (e && e.name) || '';
+    if(m) m.innerHTML = nome==='NotAllowedError' ? '⚠ O navegador bloqueou a câmera.<br>Clique no cadeado ao lado do endereço do site → Câmera → <b>Permitir</b> e abra de novo.'
+      : nome==='NotFoundError' ? '⚠ Nenhuma câmera encontrada. Confira se a câmera USB está conectada (troque de porta se precisar) e abra de novo.'
+      : nome==='NotReadableError' ? '⚠ A câmera está sendo usada por outro programa (WhatsApp, Meet, Zoom…). Feche o outro programa e abra de novo.'
+      : '⚠ Não consegui ligar a câmera: '+esc(e && e.message || String(e));
+  }
+}
+function camTirar(){
+  const v = document.getElementById('cam-vid'), inp = _cam.input; if(!v || !inp || !v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+  c.toBlob(bl=>{ if(!bl) return aviso('Não consegui tirar a foto. Tente de novo.','erro');
+    const f = new File([bl], 'foto_'+Date.now()+'.jpg', { type:'image/jpeg' });
+    try{ const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; }catch(e){ return aviso('Este navegador não aceitou a foto. Use "Escolher arquivo".','erro'); }
+    camFechar(); inp.dispatchEvent(new Event('change', { bubbles:true }));
+  }, 'image/jpeg', 0.92);
+}
+function camArquivo(){ const inp = _cam.input; camFechar(); if(!inp) return; inp._camDireto = true; inp.click(); setTimeout(()=>{ inp._camDireto = false; }, 500); }
 /* v222 (Renato, 02/12/2026): F5 SALVA, como no Smart (a recepção está acostumada). Ficha → Salvar; OS → Gravar OS.
    Com a janela do paciente aberta o F5 nunca recarrega a página (não perde o que foi digitado). */
 document.addEventListener('keydown', e=>{
