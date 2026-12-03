@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v255">
+<meta name="rf-versao" content="v256">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v255',
+  versao : 'v256',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4757,8 +4757,9 @@ function pacSugerir(el, dl){ clearTimeout(_pacSugT); const t = String(el.value||
     if(d) d.innerHTML = l.map(p=>'<option value="'+esc(p.nome)+'">'+esc('Pront. '+(p.prontuario||'—')+(p.nascimento?' · nasc. '+dataBR(p.nascimento):'')+(p.convenio?' · '+p.convenio:''))+'</option>').join(''); }, 300); }
 async function pacAcharDB(cpf, cart, nome){
   try{ const c = soDig(cpf), k = String(cart||'').replace(/[^0-9A-Za-z]/g,''), ors = [];
-    if(c.length===11) ors.push('cpf.eq.'+c); if(k.length>=5) ors.push('carteirinha.eq.'+k);
-    const cols = 'id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario'; let r = null;
+    // v256 (Renato 03/12/2026): pelo CPF só acha quem tem o CPF como PRÓPRIO — CPF de Terceiro pode se repetir em vários pacientes
+    if(c.length===11) ors.push('and(cpf.eq.'+c+',or(cpf_proprio.is.null,cpf_proprio.eq.P))'); if(k.length>=5) ors.push('carteirinha.eq.'+k);
+    const cols = 'id,nome,cpf,cpf_proprio,celular,telefone,convenio,carteirinha,nascimento,prontuario'; let r = null;
     if(ors.length){ const q = await sb.from('idad_pacientes').select(cols).or(ors.join(',')).limit(1); r = (q.data||[])[0]||null; }
     if(!r && nome){ const q = await sb.from('idad_pacientes').select(cols).eq('nome', String(nome).trim().toUpperCase()).limit(2); if((q.data||[]).length===1) r = q.data[0]; }
     if(r) pacGuardar([r]); return r;
@@ -11130,12 +11131,12 @@ async function agCarregar(){
     const [a, g, p] = await Promise.all([
       sb.from('agenda').select('*').gte('data', ini).lte('data', fim).order('hora'),
       sb.from('agenda_medicos').select('*'),
-      sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').order('atualizado_em',{ascending:false}).limit(300) ]);   // v163: o resto vem pela busca
+      sb.from('idad_pacientes').select('id,nome,cpf,cpf_proprio,celular,telefone,convenio,carteirinha,nascimento,prontuario').order('atualizado_em',{ascending:false}).limit(300) ]);   // v163: o resto vem pela busca
     if(a.error) throw a.error; if(g.error) throw g.error;
     const pp = await sb.from('particular_precos').select('*');
     const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra,tipos').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
     let pacs = (p.data||[]); const falt = [...new Set(a.data.map(x=>x.paciente_id).filter(id=>id && !pacs.some(q=>q.id===id)))];
-    for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
+    for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,cpf_proprio,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
     const bq = await sb.from('agenda_bloqueio').select('*').eq('ativo', true).gte('data_fim', agJanelaIni());   // v251
     S.ag.bloq = bq.data||[];
     Object.assign(S.ag, { lista:a.data, grade:g.data, gdia:(gd.data||[]), pacs, ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
@@ -11505,7 +11506,7 @@ async function agSalvar(atender){
     const conflito = S.ag.lista.some(x=>x.id!==a.id && x.status!=='cancelado' && x.profissional_id===a.profissional_id && x.data===a.data && agMin(x.hora)===agMin(a.hora));
     if(conflito && !a.encaixe){ if(!confirm('Já existe paciente neste horário. Marcar como ENCAIXE?')) return; a.encaixe = true; } }
   if(!a.paciente_id){ // v142: paciente novo ganha a ficha no cadastro do IDAD já no agendamento
-    const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===soDig(a.cpf)) || (a.carteira && p.carteirinha && soDig(p.carteirinha)===soDig(a.carteira)) || permNorm(p.nome)===permNorm(a.paciente_nome))
+    const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===soDig(a.cpf) && p.cpf_proprio!=='T') || (a.carteira && p.carteirinha && soDig(p.carteirinha)===soDig(a.carteira)) || permNorm(p.nome)===permNorm(a.paciente_nome))
             || await pacAcharDB(a.cpf, a.carteira, a.paciente_nome);   // v163
     if(ex) a.paciente_id = ex.id;
     else { const op = tissOp(a.operadora_id);
@@ -11869,7 +11870,7 @@ async function agLerAgendamento(inp){
     if(c.nascimento && !a.nascimento){ a.nascimento = agDataISO(c.nascimento); }
     if(c.plano) a.plano = c.plano; if(c.conv_validade) a.validade = agDataISO(c.conv_validade);
     if(c.convenio && !a.operadora_id){ const o = agConvDe(c.convenio); if(o){ a.operadora_id = o.id; lidos.push('convênio'); } else a.convenio_lido = c.convenio; }
-    if(!a.paciente_id && (a.cpf || a.carteira)){ const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===a.cpf) || (a.carteira && soDig(p.carteirinha)===soDig(a.carteira))) || await pacAcharDB(a.cpf, a.carteira); if(ex){ a.paciente_id = ex.id; lidos.push('paciente já cadastrado'); } }
+    if(!a.paciente_id && (a.cpf || a.carteira)){ const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===a.cpf && p.cpf_proprio!=='T') || (a.carteira && soDig(p.carteirinha)===soDig(a.carteira))) || await pacAcharDB(a.cpf, a.carteira); if(ex){ a.paciente_id = ex.id; lidos.push('paciente já cadastrado'); } }
     agModal(); const s2 = document.getElementById('ag-docst');
     if(s2) s2.innerHTML = '<span style="color:#0e9f6e">✔ Lido: '+(lidos.join(', ')||'nada novo')+'. Confira.</span>'+(a.convenio_lido?'<br><span style="color:#d97706">Convênio no documento: '+esc(a.convenio_lido)+' — escolha na lista.</span>':'');
   }catch(e){ msg('<span style="color:var(--vermelho)">✖ '+esc(e.message||e)+'</span>'); }
@@ -11912,7 +11913,7 @@ function agBarraAtendimento(){
 async function agDepoisDaGuia(f, guia){
   try{
     if(!f.pacienteId && f.paciente){
-      const ex = S.ag.pacs.find(p=>(f.cpf && soDig(p.cpf)===soDig(f.cpf)) || (f.carteira && soDig(p.carteirinha)===soDig(f.carteira))) || await pacAcharDB(f.cpf, f.carteira);
+      const ex = S.ag.pacs.find(p=>(f.cpf && soDig(p.cpf)===soDig(f.cpf) && p.cpf_proprio!=='T') || (f.carteira && soDig(p.carteirinha)===soDig(f.carteira))) || await pacAcharDB(f.cpf, f.carteira);
       if(ex) f.pacienteId = ex.id;
       else { const op = tissOp(f.opId);
         const r = await sb.from('idad_pacientes').insert({ nome: String(f.paciente).toUpperCase(), cpf: f.cpf||null, nascimento: f.nascimento||null, celular: f.telefone?soDig(f.telefone):null,
