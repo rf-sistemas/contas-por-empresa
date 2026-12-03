@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v247">
+<meta name="rf-versao" content="v248">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -246,7 +246,7 @@
 .agsm-data button,.agsm-calt button{border:1px solid #9aa5a8;background:#e9ecee;border-radius:2px;padding:2px 8px;cursor:pointer;font-size:12.5px}
 .agsm-cal{border:1px solid #c3cbce;background:#fff;padding:4px}.agsm-calt{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
 .agsm-cal table{width:100%;border-collapse:collapse;text-align:center}.agsm-cal th{font-weight:700;color:#333;border-bottom:1px solid #333;padding:1px 0}
-.agsm-cal td{padding:2px 0;cursor:pointer;color:#1d7a46}.agsm-cal td.fds{color:#b5532a}.agsm-cal td.tem{font-weight:800;color:#0b5e5e}
+.agsm-cal td{padding:2px 0;cursor:pointer}.agsm-cal td.tem{color:#2e9d3a;font-weight:600}.agsm-cal td.sem{color:#111;font-weight:700}.agsm-cal td.fer{color:#c0392b;font-weight:600}
 .agsm-cal td.sel{outline:1px solid #555;background:#dfe6e8}.agsm-cal td.hj{text-decoration:underline}
 .agsm-prest{margin-top:8px;border:1px solid #c3cbce;background:#fff;min-height:180px}.agsm-prest-t{font-weight:700;border-bottom:1px solid #999;padding:2px 4px}
 .agsm-prest div:not(.agsm-prest-t){padding:2px 4px;cursor:pointer;text-transform:uppercase;font-size:12.5px;color:#333}
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v247',
+  versao : 'v248',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11023,7 +11023,7 @@ async function agCarregar(){
       sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').order('atualizado_em',{ascending:false}).limit(300) ]);   // v163: o resto vem pela busca
     if(a.error) throw a.error; if(g.error) throw g.error;
     const pp = await sb.from('particular_precos').select('*');
-    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios').gte('data', ini).lte('data', fim);   // v247: grade do dia igual ao Smart
+    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
     let pacs = (p.data||[]); const falt = [...new Set(a.data.map(x=>x.paciente_id).filter(id=>id && !pacs.some(q=>q.id===id)))];
     for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
     Object.assign(S.ag, { lista:a.data, grade:g.data, gdia:(gd.data||[]), pacs, ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
@@ -11093,7 +11093,7 @@ function agDiaHtml(){
   return h || '<div class="vazio">Nenhum médico atende neste dia. Ajuste em "Horários" ou escolha outro dia.</div>';
 }
 
-/* ===== v247 (Renato com a Polyana da recepção, 03/12/2026): "temos que deixar igual ela usa hoje, não deverá ter impacto no uso".
+/* ===== v247/v248 (Renato com a Polyana da recepção, 03/12/2026): "temos que deixar igual ela usa hoje, não deverá ter impacto no uso".
    AGENDA DO MÉDICO no mesmo formato da tela "Consulta Agenda do Médico" (w_consagd_med) do Smart:
    à esquerda data + Hoje, calendário do mês e a lista de Prestadores; à direita a faixa "Agenda do Médico" (Médico, Data, Horários,
    Disponíveis, Marcações, Extras) e a grade Hora · Serviço · Paciente · Atd · Presença · Confirmação · Prontuário · Unidade · Convênio.
@@ -11101,11 +11101,19 @@ function agDiaHtml(){
 function agSlotsDia(pid, d){
   const gd = (S.ag.gdia||[]).find(x=>x.profissional_id===pid && x.data===d);
   if(gd) return (gd.horarios||[]).map(agMin).sort((a,b)=>a-b);
+  if((S.ag.gdia||[]).some(x=>x.profissional_id===pid)) return [];   // v248: médico com grade do Smart — dia sem grade = não atende (igual ao Smart)
   const g = agGrade(pid); if(!g.ativo || (g.dias||[]).indexOf(agDiaSemana(d))<0) return [];
   const r = []; for(let m = agMin(g.inicio); m + g.duracao <= agMin(g.fim); m += g.duracao) r.push(m); return r;
 }
-const AG_APELIDO = { '17778':'CAROLINA CARVALHO', '14556':'PAULO VINICIUS' };   // v247: nomes como aparecem no Smart
-function agApelido(p){ return p ? (AG_APELIDO[String(p.numero)] || (p.nome.split(' ')[0]+' '+p.nome.split(' ').slice(-1)[0])) : '—'; }
+function agApelido(p){ return p ? ((p.codigos||{}).smart_apelido || (p.nome.split(' ')[0]+' '+p.nome.split(' ').slice(-1)[0])) : '—'; }   // v248: apelido do cadastro de prestadores do Smart (psv)
+function agJanelaIni(){ const x = new Date(); x.setDate(1); x.setMonth(x.getMonth()-2); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-01'; }
+function agPrestadores(){ // v248: igual ao Smart — prestadores com agenda gerada de 2 meses atrás em diante
+  const ids = new Set((S.ag.gdia||[]).map(g=>g.profissional_id));
+  const l = S.tiss.profs.filter(p=>ids.has(p.id));
+  return (l.length ? l : agMedicos()).slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b)));
+}
+const AG_FERIADOS = ['01-01','04-21','05-01','07-02','09-07','10-12','11-02','11-15','11-20','12-25'];   // nacionais + 2 de Julho (BA)
+function agFeriado(d){ return AG_FERIADOS.indexOf(String(d).slice(5,10))>=0; }
 function agSmPac(a){ return (S.ag.pacs||[]).find(p=>p.id===a.paciente_id) || {}; }
 const AG_CONF = { agendado:'Em Aberto', confirmado:'Confirmado', chegou:'Confirmado', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
 const AG_ATD = { consulta:'CON', exame:'EXA', cirurgia:'CIR' };
@@ -11120,8 +11128,8 @@ function agCalHtml(d){
     '<table><tr>'+['D','S','T','Q','Q','S','S'].map(l=>'<th>'+l+'</th>').join('')+'</tr><tr>';
   for(let i=0;i<prim;i++) c += '<td></td>';
   for(let k=1;k<=nd;k++){ const di = iso(k), ds = (prim+k-1)%7;
-    const tem = pid && agSlotsDia(pid, di).length;
-    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(ds===0||ds===6?'fds ':'')+(tem?'tem':'')+'" onclick="agIrDia(\''+di+'\')">'+k+'</td>';
+    const tem = pid && agSlotsDia(pid, di).length, verm = ds===0 || agFeriado(di);
+    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(verm?'fer':(tem?'tem':'sem'))+'" onclick="agIrDia(\''+di+'\')">'+k+'</td>';
     if(ds===6 && k<nd) c += '</tr><tr>'; }
   return c+'</tr></table></div>';
 }
@@ -11129,7 +11137,7 @@ function telaAgSmartTopo(h, fp){
   return h + agSmartHtml();
 }
 function agSmartHtml(){
-  const d = S.ag.dia, meds = agMedicos();
+  const d = S.ag.dia, meds = agPrestadores();
   if(!S.ag.medico || !meds.some(p=>p.id===S.ag.medico)){ const v = meds.find(p=>p.nome.indexOf('VALDEMIR')===0) || meds[0]; S.ag.medico = v ? v.id : ''; }
   const pid = S.ag.medico, med = meds.find(p=>p.id===pid) || {};
   const ags = S.ag.lista.filter(a=>a.data===d && a.profissional_id===pid && a.status!=='cancelado');
@@ -11150,7 +11158,7 @@ function agSmartHtml(){
     '<div class="agsm-corpo"><div class="agsm-esq">'+
       '<div class="agsm-data"><input type="date" value="'+d+'" onchange="agIrDia(this.value)"><button onclick="agIrDia(hojeISO())">Hoje</button></div>'+
       agCalHtml(d)+
-      '<div class="agsm-prest"><div class="agsm-prest-t">Prestador</div>'+meds.slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))).map(p=>'<div class="'+(p.id===pid?'sel':'')+'" onclick="S.ag.medico=\''+p.id+'\';render()">'+esc(agApelido(p))+'</div>').join('')+'</div>'+
+      '<div class="agsm-prest"><div class="agsm-prest-t">Prestador</div>'+meds.map(p=>'<div class="'+(p.id===pid?'sel':'')+'" onclick="S.ag.medico=\''+p.id+'\';render()">'+esc(agApelido(p))+'</div>').join('')+'</div>'+
     '</div><div class="agsm-dir">'+
       '<div class="agsm-faixa"><div class="agsm-ft">Agenda do Médico</div><div class="agsm-fl">'+
         '<div><span>Médico:</span><b>'+esc(med.nome? med.nome.split(' ')[0]+' '+med.nome.split(' ').slice(-1)[0] : '—')+'</b></div>'+
