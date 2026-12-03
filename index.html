@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v253">
+<meta name="rf-versao" content="v254">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v253',
+  versao : 'v254',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5228,7 +5228,7 @@ function pacDesenhar(id){
   setTimeout(()=>{ const n = document.getElementById('pc-nome'), t = document.getElementById('pc-titular'); _pacNomeAnt = n ? String(n.value||'').trim() : '';
     if(n && t && !t.disabled && !t.value.trim() && _pacNomeAnt){ t.value = _pacNomeAnt; if(_pacReg) _pacReg.titular = _pacNomeAnt; } pacCores(); }, 0);   // v223: Titular = nome
   if(id && _pacTela==='hist' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'—')+'</small></h2>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacHistHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
-  if(id && _pacTela==='os' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'')+(p.convenio?' · '+esc(p.convenio)+(p.carteirinha?' · cart. '+esc(p.carteirinha):''):'')+'</small></h2>'+'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera" style="margin-right:6px">👥 Fila do dia</button>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacOsHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+  if(id && _pacTela==='os' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'')+(p.convenio?' · '+esc(p.convenio)+(p.carteirinha?' · cart. '+esc(p.carteirinha):''):'')+'</small></h2>'+'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F8)" style="margin-right:6px">🕘 Histórico <small>F8</small></button><button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera" style="margin-right:6px">👥 Fila do dia</button>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacOsHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
   const p = _pacReg, ro = podeEditar() ? '' : ' disabled';
   const linha = l => l==='linha' ? '<div class="pxsep"></div>' : '<div class="pxr">'+l.map(c=>pacCampo(c,p,ro)).join('')+'</div>';
   abrirModal('<style>.modal{max-width:1180px}.pxr{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 8px}'+
@@ -5237,7 +5237,7 @@ function pacDesenhar(id){
     '.pxsep{border-top:1px solid var(--linha);margin:10px 0 12px}.pxbt{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}'+
     '.pxbt button.on{background:var(--ouro);color:#fff;border-color:var(--ouro)}.pxaba{border:1px solid var(--linha);border-radius:10px;padding:12px;margin-top:10px}'+
     '@media(max-width:620px){.pxf{flex-wrap:wrap}.pxf input,.pxf select{width:100%!important}}</style>'+
-    '<div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">Atendimento ao Paciente'+(id?' · Reg. '+(p.prontuario||''):' · novo')+'</h2>'+(agPode()?'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera — abre por cima, sem fechar a ficha" style="margin-right:6px">👥 Fila do dia</button>':'')+pacBotaoX()+'</div>'+
+    '<div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">Atendimento ao Paciente'+(id?' · Reg. '+(p.prontuario||''):' · novo')+'</h2>'+(agPode()?'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F8)" style="margin-right:6px">🕘 Histórico <small>F8</small></button>':'')+(agPode()?'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera — abre por cima, sem fechar a ficha" style="margin-right:6px">👥 Fila do dia</button>':'')+pacBotaoX()+'</div>'+
     pacAbasHtml(id)+
     (podeEditar() ? pacBarraDoc() : '')+
     '<input type="hidden" id="pc-id" value="'+(id||'')+'"><datalist id="pc-convs">'+pacConvenios().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
@@ -5325,20 +5325,25 @@ function pacLerTela(){ if(document.getElementById('pa-0-nome')) pacAcompLer(); p
    Aba "Histórico no IDAD" na ficha: atendimentos do Smart (idad_historico, 2005 até 25/11/2026, pelo Reg./prontuário)
    + os agendamentos e atendimentos feitos no MR (tabela agenda). Mais recente primeiro. */
 var _pacHist = { pid:null, smart:[], mr:[], total:0, carregando:false, erro:null, todos:false };
-async function pacHistCarregar(id, todos){
-  const p = _pacReg || {}; _pacHist = { pid:id, smart:[], mr:[], total:0, carregando:true, erro:null, todos:!!todos };
+async function histBuscar(id, p, todos){   // v254: usado pela aba da ficha e pela janela do F8
+  const H = { pid:id, smart:[], mr:[], total:0, carregando:false, erro:null, todos:!!todos, pront: p && p.prontuario };
   try{
     const qs = p.prontuario ? sb.from('idad_historico').select('dthr,convenio,medico,procedimentos,atend,setor,smart_os', { count:'exact' }).eq('prontuario', p.prontuario).order('dthr', { ascending:false }).limit(todos ? 2000 : 30) : null;
     const qm = sb.from('agenda').select('id,data,hora,tipo,status,profissional_id,operadora_id,pagamento,item_id,encaixe,obs').eq('paciente_id', id).order('data', { ascending:false }).limit(300);
     const [a, b] = await Promise.all([ qs || Promise.resolve({ data:[], count:0 }), qm ]);
     if(a.error) throw a.error; if(b.error) throw b.error;
-    Object.assign(_pacHist, { smart:a.data||[], total:a.count||0, mr:(b.data||[]).filter(x=>!/^Smart 25\/11/.test(x.obs||'')) });
-  }catch(e){ _pacHist.erro = e.message||String(e); }
-  _pacHist.carregando = false; if(_pacTela==='hist' && _pacHist.pid===id) pacDesenhar(id);
+    Object.assign(H, { smart:a.data||[], total:a.count||0, mr:(b.data||[]).filter(x=>!/^Smart 25\/11/.test(x.obs||'')) });
+  }catch(e){ H.erro = e.message||String(e); }
+  return H;
 }
-function pacHistHtml(id){
-  const H = _pacHist;
-  if(H.pid!==id || H.carregando) return '<div class="vazio">Carregando o histórico…</div>';
+async function pacHistCarregar(id, todos){
+  _pacHist = { pid:id, smart:[], mr:[], total:0, carregando:true, erro:null, todos:!!todos };
+  const H = await histBuscar(id, _pacReg||{}, todos); if(_pacHist.pid!==id) return; _pacHist = H;
+  if(_pacTela==='hist') pacDesenhar(id);
+}
+function pacHistHtml(id){ const H = _pacHist; if(H.pid!==id || H.carregando) return '<div class="vazio">Carregando o histórico…</div>';
+  return histCorpoHtml(H, 'pacHistCarregar(\''+id+'\', true)'); }
+function histCorpoHtml(H, maisJs){
   if(H.erro) return '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(H.erro)+'</div>';
   const ST = { agendado:'Agendado', confirmado:'Confirmado', chegou:'Na recepção', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
   const linhas = H.smart.map(x=>({ k:String(x.dthr).replace('T',' ').slice(0,16), med:x.medico||'', oq:x.procedimentos||'', conv:x.convenio||'', sit:'Atendido', ori:'Smart' }))
@@ -5353,11 +5358,11 @@ function pacHistHtml(id){
     '<div><small style="color:var(--fraco)">Última vez no IDAD</small><br><b style="font-size:17px">'+(ult ? dataBR(ult.k.slice(0,10)) : '—')+'</b>'+(ult ? ' <small style="color:var(--fraco)">'+(dias===0?'hoje':dias===1?'ontem':'há '+dias+' dias')+'</small>' : '')+(ult && ult.med ? '<br><small>'+esc(ult.med)+'</small>' : '')+'</div>'+
     '<div><small style="color:var(--fraco)">Atendimentos</small><br><b style="font-size:17px">'+tot.toLocaleString('pt-BR')+'</b></div>'+
     '<div><small style="color:var(--fraco)">Próximo agendamento</small><br><b style="font-size:17px">'+(prox ? dataBR(prox.k.slice(0,10))+' '+prox.k.slice(11) : '—')+'</b>'+(prox && prox.med ? '<br><small>'+esc(prox.med)+'</small>' : '')+'</div></div>';
-  if(!linhas.length) return h+'<div class="vazio">Nenhum atendimento encontrado para este paciente'+(_pacReg && _pacReg.prontuario ? '' : ' (sem Reg./prontuário)')+'.</div>';
+  if(!linhas.length) return h+'<div class="vazio">Nenhum atendimento encontrado para este paciente'+(H.pront ? '' : ' (sem Reg./prontuário)')+'.</div>';
   h += '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Data</th><th>Médico</th><th>Atendimento</th><th>Convênio</th><th>Situação</th><th></th></tr></thead><tbody>'+linhas.map(l=>
     '<tr'+(l.fut?' style="background:#eef6ff"':'')+'><td style="white-space:nowrap"><b>'+dataBR(l.k.slice(0,10))+'</b> '+esc(l.k.slice(11))+'</td><td style="white-space:nowrap">'+esc(l.med)+'</td><td style="font-size:12.5px;max-width:420px">'+esc(l.oq)+'</td><td style="font-size:12.5px">'+esc(l.conv)+'</td>'+
     '<td style="font-size:12.5px;white-space:nowrap">'+esc(l.sit)+'</td><td><small style="color:var(--fraco)">'+l.ori+'</small></td></tr>').join('')+'</tbody></table></div>';
-  if(!H.todos && H.total > H.smart.length) h += '<div style="text-align:center;margin-top:8px"><button class="bt g mini" onclick="pacHistCarregar(\''+id+'\', true)">Ver todos os '+H.total.toLocaleString('pt-BR')+' atendimentos do Smart</button></div>';
+  if(!H.todos && H.total > H.smart.length) h += '<div style="text-align:center;margin-top:8px"><button class="bt g mini" onclick="'+maisJs+'">Ver todos os '+H.total.toLocaleString('pt-BR')+' atendimentos do Smart</button></div>';
   return h+'<div style="font-size:12px;color:var(--fraco);margin-top:6px">Smart = histórico trazido do sistema antigo (até 25/11/2026). MR = agendamentos e atendimentos feitos no Sistema MR. Em azul, agendamentos futuros.</div>';
 }
 var _pacTela = 'ficha', _pacOS = { pid:null, lista:[], sel:null, carregando:false, erro:null };
@@ -5941,6 +5946,10 @@ function filaPode(){ try{ return !!S.perfil && agPode(); }catch(e){ return false
    v231: o botão fixo "👥 Fila de espera" aparece SÓ nas telas do Hospital IDAD (o MR é o ecossistema; o IDAD é individual). */
 function filaIdadTela(){ return /^idad/.test(String(S.tela||'')); }
 function filaBotaoGlobal(){
+  { let h = document.getElementById('hx-fab'); const ok = !!S.user && !S.mfa && !S.anesTok && !S.modal && filaIdadTela() && hxPode();   // v254: botão do F8 no tablet
+    if(!ok){ if(h) h.remove(); } else if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F8)'; h.onclick = ()=>hxAbrir();
+      h.style.cssText = 'position:fixed;right:18px;bottom:104px;z-index:9000;border:0;border-radius:999px;padding:10px 16px;font-weight:800;font-size:14px;color:#0a5bb5;cursor:pointer;background:#fff;border:2px solid #0a6cf0;box-shadow:0 6px 18px rgba(10,108,240,.25)';
+      h.textContent = '🕘 Histórico'; document.body.appendChild(h); } }
   let b = document.getElementById('fila-fab');
   const pode = !!S.user && !S.mfa && !S.anesTok && !S.modal && filaIdadTela() && filaPode();   // v232: some com janela aberta (ficha/OS têm o botão "Fila do dia" no topo) — não fica por cima do Receber   // v231: só dentro do IDAD (o MR é o ecossistema; o IDAD é individual)
   if(!pode){ if(b) b.remove(); return; }
@@ -6142,6 +6151,47 @@ document.addEventListener('keydown', e=>{
   if(_fila.aberta && e.key==='Escape'){ e.preventDefault(); if(_fila.novo){ _fila.novo = null; filaDesenhar(); } else filaFechar(); return; }
   if(_fila.aberta && !_fila.novo && e.key==='Enter' && _fila.sel && e.target && e.target.id!=='fila-busca'){ e.preventDefault(); filaFicha(); }
 });
+
+/* ===== v254 (Polyana/Renato 03/12/2026): F8 abre o HISTÓRICO DO PACIENTE numa janela por cima de qualquer tela —
+   "assim ela não precisa sair de onde está fazendo e depois voltar e às vezes refazer tudo". Nada do que está aberto é fechado.
+   Com a ficha de um paciente aberta, já abre o histórico dele; senão, busca por nome, Reg. ou CPF. No tablet: botão "🕘 Histórico". */
+var _hx = { aberta:false, busca:'', res:[], buscando:false, pac:null, H:null };
+function hxPode(){ return typeof agPode==='function' && agPode(); }
+function hxAbrir(pacId){
+  if(!hxPode()) return aviso('Este login não tem acesso ao histórico do IDAD.','erro');
+  _hx.aberta = true;
+  const id = pacId || (document.getElementById('pc-id') ? val('pc-id') : '') || '';
+  const p = id && ((_pacReg && _pacReg.id===id && _pacReg) || (S.idad.pac||[]).find(x=>x.id===id) || (S.ag.pacs||[]).find(x=>x.id===id));
+  if(p) return hxPaciente(p); if(id) return hxPacienteId(id);
+  _hx.pac = null; _hx.H = null; hxDesenhar(); setTimeout(()=>{ const i = document.getElementById('hx-busca'); if(i) i.focus(); }, 30);
+}
+function hxFechar(){ _hx.aberta = false; const w = document.getElementById('hx-win'); if(w) w.remove(); }
+async function hxPacienteId(id){ const r = await sb.from('idad_pacientes').select('*').eq('id', id).maybeSingle(); if(r.data){ pacGuardar([r.data]); hxPaciente(r.data); } else { _hx.pac = null; hxDesenhar(); } }
+async function hxPaciente(p, todos){ _hx.pac = p; _hx.H = null; hxDesenhar(); const H = await histBuscar(p.id, p, todos); if(_hx.pac && _hx.pac.id===p.id){ _hx.H = H; hxDesenhar(); } }
+let _hxT = null;
+function hxBuscar(v){ _hx.busca = v; clearTimeout(_hxT); if(String(v).trim().length<3){ _hx.res = []; return hxDesenharLista(); }
+  _hxT = setTimeout(async ()=>{ _hx.buscando = true; hxDesenharLista(); const l = await pacBuscarDB(v, 30); pacGuardar(l); _hx.res = l; _hx.buscando = false; hxDesenharLista(); }, 300); }
+function hxListaHtml(){ if(_hx.buscando) return '<div style="color:var(--fraco);padding:8px">Buscando…</div>';
+  if(String(_hx.busca).trim().length<3) return '<div style="color:var(--fraco);padding:8px">Digite pelo menos 3 letras do nome, ou o Reg. ou o CPF.</div>';
+  if(!_hx.res.length) return '<div style="color:var(--fraco);padding:8px">Nenhum paciente encontrado.</div>';
+  return _hx.res.map(p=>'<div onclick="hxPaciente((S.idad.pac||[]).find(x=>x.id===\''+p.id+'\')||'+esc(JSON.stringify({id:p.id,nome:p.nome,prontuario:p.prontuario}))+')" style="padding:8px 10px;border-bottom:1px solid var(--linha);cursor:pointer"><b>'+esc(p.nome)+'</b> <small style="color:var(--fraco)">Reg. '+(p.prontuario||'—')+(p.nascimento?' · nasc. '+dataBR(p.nascimento):'')+(p.convenio?' · '+esc(p.convenio):'')+'</small></div>').join(''); }
+function hxDesenharLista(){ const e = document.getElementById('hx-lista'); if(e) e.innerHTML = hxListaHtml(); }
+function hxDesenhar(){
+  if(!_hx.aberta) return;
+  let w = document.getElementById('hx-win'); if(!w){ w = document.createElement('div'); w.id = 'hx-win'; document.body.appendChild(w); }
+  const p = _hx.pac;
+  const corpo = p ? (!_hx.H ? '<div class="vazio">Carregando o histórico…</div>' : histCorpoHtml(_hx.H, 'hxPaciente(_hx.pac, true)'))
+    : '<input id="hx-busca" value="'+esc(_hx.busca)+'" oninput="hxBuscar(this.value)" placeholder="Nome, Reg. ou CPF do paciente" style="margin:0 0 6px"><div id="hx-lista" style="border:1px solid var(--linha);border-radius:8px;max-height:55vh;overflow:auto">'+hxListaHtml()+'</div>';
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.30);z-index:10000" onclick="hxFechar()"></div>'+
+    '<div style="position:fixed;z-index:10001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1150px,97vw);max-height:92vh;display:flex;flex-direction:column;background:var(--carta,#fff);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
+    '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;flex:1;color:#0a5bb5">🕘 Histórico do paciente'+(p?' · '+esc(p.nome||'')+' <small style="color:var(--fraco);font-weight:600">Reg. '+(p.prontuario||'—')+'</small>':'')+'</b>'+
+      (p?'<button class="bt g mini" onclick="_hx.pac=null;_hx.H=null;hxDesenhar()">🔎 Outro paciente</button>':'')+'<span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F8</span><button class="bt g mini" onclick="hxFechar()" title="Fechar (Esc)">✕</button></div>'+
+    '<div style="padding:12px 16px;overflow:auto">'+corpo+'</div></div>';
+}
+document.addEventListener('keydown', e=>{
+  if(e.key==='F8'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; e.preventDefault(); if(_hx.aberta) return hxFechar(); return hxAbrir(); }
+  if(_hx.aberta && e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); hxFechar(); }
+}, true);
 /* v222 (Renato, 02/12/2026): F5 SALVA, como no Smart (a recepção está acostumada). Ficha → Salvar; OS → Gravar OS.
    Com a janela do paciente aberta o F5 nunca recarrega a página (não perde o que foi digitado). */
 document.addEventListener('keydown', e=>{
