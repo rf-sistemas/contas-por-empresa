@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v248">
+<meta name="rf-versao" content="v249">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -246,7 +246,7 @@
 .agsm-data button,.agsm-calt button{border:1px solid #9aa5a8;background:#e9ecee;border-radius:2px;padding:2px 8px;cursor:pointer;font-size:12.5px}
 .agsm-cal{border:1px solid #c3cbce;background:#fff;padding:4px}.agsm-calt{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
 .agsm-cal table{width:100%;border-collapse:collapse;text-align:center}.agsm-cal th{font-weight:700;color:#333;border-bottom:1px solid #333;padding:1px 0}
-.agsm-cal td{padding:2px 0;cursor:pointer}.agsm-cal td.tem{color:#2e9d3a;font-weight:600}.agsm-cal td.sem{color:#111;font-weight:700}.agsm-cal td.fer{color:#c0392b;font-weight:600}
+.agsm-cal td{padding:2px 0;cursor:pointer}.agsm-cal td.tem{color:#2e9d3a;font-weight:600}.agsm-cal td.sem{color:#111;font-weight:700}.agsm-cal td.fer{color:#c0392b;font-weight:600}.agsm-cal td.lot,.agsm-cal td.lot.sel{color:#fff;background:#8a949a;font-weight:700;text-decoration:line-through}
 .agsm-cal td.sel{outline:1px solid #555;background:#dfe6e8}.agsm-cal td.hj{text-decoration:underline}
 .agsm-prest{margin-top:8px;border:1px solid #c3cbce;background:#fff;min-height:180px}.agsm-prest-t{font-weight:700;border-bottom:1px solid #999;padding:2px 4px}
 .agsm-prest div:not(.agsm-prest-t){padding:2px 4px;cursor:pointer;text-transform:uppercase;font-size:12.5px;color:#333}
@@ -255,7 +255,7 @@
 .agsm-faixa{background:linear-gradient(90deg,#0f8f8a,#13a39a);color:#fff;padding:4px 10px 6px}
 .agsm-ft{font-weight:700;font-size:13.5px}.agsm-fl{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .agsm-fl span{opacity:.9;font-weight:700;margin-right:8px;font-size:12.5px}.agsm-fl b{font-size:14px;font-weight:600}
-.agsm-cont{display:grid;grid-template-columns:auto 26px auto 26px;gap:0 6px;margin-left:auto;font-size:12px}.agsm-cont b{font-size:12.5px}
+.agsm-fech{background:#fff;color:#b42318;font-weight:800;border-radius:4px;padding:3px 10px;font-size:13px}.agsm-cont{display:grid;grid-template-columns:auto 26px auto 26px;gap:0 6px;margin-left:auto;font-size:12px}.agsm-cont b{font-size:12.5px}
 .agsm-grade{overflow:auto;flex:1}
 .agsm-grade table{border-collapse:separate;border-spacing:0 2px;width:100%;min-width:900px}
 .agsm-grade th{background:#13a39a;color:#fff;text-align:left;font-weight:700;padding:3px 6px;font-size:12.5px;position:sticky;top:0}
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v248',
+  versao : 'v249',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5797,7 +5797,7 @@ async function pacAgendar(id){
 async function pacOsNova(id){
   if(!S.ag.carregado){ aviso('Carregando a agenda…'); await agCarregar(); }
   const p = S.idad.pac.find(x=>x.id===id) || _pacReg || {};
-  S.ag.dia = hojeISO(); agNovo('', '', true);
+  S.ag.dia = hojeISO(); agNovo('', '', true); _agEd._semTrava = true;   // v249: atendimento de quem chegou (OS) não passa pela trava de dia lotado
   const d = new Date(), hora = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   const op = pacOpDoConv(p.convenio);
   Object.assign(_agEd, { paciente_id:id, paciente_nome:p.nome||'', telefone:p.celular||p.telefone||'', carteira:p.carteirinha||'', operadora_id: op?op.id:'', pagamento: op && op.prepago ? 'prepago' : (_agEd.pagamento||'convenio'), hora, data: hojeISO(), encaixe:true, origem:'recepcao' });
@@ -11023,7 +11023,7 @@ async function agCarregar(){
       sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').order('atualizado_em',{ascending:false}).limit(300) ]);   // v163: o resto vem pela busca
     if(a.error) throw a.error; if(g.error) throw g.error;
     const pp = await sb.from('particular_precos').select('*');
-    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
+    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
     let pacs = (p.data||[]); const falt = [...new Set(a.data.map(x=>x.paciente_id).filter(id=>id && !pacs.some(q=>q.id===id)))];
     for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
     Object.assign(S.ag, { lista:a.data, grade:g.data, gdia:(gd.data||[]), pacs, ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
@@ -11062,7 +11062,7 @@ function telaIdadAgenda(){
     '<select onchange="S.ag.medico=this.value;render()" style="width:auto;margin:0"><option value="">Todos os médicos</option>'+agMedicos().map(p=>'<option value="'+p.id+'"'+(S.ag.medico===p.id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select>'+
     '<span style="flex:1"></span>'+
     ['medico','dia','semana','confirmar'].map(v=>'<button class="bt'+(S.ag.vista===v?'':' g')+' mini" onclick="S.ag.vista=\''+v+'\';render()">'+({medico:'Agenda do Médico',dia:'Dia',semana:'Semana',confirmar:'Confirmar por WhatsApp'})[v]+'</button>').join('')+
-    '<button class="bt" onclick="agNovo()">+ Agendar</button></div>';
+    '<button class="bt" onclick="agNovoSm()">+ Agendar</button></div>';
   if(S.ag.vista==='medico') return telaAgSmartTopo(h, fp);
   if(S.ag.vista==='semana') h += agSemanaHtml();
   else if(S.ag.vista==='confirmar') h += agConfirmarHtml();
@@ -11114,6 +11114,42 @@ function agPrestadores(){ // v248: igual ao Smart — prestadores com agenda ger
 }
 const AG_FERIADOS = ['01-01','04-21','05-01','07-02','09-07','10-12','11-02','11-15','11-20','12-25'];   // nacionais + 2 de Julho (BA)
 function agFeriado(d){ return AG_FERIADOS.indexOf(String(d).slice(5,10))>=0; }
+/* v249 (Renato 03/12/2026: "todos os horários preenchidos e dias têm que ser fechados"): dia LOTADO fecha a agenda.
+   Igual ao Smart: com todos os horários da grade preenchidos, só entra EXTRA (encaixe), até o limite de extras do dia (agd_limite_extra).
+   Dia sem grade do médico não aceita marcação. Vale para quem tem grade do Smart (agenda_grade_dia). */
+function agTemGradeSmart(pid){ return (S.ag.gdia||[]).some(x=>x.profissional_id===pid); }
+function agGd(pid, d){ return (S.ag.gdia||[]).find(x=>x.profissional_id===pid && x.data===d) || null; }
+function agOcupacao(pid, d, lista, ignorarId){   // lista = agendamentos não cancelados do médico no dia
+  const slots = agSlotsDia(pid, d), livres = new Set(slots), extras = [];
+  (lista||[]).filter(a=>a.id!==ignorarId && a.status!=='cancelado').sort((x,y)=>agMin(x.hora)-agMin(y.hora)).forEach(a=>{ const m = agMin(a.hora);
+    if(!a.encaixe && livres.has(m)) livres.delete(m); else extras.push(a); });
+  const gd = agGd(pid, d), lim = gd ? (+gd.limite_extra||0) : 0;
+  return { slots, livres:[...livres].sort((a,b)=>a-b), extras:extras.length, limite:lim, lotado: slots.length>0 && livres.size===0, semGrade: !slots.length };
+}
+function agOcupDia(pid, d){ return agOcupacao(pid, d, S.ag.lista.filter(a=>a.profissional_id===pid && a.data===d)); }
+async function agProxDiaVaga(pid, d){   // próximo dia (depois de d) com horário livre na grade do Smart
+  const dias = (S.ag.gdia||[]).filter(x=>x.profissional_id===pid && x.data>d && (x.horarios||[]).length).map(x=>x.data).sort();
+  if(!dias.length) return null;
+  const r = await sb.from('agenda').select('id,hora,encaixe,status,data').eq('profissional_id', pid).gte('data', dias[0]).lte('data', dias[dias.length-1]).neq('status','cancelado');
+  const l = r.data||[];
+  for(const di of dias){ const o = agOcupacao(pid, di, l.filter(a=>a.data===di)); if(o.livres.length) return { data:di, hora:agHora(o.livres[0]) }; }
+  return null;
+}
+/* trava na hora de gravar: confere no banco (outra recepcionista pode ter marcado agora) */
+async function agConfereVaga(a){
+  if(!agTemGradeSmart(a.profissional_id)) return { ok:true };
+  const r = await sb.from('agenda').select('id,hora,encaixe,status').eq('profissional_id', a.profissional_id).eq('data', a.data).neq('status','cancelado');
+  if(r.error) return { ok:true };
+  const o = agOcupacao(a.profissional_id, a.data, r.data||[], a.id), m = agMin(a.hora), nm = agApelido(S.tiss.profs.find(p=>p.id===a.profissional_id));
+  const prox = async () => { const x = await agProxDiaVaga(a.profissional_id, a.data); return x ? ' Próximo dia com vaga: '+AG_DS[agDiaSemana(x.data)]+', '+dataBR(x.data)+' às '+x.hora+'.' : ''; };
+  if(o.semGrade) return { ok:false, msg: nm+' não tem agenda em '+dataBR(a.data)+'.'+await prox() };
+  if(!a.encaixe && o.livres.indexOf(m)>=0) return { ok:true };
+  // não é horário livre da grade → só como EXTRA, até o limite do dia
+  if(o.extras >= o.limite) return { ok:false, msg: (o.lotado ? 'Agenda de '+nm+' em '+dataBR(a.data)+' está FECHADA (todos os horários preenchidos)' : 'Esse horário não está livre')+
+    (o.limite ? ' e o limite de '+o.limite+' extra'+(o.limite>1?'s':'')+' do dia já foi usado.' : ' e esse dia não aceita extra.')+await prox() };
+  if(!a.encaixe){ if(!confirm((o.lotado?'O dia está lotado. ':'Esse horário não está livre na grade. ')+'Marcar como EXTRA? ('+(o.extras+1)+' de '+o.limite+')')) return { ok:false, msg:'' }; a.encaixe = true; }
+  return { ok:true };
+}
 function agSmPac(a){ return (S.ag.pacs||[]).find(p=>p.id===a.paciente_id) || {}; }
 const AG_CONF = { agendado:'Em Aberto', confirmado:'Confirmado', chegou:'Confirmado', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
 const AG_ATD = { consulta:'CON', exame:'EXA', cirurgia:'CIR' };
@@ -11129,7 +11165,8 @@ function agCalHtml(d){
   for(let i=0;i<prim;i++) c += '<td></td>';
   for(let k=1;k<=nd;k++){ const di = iso(k), ds = (prim+k-1)%7;
     const tem = pid && agSlotsDia(pid, di).length, verm = ds===0 || agFeriado(di);
-    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(verm?'fer':(tem?'tem':'sem'))+'" onclick="agIrDia(\''+di+'\')">'+k+'</td>';
+    const lot = tem && agGd(pid, di) && di>=S.ag.ini && di<=S.ag.fim && agOcupDia(pid, di).lotado;   // v249: dia lotado = fechado
+    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(verm?'fer':(lot?'lot':(tem?'tem':'sem')))+'"'+(lot?' title="Lotado — agenda fechada"':'')+' onclick="agIrDia(\''+di+'\')">'+k+'</td>';
     if(ds===6 && k<nd) c += '</tr><tr>'; }
   return c+'</tr></table></div>';
 }
@@ -11163,7 +11200,8 @@ function agSmartHtml(){
       '<div class="agsm-faixa"><div class="agsm-ft">Agenda do Médico</div><div class="agsm-fl">'+
         '<div><span>Médico:</span><b>'+esc(med.nome? med.nome.split(' ')[0]+' '+med.nome.split(' ').slice(-1)[0] : '—')+'</b></div>'+
         '<div><span>Data:</span><b>'+dBR+'</b></div>'+
-        '<div class="agsm-cont"><span>Horários:</span><b>'+slots.length+'</b><span>Marcações:</span><b>'+marc+'</b><span>Disponíveis:</span><b>'+disp+'</b><span>Extras:</span><b>'+extras+'</b></div>'+
+        (agTemGradeSmart(pid) && agOcupDia(pid, d).lotado ? '<div class="agsm-fech">🔒 AGENDA FECHADA — dia lotado'+(agOcupDia(pid, d).limite ? ' · extras '+agOcupDia(pid, d).extras+' de '+agOcupDia(pid, d).limite : ' · sem extra')+'</div>' : '')+
+        '<div class="agsm-cont"><span>Horários:</span><b>'+slots.length+'</b><span>Marcações:</span><b>'+marc+'</b><span>Disponíveis:</span><b>'+disp+'</b><span>Extras:</span><b>'+extras+(agGd(pid, d) ? '/'+(+agGd(pid, d).limite_extra||0) : '')+'</b></div>'+
       '</div></div>'+
       '<div class="agsm-grade"><table><thead><tr><th style="width:12px"></th><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Atd</th><th>Presença</th><th>Confirmação</th><th>Prontuário</th><th>Unidade</th><th>Convênio</th></tr></thead><tbody>'+
       (linhas.filter(vis).map((l,i)=>{ const a = l.a, hora = dBR+' '+agHora(l.m);
@@ -11179,7 +11217,7 @@ function agSmartHtml(){
         '<tr><td colspan="10" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
       '</tbody></table></div>'+
       '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
-        '<span style="flex:1"></span><button class="bt mini" onclick="agNovo(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="agGradeAbrir(\''+pid+'\')">Horários</button></div>'+
+        '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="agGradeAbrir(\''+pid+'\')">Horários</button></div>'+
     '</div></div></div>';
   return t;
 }
@@ -11246,14 +11284,27 @@ function agConfirmarHtml(){
 /* ---------- agendar / editar ---------- */
 let _agEd = null;
 function agProxLivre(pid, d){ // v143: primeiro horário livre da grade do médico (a partir de agora, se for hoje)
+  if(agTemGradeSmart(pid)){ const o = agOcupDia(pid, d), agora = new Date(), m0 = d===hojeISO() ? agora.getHours()*60+agora.getMinutes() : 0;   // v249
+    const m = o.livres.find(x=>x>=m0); return m!=null ? agHora(m) : (o.livres.length ? agHora(o.livres[0]) : ''); }
   const g = agGrade(pid), ocup = new Set(S.ag.lista.filter(a=>a.profissional_id===pid && a.data===d && a.status!=='cancelado').map(a=>agMin(a.hora)));
   const agora = new Date(), min0 = d===hojeISO() ? agora.getHours()*60+agora.getMinutes() : 0;
   for(let m = agMin(g.inicio); m + g.duracao <= agMin(g.fim); m += g.duracao) if(m >= min0 && !ocup.has(m)) return agHora(m);
   if(d===hojeISO()){ const m = Math.min(23*60+50, Math.ceil((min0+1)/10)*10); return agHora(m); } // fora da grade: próximos 10 minutos (vira encaixe)
   return agHM(g.inicio);
 }
+async function agNovoSm(pid, hora, encaixe){   // v249: botões da agenda — antes de abrir, confere se o dia está fechado
+  pid = pid || S.ag.medico || (agMedicos()[0]||{}).id || '';
+  if(pid && agTemGradeSmart(pid) && !hora){ const o = agOcupDia(pid, S.ag.dia), nm = agApelido(S.tiss.profs.find(p=>p.id===pid));   // v249: dia fechado
+    const prox = async () => { const x = await agProxDiaVaga(pid, S.ag.dia); return x ? '\n\nPróximo dia com vaga: '+AG_DS[agDiaSemana(x.data)]+', '+dataBR(x.data)+' às '+x.hora+'.' : ''; };
+    if(o.semGrade && !encaixe) return alert(nm+' não tem agenda em '+dataBR(S.ag.dia)+'.'+await prox());
+    if(o.semGrade && encaixe) return alert(nm+' não tem agenda em '+dataBR(S.ag.dia)+' — não dá para marcar extra.'+await prox());
+    if(encaixe && o.extras >= o.limite) return alert('Limite de extras de '+nm+' em '+dataBR(S.ag.dia)+' atingido ('+o.limite+').'+await prox());
+    if(!encaixe && o.lotado) return alert('Agenda de '+nm+' em '+dataBR(S.ag.dia)+' está FECHADA — todos os horários preenchidos.'+(o.extras<o.limite?'\nAinda cabe '+(o.limite-o.extras)+' extra (botão "+ Extra").':'')+await prox()); }
+  agNovo(pid, hora, encaixe);
+}
 function agNovo(pid, hora, encaixe){
-  pid = pid || S.ag.medico || (agMedicos()[0]||{}).id || ''; if(!hora && !encaixe) hora = agProxLivre(pid, S.ag.dia);
+  pid = pid || S.ag.medico || (agMedicos()[0]||{}).id || '';
+  if(!hora && !encaixe) hora = agProxLivre(pid, S.ag.dia);
   _agEd = { id:null, profissional_id: pid || S.ag.medico || (agMedicos()[0]||{}).id || '', data: S.ag.dia, hora: hora || '', duracao: agGrade(pid||'').duracao||20, tipo:'consulta', encaixe: !!encaixe,
     paciente_id:null, paciente_nome:'', telefone:'', carteira:'', operadora_id:'', item_id:'', origem:'recepcao', obs:'', status:'agendado', pagamento:'convenio', valor:null };
   agModal();
@@ -11322,9 +11373,12 @@ async function agSalvar(atender){
   if(!a.profissional_id || !a.data) return erro('Informe o médico e a data.');
   if(!a.hora) return erro('Informe a HORA do agendamento.');
   if(!a.operadora_id && !(a.pagamento && a.pagamento!=='convenio')) return erro('Escolha o convênio ou a forma de pagamento particular.');
-  // conflito vira encaixe
-  const conflito = S.ag.lista.some(x=>x.id!==a.id && x.status!=='cancelado' && x.profissional_id===a.profissional_id && x.data===a.data && agMin(x.hora)===agMin(a.hora));
-  if(conflito && !a.encaixe){ if(!confirm('Já existe paciente neste horário. Marcar como ENCAIXE?')) return; a.encaixe = true; }
+  // v249: médico com grade do Smart — dia lotado fecha; fora da grade só EXTRA até o limite do dia
+  const orig = a.id ? S.ag.lista.find(x=>x.id===a.id) : null, mudou = !orig || orig.profissional_id!==a.profissional_id || orig.data!==a.data || agMin(orig.hora)!==agMin(a.hora) || (!!orig.encaixe)!==(!!a.encaixe);
+  if(mudou && !a._semTrava && agTemGradeSmart(a.profissional_id)){ const v = await agConfereVaga(a); if(!v.ok) return v.msg ? erro(v.msg) : undefined; }
+  else { // conflito vira encaixe (médicos sem grade do Smart)
+    const conflito = S.ag.lista.some(x=>x.id!==a.id && x.status!=='cancelado' && x.profissional_id===a.profissional_id && x.data===a.data && agMin(x.hora)===agMin(a.hora));
+    if(conflito && !a.encaixe){ if(!confirm('Já existe paciente neste horário. Marcar como ENCAIXE?')) return; a.encaixe = true; } }
   if(!a.paciente_id){ // v142: paciente novo ganha a ficha no cadastro do IDAD já no agendamento
     const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===soDig(a.cpf)) || (a.carteira && p.carteirinha && soDig(p.carteirinha)===soDig(a.carteira)) || permNorm(p.nome)===permNorm(a.paciente_nome))
             || await pacAcharDB(a.cpf, a.carteira, a.paciente_nome);   // v163
