@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v261">
+<meta name="rf-versao" content="v262">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v261',
+  versao : 'v262',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11942,7 +11942,7 @@ function telaRelSm(){
   if(R.erro) h += '<div class="card" style="color:var(--vermelho)">Não gerou: '+esc(R.erro)+'</div>';
   return h;
 }
-function rsmListaHtml(lista){ const R = S.rsm; return lista.map(r=>'<div onclick="S.rsm.sel='+r[0]+';S.rsm.res=null;render()" ondblclick="S.rsm.sel='+r[0]+';rsmRodar()" style="display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--linha);'+(R.sel===r[0]?'background:#e0f2fe;font-weight:700':'')+'">'+
+function rsmListaHtml(lista){ const R = S.rsm; return lista.map(r=>'<div onclick="S.rsm.sel='+r[0]+';S.rsm.res=null;if('+r[0]+'===14){S.rsm.de=S.rsm.ate=hojeISO();}render()" ondblclick="S.rsm.sel='+r[0]+';rsmRodar()" style="display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--linha);'+(R.sel===r[0]?'background:#e0f2fe;font-weight:700':'')+'">'+
   '<span style="width:30px;color:var(--fraco)">'+String(r[0]).padStart(2,'0')+')</span><span style="flex:1;color:#0e7a4f">'+esc(r[1])+'</span>'+(r[2]==='prov'?'<small style="color:#b45309">modelo provisório</small>':'')+'</div>').join('') || '<div style="padding:10px;color:var(--fraco)">Nenhum relatório com esse nome.</div>'; }
 function rsmLista(){ const q = (S.rsm.busca||'').toUpperCase(), e = document.getElementById('rsm-lista'); if(e) e.innerHTML = rsmListaHtml(RSM_LISTA.filter(r=>rsmVeValor() || RSM_SO_FIN.indexOf(r[0])<0).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0)); }
 /* ---- dados ---- */
@@ -11989,7 +11989,8 @@ async function rsmGerar(n, F){
     return { grupos: rsmAgrupa(l.map(rsmLinAg), 'Data'), cols:['Hora','Médico','Paciente','Pront.','Telefone','Convênio','Procedimento','Situação','Obs'] }; }
   if(n===4){ const l = (await rsmAgenda(F)).filter(a=>['chegou','atendido'].indexOf(a.status)>=0);
     return { atestado:true, rows:l.map(a=>Object.assign(rsmLinAg(a), { _id:a.id, _a:a })), cols:['Data','Hora','Médico','Paciente','Pront.','Procedimento'] }; }
-  if(n===5||n===14){ let q = sb.from('idad_receb').select('*').gte('recebido_em', F.de+'T00:00:00').lte('recebido_em', F.ate+'T23:59:59').order('recebido_em').limit(20000);
+  if(n===14) return rsmCaixaDia(F);
+  if(n===5){ let q = sb.from('idad_receb').select('*').gte('recebido_em', F.de+'T00:00:00').lte('recebido_em', F.ate+'T23:59:59').order('recebido_em').limit(20000);
     const r = await q; if(r.error) throw r.error; const l = r.data||[];
     const FORMA = { dinheiro:'Dinheiro', pix:'Pix', debito:'Cartão de débito', credito:'Cartão de crédito', cartao:'Cartão de crédito', avista:'À vista' };
     const rows = l.map(x=>({ Data:dataBR(String(x.recebido_em||x.criado_em).slice(0,10)), Paciente:x.paciente_nome||'', Forma: FORMA[x.forma]||x.forma||'', Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : '', Bruto:+x.bruto||0, 'Taxa %':x.taxa_pct!=null?(+x.taxa_pct).toFixed(2):'', Taxa:(+x.bruto||0)-(+x.liquido||0), 'Líquido':+x.liquido||0, Etapa:x.etapa||'' }));
@@ -12058,6 +12059,67 @@ function rsmCorpo(res){
     (res.soma ? '<div style="margin-top:10px;font-weight:800">Total geral: '+res.soma.map(c=>esc(c)+' '+esc(rsmFmt(c, res.grupos.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+(+r[c]||0),0),0)))).join(' · ')+'</div>' : '') : '<div class="vazio">Nada encontrado no período.</div>';
   return (res.rows||[]).length ? rsmTabela(res.cols, res.rows, res.soma) : '<div class="vazio">Nada encontrado no período.</div>';
 }
+
+/* v262: 14) Repasse de Caixa Geral = FECHAMENTO DO CAIXA DIÁRIO. Pedido da recepção: os valores do dia separados por cada
+   atendimento, pela forma: plano (qual plano), cartão de crédito, cartão de débito, Pix ou dinheiro. Didático: resumo no topo,
+   um bloco por forma, planos por operadora, conferência do fechamento e assinaturas. Só o financeiro vê (tem valores). */
+function rsmFormaCx(f){ f = String(f||'').toLowerCase(); if(/pix/.test(f)) return 'pix'; if(/d[eé]bito/.test(f)) return 'debito'; if(/cr[eé]dito|cart/.test(f)) return 'credito'; if(/dinheiro|esp[eé]cie|avista|à vista/.test(f)) return 'dinheiro'; return 'outros'; }
+const RSM_CX = { dinheiro:['💵','Dinheiro'], pix:['⚡','Pix'], debito:['💳','Cartão de débito'], credito:['💳','Cartão de crédito'], outros:['•','Outras formas'] };
+async function rsmCaixaDia(F){
+  const ini = F.de+'T00:00:00', fim = F.ate+'T23:59:59';
+  const r = await sb.from('idad_receb').select('*').or('and(recebido_em.gte.'+ini+',recebido_em.lte.'+fim+'),and(recebido_em.is.null,criado_em.gte.'+ini+',criado_em.lte.'+fim+')').limit(20000);
+  if(r.error) throw r.error;
+  const ag = await rsmAgenda(F), agId = {}; ag.forEach(a=>agId[a.id]=a);
+  const faltaAg = [...new Set((r.data||[]).map(x=>x.agenda_id).filter(id=>id && !agId[id]))];
+  for(let i=0;i<faltaAg.length;i+=200){ const x = await sb.from('agenda').select('*').in('id', faltaAg.slice(i,i+200)); (x.data||[]).forEach(a=>{ a._p = {}; agId[a.id]=a; }); }
+  const hm = t => t ? new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '';
+  const formas = {}, recAg = {};
+  (r.data||[]).forEach(x=>{ const a = agId[x.agenda_id] || null; if(F.med && (!a || a.profissional_id!==F.med)) return; if(x.agenda_id) recAg[x.agenda_id] = 1;
+    const k = rsmFormaCx(x.forma), b = +x.bruto||0, l = x.liquido!=null ? +x.liquido : b;
+    (formas[k] = formas[k] || []).push({ Data:dataBR(String(x.recebido_em||x.criado_em).slice(0,10)), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': a ? rsmMed(a.profissional_id) : '',
+      Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') }); });
+  const planos = {}, semRec = [];
+  ag.filter(a=>['chegou','atendido'].indexOf(a.status)>=0).forEach(a=>{
+    if(a.pagamento==='convenio' || a.pagamento==='prepago'){ const nome = tissOp(a.operadora_id).nome || 'Plano não informado';
+      (planos[nome] = planos[nome] || []).push({ Data:dataBR(a.data), Hora:agHM(a.hora), Paciente:a.paciente_nome||'', Atendimento:rsmProc(a), 'Médico':rsmMed(a.profissional_id), 'Guia/Senha':[(a.os||{}).goper||a.aut_numero, a.aut_senha].filter(Boolean).join(' / '), Valor:rsmVal(a), _pre: a.pagamento==='prepago' }); }
+    else if(!recAg[a.id]) semRec.push({ Data:dataBR(a.data), Hora:agHM(a.hora), Paciente:a.paciente_nome||'', Atendimento:rsmProc(a), 'Médico':rsmMed(a.profissional_id), Valor:rsmVal(a) }); });
+  let fech = [];
+  if(!F.med){ const fx = await sb.from('idad_caixa_fech').select('*').gte('data', F.de).lte('data', F.ate).order('data'); fech = fx.data||[]; }
+  return { caixa:true, formas, planos, semRec, fech, cols:['Data','Hora','Forma','Paciente','Atendimento','Médico','Bandeira','Parcela','Valor','Taxa','Líquido'],
+    rows: [].concat(...Object.keys(formas).map(k=>formas[k].map(x=>Object.assign({ Forma:RSM_CX[k][1] }, x))), ...Object.keys(planos).map(k=>planos[k].map(x=>Object.assign({ Forma:'Plano: '+k, Taxa:0, 'Líquido':x.Valor }, x)))) };
+}
+function rsmCaixaHtml(res){
+  const soma = (l,c) => l.reduce((s,x)=>s+(+x[c]||0),0), F = res.F, umDia = F.de===F.ate;
+  const ordem = ['dinheiro','pix','debito','credito','outros'].filter(k=>res.formas[k]);
+  const totPart = ordem.reduce((s,k)=>s+soma(res.formas[k],'Valor'),0), totLiq = ordem.reduce((s,k)=>s+soma(res.formas[k],'Líquido'),0), totTaxa = totPart-totLiq;
+  const pl = Object.keys(res.planos).sort(), totPl = pl.reduce((s,k)=>s+soma(res.planos[k],'Valor'),0), qPl = pl.reduce((s,k)=>s+res.planos[k].length,0);
+  const card = (ic, t, v, sub, cor) => '<div style="flex:1;min-width:150px;border:1px solid var(--linha,#ddd);border-left:5px solid '+cor+';border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#555">'+ic+' '+t+'</div><div style="font-size:19px;font-weight:800">'+brl(v)+'</div><div style="font-size:11.5px;color:#666">'+sub+'</div></div>';
+  const tab = (cols, rows, somar) => '<table class="tb"><thead><tr>'+cols.map(c=>'<th'+(somar.indexOf(c)>=0?' style="text-align:right"':'')+'>'+c+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(r=>'<tr>'+cols.map(c=>'<td'+(somar.indexOf(c)>=0?' style="text-align:right"':'')+'>'+esc(somar.indexOf(c)>=0 ? brl(r[c]) : (r[c]==null?'':String(r[c])))+'</td>').join('')+'</tr>').join('')+'</tbody>'+
+    '<tfoot><tr>'+cols.map((c,i)=>'<td style="font-weight:800'+(somar.indexOf(c)>=0?';text-align:right':'')+'">'+(somar.indexOf(c)>=0 ? brl(soma(rows,c)) : (i===0 ? 'Subtotal ('+rows.length+')' : ''))+'</td>').join('')+'</tr></tfoot></table>';
+  const tit = (t, sub) => '<div style="margin:16px 0 4px;padding:6px 10px;background:#e6f4f1;border-radius:8px;font-weight:800;color:#0b5f52">'+t+(sub?' <span style="font-weight:600;color:#555;font-size:12.5px">· '+sub+'</span>':'')+'</div>';
+  const cD = umDia ? [] : ['Data'];
+  let h = '<div style="font-size:13px;margin-bottom:8px">'+(umDia ? 'Caixa do dia <b>'+dataBR(F.de)+'</b>' : 'Caixa de <b>'+dataBR(F.de)+'</b> a <b>'+dataBR(F.ate)+'</b>')+'. Cada linha é um atendimento pago; os planos não entram no dinheiro do caixa — são faturados para o convênio.</div>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+    card('🧾','Recebido no caixa (particular)', totPart, ordem.reduce((s,k)=>s+res.formas[k].length,0)+' pagamento(s)', '#0e9f8a')+
+    ordem.map(k=>card(RSM_CX[k][0], RSM_CX[k][1], soma(res.formas[k],'Valor'), res.formas[k].length+' pagamento(s)'+(k==='debito'||k==='credito' ? ' · taxa '+brl(soma(res.formas[k],'Taxa')) : ''), k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
+    card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb')+'</div>';
+  h += '<div style="margin-top:8px;font-size:13px"><b>Líquido particular</b> (o que fica depois das taxas das maquininhas): <b>'+brl(totLiq)+'</b> · taxas: '+brl(totTaxa)+' · <b>Movimento total do dia</b> (particular + planos): <b>'+brl(totPart+totPl)+'</b></div>';
+  ordem.forEach(k=>{ const l = res.formas[k], cart = k==='debito'||k==='credito';
+    h += tit(RSM_CX[k][0]+' '+RSM_CX[k][1], l.length+' pagamento(s) · '+brl(soma(l,'Valor')));
+    h += tab(cD.concat(['Hora','Paciente','Atendimento','Médico']).concat(cart?['Bandeira']:[]).concat(k==='credito'?['Parcela']:[]).concat(['Etapa','Valor']).concat(cart?['Taxa','Líquido']:[]), l, cart?['Valor','Taxa','Líquido']:['Valor']); });
+  if(pl.length){ h += tit('🏥 Planos / convênios', qPl+' atendimento(s) · '+brl(totPl)+' a faturar');
+    pl.forEach(k=>{ h += '<div style="font-weight:800;margin:8px 0 2px;color:#1d4ed8">'+esc(k)+' <small style="color:#666;font-weight:600">('+res.planos[k].length+')</small></div>'+tab(cD.concat(['Hora','Paciente','Atendimento','Médico','Guia/Senha','Valor']), res.planos[k], ['Valor']); }); }
+  if(res.semRec.length){ h += tit('⚠️ Particulares atendidos sem pagamento lançado', 'conferir antes de fechar');
+    h += tab(cD.concat(['Hora','Paciente','Atendimento','Médico','Valor']), res.semRec, ['Valor']); }
+  if(!ordem.length && !pl.length && !res.semRec.length) h += '<div class="vazio">Nenhum movimento no período.</div>';
+  h += tit('🔒 Conferência do fechamento', '');
+  if(res.fech.length) h += '<table class="tb"><thead><tr><th>Data</th><th style="text-align:right">Dinheiro (sistema)</th><th style="text-align:right">Dinheiro (contado)</th><th style="text-align:right">Diferença</th><th style="text-align:right">Pix</th><th style="text-align:right">Maquininha</th><th>Fechado em</th><th>Obs.</th></tr></thead><tbody>'+
+    res.fech.map(x=>{ const d = (+x.dinheiro_contado||0)-(+x.dinheiro_sis||0); return '<tr><td>'+dataBR(x.data)+'</td><td style="text-align:right">'+brl(x.dinheiro_sis)+'</td><td style="text-align:right">'+brl(x.dinheiro_contado)+'</td><td style="text-align:right;font-weight:800;color:'+(Math.abs(d)<0.01?'#16a34a':'#dc2626')+'">'+(Math.abs(d)<0.01?'OK':brl(d))+'</td><td style="text-align:right">'+brl(x.pix)+'</td><td style="text-align:right">'+brl(x.maquininha)+'</td><td>'+(x.fechado_em?new Date(x.fechado_em).toLocaleString('pt-BR'):'')+'</td><td>'+esc(x.obs||'')+'</td></tr>'; }).join('')+'</tbody></table>';
+  else h += '<div style="font-size:13px;color:#b45309">'+(res.F.med ? 'Com filtro de médico a conferência do fechamento não se aplica.' : 'O caixa deste período ainda não foi fechado no sistema (Fechamento de caixa).')+'</div>';
+  h += '<div style="margin-top:36px;display:flex;gap:40px;flex-wrap:wrap"><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Responsável pelo caixa</div><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Conferido por (financeiro)</div></div>';
+  return h;
+}
 function rsmResHtml(res){
   const F = res.F, filt = 'Período: '+dataBR(F.de)+' a '+dataBR(F.ate)+(F.med?' · Médico: '+rsmMed(F.med):'')+(F.conv?' · Convênio: '+(F.conv==='part'?'PARTICULAR':tissOp(F.conv).nome||''):'');
   let h = '<div class="card" id="rsm-res"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px;flex:1">'+String(res.n).padStart(2,'0')+') '+esc(res.nome)+'</b>'+
@@ -12065,7 +12127,8 @@ function rsmResHtml(res){
     '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+esc(filt)+'</div>'+
     (res.prov?'<div style="font-size:12.5px;background:#fff7e6;border:1px solid #f3d36b;border-radius:8px;padding:6px 10px;margin-bottom:8px">Modelo provisório: <b>'+esc(res.prov)+'</b>. Será ajustado ao modelo do Smart quando a tabela de relatórios (RPT) for exportada.</div>':'')+
     (res.nota?'<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(res.nota)+'</div>':'');
-  if(res.atestado) h += (res.rows.length ? '<table class="tb"><thead><tr>'+res.cols.map(c=>'<th>'+c+'</th>').join('')+'<th></th></tr></thead><tbody>'+res.rows.map((r,i)=>'<tr>'+res.cols.map(c=>'<td>'+esc(r[c]==null?'':String(r[c]))+'</td>').join('')+'<td><button class="bt mini" onclick="rsmAtestado('+i+')">📄 Atestado</button></td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum paciente atendido no período.</div>');
+  if(res.caixa) h += rsmCaixaHtml(res);
+  else if(res.atestado) h += (res.rows.length ? '<table class="tb"><thead><tr>'+res.cols.map(c=>'<th>'+c+'</th>').join('')+'<th></th></tr></thead><tbody>'+res.rows.map((r,i)=>'<tr>'+res.cols.map(c=>'<td>'+esc(r[c]==null?'':String(r[c]))+'</td>').join('')+'<td><button class="bt mini" onclick="rsmAtestado('+i+')">📄 Atestado</button></td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum paciente atendido no período.</div>');
   else h += rsmCorpo(res);
   if(res.protocolo && (res.rows||[]).length) h += '<div style="margin-top:30px;display:flex;gap:40px;flex-wrap:wrap"><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Entregue por (IDAD)</div><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Recebido por (convênio) · data</div></div>';
   return h+'</div>';
