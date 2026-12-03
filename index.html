@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v250">
+<meta name="rf-versao" content="v251">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -246,7 +246,7 @@
 .agsm-data button,.agsm-calt button{border:1px solid #9aa5a8;background:#e9ecee;border-radius:2px;padding:2px 8px;cursor:pointer;font-size:12.5px}
 .agsm-cal{border:1px solid #c3cbce;background:#fff;padding:4px}.agsm-calt{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
 .agsm-cal table{width:100%;border-collapse:collapse;text-align:center}.agsm-cal th{font-weight:700;color:#333;border-bottom:1px solid #333;padding:1px 0}
-.agsm-cal td{padding:2px 0;cursor:pointer}.agsm-cal td.tem{color:#2e9d3a;font-weight:600}.agsm-cal td.sem{color:#111;font-weight:700}.agsm-cal td.fer{color:#c0392b;font-weight:600}.agsm-cal td.lot,.agsm-cal td.lot.sel{color:#fff;background:#8a949a;font-weight:700;text-decoration:line-through}
+.agsm-cal td{padding:2px 0;cursor:pointer}.agsm-cal td.tem{color:#2e9d3a;font-weight:600}.agsm-cal td.sem{color:#111;font-weight:700}.agsm-cal td.fer{color:#c0392b;font-weight:600}.agsm-cal td.blq{color:#9aa3a6;text-decoration:line-through;font-weight:600}.agsm-grade tr.bloq{cursor:default}.agsm-cal td.lot,.agsm-cal td.lot.sel{color:#fff;background:#8a949a;font-weight:700;text-decoration:line-through}
 .agsm-cal td.sel{outline:1px solid #555;background:#dfe6e8}.agsm-cal td.hj{text-decoration:underline}
 .agsm-prest{margin-top:8px;border:1px solid #c3cbce;background:#fff;min-height:180px}.agsm-prest-t{font-weight:700;border-bottom:1px solid #999;padding:2px 4px}
 .agsm-prest div:not(.agsm-prest-t){padding:2px 4px;cursor:pointer;text-transform:uppercase;font-size:12.5px;color:#333}
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v250',
+  versao : 'v251',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4698,6 +4698,7 @@ function telaIdad(){
   h += '<div class="bxs">'+
     (idadVeTela('idadfin')?'<button type="button" class="bx" onclick="irPara(\'idadfin\')"><div class="ic">'+icoFinIdad()+'</div><div><b>Financeiro do IDAD</b><small>'+ifinResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadconc')?'<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>':'')+
+    (agPode() && idadVeTela('idadagenda')?'<button type="button" class="bx" onclick="S.ag.vista=\'medico\';irPara(\'idadagenda\')"><div class="ic">'+icoAgenda()+'</div><div><b>Agenda do Médico</b><small>Consultas e exames por médico · igual ao Smart</small></div><span class="seta">›</span></button>':'')+   // v251
     (agPode() && idadVeTela('idadexames')?'<button type="button" class="bx" onclick="irPara(\'idadexames\')"><div class="ic">'+icoExames()+'</div><div><b>Agenda de exames</b><small>'+exResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadpac')?'<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>':'')+
     (idadVeTela('idadfarm')?'<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>':'')+
@@ -10915,7 +10916,8 @@ function exLateral(){ const d = S.ag.dia, y = +d.slice(0,4), m = +d.slice(5,7)-1
   let cal = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="bt g mini" onclick="agIrDia(agSomaDias(\''+iso(1)+'\',-1).slice(0,8)+\'01\')">‹</button><b>'+meses[m]+' '+y+'</b><button class="bt g mini" onclick="agIrDia(agSomaDias(\''+iso(nd)+'\',1))">›</button></div>'+
     '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px">'+['D','S','T','Q','Q','S','S'].map((x,i)=>'<b style="color:'+(i===0?'#dc2626':'var(--fraco)')+'">'+x+'</b>').join('')+
     Array(off).fill('<span></span>').join('')+Array.from({length:nd},(_,i)=>{ const k = i+1, dd = iso(k), sel = dd===d, hj = dd===hojeISO(), tem = S.ag.lista.some(a=>a.data===dd && a.tipo==='exame' && a.status!=='cancelado' && (!S.ex.med || a.profissional_id===S.ex.med));
-      return '<button onclick="agIrDia(\''+dd+'\')" style="border:0;border-radius:6px;padding:5px 0;cursor:pointer;font-weight:'+(tem||sel?'800':'500')+';background:'+(sel?'linear-gradient(135deg,#13b981,#0a6cf0)':hj?'#e8f1ff':'transparent')+';color:'+(sel?'#fff':new Date(dd+'T12:00:00').getDay()===0?'#dc2626':'inherit')+'">'+k+(tem&&!sel?'<span style="display:block;width:4px;height:4px;border-radius:2px;background:#00b8d9;margin:1px auto 0"></span>':'')+'</button>'; }).join('')+'</div>'+
+      const gx = S.ex.med && agTemGradeSmart(S.ex.med) && agSlotsDia(S.ex.med, dd).some(m=>{ const t = ((agGd(S.ex.med, dd)||{}).tipos||{})[agHora(m)]; return !t || t!=='consulta'; });   // v251: dia com agenda de exame do médico em verde
+      return '<button onclick="agIrDia(\''+dd+'\')" style="border:0;border-radius:6px;padding:5px 0;cursor:pointer;font-weight:'+(tem||sel?'800':'500')+';background:'+(sel?'linear-gradient(135deg,#13b981,#0a6cf0)':hj?'#e8f1ff':'transparent')+';color:'+(sel?'#fff':(new Date(dd+'T12:00:00').getDay()===0||agFeriado(dd))?'#dc2626':gx?'#2e9d3a':'inherit')+'">'+k+(tem&&!sel?'<span style="display:block;width:4px;height:4px;border-radius:2px;background:#00b8d9;margin:1px auto 0"></span>':'')+'</button>'; }).join('')+'</div>'+
     '<button class="bt g mini" style="margin-top:6px;width:100%" onclick="agIrDia(hojeISO())">Hoje</button>';
   const meds = agMedicos();
   const lista = meds.map(p=>{ const n = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado').length, pe = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado' && exPend(a).length).length;
@@ -11030,6 +11032,8 @@ async function agCarregar(){
     const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra,tipos').gte('data', agJanelaIni()).order('data').limit(20000);   // v248: grade do Smart (agd), dia a dia, de 2 meses atrás em diante
     let pacs = (p.data||[]); const falt = [...new Set(a.data.map(x=>x.paciente_id).filter(id=>id && !pacs.some(q=>q.id===id)))];
     for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
+    const bq = await sb.from('agenda_bloqueio').select('*').eq('ativo', true).gte('data_fim', agJanelaIni());   // v251
+    S.ag.bloq = bq.data||[];
     Object.assign(S.ag, { lista:a.data, grade:g.data, gdia:(gd.data||[]), pacs, ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
   }catch(e){ S.ag.erro = e.message||String(e); }
   S.ag.carregando = false; if(S.tela==='idadagenda' || S.tela==='idad' || S.tela==='idadexames') render();
@@ -11102,7 +11106,13 @@ function agDiaHtml(){
    à esquerda data + Hoje, calendário do mês e a lista de Prestadores; à direita a faixa "Agenda do Médico" (Médico, Data, Horários,
    Disponíveis, Marcações, Extras) e a grade Hora · Serviço · Paciente · Atd · Presença · Confirmação · Prontuário · Unidade · Convênio.
    Os horários do dia vêm de agenda_grade_dia (grade do Smart, dia a dia); sem linha no dia, vale a grade semanal de agenda_medicos. */
-function agSlotsDia(pid, d){
+/* v251 (Renato/Polyana 03/12/2026): BLOQUEAR AGENDA igual ao Smart — o médico liga e pede para bloquear um horário ou o dia todo.
+   O bloqueio (agenda_bloqueio) tira os horários da agenda sem mexer na grade; desbloquear devolve os horários. */
+function agBloqDe(pid, d, m, tipoSlot){ return (S.ag.bloq||[]).find(b=>b.ativo!==false && b.profissional_id===pid && d>=b.data_ini && d<=b.data_fim && m>=agMin(b.hora_ini) && m<=agMin(b.hora_fim) &&
+  (b.tipo==='todos' || !tipoSlot || tipoSlot==='ambos' || tipoSlot===b.tipo)) || null; }
+function agBloqDia(pid, d){ return (S.ag.bloq||[]).filter(b=>b.ativo!==false && b.profissional_id===pid && d>=b.data_ini && d<=b.data_fim); }
+function agSlotsDia(pid, d){ const tp = ((agGd(pid, d)||{}).tipos)||{}; return agSlotsDiaBruto(pid, d).filter(m=>!agBloqDe(pid, d, m, tp[agHora(m)])); }
+function agSlotsDiaBruto(pid, d){
   const gd = (S.ag.gdia||[]).find(x=>x.profissional_id===pid && x.data===d);
   if(gd) return (gd.horarios||[]).map(agMin).sort((a,b)=>a-b);
   if((S.ag.gdia||[]).some(x=>x.profissional_id===pid)) return [];   // v248: médico com grade do Smart — dia sem grade = não atende (igual ao Smart)
@@ -11168,9 +11178,9 @@ function agCalHtml(d){
     '<table><tr>'+['D','S','T','Q','Q','S','S'].map(l=>'<th>'+l+'</th>').join('')+'</tr><tr>';
   for(let i=0;i<prim;i++) c += '<td></td>';
   for(let k=1;k<=nd;k++){ const di = iso(k), ds = (prim+k-1)%7;
-    const tem = pid && agSlotsDia(pid, di).length, verm = ds===0 || agFeriado(di);
+    const tem = pid && agSlotsDia(pid, di).length, verm = ds===0 || agFeriado(di), blq = pid && !tem && agSlotsDiaBruto(pid, di).length && agBloqDia(pid, di).length;
     const lot = tem && agGd(pid, di) && di>=S.ag.ini && di<=S.ag.fim && agOcupDia(pid, di).lotado;   // v249: dia lotado = fechado
-    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(verm?'fer':(lot?'lot':(tem?'tem':'sem')))+'"'+(lot?' title="Lotado — agenda fechada"':'')+' onclick="agIrDia(\''+di+'\')">'+k+'</td>';
+    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(verm?'fer':(lot?'lot':(blq?'blq':(tem?'tem':'sem'))))+'"'+(lot?' title="Lotado — agenda fechada"':(blq?' title="Agenda bloqueada"':''))+' onclick="agIrDia(\''+di+'\')">'+k+'</td>';
     if(ds===6 && k<nd) c += '</tr><tr>'; }
   return c+'</tr></table></div>';
 }
@@ -11185,6 +11195,8 @@ function agSmartHtml(){
   const slots = agSlotsDia(pid, d), usados = new Set(), linhas = [];
   slots.forEach(m=>{ const aqui = ags.filter(a=>!usados.has(a.id) && agMin(a.hora)===m); aqui.forEach(a=>usados.add(a.id)); linhas.push({ m, a: aqui[0]||null }); aqui.slice(1).forEach(a=>linhas.push({ m, a, extra:true })); });
   ags.filter(a=>!usados.has(a.id)).forEach(a=>linhas.push({ m: agMin(a.hora), a, extra:true }));
+  const tpd = ((agGd(pid, d)||{}).tipos)||{};   // v251: horários bloqueados aparecem em cinza com o motivo
+  agSlotsDiaBruto(pid, d).filter(m=>slots.indexOf(m)<0 && !ags.some(a=>agMin(a.hora)===m)).forEach(m=>linhas.push({ m, a:null, bq: agBloqDe(pid, d, m, tpd[agHora(m)]) }));
   linhas.sort((x,y)=>x.m-y.m);
   const marc = ags.filter(a=>!a.encaixe && slots.indexOf(agMin(a.hora))>=0).length, extras = linhas.filter(l=>l.extra || (l.a && l.a.encaixe)).length;
   const disp = slots.filter(m=>!ags.some(a=>agMin(a.hora)===m)).length;
@@ -11204,11 +11216,13 @@ function agSmartHtml(){
       '<div class="agsm-faixa"><div class="agsm-ft">Agenda do Médico</div><div class="agsm-fl">'+
         '<div><span>Médico:</span><b>'+esc(med.nome? med.nome.split(' ')[0]+' '+med.nome.split(' ').slice(-1)[0] : '—')+'</b></div>'+
         '<div><span>Data:</span><b>'+dBR+'</b></div>'+
+        (agBloqDia(pid, d).length ? '<div class="agsm-fech" style="color:#6b4e00">🔒 Bloqueio: '+agBloqDia(pid, d).map(b=>(agHM(b.hora_ini)==='00:00'&&agHM(b.hora_fim)==='23:59'?'dia todo':agHM(b.hora_ini)+'–'+agHM(b.hora_fim))+(b.motivo?' ('+esc(b.motivo)+')':'')).join(' · ')+'</div>' : '')+
         (agTemGradeSmart(pid) && agOcupDia(pid, d).lotado ? '<div class="agsm-fech">🔒 AGENDA FECHADA — dia lotado'+(agOcupDia(pid, d).limite ? ' · extras '+agOcupDia(pid, d).extras+' de '+agOcupDia(pid, d).limite : ' · sem extra')+'</div>' : '')+
         '<div class="agsm-cont"><span>Horários:</span><b>'+slots.length+'</b><span>Marcações:</span><b>'+marc+'</b><span>Disponíveis:</span><b>'+disp+'</b><span>Extras:</span><b>'+extras+(agGd(pid, d) ? '/'+(+agGd(pid, d).limite_extra||0) : '')+'</b></div>'+
       '</div></div>'+
       '<div class="agsm-grade"><table><thead><tr><th style="width:12px"></th><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Atd</th><th>Presença</th><th>Confirmação</th><th>Prontuário</th><th>Unidade</th><th>Convênio</th></tr></thead><tbody>'+
       (linhas.filter(vis).map((l,i)=>{ const a = l.a, hora = dBR+' '+agHora(l.m);
+        if(!a && l.bq) return '<tr class="bloq"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td colspan="8"><span class="cx" style="min-width:100%;background:#f1f2f4;color:#6b7280">🔒 BLOQUEADO'+(l.bq.motivo?' — '+esc(l.bq.motivo):'')+'</span></td></tr>';
         if(!a) return '<tr class="livre" ondblclick="agNovo(\''+pid+'\',\''+agHora(l.m)+'\')" onclick="agSmSel(this,()=>agNovo(\''+pid+'\',\''+agHora(l.m)+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td><span class="cx" style="color:#9aa3a6;font-style:italic">'+esc(({consulta:'consulta',exame:'exame',ambos:''})[((agGd(pid,d)||{}).tipos||{})[agHora(l.m)]]||'')+'</span></td><td><span class="cx lg"></span></td>'+
           '<td><span class="cx pq">ASS</span><span class="cx pq">IDD</span></td><td style="text-align:center"><input type="checkbox" disabled></td><td><span class="cx">Em Aberto</span></td><td><span class="cx"></span></td><td><span class="cx"></span></td><td><span class="cx"></span></td></tr>';
         const it = a.item_id && tissIt(a.item_id), pc = agSmPac(a), st = AG_ST[a.status]||AG_ST.agendado;
@@ -11221,7 +11235,7 @@ function agSmartHtml(){
         '<tr><td colspan="10" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
       '</tbody></table></div>'+
       '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
-        '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
+        '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="bqAbrir(\''+pid+'\')">🔒 Bloquear agenda</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
     '</div></div></div>';
   return t;
 }
@@ -11482,11 +11496,9 @@ function hmModal(){
     '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox"'+(G.feriados?' checked':'')+' onchange="S.hm.ger.feriados=this.checked" style="width:auto;margin:0"> não abrir agenda em feriado</label>'+
     '<button class="bt mini" onclick="hmGerar()">Gerar agenda</button></div>'+
     '<div style="font-size:12px;color:var(--fraco);margin-top:4px">Os dias do período passam a seguir a escala. Pacientes já marcados não são apagados: quem ficar fora dos novos horários aparece como EXTRA e é listado para a recepção remarcar.</div></div>';
-  // 3) fechar período
-  const B = E.blq;
-  h += '<div class="card" style="padding:10px"><b>3. Fechar período</b> <small style="color:var(--fraco)">— férias, folga, congresso: o médico não atende</small>'+
-    '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px"><label>De<input type="date" value="'+B.de+'" onchange="S.hm.blq.de=this.value" style="margin:0"></label><label>Até<input type="date" value="'+B.ate+'" onchange="S.hm.blq.ate=this.value" style="margin:0"></label>'+
-    '<label style="flex:1;min-width:160px">Motivo<input value="'+esc(B.motivo)+'" oninput="S.hm.blq.motivo=this.value" placeholder="ex.: férias" style="margin:0"></label><button class="bt mini" style="background:#b42318" onclick="hmFechar()">Fechar período</button></div></div>';
+  // 3) bloquear (v251: igual ao "Bloquear Agenda" do Smart)
+  h += '<div class="card" style="padding:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>3. Bloquear agenda</b> <small style="color:var(--fraco)">— o médico pediu para bloquear um horário ou o dia todo (férias, folga, congresso)</small></div>'+
+    '<button class="bt mini" style="background:#b42318" onclick="bqAbrir(\''+E.pid+'\')">🔒 Bloquear / desbloquear</button></div>';
   // 4) ajustar um dia
   const D = E.dia, gd = agGd(E.pid, D.data), hs = D.horas || ((gd&&gd.horarios)||[]).slice();
   h += '<div class="card" style="padding:10px"><b>4. Ajustar um dia</b> <small style="color:var(--fraco)">— tirar ou incluir horário só naquele dia</small>'+
@@ -11560,7 +11572,8 @@ async function hmDiaSalvar(){
   if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
   D.horas = null; await hmRecarregarGrade(); if(fora.length) hmMostraFora(fora, 'Dia ajustado. Remarcar:'); else { aviso('✔ Horários de '+dataBR(D.data)+' salvos.'); hmModal(); }
 }
-async function hmRecarregarGrade(){ const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra,tipos').gte('data', agJanelaIni()).order('data').limit(20000); if(!gd.error) S.ag.gdia = gd.data||[]; }
+async function hmRecarregarGrade(){ const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios,limite_extra,tipos').gte('data', agJanelaIni()).order('data').limit(20000); if(!gd.error) S.ag.gdia = gd.data||[];
+  const bq = await sb.from('agenda_bloqueio').select('*').eq('ativo', true).gte('data_fim', agJanelaIni()); if(!bq.error) S.ag.bloq = bq.data||[]; }
 function hmMostraFora(l, tit){
   abrirModal('<h2>⚠ '+esc(tit)+'</h2><table class="tb"><thead><tr><th>Dia</th><th>Hora</th><th>Paciente</th><th></th></tr></thead><tbody>'+l.sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).map(a=>
     '<tr><td>'+dataBR(a.data)+'</td><td>'+agHM(a.hora)+'</td><td>'+esc(a.paciente_nome)+'</td><td><button class="bt mini" onclick="fecharModal();agIrDia(\''+a.data+'\')">Abrir o dia</button></td></tr>').join('')+
@@ -11579,6 +11592,86 @@ async function hmNovoSalvar(){ const N = S.hm.novo, nome = String(N.nome||'').tr
   const r = await sb.from('tiss_profissionais').insert({ nome, numero:crm, cpf: soDig(N.cpf)||null, especialidade: String(N.especialidade||'').trim()||null, ativo:true, codigos:{ smart_apelido: ap } }).select().maybeSingle();
   if(r.error || !r.data) return aviso('Não cadastrou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   S.tiss.profs.push(r.data); S.hm.novo = null; S.hm.pid = r.data.id; S.hm.lin = []; aviso('✔ '+ap+' cadastrado. Agora monte a escala da semana.'); hmMais(); }
+
+/* ---------- v251: BLOQUEAR AGENDA (modelo: tela "Bloquear Agenda" do Smart) ---------- */
+let _bq = null;
+function bqAbrir(pid){
+  if(!(agPode() && podeEditar())) return aviso('Só quem tem permissão de edição bloqueia a agenda.','erro');
+  const d = S.ag.dia || hojeISO();
+  _bq = { aba:'bloquear', pid: pid || S.ag.medico || '', tipo:'todos', de:d, ate:d, hi:'00:00', hf:'23:59', motivo:'', cancelar:false, remarcar:false, rdata:'', rhora:'' };
+  bqModal();
+}
+function bqModal(){
+  const B = _bq, meds = agPrestadores();
+  let h = '<h2>🔒 Bloquear agenda</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>Médico:</b><select onchange="_bq.pid=this.value;bqModal()" style="margin:0;min-width:240px">'+
+    meds.map(p=>'<option value="'+p.id+'"'+(p.id===B.pid?' selected':'')+'>'+esc(agApelido(p))+'</option>').join('')+'</select></div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:8px">'+['bloquear','desbloquear'].map(a=>'<button class="bt'+(B.aba===a?'':' g')+' mini" onclick="_bq.aba=\''+a+'\';bqModal()">'+(a==='bloquear'?'Bloquear':'Desbloquear')+'</button>').join('')+'</div>';
+  if(B.aba==='bloquear'){
+    h += '<div class="card" style="padding:10px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">'+
+      '<label>Classe<select onchange="_bq.tipo=this.value" style="margin:0;min-width:170px;width:auto;display:block">'+[['todos','Tudo (consulta e exame)'],['consulta','Só consultas'],['exame','Só exames']].map(x=>'<option value="'+x[0]+'"'+(B.tipo===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
+      '<label>Data<input type="date" value="'+B.de+'" onchange="_bq.de=this.value;if(_bq.ate<_bq.de){_bq.ate=_bq.de;bqModal()}" style="margin:0"></label><label>a<input type="date" value="'+B.ate+'" onchange="_bq.ate=this.value" style="margin:0"></label>'+
+      '<label>Horário<input type="time" value="'+B.hi+'" onchange="_bq.hi=this.value" style="margin:0"></label><label>a<input type="time" value="'+B.hf+'" onchange="_bq.hf=this.value" style="margin:0"></label>'+
+      '<button class="bt g mini" onclick="_bq.hi=\'00:00\';_bq.hf=\'23:59\';bqModal()">Dia todo</button></div>'+
+      '<label style="display:block;margin-top:8px">Motivo<input value="'+esc(B.motivo)+'" oninput="_bq.motivo=this.value" placeholder="ex.: médico em congresso"></label>'+
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:4px">'+
+      '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox"'+(B.remarcar?' checked':'')+' onchange="_bq.remarcar=this.checked;if(this.checked)_bq.cancelar=false;bqModal()" style="width:auto;margin:0"> Remarcar para</label>'+
+      (B.remarcar?'<input type="date" value="'+B.rdata+'" onchange="_bq.rdata=this.value" style="margin:0;width:auto"><input type="time" value="'+B.rhora+'" onchange="_bq.rhora=this.value" style="margin:0;width:auto">':'')+
+      '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox"'+(B.cancelar?' checked':'')+' onchange="_bq.cancelar=this.checked;if(this.checked)_bq.remarcar=false;bqModal()" style="width:auto;margin:0"> Cancelar agendas bloqueadas</label></div>'+
+      '<div style="font-size:12px;color:var(--fraco);margin-top:4px">Sem marcar nenhuma das duas, os pacientes já marcados continuam na agenda e aparecem numa lista para a recepção avisar e remarcar.</div></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="fecharModal()">Cancelar</button><button class="bt" style="background:#b42318" onclick="bqSalvar()">Bloquear</button></div>';
+  } else {
+    const l = (S.ag.bloq||[]).filter(b=>b.profissional_id===B.pid && b.ativo!==false && b.data_fim>=hojeISO()).sort((a,b)=>a.data_ini.localeCompare(b.data_ini));
+    h += '<div class="card" style="padding:10px">'+(l.length ? '<table class="tb"><thead><tr><th>Período</th><th>Horário</th><th>Classe</th><th>Motivo</th><th></th></tr></thead><tbody>'+l.map(b=>
+      '<tr><td>'+dataBR(b.data_ini)+(b.data_fim!==b.data_ini?' a '+dataBR(b.data_fim):'')+'</td><td>'+(agHM(b.hora_ini)==='00:00'&&agHM(b.hora_fim)==='23:59'?'dia todo':agHM(b.hora_ini)+' a '+agHM(b.hora_fim))+'</td><td>'+({todos:'Tudo',consulta:'Consultas',exame:'Exames'})[b.tipo]+'</td><td>'+esc(b.motivo||'')+'</td>'+
+      '<td><button class="bt mini" onclick="bqDesbloquear(\''+b.id+'\')">Desbloquear</button></td></tr>').join('')+'</tbody></table>' : '<div style="color:var(--fraco)">Nenhum bloqueio ativo para este médico.</div>')+'</div>'+
+      '<div style="text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>';
+  }
+  abrirModal(h);
+}
+async function bqSalvar(){
+  const B = _bq, nm = agApelido(S.tiss.profs.find(p=>p.id===B.pid));
+  if(!B.pid) return aviso('Escolha o médico.','erro');
+  if(!B.de || !B.ate || B.ate < B.de) return aviso('Confira o período (data inicial e final).','erro');
+  if(!B.hi || !B.hf || agMin(B.hf) < agMin(B.hi)) return aviso('Confira o horário (início e fim).','erro');
+  if(!String(B.motivo||'').trim()) return aviso('Informe o motivo do bloqueio.','erro');
+  if(B.remarcar && (!B.rdata || !B.rhora)) return aviso('Informe a data e a hora para remarcar.','erro');
+  // pacientes atingidos
+  const r = await sb.from('agenda').select('*').eq('profissional_id', B.pid).gte('data', B.de).lte('data', B.ate).in('status',['agendado','confirmado']);
+  const ating = (r.data||[]).filter(a=>{ const m = agMin(a.hora); if(m < agMin(B.hi) || m > agMin(B.hf)) return false; if(B.tipo==='todos') return true; return a.tipo===B.tipo || (B.tipo==='exame' && a.tipo==='cirurgia'); });
+  const per = dataBR(B.de)+(B.ate!==B.de?' a '+dataBR(B.ate):'')+' · '+(B.hi==='00:00'&&B.hf==='23:59'?'dia todo':B.hi+' a '+B.hf);
+  if(!confirm('Bloquear a agenda de '+nm+'\n'+per+'\nMotivo: '+B.motivo+'\n\n'+(ating.length ? ating.length+' paciente(s) marcado(s) no bloqueio — '+(B.cancelar?'serão CANCELADOS.':B.remarcar?'serão REMARCADOS para '+dataBR(B.rdata)+' a partir de '+B.rhora+'.':'ficam na lista para a recepção remarcar.') : 'Nenhum paciente marcado no período.'))) return;
+  const ins = await sb.from('agenda_bloqueio').insert({ profissional_id:B.pid, data_ini:B.de, data_fim:B.ate, hora_ini:B.hi, hora_fim:B.hf, tipo:B.tipo, motivo:String(B.motivo).trim() }).select().maybeSingle();
+  if(ins.error || !ins.data) return aviso('Não bloqueou: '+((ins.error&&ins.error.message)||'sem permissão'),'erro');
+  (S.ag.bloq = S.ag.bloq||[]).push(ins.data);
+  const obsAdd = (a, t) => ((a.obs?a.obs+' ':'')+'['+t+' '+dataBR(hojeISO())+': '+String(B.motivo).trim()+']');
+  let feitos = [], sobra = [];
+  if(B.cancelar){ for(const a of ating){ const u = await sb.from('agenda').update({ status:'cancelado', obs: obsAdd(a,'Cancelado por bloqueio da agenda'), atualizado_em:new Date().toISOString() }).eq('id', a.id); if(!u.error) feitos.push(a); else sobra.push(a); } }
+  else if(B.remarcar){
+    const r2 = await sb.from('agenda').select('id,hora,encaixe,status').eq('profissional_id', B.pid).eq('data', B.rdata).neq('status','cancelado');
+    const occ = agOcupacao(B.pid, B.rdata, r2.data||[]); let livres = occ.livres.filter(m=>m>=agMin(B.rhora));
+    if(!agTemGradeSmart(B.pid)) livres = [];
+    for(const a of ating.sort((x,y)=>(x.data+x.hora).localeCompare(y.data+y.hora))){ const m = livres.shift();
+      if(m==null){ sobra.push(a); continue; }
+      const u = await sb.from('agenda').update({ data:B.rdata, hora:agHora(m), obs: obsAdd(a,'Remarcado de '+dataBR(a.data)+' '+agHM(a.hora)+' por bloqueio'), atualizado_em:new Date().toISOString() }).eq('id', a.id);
+      if(!u.error) feitos.push(Object.assign({}, a, { data:B.rdata, hora:agHora(m) })); else sobra.push(a); } }
+  else sobra = ating;
+  S.ag.carregado = false; await agCarregar();
+  if(!sobra.length && !feitos.length){ fecharModal(); return aviso('✔ Agenda de '+nm+' bloqueada ('+per+').'); }
+  abrirModal('<h2>🔒 Agenda bloqueada · '+esc(nm)+'</h2><div style="margin-bottom:8px">'+esc(per)+' · '+esc(B.motivo)+'</div>'+
+    (feitos.length ? '<b style="color:#047857">'+(B.cancelar?'Cancelados':'Remarcados')+' ('+feitos.length+') — avisar o paciente:</b>'+bqTab(feitos, !B.cancelar) : '')+
+    (sobra.length ? '<b style="color:#b42318">'+(B.remarcar?'Não couberam no dia escolhido':'Pacientes marcados no bloqueio')+' ('+sobra.length+') — remarcar:</b>'+bqTab(sobra) : '')+
+    '<div style="text-align:right;margin-top:8px"><button class="bt" onclick="fecharModal()">Fechar</button></div>');
+}
+function bqTab(l, novo){ return '<table class="tb" style="margin:4px 0 10px"><thead><tr><th>'+(novo?'Novo dia':'Dia')+'</th><th>Hora</th><th>Paciente</th><th>Telefone</th><th></th></tr></thead><tbody>'+l.map(a=>
+  '<tr><td>'+dataBR(a.data)+'</td><td>'+agHM(a.hora)+'</td><td>'+esc(a.paciente_nome)+'</td><td>'+(a.telefone?esc(mascaraTel(soDig(a.telefone))):'<span style="color:var(--fraco)">—</span>')+'</td>'+
+  '<td><button class="bt g mini" onclick="fecharModal();agIrDia(\''+a.data+'\')">Abrir o dia</button></td></tr>').join('')+'</tbody></table>'; }
+async function bqDesbloquear(id){
+  const b = (S.ag.bloq||[]).find(x=>x.id===id); if(!b) return;
+  if(!confirm('Desbloquear '+dataBR(b.data_ini)+(b.data_fim!==b.data_ini?' a '+dataBR(b.data_fim):'')+'? Os horários voltam para a agenda.')) return;
+  const r = await sb.from('agenda_bloqueio').update({ ativo:false, desbloqueado_em:new Date().toISOString(), desbloqueado_por:(S.user&&S.user.id)||null }).eq('id', id).select().maybeSingle();
+  if(r.error || !r.data) return aviso('Não desbloqueou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
+  S.ag.bloq = (S.ag.bloq||[]).filter(x=>x.id!==id); aviso('✔ Agenda desbloqueada.'); bqModal();
+}
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
 function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
