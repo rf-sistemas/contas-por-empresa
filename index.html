@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v246">
-<meta name="rf-data" content="2026-12-02">
+<meta name="rf-versao" content="v247">
+<meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -234,6 +234,41 @@
 .nav-lin{display:flex;gap:8px;font-size:12.5px;margin-top:5px}.nav-lin small{color:var(--fraco);width:92px;flex:none}.nav-lin span{word-break:break-all}.nav-lin em{color:var(--fraco);font-style:normal;font-size:11.5px}
 .nav-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.nav-off{opacity:.65}.nav-form{border:1px solid var(--mr-turq)}
 .cc-pend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--linha);padding:10px 0}.cc-pend.just{opacity:.6}
+
+/* v247: Agenda do Médico no formato do Smart */
+.agsm{background:#f4f6f7;border:1px solid #c9d3d6;border-radius:6px;font-family:Tahoma,Verdana,Segoe UI,sans-serif;font-size:13px;color:#222;overflow:hidden}
+.agsm-top{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #d6dcde;flex-wrap:wrap}
+.agsm-top label{font-weight:700}.agsm-top input{width:240px;margin:0;padding:4px 6px;border:1px solid #9aa5a8;border-radius:2px;background:#fff}
+.agsm-top select{width:220px;margin:0;padding:3px 4px;border:1px solid #9aa5a8;border-radius:2px;font-size:12.5px}
+.agsm-corpo{display:flex;min-height:460px}
+.agsm-esq{width:210px;flex:none;padding:8px;border-right:1px solid #d6dcde;background:#eef1f2}
+.agsm-data{display:flex;gap:4px;margin-bottom:6px}.agsm-data input{flex:1;margin:0;padding:3px 4px;font-size:12.5px;border:1px solid #9aa5a8;border-radius:2px}
+.agsm-data button,.agsm-calt button{border:1px solid #9aa5a8;background:#e9ecee;border-radius:2px;padding:2px 8px;cursor:pointer;font-size:12.5px}
+.agsm-cal{border:1px solid #c3cbce;background:#fff;padding:4px}.agsm-calt{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.agsm-cal table{width:100%;border-collapse:collapse;text-align:center}.agsm-cal th{font-weight:700;color:#333;border-bottom:1px solid #333;padding:1px 0}
+.agsm-cal td{padding:2px 0;cursor:pointer;color:#1d7a46}.agsm-cal td.fds{color:#b5532a}.agsm-cal td.tem{font-weight:800;color:#0b5e5e}
+.agsm-cal td.sel{outline:1px solid #555;background:#dfe6e8}.agsm-cal td.hj{text-decoration:underline}
+.agsm-prest{margin-top:8px;border:1px solid #c3cbce;background:#fff;min-height:180px}.agsm-prest-t{font-weight:700;border-bottom:1px solid #999;padding:2px 4px}
+.agsm-prest div:not(.agsm-prest-t){padding:2px 4px;cursor:pointer;text-transform:uppercase;font-size:12.5px;color:#333}
+.agsm-prest div.sel{font-weight:800;color:#000;border:1px dotted #777}
+.agsm-dir{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff}
+.agsm-faixa{background:linear-gradient(90deg,#0f8f8a,#13a39a);color:#fff;padding:4px 10px 6px}
+.agsm-ft{font-weight:700;font-size:13.5px}.agsm-fl{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.agsm-fl span{opacity:.9;font-weight:700;margin-right:8px;font-size:12.5px}.agsm-fl b{font-size:14px;font-weight:600}
+.agsm-cont{display:grid;grid-template-columns:auto 26px auto 26px;gap:0 6px;margin-left:auto;font-size:12px}.agsm-cont b{font-size:12.5px}
+.agsm-grade{overflow:auto;flex:1}
+.agsm-grade table{border-collapse:separate;border-spacing:0 2px;width:100%;min-width:900px}
+.agsm-grade th{background:#13a39a;color:#fff;text-align:left;font-weight:700;padding:3px 6px;font-size:12.5px;position:sticky;top:0}
+.agsm-grade td{padding:1px 3px;white-space:nowrap}.agsm-grade td.seta{width:12px;color:#c0392b}
+.agsm-grade tr.sel td.seta::before{content:"▷"}
+.agsm-grade .cx{display:inline-block;min-width:120px;min-height:20px;border:1px solid #b9c2c5;background:#fbfcfc;padding:1px 6px;box-sizing:border-box}
+.agsm-grade .cx.lg{min-width:240px}.agsm-grade .cx.pq{min-width:36px;margin-right:3px;text-align:center;font-size:11.5px;color:#555}
+.agsm-grade tr{cursor:pointer}.agsm-grade tr.ocup .cx{background:#fff;border-color:#9fb3b7}
+.agsm-grade tr.ocup td:nth-child(2) .cx{border-left:3px solid var(--st)}
+.agsm-grade tr.extra td:nth-child(2) .cx{color:#d97706;font-weight:700}
+.agsm-grade tr.sel .cx{background:#e6f5f3}
+.agsm-rod{display:flex;gap:6px;align-items:center;padding:6px 10px;border-top:1px solid #d6dcde;font-size:12px;color:#556;flex-wrap:wrap}
+@media (max-width:760px){.agsm-corpo{flex-direction:column}.agsm-esq{width:auto;border-right:0;border-bottom:1px solid #d6dcde}.agsm-prest{min-height:0}}
 </style>
 </head>
 <body>
@@ -250,8 +285,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v246',
-  data   : '02/12/2026',
+  versao : 'v247',
+  data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -10946,7 +10981,7 @@ async function exPendSalvar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(
    Agenda por médico (dia e semana), consulta/exame/cirurgia, encaixe, situação do horário, confirmação pelo WhatsApp (link pronto),
    e ATENDIMENTO EM UMA TELA: do horário marcado abre a guia já preenchida; "Finalizar atendimento" grava a guia no Faturamento TISS
    e marca o horário como atendido. Tabelas agenda e agenda_medicos (RLS cpe_ve_agenda: Renato e quem tiver a aba 'agenda' ou 'tiss'). */
-S.ag = { carregado:false, carregando:false, dia:null, vista:'dia', medico:'', lista:[], grade:[], pacs:[], erro:null };
+S.ag = { carregado:false, carregando:false, dia:null, vista:'medico', medico:'', lista:[], grade:[], gdia:[], pacs:[], erro:null, busca:'', conv:'' };
 function agPode(){ const p = S.perfil||{}; return tissPode() || (Array.isArray(p.abas) && (p.abas.indexOf('agenda')>=0 || (p.abas.indexOf('idad')>=0 && (p.abas.indexOf('idad:recepcao')>=0 || p.abas.indexOf('idad:medico')>=0 || p.abas.indexOf('idad:exames')>=0)))); }
 const AG_ST = { agendado:['Agendado','#0a6cf0','#e8f1ff'], confirmado:['Confirmado','#0e9f6e','#e6f8f1'], chegou:['Chegou','#7c3aed','#f1eafe'],
   atendido:['Atendido','#047857','#d9f7ea'], faltou:['Faltou','#dc2626','#fdecea'], cancelado:['Cancelado','#6b7280','#f1f2f4'] };
@@ -10988,7 +11023,10 @@ async function agCarregar(){
       sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').order('atualizado_em',{ascending:false}).limit(300) ]);   // v163: o resto vem pela busca
     if(a.error) throw a.error; if(g.error) throw g.error;
     const pp = await sb.from('particular_precos').select('*');
-    Object.assign(S.ag, { lista:a.data, grade:g.data, pacs:(p.data||[]), ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
+    const gd = await sb.from('agenda_grade_dia').select('profissional_id,data,horarios').gte('data', ini).lte('data', fim);   // v247: grade do dia igual ao Smart
+    let pacs = (p.data||[]); const falt = [...new Set(a.data.map(x=>x.paciente_id).filter(id=>id && !pacs.some(q=>q.id===id)))];
+    for(let i=0;i<falt.length;i+=150){ const r = await sb.from('idad_pacientes').select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento,prontuario').in('id', falt.slice(i,i+150)); if(r.data) pacs = pacs.concat(r.data); }
+    Object.assign(S.ag, { lista:a.data, grade:g.data, gdia:(gd.data||[]), pacs, ppart:(pp.data||[]), ini, fim, carregado:true, erro:null });
   }catch(e){ S.ag.erro = e.message||String(e); }
   S.ag.carregando = false; if(S.tela==='idadagenda' || S.tela==='idad' || S.tela==='idadexames') render();
 }
@@ -11023,8 +11061,9 @@ function telaIdadAgenda(){
     '<b style="margin:0 6px">'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b>'+
     '<select onchange="S.ag.medico=this.value;render()" style="width:auto;margin:0"><option value="">Todos os médicos</option>'+agMedicos().map(p=>'<option value="'+p.id+'"'+(S.ag.medico===p.id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select>'+
     '<span style="flex:1"></span>'+
-    ['dia','semana','confirmar'].map(v=>'<button class="bt'+(S.ag.vista===v?'':' g')+' mini" onclick="S.ag.vista=\''+v+'\';render()">'+({dia:'Dia',semana:'Semana',confirmar:'Confirmar por WhatsApp'})[v]+'</button>').join('')+
+    ['medico','dia','semana','confirmar'].map(v=>'<button class="bt'+(S.ag.vista===v?'':' g')+' mini" onclick="S.ag.vista=\''+v+'\';render()">'+({medico:'Agenda do Médico',dia:'Dia',semana:'Semana',confirmar:'Confirmar por WhatsApp'})[v]+'</button>').join('')+
     '<button class="bt" onclick="agNovo()">+ Agendar</button></div>';
+  if(S.ag.vista==='medico') return telaAgSmartTopo(h, fp);
   if(S.ag.vista==='semana') h += agSemanaHtml();
   else if(S.ag.vista==='confirmar') h += agConfirmarHtml();
   else h += agDiaHtml();
@@ -11053,6 +11092,92 @@ function agDiaHtml(){
   });
   return h || '<div class="vazio">Nenhum médico atende neste dia. Ajuste em "Horários" ou escolha outro dia.</div>';
 }
+
+/* ===== v247 (Renato com a Polyana da recepção, 03/12/2026): "temos que deixar igual ela usa hoje, não deverá ter impacto no uso".
+   AGENDA DO MÉDICO no mesmo formato da tela "Consulta Agenda do Médico" (w_consagd_med) do Smart:
+   à esquerda data + Hoje, calendário do mês e a lista de Prestadores; à direita a faixa "Agenda do Médico" (Médico, Data, Horários,
+   Disponíveis, Marcações, Extras) e a grade Hora · Serviço · Paciente · Atd · Presença · Confirmação · Prontuário · Unidade · Convênio.
+   Os horários do dia vêm de agenda_grade_dia (grade do Smart, dia a dia); sem linha no dia, vale a grade semanal de agenda_medicos. */
+function agSlotsDia(pid, d){
+  const gd = (S.ag.gdia||[]).find(x=>x.profissional_id===pid && x.data===d);
+  if(gd) return (gd.horarios||[]).map(agMin).sort((a,b)=>a-b);
+  const g = agGrade(pid); if(!g.ativo || (g.dias||[]).indexOf(agDiaSemana(d))<0) return [];
+  const r = []; for(let m = agMin(g.inicio); m + g.duracao <= agMin(g.fim); m += g.duracao) r.push(m); return r;
+}
+const AG_APELIDO = { '17778':'CAROLINA CARVALHO', '14556':'PAULO VINICIUS' };   // v247: nomes como aparecem no Smart
+function agApelido(p){ return p ? (AG_APELIDO[String(p.numero)] || (p.nome.split(' ')[0]+' '+p.nome.split(' ').slice(-1)[0])) : '—'; }
+function agSmPac(a){ return (S.ag.pacs||[]).find(p=>p.id===a.paciente_id) || {}; }
+const AG_CONF = { agendado:'Em Aberto', confirmado:'Confirmado', chegou:'Confirmado', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
+const AG_ATD = { consulta:'CON', exame:'EXA', cirurgia:'CIR' };
+function agPresenca(id, marcado){ return agStatus(id, marcado ? 'chegou' : 'confirmado'); }
+function agCalHtml(d){
+  const x = new Date(d+'T12:00:00'), ano = x.getFullYear(), mes = x.getMonth();
+  const prim = new Date(ano, mes, 1, 12).getDay(), nd = new Date(ano, mes+1, 0).getDate();
+  const MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const iso = k => ano+'-'+String(mes+1).padStart(2,'0')+'-'+String(k).padStart(2,'0');
+  const pid = S.ag.medico, hj = hojeISO();
+  let c = '<div class="agsm-cal"><div class="agsm-calt"><button onclick="agIrDia(agSomaDias(\''+iso(1)+'\',-1).slice(0,8)+\'01\')">‹</button><b>'+MES[mes]+' '+ano+'</b><button onclick="agIrDia(agSomaDias(\''+iso(nd)+'\',1))">›</button></div>'+
+    '<table><tr>'+['D','S','T','Q','Q','S','S'].map(l=>'<th>'+l+'</th>').join('')+'</tr><tr>';
+  for(let i=0;i<prim;i++) c += '<td></td>';
+  for(let k=1;k<=nd;k++){ const di = iso(k), ds = (prim+k-1)%7;
+    const tem = pid && agSlotsDia(pid, di).length;
+    c += '<td class="'+(di===d?'sel ':'')+(di===hj?'hj ':'')+(ds===0||ds===6?'fds ':'')+(tem?'tem':'')+'" onclick="agIrDia(\''+di+'\')">'+k+'</td>';
+    if(ds===6 && k<nd) c += '</tr><tr>'; }
+  return c+'</tr></table></div>';
+}
+function telaAgSmartTopo(h, fp){
+  return h + agSmartHtml();
+}
+function agSmartHtml(){
+  const d = S.ag.dia, meds = agMedicos();
+  if(!S.ag.medico || !meds.some(p=>p.id===S.ag.medico)){ const v = meds.find(p=>p.nome.indexOf('VALDEMIR')===0) || meds[0]; S.ag.medico = v ? v.id : ''; }
+  const pid = S.ag.medico, med = meds.find(p=>p.id===pid) || {};
+  const ags = S.ag.lista.filter(a=>a.data===d && a.profissional_id===pid && a.status!=='cancelado');
+  const slots = agSlotsDia(pid, d), usados = new Set(), linhas = [];
+  slots.forEach(m=>{ const aqui = ags.filter(a=>!usados.has(a.id) && agMin(a.hora)===m); aqui.forEach(a=>usados.add(a.id)); linhas.push({ m, a: aqui[0]||null }); aqui.slice(1).forEach(a=>linhas.push({ m, a, extra:true })); });
+  ags.filter(a=>!usados.has(a.id)).forEach(a=>linhas.push({ m: agMin(a.hora), a, extra:true }));
+  linhas.sort((x,y)=>x.m-y.m);
+  const marc = ags.filter(a=>!a.encaixe && slots.indexOf(agMin(a.hora))>=0).length, extras = linhas.filter(l=>l.extra || (l.a && l.a.encaixe)).length;
+  const disp = slots.filter(m=>!ags.some(a=>agMin(a.hora)===m)).length;
+  const q = (S.ag.busca||'').trim().toUpperCase(), cv = S.ag.conv;
+  const vis = l => (!q || (l.a && (l.a.paciente_nome||'').toUpperCase().indexOf(q)>=0)) && (!cv || (l.a && l.a.operadora_id===cv));
+  const dBR = dataBR(d);
+  let t = '<div class="agsm">'+
+    '<div class="agsm-top"><label>Paciente:</label><input value="'+esc(S.ag.busca||'')+'" oninput="S.ag.busca=this.value;agSmRender()" placeholder="">'+
+    '<span style="flex:1"></span><label>Convênio:</label><select onchange="S.ag.conv=this.value;agSmRender()"><option value="">[Não especificado]</option>'+
+    S.tiss.ops.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')).map(o=>'<option value="'+o.id+'"'+(cv===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select>'+
+    '<button class="bt g mini" onclick="S.ag.vista=\'dia\';render()">Outras visões</button></div>'+
+    '<div class="agsm-corpo"><div class="agsm-esq">'+
+      '<div class="agsm-data"><input type="date" value="'+d+'" onchange="agIrDia(this.value)"><button onclick="agIrDia(hojeISO())">Hoje</button></div>'+
+      agCalHtml(d)+
+      '<div class="agsm-prest"><div class="agsm-prest-t">Prestador</div>'+meds.slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))).map(p=>'<div class="'+(p.id===pid?'sel':'')+'" onclick="S.ag.medico=\''+p.id+'\';render()">'+esc(agApelido(p))+'</div>').join('')+'</div>'+
+    '</div><div class="agsm-dir">'+
+      '<div class="agsm-faixa"><div class="agsm-ft">Agenda do Médico</div><div class="agsm-fl">'+
+        '<div><span>Médico:</span><b>'+esc(med.nome? med.nome.split(' ')[0]+' '+med.nome.split(' ').slice(-1)[0] : '—')+'</b></div>'+
+        '<div><span>Data:</span><b>'+dBR+'</b></div>'+
+        '<div class="agsm-cont"><span>Horários:</span><b>'+slots.length+'</b><span>Marcações:</span><b>'+marc+'</b><span>Disponíveis:</span><b>'+disp+'</b><span>Extras:</span><b>'+extras+'</b></div>'+
+      '</div></div>'+
+      '<div class="agsm-grade"><table><thead><tr><th style="width:12px"></th><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Atd</th><th>Presença</th><th>Confirmação</th><th>Prontuário</th><th>Unidade</th><th>Convênio</th></tr></thead><tbody>'+
+      (linhas.filter(vis).map((l,i)=>{ const a = l.a, hora = dBR+' '+agHora(l.m);
+        if(!a) return '<tr class="livre" ondblclick="agNovo(\''+pid+'\',\''+agHora(l.m)+'\')" onclick="agSmSel(this,()=>agNovo(\''+pid+'\',\''+agHora(l.m)+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td><span class="cx"></span></td><td><span class="cx lg"></span></td>'+
+          '<td><span class="cx pq">ASS</span><span class="cx pq">IDD</span></td><td style="text-align:center"><input type="checkbox" disabled></td><td><span class="cx">Em Aberto</span></td><td><span class="cx"></span></td><td><span class="cx"></span></td><td><span class="cx"></span></td></tr>';
+        const it = a.item_id && tissIt(a.item_id), pc = agSmPac(a), st = AG_ST[a.status]||AG_ST.agendado;
+        return '<tr class="ocup'+(l.extra||a.encaixe?' extra':'')+'" style="--st:'+st[1]+'" ondblclick="agEditar(\''+a.id+'\')" onclick="agSmSel(this,()=>agEditar(\''+a.id+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td>'+
+          '<td><span class="cx">'+esc(it ? (it.descricao||'') : (AG_TIPO[a.tipo]||'')).slice(0,40)+'</span></td><td><span class="cx lg"><b>'+esc(a.paciente_nome||'')+'</b></span></td>'+
+          '<td><span class="cx pq">'+(AG_ATD[a.tipo]||'ASS')+'</span><span class="cx pq">IDD</span></td>'+
+          '<td style="text-align:center"><input type="checkbox" '+(a.status==='chegou'||a.status==='atendido'?'checked ':'')+(a.status==='atendido'||a.status==='faltou'?'disabled ':'')+'onclick="event.stopPropagation();agPresenca(\''+a.id+'\',this.checked)"></td>'+
+          '<td><span class="cx" style="color:'+st[1]+';font-weight:700">'+(AG_CONF[a.status]||'Em Aberto')+'</span></td><td><span class="cx">'+esc(pc.prontuario!=null?String(pc.prontuario):'')+'</span></td>'+
+          '<td><span class="cx">IDAD</span></td><td><span class="cx">'+esc(a.pagamento && a.pagamento!=='convenio' ? (AG_PAG[a.pagamento]||'') : (tissOp(a.operadora_id).nome||''))+'</span></td></tr>'; }).join('') ||
+        '<tr><td colspan="10" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
+      '</tbody></table></div>'+
+      '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
+        '<span style="flex:1"></span><button class="bt mini" onclick="agNovo(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="agGradeAbrir(\''+pid+'\')">Horários</button></div>'+
+    '</div></div></div>';
+  return t;
+}
+function agSmSel(tr, abrir){ document.querySelectorAll('.agsm-grade tr.sel').forEach(x=>x.classList.remove('sel')); tr.classList.add('sel');
+  if(abrir && window.matchMedia && matchMedia('(pointer:coarse)').matches) abrir(); }   // no tablet não há duplo clique: um toque abre
+let _agSmT = null; function agSmRender(){ clearTimeout(_agSmT); _agSmT = setTimeout(()=>{ const el = document.activeElement, id = el && el.tagName==='INPUT' && el.closest('.agsm-top'); render(); if(id){ const i = document.querySelector('.agsm-top input'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }, 250); }
 const AG_PAG = { avista:'Particular · à vista', cartao:'Particular · cartão de crédito', prepago:'Pré-pago' };
 function agConvRot(a){ return a.pagamento && a.pagamento!=='convenio' ? AG_PAG[a.pagamento] + (a.pagamento==='prepago' ? ' · '+(tissOp(a.operadora_id).nome||'') : '') + (a.valor!=null?' · '+brl(+a.valor):'') : (tissOp(a.operadora_id).nome||'Convênio não informado'); }
 function agCartao(a){
