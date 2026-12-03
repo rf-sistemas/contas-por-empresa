@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v258">
+<meta name="rf-versao" content="v259">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v258',
+  versao : 'v259',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5386,7 +5386,7 @@ async function pacOsCarregar(id){
     const r = await sb.from('agenda').select('*').eq('paciente_id', id).order('data',{ascending:false}).order('hora',{ascending:false}).limit(300);
     if(r.error) throw r.error;
     _pacOS.lista = (r.data||[]).filter(a=>a.status!=='cancelado');
-    _pacOS.sel = (_pacOS.lista[0]||{}).id || null;
+    _pacOS.sel = null;   // v259 (Renato/Polyana 03/12/2026): a aba OS abre SEMPRE como OS nova; as anteriores ficam em "Atendimentos"
     _pacOS.lista.forEach(a=>{ if(!S.ag.lista.some(x=>x.id===a.id)) S.ag.lista.push(a); }); // para Guia/Pagamento acharem a OS
   }catch(e){ _pacOS.erro = e.message||String(e); }
   _pacOS.carregando = false;
@@ -5780,6 +5780,12 @@ async function osGravar(quieto){
   const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm'].forEach(k=>os[k]=e[k]);
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
+  if(!e.id && !e._semAgenda){   // v259: OS nova de quem tem agendamento hoje → usa o agendamento (não duplica a agenda)
+    const ag = _pacOS.lista.find(a=>a.data===e.data && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && !a.guia_id && (!e.profId || a.profissional_id===e.profId))
+            || _pacOS.lista.find(a=>a.data===e.data && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && !a.guia_id);
+    if(ag && confirm(p.nome+' tem agendamento hoje às '+agHM(ag.hora)+' com '+agNome(ag.profissional_id)+' ('+(AG_TIPO[ag.tipo]||ag.tipo)+').\n\nOK = gravar esta OS nesse agendamento (o paciente sai da agenda como atendido/chegou).\nCancelar = gravar como atendimento novo, sem agendamento (encaixe).')){
+      e.id = ag.id; if(ag.status!=='chegou'){ reg.status = 'chegou'; reg.chegou_em = reg.atualizado_em; } reg.hora = agHM(ag.hora); }
+    else e._semAgenda = true; }
   if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
   const r = e.id ? await sb.from('agenda').update(reg).eq('id', e.id).select().maybeSingle() : await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error){ aviso('Não gravou a OS: '+r.error.message,'erro'); return false; }
@@ -6200,7 +6206,8 @@ function hxDesenhar(){
     '<div style="padding:12px 16px;overflow:auto">'+corpo+'</div></div>';
 }
 document.addEventListener('keydown', e=>{
-  if(e.key==='F8'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; e.preventDefault(); if(_hx.aberta) return hxFechar(); return hxAbrir(); }
+  if(e.key==='F8'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; if(_pacTela==='os' && document.getElementById('pc-tabs') && !_hx.aberta) return;   // na OS o F8 é Imprimir (como no Smart)
+    e.preventDefault(); if(_hx.aberta) return hxFechar(); return hxAbrir(); }
   if(_hx.aberta && e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); hxFechar(); }
 }, true);
 
