@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v264">
+<meta name="rf-versao" content="v265">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v264',
+  versao : 'v265',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4791,15 +4791,15 @@ function telaIdadImport(){
   h += '<div class="card"><b>Completar a ficha dos pacientes</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>ficha_smart_importar.txt</b> ou <b>cpf_smart_importar.txt</b> (CPF Próprio/Terceiro) ou <b>acompanhantes_smart_importar.txt</b> (acompanhantes), enviados no chat. Traz do Smart o que faltou na primeira carga: cidade, estado civil, tratamento, 2º convênio (matrícula, plano e validade), CID, médico, zona e SMS. Preenche só o que está vazio — o que a recepção já digitou não muda. Pode rodar de novo.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-fic\').click()">Escolher o arquivo ficha_smart_importar.txt</button>'+
     '<input type="file" id="imp-fic" accept=".txt" hidden onchange="impFicha(this.files[0])"></div>'+
-    '<div id="imp-fst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';
+    '<div id="imp-fst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml('imp-fst')+'</div></div>';
   h += '<div class="card"><b>Histórico de atendimentos do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>historico_smart_importar.txt.gz</b> (enviado no chat, não precisa descompactar). São cerca de 631 mil atendimentos de 2005 até 25/11/2026 — aparecem na aba "Histórico no IDAD" da ficha do paciente. Leva alguns minutos; pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-his\').click()">Escolher o arquivo historico_smart_importar.txt.gz</button>'+
     '<input type="file" id="imp-his" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
-    '<div id="imp-hst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';   // v253
+    '<div id="imp-hst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml('imp-hst')+'</div></div>';   // v253
   h += '<div class="card"><b>Atendimentos do Smart ainda não cobrados</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>pendencias_smart_importar.txt.gz</b> (enviado no chat, não precisa descompactar). Atendimentos de convênio feitos no Smart nos últimos 90 dias — aparecem em Faturamento TISS › ⏳ Pendências do Smart, prontos para virar guia. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pend\').click()">Escolher o arquivo pendencias_smart_importar.txt.gz</button>'+
     '<input type="file" id="imp-pend" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
-    '<div id="imp-pnd" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';   // v264
+    '<div id="imp-pnd" style="margin-top:10px;font-size:13.5px">'+impFichaHtml('imp-pnd')+'</div></div>';   // v264
   h += '<div class="card"><b>Médicos solicitantes do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>medicos_smart_importar.txt</b> (enviado no chat). São os cerca de 13 mil médicos de fora cadastrados no Smart: ao digitar o CRM na OS, o nome aparece sozinho. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPM.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-med\').click()">Escolher o arquivo medicos_smart_importar.txt</button>'+
     '<input type="file" id="imp-med" accept=".txt,.csv" hidden onchange="impMedicos(this.files[0])"></div>'+
@@ -4860,15 +4860,15 @@ const IMPM = { rodando:false, total:0, feitos:0, erro:'', fim:false };
    trouxe só nome, nascimento, fones, convênio, endereço e RG. Este arquivo (1 JSON por linha, "p" = Reg.) completa o resto pela
    função idad_carga_ficha (só mestre; só preenche campo vazio). Observações do Smart não vêm (têm senhas anotadas). */
 const IMPF = { rodando:false, total:0, feitos:0, gravados:0, erro:'', fim:false };
-function impFichaHtml(){ if(!IMPF.total && !IMPF.erro) return '';
+function impFichaHtml(id){ if(!IMPF.total && !IMPF.erro) return ''; if(id && IMPF.alvo && IMPF.alvo!==id) return '';   // v265: a barra só no cartão do arquivo carregado
   const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPF.total ? Math.round(IMPF.feitos/IMPF.total*100) : 0;
   return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
     (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… '+pct+'% · ':'')+'Linhas no arquivo: '+n(IMPF.total)+' · gravadas '+n(IMPF.gravados)+
     (IMPF.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPF.erro)+'</div>':''); }
-function impFichaAtu(){ ['imp-fst','imp-hst','imp-pnd'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(); }); }
+function impFichaAtu(){ ['imp-fst','imp-hst','imp-pnd'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(k); }); }
 async function impFicha(file){
   if(!file || IMPF.rodando) return;
-  Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false }); render();
+  Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false, alvo: /pendencia/i.test(file.name) ? 'imp-pnd' : /historico|\.gz$/i.test(file.name) ? 'imp-hst' : 'imp-fst' }); render();
   try{
     const L = [];
     let txt = '';   // v253: aceita o arquivo compactado (.gz) — o histórico do Smart tem 631 mil linhas
@@ -9869,7 +9869,7 @@ function tissModelo(f, numeroGuia){
       reducao: 1, valorUnitario: vu, valorTotal: tissN(vu*(x.qtd||1)), descricao: it.descricao }; });
   return Object.assign(base, { versao: op.versao, guiaPrincipal: f.guiaPrincipal||undefined, autorizacao: { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, data: f.dataAut||undefined, senha: f.senha||undefined, validade: f.validadeSenha||undefined },
     solicitante: { contratado: ct.executante==='cnpj' ? { cnpj: ct.cnpj||pr.cnpj } : { codigo: ct.codigo_operadora }, nomeContratado: (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70) || undefined,   // v199: obrigatório no TISS 4 (SAW: "esperado profissionalSolicitante")
-      profissional: sol ? pf(sol) : { nome: f.solNome, conselho:'06', numero:'0', uf:'29', cbo:'225125' } },
+      profissional: sol ? pf(sol) : { nome: f.solNome, conselho:'06', numero: f.solCrm||'0', uf: f.solUf||'29', cbo:'225125' } },
     dataSolicitacao: f.data, carater: f.carater||'1', indicacaoClinica: f.indicacao||undefined, contratado, cnes,
     tipoAtendimento: f.tipoAtend||'23', indicacaoAcidente: f.acidente||'9', regimeAtendimento: f.regime||'01', procedimentos: procs, despesas: desps });
 }
@@ -10960,15 +10960,18 @@ function spTela(){
     '</tbody></table>'+(L.length>400?'<div style="padding:8px;color:var(--fraco)">Mostrando 400 de '+L.length+' — use o filtro por convênio ou a busca.</div>':'')+'</div>';
   return h;
 }
-function spAbrir(id){
+async function spAbrir(id){
   const x = S.sp.lista.find(z=>z.id===id); if(!x) return;
   const its = x.itens||[], S_ = its.filter(i=>i.tp!=='M'), M = its.filter(i=>i.tp==='M');
   const consulta = S_.length===1 && !M.length && /CONSULTA/i.test(((S_[0].itemId&&tissIt(S_[0].itemId))||{}).descricao||S_[0].desc||'');
   const ct = S.tiss.contratos.find(c=>c.operadora_id===x.operadora_id && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===x.operadora_id);
   const sol = S.tiss.profs.find(p=>String(p.numero)===String(x.solicitante_crm||''));
+  let fora = null;   // v265: solicitante de fora → nome pelo CRM no cadastro de médicos solicitantes do Smart
+  if(!sol && x.solicitante_crm){ try{ const r = await sb.from('idad_medicos_sol').select('crm,uf,nome').eq('crm', x.solicitante_crm).limit(1); if(!r.error && r.data && r.data[0]) fora = r.data[0]; }catch(e){} }
+  const UFN = { AC:'12',AL:'27',AP:'16',AM:'13',BA:'29',CE:'23',DF:'53',ES:'32',GO:'52',MA:'21',MT:'51',MS:'50',MG:'31',PA:'15',PB:'25',PR:'41',PE:'26',PI:'22',RJ:'33',RN:'24',RS:'43',RO:'11',RR:'14',SC:'42',SP:'35',SE:'28',TO:'17' };
   S.tiss.form = { id:null, tipo: consulta?'consulta':'sadt', opId:x.operadora_id, ctId: ct?ct.id:'', paciente:x.paciente_nome||'', pacienteId:x.paciente_id||null, carteira:x.carteira||'', rn:'N',
     numeroGuia:'', numeroGuiaOperadora:x.goper||'', senha:x.senha||'', dataAut:x.senha_lib||(x.senha?x.data:''), validadeSenha:x.senha_valid||'', data:x.data, hora:x.hora||'',
-    profId:x.profissional_id||'', tipoConsulta:'1', regime:'01', acidente:'9', carater:'1', tipoAtend: consulta?'04':'23', indicacao:x.cid||'', solProfId: sol?sol.id:(x.profissional_id||''), solNome:'',
+    profId:x.profissional_id||'', tipoConsulta:'1', regime:'01', acidente:'9', carater:'1', tipoAtend: consulta?'04':'23', indicacao:x.cid||'', solProfId: sol ? sol.id : (fora ? '' : (x.profissional_id||'')), solNome: fora ? fora.nome : '', solCrm: fora ? fora.crm : '', solUf: fora ? (UFN[String(fora.uf||'BA').toUpperCase()]||'29') : '',
     obs:'Smart OS '+x.smart_serie+'-'+x.smart_num, guiaSolic:'', localNome:'', localCodigo:'', localCnes:'', guiaPrincipal:x.guia_principal||'',
     procs: S_.map(i=>({ qtd:i.qtd||1, red:1, auto:false, valor:+i.valor||0, itemId:i.itemId||null })), desps: M.filter(i=>i.itemId).map(i=>({ qtd:i.qtd||1, valor:+i.valor||0, itemId:i.itemId })),
     validadeCart:'', nomeSocial:'', cobertura:'', saudeOcup:'', smartPendId:x.id };
