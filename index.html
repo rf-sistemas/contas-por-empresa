@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v308">
+<meta name="rf-versao" content="v309">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v308',
+  versao : 'v309',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11717,6 +11717,12 @@ async function exPrepEnviar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(
   const ps = (_exp.prepSel||[]).map(id=>(S.prep.lista||[]).find(x=>x.id===id)).filter(Boolean); if(!ps.length) return aviso('Marque pelo menos um preparo.','erro');
   const it = a.item_id ? tissIt(a.item_id) : null, nome = String(a.paciente_nome||'').split(' ')[0].toLowerCase().replace(/^./,c=>c.toUpperCase());
   const txt = 'Olá, '+nome+'! Aqui é do IDAD. Seu exame'+(it?' ('+it.descricao.toLowerCase()+')':'')+' está marcado para '+dataBR(a.data)+' às '+agHM(a.hora)+'. Segue'+(ps.length>1?'m em anexo os preparos/orientações':' em anexo o preparo/orientação')+'. Qualquer dúvida, é só responder.';
+  if(window.MRAndroid && MRAndroid.compartilharArquivos){   // app Android do MR (WebView não tem o Compartilhar): o app baixa o PDF e abre o WhatsApp na conversa do paciente
+    const us = await Promise.all(ps.map(p=>prepLink(p, 1))); if(us.some(u=>!u)) return aviso('Não gerou o link de um dos preparos.','erro');
+    exPrepGravarFone(a, tel);
+    MRAndroid.compartilharArquivos(JSON.stringify(ps.map((p,i)=>({ url:us[i], nome:exPrepNomeArq(p) }))), txt, tel);
+    return aviso('📎 Abrindo o WhatsApp na conversa do paciente com o PDF anexado…','ok'); }
+  if(/SistemaMR-Android/.test(navigator.userAgent)) return aviso('Atualize o app Sistema MR do tablet para mandar o PDF pelo WhatsApp: baixe em rf-sistemas.github.io/contas-por-empresa/apk/SistemaMR.apk','erro');
   try{ navigator.clipboard.writeText(tel.length===11||tel.length===10 ? '+55'+tel : tel); }catch(e){}
   const files = (await Promise.all(ps.map(p=>exPrepBaixar(p.id)))).filter(Boolean);
   if(files.length < ps.length) return aviso('Não consegui baixar um dos preparos. Tente de novo.','erro');
