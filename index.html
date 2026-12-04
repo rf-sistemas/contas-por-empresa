@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v287">
+<meta name="rf-versao" content="v288">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v287',
+  versao : 'v288',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6377,13 +6377,13 @@ function fpImprimirFechar(){ const d = document.getElementById('fp-imp'); if(d) 
 function fpImprimirAbrir(){
   if(!_pacReg || !_pacReg.id) return aviso('Grave a ficha do paciente antes de imprimir.','erro'); fpImprimirFechar();
   const lin = (t, id, ativo) => '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--linha,#e5e7eb)'+(ativo?'':';opacity:.45')+'"><span style="flex:1;font-size:14px;font-weight:'+(ativo?'700':'500')+'">'+t+(ativo?'':' <small>(em breve)</small>')+'</span>'+
-    '<input type="number" min="0" max="9" value="'+(ativo&&id==='fp-q4'?1:0)+'" id="'+id+'" '+(ativo?'':'disabled ')+'style="width:70px;margin:0;padding:5px 7px"></div>';
+    '<input type="number" min="0" max="9" value="0" id="'+id+'" '+(ativo?'':'disabled ')+'style="width:70px;margin:0;padding:5px 7px"></div>';
   const d = document.createElement('div'); d.id = 'fp-imp'; d.className = 'modalbg'; d.style.zIndex = 80; d.onclick = ev=>{ if(ev.target===d) fpImprimirFechar(); };
   d.innerHTML = '<div class="modal" style="max-width:520px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:17px">Imprimir</h2><button type="button" onclick="fpImprimirFechar()" class="bt mini">✕</button></div>'+
     '<div style="font-size:13px;color:var(--fraco);margin-bottom:6px">'+esc(_pacReg.nome||'')+' · Reg. '+esc(_pacReg.prontuario||'')+'</div><div style="font-size:13px;font-weight:700;margin:6px 0">Selecione os itens a serem impressos:</div>'+
     lin('Etiqueta para Envelope','fp-q1',false)+lin('Etiqueta para Prontuário','fp-q2',false)+lin('Etiqueta para Internamento','fp-q3',false)+lin('Formulário de Prontuário <small style="font-weight:500">(enfermagem · Centro de Procedimento)</small>','fp-q4',true)+lin('Diário de Acompanhamento <small style="font-weight:500">(pH-metria)</small>','fp-q5',true)+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="bt mini" onclick="fpImprimirFechar()">Cancelar</button><button class="bt g" onclick="fpVisualizar()">👁 Visualizar</button><button class="bt" onclick="fpImprimir()">🖨 OK · Imprimir</button></div></div>';
-  document.body.appendChild(d); setTimeout(()=>{ const i = document.getElementById('fp-q4'); if(i){ i.focus(); i.select(); } }, 50);
+  document.body.appendChild(d); setTimeout(()=>{ const i = document.getElementById('fp-q4'); if(i){ i.focus(); i.select(); } }, 50);   // v288: tudo começa em 0 — a recepção preenche a quantidade
 }
 function fpFolhaHtml(p){
   const idade = p.nascimento ? Math.floor((new Date(hojeISO()) - new Date(p.nascimento))/31557600000) : '';
