@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v297">
+<meta name="rf-versao" content="v298">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v297',
+  versao : 'v298',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6078,13 +6078,14 @@ function filaFechar(){ _fila.aberta = false; const e = document.getElementById('
    (idad_medico_login) abre a Fila de espera já no nome dele, sem poder trocar. Administrador e recepção continuam escolhendo. */
 async function filaTravaCarregar(){ try{ if(S.cm && S.cm.vinc===undefined){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', (S.perfil||{}).id||'').maybeSingle(); S.cm.vinc = (v.data&&v.data.profissional_id)||null; } }catch(e){}
   _fila.trava = (S.cm && S.cm.vinc && !cmAdm()) ? S.cm.vinc : null; if(_fila.trava) _fila.med = _fila.trava; }
-async function filaAbrir(){
+async function filaAbrir(dia, med){
+  if(typeof dia==='string' && /^\d{4}-\d{2}-\d{2}$/.test(dia)) _fila.dia = dia; if(!_fila.dia) _fila.dia = hojeISO(); if(med) _fila.med = med;   // v298: a fila segue o dia escolhido (não só hoje)
   if(!filaPode()) return aviso('Este login não tem acesso à agenda do IDAD.','erro');
   _fila.aberta = true; _fila.carregando = true; _fila.erro = null; filaDesenhar();
   await filaTravaCarregar();   // v295: login de médico vê só a fila dele
   if(!S.tiss || !Array.isArray(S.tiss.ops) || !S.tiss.ops.length){ try{ const q = await sb.from('tiss_operadoras').select('*').order('nome'); if(!q.error){ S.tiss = S.tiss||{}; S.tiss.ops = q.data||[]; } }catch(e){} }   // v228
   if(!S.tiss || !Array.isArray(S.tiss.profs) || !S.tiss.profs.length){ try{ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error){ S.tiss = S.tiss||{}; S.tiss.profs = q.data||[]; } }catch(e){} }   // v227: médico aparecia "—"
-  const r = await sb.from('agenda').select('*').eq('data', hojeISO()).neq('status','cancelado').order('hora');
+  const r = await sb.from('agenda').select('*').eq('data', _fila.dia||hojeISO()).neq('status','cancelado').order('hora');
   if(r.error){ _fila.erro = r.error.message; _fila.carregando = false; return filaDesenhar(); }
   _fila.lista = r.data||[];
   const ids = [...new Set(_fila.lista.map(a=>a.paciente_id).filter(Boolean))];
@@ -6114,7 +6115,7 @@ function filaDesenhar(){
   const sel = _fila.lista.find(a=>a.id===_fila.sel);
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.25);z-index:9998" onclick="filaFechar()"></div>'+
     '<div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1400px,98vw);max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
-    '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;flex:1;color:#0a5bb5">Pacientes do dia · '+dataBR(hojeISO())+'</b>'+
+    '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;color:#0a5bb5">Pacientes do dia</b><input type="date" value="'+(_fila.dia||hojeISO())+'" onchange="filaAbrir(this.value)" style="width:auto;margin:0;padding:4px 8px"><button class="bt g mini" onclick="filaAbrir(hojeISO())">Hoje</button><span style="flex:1"></span>'+
       '<button class="bt g mini" onclick="filaAbrir()" title="Atualizar">↻ Atualizar</button><button class="bt g mini" onclick="filaFechar()" title="Fechar (Esc)">✕</button></div>'+
     '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b>'+(_fila.trava ? '<select disabled style="margin:0;padding:5px 8px"><option>'+esc(agNome(_fila.trava))+'</option></select> <small title="Login ligado a este médico">🔒</small>' : '<select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select>')+'</label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
       '<button class="bt mini '+(_fila.aba===k?'':'g')+'" onclick="_fila.aba=\''+k+'\';_fila.sel=null;filaDesenhar()">'+r+' ('+n(k)+')</button>').join('')+'</div>'+
@@ -6240,7 +6241,7 @@ function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter
 async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; if(!n.med) return aviso('Escolha o médico.','erro');
   const p = n.pac, op = pacOpDoConv(p.convenio), agora = new Date(), hh = String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
   const part = !op || /particular/i.test(p.convenio||'');
-  const reg = { profissional_id:n.med, data:hojeISO(), hora:hh, duracao:20, tipo:n.tipo||'consulta', encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
+  const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo:n.tipo||'consulta', encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
     paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone:soDig(p.celular||p.telefone)||null, carteira:p.carteirinha||null,
     operadora_id: part ? null : op.id, pagamento: part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs:n.obs||null, atualizado_em:agora.toISOString() };
   { const ant = val('fn-pos'); if(ant) reg.fila_ordem = filaOrdemAntes(n.med, ant, null); }   // v245: colocar antes de
@@ -12745,7 +12746,7 @@ function cmFilaHtml(){ const C = S.cm, L = C.lista, agora = new Date().toISOStri
   const grp = (t, l, g, cor) => l.length ? '<tr><td colspan="13" style="background:#f1f5f9;font-weight:800;color:'+cor+';padding:6px 8px">'+t+' · '+l.length+' paciente(s)</td></tr>'+l.map(a=>lin(a,g)).join('') : '';
   const so = C.soEsp;
   let h = '<div class="card" style="padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
-    '<button class="bt" onclick="filaAbrir()" title="Fila de espera da recepção">👥 Fila de espera</button><button class="bt" onclick="cmChamarProximo()"'+(esp.length?'':' disabled')+'>📣 Chamar próximo</button><button class="bt g" onclick="cmChamarSel()"'+(C.sel?'':' disabled')+'>📣 Chamar selecionado</button>'+
+    '<button class="bt" onclick="filaAbrir(S.cm.data, S.cm.prof)" title="Fila de espera da recepção (no dia e médico escolhidos acima)">👥 Fila de espera</button><button class="bt" onclick="cmChamarProximo()"'+(esp.length?'':' disabled')+'>📣 Chamar próximo</button><button class="bt g" onclick="cmChamarSel()"'+(C.sel?'':' disabled')+'>📣 Chamar selecionado</button>'+
     '<button class="bt g" onclick="cmEncerrar()"'+(C.sel?'':' disabled')+'>✔ Encerrar atendimento</button><button class="bt g" onclick="cmDetalheAbrir(S.cm.sel)"'+(C.sel?'':' disabled')+'>📋 Detalhe</button>'+(cmVePront()?'<button class="bt g" onclick="cmDetalhe(S.cm.sel)"'+(C.sel?'':' disabled')+'>🩺 Prontuário</button>':'')+''+
     '<div style="flex:1"></div><label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none;font-size:13.5px;cursor:pointer"><input type="checkbox" style="width:auto"'+(so?'':' checked')+' onchange="S.cm.soEsp=!this.checked;render()"> Pacientes atendidos</label>'+
     '<button class="bt g mini" onclick="cmFilaImprimir()">🖨 Imprimir</button></div>';
