@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v273">
-<meta name="rf-data" content="2026-12-03">
+<meta name="rf-versao" content="v274">
+<meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -285,8 +285,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v273',
-  data   : '03/12/2026',
+  versao : 'v274',
+  data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -12140,12 +12140,25 @@ async function rsmGerar(n, F){
     if(n===10) return { grupos: rsmAgrupa(rows,'Convênio'), cols:['Data','OS','Paciente','Pront.','Médico','Procedimento','Situação','Valor'], soma:['Valor'] };
     const g = {}; rows.forEach(r=>{ const x = (g[r['Convênio']] = g[r['Convênio']] || { 'Convênio':r['Convênio'], 'Qtd OS':0, Valor:0 }); x['Qtd OS']++; x.Valor += r.Valor; });
     return { rows:Object.values(g).sort((a,b)=>b.Valor-a.Valor), cols:['Convênio','Qtd OS','Valor'], soma:['Qtd OS','Valor'] }; }
-  if(n===11||n===12||n===27){ let q = sb.from('tiss_guias').select('*').gte('data_atendimento', F.de).lte('data_atendimento', F.ate).order('data_atendimento').limit(20000); if(F.med) q = q.eq('profissional_id', F.med);
-    const r = await q; if(r.error) throw r.error; let l = r.data||[];
-    if(n===11) l = l.filter(g=>/PLANSERV|MAIDA/i.test(tissOp(g.operadora_id).nome||'')); if(n===12) l = l.filter(g=>/UNIMED/i.test(tissOp(g.operadora_id).nome||'')); if(F.conv && F.conv!=='part') l = l.filter(g=>g.operadora_id===F.conv);
+  if(n===11||n===12||n===27){   // v274 (Sandra/Renato 04/12/2026): "filtrei e não saiu nada" — além das guias do MR, traz os atendimentos do Smart (pendentes e já cobrados) e os atendidos no MR ainda sem guia
+    const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
+    let q = sb.from('tiss_guias').select('*').gte('data_atendimento', F.de).lte('data_atendimento', F.ate).order('data_atendimento').limit(20000); if(F.med) q = q.eq('profissional_id', F.med);
+    const r = await q; if(r.error) throw r.error; const l = (r.data||[]).filter(g=>opOk(g.operadora_id));
     const f = g => ((g.dados||{}).form)||{};
-    const rows = l.map(g=>({ Data:dataBR(g.data_atendimento), 'Convênio':tissOp(g.operadora_id).nome||'', Tipo: g.tipo==='consulta'?'Consulta':'SP/SADT', 'Guia prestador':g.numero_guia_prestador||'', 'Guia operadora':f(g).numeroGuiaOperadora||'', Senha:f(g).senha||'', Paciente:g.paciente_nome||'', Carteira:g.carteira||'', 'Médico':rsmMed(g.profissional_id), Valor:+g.valor_total||0, Status: g.lote_id ? 'Em lote' : (g.status||'') }));
-    return { grupos: n===27 ? rsmAgrupa(rows,'Convênio') : null, rows: n===27 ? null : rows, cols: n===27 ? ['Data','Tipo','Guia prestador','Guia operadora','Paciente','Carteira','Médico','Valor','Status'] : ['Data','Guia prestador','Guia operadora','Senha','Paciente','Carteira','Médico','Valor','Status'], soma:['Valor'] }; }
+    const rows = l.map(g=>({ _d:g.data_atendimento, Data:dataBR(g.data_atendimento), 'Convênio':tissOp(g.operadora_id).nome||'', Tipo: g.tipo==='consulta'?'Consulta':'SP/SADT', 'Guia prestador':g.numero_guia_prestador||'', 'Guia operadora':f(g).numeroGuiaOperadora||'', Senha:f(g).senha||'', Paciente:g.paciente_nome||'', Carteira:g.carteira||'', 'Médico':rsmMed(g.profissional_id), Valor:+g.valor_total||0, Status: g.lote_id ? 'Em lote' : 'Guia no MR' }));
+    const gIds = new Set(l.map(g=>g.id)), agComGuia = new Set(l.map(g=>g.agenda_id).filter(Boolean));
+    // atendimentos feitos no Smart (Faturamento TISS › Pendências do Smart)
+    let qp = sb.from('idad_smart_pend').select('*').gte('data', F.de).lte('data', F.ate).order('data').limit(20000); if(F.med) qp = qp.eq('profissional_id', F.med);
+    const rp = await qp; if(rp.error) throw rp.error;
+    const SIT = { pendente:'Pendente (Smart)', cobrada_smart:'Cobrado no Smart', guia_gerada:'Guia gerada no MR' };
+    (rp.data||[]).filter(x=>opOk(x.operadora_id) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{ const its = x.itens||[];
+      rows.push({ _d:x.data, Data:dataBR(x.data), 'Convênio':tissOp(x.operadora_id).nome||'', Tipo: its.some(i=>/CONSULTA/i.test(i.desc||'')) ? 'Consulta' : 'SP/SADT', 'Guia prestador':'Smart '+x.smart_serie+'-'+x.smart_num, 'Guia operadora':x.goper||'', Senha:x.senha||'', Paciente:x.paciente_nome||('Reg. '+(x.paciente_reg||'')), Carteira:x.carteira||'', 'Médico': x.profissional_id ? rsmMed(x.profissional_id) : (x.prof_crm||''), Valor:+x.valor_total||0, Status: SIT[x.situacao]||x.situacao||'' }); });
+    // atendidos no MR (convênio) que ainda não viraram guia
+    const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id));
+    ag.forEach(a=>rows.push({ _d:a.data, Data:dataBR(a.data), 'Convênio':tissOp(a.operadora_id).nome||'', Tipo: a.tipo==='consulta'?'Consulta':'SP/SADT', 'Guia prestador':'', 'Guia operadora':(a.os||{}).goper||a.aut_numero||'', Senha:a.aut_senha||'', Paciente:a.paciente_nome||'', Carteira:a.carteira||'', 'Médico':rsmMed(a.profissional_id), Valor:rsmVal(a), Status:'Atendido no MR · sem guia' }));
+    rows.sort((a,b)=>String(a._d).localeCompare(String(b._d)) || String(a.Paciente).localeCompare(String(b.Paciente))); rows.forEach(x=>delete x._d);
+    const cols = n===27 ? ['Data','Tipo','Guia prestador','Guia operadora','Paciente','Carteira','Médico','Valor','Status'] : ['Data','Tipo','Guia prestador','Guia operadora','Senha','Paciente','Carteira','Médico','Valor','Status'];
+    return { grupos: n===27 ? rsmAgrupa(rows,'Convênio') : null, rows: n===27 ? null : rows, cols, soma:['Valor'] }; }
   if(n===13){ const l = (await rsmAgenda(F)).filter(a=>ativo(a) && (a.aut_senha || a.aut_numero || (a.os||{}).goper || a.aut_status));
     return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { 'G. Oper.':(a.os||{}).goper||a.aut_numero||'', Senha:a.aut_senha||'', Validade: a.aut_validade ? dataBR(a.aut_validade) : ((a.os||{}).valSenha ? dataBR((a.os||{}).valSenha) : ''), 'Autorização':a.aut_status||'' })), 'Convênio'), cols:['Data','Paciente','Pront.','Procedimento','G. Oper.','Senha','Validade','Autorização'] }; }
   if(n===24){ const l = (await rsmAgenda(F)).filter(a=>a.status==='atendido');
