@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v301">
+<meta name="rf-versao" content="v302">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v301',
+  versao : 'v302',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12802,14 +12802,14 @@ async function cmEncerrar(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); 
 function cmFilaImprimir(){ const t = document.getElementById('cm-fila'); if(!t) return; const p = cmProf();
   rsmJanela('Fila de espera · '+(p?agApelido(p):''), '<b style="font-size:14px">Fila de espera · '+esc(p?agApelido(p):'')+' · '+dataBR(S.cm.data||hojeISO())+'</b>'+t.outerHTML.replace(/ on(click|dblclick)="[^"]*"/g,'')); }
 async function cmAbrir(id){
-  const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.regs = null; C.ags = null; C.hsm = null; C.rcSel = null; C.pac = null; C.txt = {}; C.ficha = {}; C.abertos = {}; render();
+  const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.regs = null; C.ags = null; C.hsm = null; C.rcSel = null; C.ped = null; C.pac = null; C.txt = {}; C.ficha = {}; C.abertos = {}; render();
   const a = C.lista.find(x=>x.id===id); if(!a) return;
   if(a.paciente_id){ const r = await sb.from('idad_pacientes').select('id,prontuario,nome,nome_social,nascimento,sexo,convenio,plano,carteirinha,cpf,estado_civil,profissao,telefone,celular,peso,altura,obs').eq('id', a.paciente_id).maybeSingle(); C.pac = r.data||null; }
   cmHistCarregar(); cmRegCarregar(); cmModelosCarregar(); render();
 }
 async function cmHistCarregar(){
   const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a) return;
-  let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id').order('data',{ascending:false}).limit(300);
+  let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').order('data',{ascending:false}).limit(300);
   q = C.pac && C.pac.prontuario ? q.or('paciente_id.eq.'+a.paciente_id+',paciente_reg.eq.'+C.pac.prontuario) : q.eq('paciente_id', a.paciente_id||'00000000-0000-0000-0000-000000000000');
   const r = await q; C.hist = r.error ? [] : (r.data||[]); if(S.tela==='idadmed') cmAtRedesenha();
 }
@@ -12899,6 +12899,7 @@ function cmAtHtml(){
   else if(C.aba==='ctrl') h += cmCtrlHtml(a);
   else if(C.aba==='nota') h += cmNotasHtml(a);
   else if(C.aba==='arq') h += cmArqHtml(a);
+  else if(C.aba==='solicitacao') h += cmPedHtml(a);   // v302
   else if(C.aba==='ficha') h += cmFichaHtml(a);
   else if(C.aba==='textos') h += cmTextosHtml(a);   // v296
   else h += cmDocHtml(a, C.aba);
@@ -12960,6 +12961,73 @@ async function cmRegCarregar(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel
 function cmRegs(t){ return (S.cm.regs||[]).filter(x=>x.tipo===t); }
 function cmQuem(crm, nome){ const p = crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : null; return (p ? p.nome : (nome||'')).toUpperCase(); }
 /* v301: nome curto do médico igual ao do Smart (primeiro + último nome: MABEL RAMALHO, VALDEMIR OLIVEIRA) — o mesmo médico não aparece com dois nomes */
+/* ===== v302 (Renato 04/12/2026, fotos do Smart "Pedidos de Exame"): Pedidos no formato do Smart — pedidos anteriores do paciente,
+   Busca, PASTAS de exames por médico (Favoritos + pastas que o médico cria, como "Gastro Dr. Valdemir"), Indicação clínica, 3 CIDs e
+   Lista de procedimentos (Qt, Descrição, Urg, Observação). Imprime "Solicito os seguintes EXAME(S)" no timbrado do IDAD. */
+function cmPedSt(){ const C = S.cm; C.ped = C.ped || { pasta:'fav', itens:[], ind:'', cids:['','',''], busca:'', abertas:{} }; return C.ped; }
+function cmExNome(c){ const x = ((_exSm||{}).exames||[]).find(e=>e[0]===String(c)); return x ? x[1] : ''; }
+async function cmPastasCarregar(){ const C = S.cm, p = cmProf(); if(!p) return; C.pastas = C.pastas||{}; if(C.pastas[p.numero]) return;
+  const r = await sb.from('idad_ped_pasta').select('*').eq('ativo', true).or('prof_crm.is.null,prof_crm.eq.'+String(p.numero)).order('ordem').order('nome');
+  C.pastas[p.numero] = r.error ? [] : (r.data||[]); if(S.cm.aba==='solicitacao') cmAtRedesenha(); }
+function cmPastasL(){ const p = cmProf()||{}; return ((S.cm.pastas||{})[p.numero]||[]); }
+function cmPastaItens(id){ const P = cmPedSt(), q = cidSemAcento(P.busca).trim();
+  if(q) return ((_exSm||{}).exames||[]).filter(x=>q.split(/\s+/).every(w=>cidSemAcento(x[1]).indexOf(w)>=0)).slice(0,120).map(x=>({ c:x[0], n:x[1] }));
+  if(id==='todos') return ((_exSm||{}).exames||[]).map(x=>({ c:x[0], n:x[1] }));
+  const pa = cmPastasL().find(x=>x.id===id) || (id==='fav' ? cmPastasL().find(x=>x.nome==='Favoritos' && x.prof_crm) : null);
+  return pa ? (pa.itens||[]).map(i=>({ c:i.c, n:i.n||cmExNome(i.c), q:i.q })).filter(i=>i.n) : []; }
+function cmPedHtml(a){ const C = S.cm, P = cmPedSt();
+  if(!_exSm) exSmCarregar().then(()=>{ if(S.cm.aba==='solicitacao') cmAtRedesenha(); }); if(!(C.pastas||{})[(cmProf()||{}).numero]) cmPastasCarregar();
+  const L = cmPastasL(), fav = L.find(x=>x.nome==='Favoritos' && x.prof_crm), raiz = L.filter(x=>!x.pai && x!==fav), sel = P.pasta==='fav' && fav ? fav.id : P.pasta;
+  const ant = (C.hist||[]).filter(d=>d.tipo==='solicitacao').slice(0,30);
+  const pasta = (x, n) => { const filhos = L.filter(y=>y.pai===x.id), ab = P.abertas[x.id]; return '<div style="padding-left:'+(n*14)+'px"><div onclick="cmPedPasta(\''+x.id+'\')" style="cursor:pointer;padding:3px 4px;font-size:13px;white-space:nowrap;'+(sel===x.id?'background:#1d6fd6;color:#fff;border-radius:4px':'')+'">'+(filhos.length?'<span onclick="event.stopPropagation();S.cm.ped.abertas[\''+x.id+'\']=!S.cm.ped.abertas[\''+x.id+'\'];cmAtRedesenha()">'+(ab?'▾':'▸')+'</span> ':'&nbsp;&nbsp; ')+(ab?'📂':'📁')+' '+esc(x.nome)+(x.prof_crm?'':' <small style="opacity:.6">(todos)</small>')+'</div>'+(ab?filhos.map(f=>pasta(f,n+1)).join(''):'')+'</div>'; };
+  const itens = cmPastaItens(sel), na = new Set(P.itens.map(i=>String(i.n).toUpperCase())), pSel = L.find(x=>x.id===sel), minha = pSel && pSel.prof_crm===String((cmProf()||{}).numero);
+  let h = '<div style="display:grid;grid-template-columns:minmax(300px,1.3fr) 1fr;gap:10px;margin-bottom:8px" class="cm-pd1"><div style="border:1px solid var(--linha);border-radius:10px;max-height:150px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:4px 8px">Profissional</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:4px 8px">Data / Hora</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:4px 8px">Pedido</th><th style="position:sticky;top:0;background:#eef3f6"></th></tr></thead><tbody>'+
+    '<tr style="background:#fff7d6"><td style="padding:3px 8px">▶ '+esc(cmCurto((cmProf()||{}).nome))+'</td><td style="padding:3px 8px">'+cmDH(new Date())+'</td><td style="padding:3px 8px"><i>novo pedido</i></td><td></td></tr>'+
+    ant.map(d=>'<tr onclick="cmPedAnterior(\''+d.id+'\')" style="cursor:pointer" title="Toque para repetir este pedido"><td style="padding:3px 8px">'+esc(cmCurto(cmQuem(d.prof_crm)))+'</td><td style="padding:3px 8px">'+cmDH(d.data)+'</td><td style="padding:3px 8px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(String(d.texto||'').split('\n').filter(l=>/^\s*\d+\)/.test(l)).map(l=>l.replace(/^\s*\d+\)\s*/,'')).join(' · ')||d.titulo||'')+'</td><td style="padding:3px 6px"><span onclick="event.stopPropagation();cmImprimirDoc(\''+d.id+'\')" title="Imprimir de novo este pedido" style="cursor:pointer">🖨</span></td></tr>').join('')+'</tbody></table></div>'+
+    '<div><label style="font-size:12.5px;display:block">Indicação clínica<textarea id="cm-pd-ind" rows="2" style="width:100%;margin-top:2px" oninput="S.cm.ped.ind=this.value">'+esc(P.ind)+'</textarea></label><div style="display:flex;gap:6px;align-items:center;font-size:12.5px">CIDs '+[0,1,2].map(i=>'<input value="'+esc(P.cids[i])+'" placeholder="CID '+(i+1)+'" oninput="S.cm.ped.cids['+i+']=this.value.toUpperCase()" title="'+esc(osCidDesc(P.cids[i]))+'" style="width:90px;margin:0">').join('')+'</div></div></div>'+
+    '<input placeholder="🔎 Busca: nome do exame (procura em todos os exames)" value="'+esc(P.busca)+'" oninput="S.cm.ped.busca=this.value;clearTimeout(window._pdT);window._pdT=setTimeout(()=>{cmAtRedesenha();const e=document.getElementById(\'cm-pd-b\');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" id="cm-pd-b" style="margin:0 0 8px">'+
+    '<div style="display:grid;grid-template-columns:minmax(190px,.8fr) minmax(240px,1fr) minmax(320px,1.4fr);gap:10px" class="cm-pd2">'+
+    '<div style="border:1px solid var(--linha);border-radius:10px;padding:6px;max-height:480px;overflow:auto">'+
+      (fav?'<div onclick="cmPedPasta(\''+fav.id+'\')" style="cursor:pointer;padding:3px 4px;font-size:13px;'+(sel===fav.id?'background:#1d6fd6;color:#fff;border-radius:4px':'')+'">✔ <b>Favoritos</b></div>':'')+raiz.map(x=>pasta(x,0)).join('')+
+      '<div onclick="cmPedPasta(\'todos\')" style="cursor:pointer;padding:3px 4px;font-size:13px;'+(sel==='todos'?'background:#1d6fd6;color:#fff;border-radius:4px':'')+'">📚 Todos os exames</div>'+
+      '<button class="bt g mini" style="width:100%;margin-top:8px" onclick="cmPedNovaPasta()">+ Nova pasta</button></div>'+
+    '<div style="border:1px solid var(--linha);border-radius:10px;max-height:480px;overflow:auto"><div style="position:sticky;top:0;background:#eef3f6;padding:4px 8px;font-size:12.5px;font-weight:700;display:flex;justify-content:space-between">Descrição <small style="font-weight:400">'+(P.busca?'busca':'')+(minha?' · ✎ sua pasta':'')+'</small></div>'+
+      (itens.length ? itens.map((x,i)=>{ const tem = na.has(String(x.n).toUpperCase()); return '<div style="display:flex;align-items:center;border-bottom:1px solid var(--linha)"><div onclick="cmPedAdd(\''+esc(String(x.c||''))+'\',this.dataset.n)" data-n="'+esc(x.n)+'" style="flex:1;cursor:pointer;padding:4px 8px;font-size:12.5px;'+(tem?'color:#0e9f6e;font-weight:700':'')+'"><b style="color:#2563eb">E</b> '+(tem?'✓ ':'')+esc(x.n)+'</div>'+(minha&&!P.busca?'<span onclick="cmPedTiraDaPasta('+i+')" title="Tirar da pasta" style="cursor:pointer;padding:0 8px;color:#b91c1c">✕</span>':'')+'</div>'; }).join('') : '<div style="padding:10px;font-size:12.5px;color:var(--fraco)">'+(_exSm?'Pasta vazia.':'Carregando…')+'</div>')+'</div>'+
+    '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px"><b style="font-size:13px;color:#0a5bb5">Lista de procedimentos</b>'+
+      (P.itens.length ? '<table class="tb" style="margin-top:4px"><thead><tr><th>Qt</th><th>Descrição</th><th>Urg</th><th>Observação</th><th></th></tr></thead><tbody>'+P.itens.map((x,i)=>'<tr><td><input type="number" min="1" value="'+(x.qt||1)+'" onchange="S.cm.ped.itens['+i+'].qt=+this.value||1" style="width:52px;margin:0;padding:3px"></td><td style="font-size:12.5px">'+esc(x.n)+'</td><td><input type="checkbox" '+(x.urg?'checked':'')+' onchange="S.cm.ped.itens['+i+'].urg=this.checked" style="width:auto;margin:0"></td><td><input value="'+esc(x.obs||'')+'" oninput="S.cm.ped.itens['+i+'].obs=this.value" style="margin:0;padding:3px"></td><td><span onclick="S.cm.ped.itens.splice('+i+',1);cmAtRedesenha()" style="cursor:pointer;color:#b91c1c">✕</span></td></tr>').join('')+'</tbody></table>' : '<div style="font-size:12.5px;color:var(--fraco);margin:8px 0">Toque nos exames da pasta para incluir.</div>')+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px">'+(P.itens.length?'<button class="bt g mini" onclick="cmPedSalvarPasta()">⭐ Guardar esta lista numa pasta</button><button class="bt g mini" onclick="S.cm.ped.itens=[];cmAtRedesenha()">Limpar</button>':'')+'</div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="cmPedSalvar(true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmPedSalvar()">Salvar pedido</button></div></div></div>'+
+    '<style>@media(max-width:1000px){.cm-pd1,.cm-pd2{grid-template-columns:1fr!important}}</style>';
+  return h; }
+function cmPedPasta(id){ const P = cmPedSt(); P.pasta = id; P.busca = ''; const pa = cmPastasL().find(x=>x.id===id); if(pa && cmPastasL().some(y=>y.pai===id)) P.abertas[id] = true; cmAtRedesenha(); }
+function cmPedAdd(c, n){ const P = cmPedSt(); if(P.itens.some(i=>String(i.n).toUpperCase()===String(n).toUpperCase())) return aviso('Esse exame já está no pedido.'); P.itens.push({ c, n, qt:1, urg:false, obs:'' }); cmAtRedesenha(); }
+function cmPedAnterior(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!d) return; const P = cmPedSt(), D = d.dados||{};
+  const L = Array.isArray(D.itens) && D.itens.length ? D.itens.map(i=>Object.assign({ qt:1, urg:false, obs:'' }, i)) : String(d.texto||'').split('\n').filter(l=>/^\s*\d+\)/.test(l)).map(l=>({ c:'', n:l.replace(/^\s*\d+\)\s*/,'').replace(/\s*\(qt.*$/i,'').trim(), qt:1, urg:false, obs:'' }));
+  if(!L.length) return aviso('Não achei exames nesse pedido.','erro'); if(P.itens.length && !confirm('Trocar a lista atual pelos exames do pedido de '+cmDH(d.data)+'?')) return; P.itens = L; if(D.ind) P.ind = D.ind; cmAtRedesenha(); }
+async function cmPedNovaPasta(){ const p = cmProf(); if(!p) return; const nome = (prompt('Nome da nova pasta (ex.: Gastro Dr. Valdemir, Pré-operatório):')||'').trim(); if(!nome) return;
+  const P = cmPedSt(), pai = cmPastasL().find(x=>x.id===P.pasta && x.prof_crm===String(p.numero) && x.nome!=='Favoritos'), dentro = pai && confirm('Criar dentro da pasta "'+pai.nome+'"? (Cancelar = na raiz)');
+  const r = await sb.from('idad_ped_pasta').insert({ prof_crm:String(p.numero), nome, pai: dentro ? pai.id : null, ordem:10, itens: P.itens.map(i=>({ c:i.c, n:i.n })) }).select('*').maybeSingle();
+  if(r.error) return aviso('Não criou: '+r.error.message,'erro'); S.cm.pastas[p.numero].push(r.data); P.pasta = r.data.id; if(dentro) P.abertas[pai.id] = true; aviso('✔ Pasta "'+nome+'" criada'+(P.itens.length?' com os '+P.itens.length+' exames da lista.':'. Agora é só incluir exames nela.')); cmAtRedesenha(); }
+async function cmPedSalvarPasta(){ const p = cmProf(), P = cmPedSt(); if(!p) return; const minhas = cmPastasL().filter(x=>x.prof_crm===String(p.numero));
+  const nome = (prompt('Guardar os '+P.itens.length+' exames em qual pasta?\nSuas pastas: '+minhas.map(x=>x.nome).join(', ')+'\n(Escreva um nome novo para criar uma pasta.)', (minhas.find(x=>x.id===P.pasta)||{}).nome||'')||'').trim(); if(!nome) return;
+  const pa = minhas.find(x=>x.nome.toLowerCase()===nome.toLowerCase());
+  if(!pa) return (P.pasta = null, cmPedNovaPastaCom(nome));
+  const novos = (pa.itens||[]).slice(); P.itens.forEach(i=>{ if(!novos.some(x=>String(x.n||cmExNome(x.c)).toUpperCase()===String(i.n).toUpperCase())) novos.push({ c:i.c, n:i.n }); });
+  const r = await sb.from('idad_ped_pasta').update({ itens:novos, updated_at:new Date().toISOString() }).eq('id', pa.id); if(r.error) return aviso('Não guardou: '+r.error.message,'erro'); pa.itens = novos; aviso('✔ Guardado na pasta "'+pa.nome+'".'); cmAtRedesenha(); }
+async function cmPedNovaPastaCom(nome){ const p = cmProf(), P = cmPedSt(); const r = await sb.from('idad_ped_pasta').insert({ prof_crm:String(p.numero), nome, ordem:10, itens:P.itens.map(i=>({ c:i.c, n:i.n })) }).select('*').maybeSingle();
+  if(r.error) return aviso('Não criou: '+r.error.message,'erro'); S.cm.pastas[p.numero].push(r.data); P.pasta = r.data.id; aviso('✔ Pasta "'+nome+'" criada.'); cmAtRedesenha(); }
+async function cmPedTiraDaPasta(i){ const P = cmPedSt(), pa = cmPastasL().find(x=>x.id===(P.pasta==='fav'?(cmPastasL().find(y=>y.nome==='Favoritos'&&y.prof_crm)||{}).id:P.pasta)); if(!pa) return;
+  const vis = cmPastaItens(pa.id), alvo = vis[i]; if(!alvo || !confirm('Tirar "'+alvo.n+'" da pasta "'+pa.nome+'"?')) return;
+  const novos = (pa.itens||[]).filter(x=>String(x.n||cmExNome(x.c)).toUpperCase()!==String(alvo.n).toUpperCase()); const r = await sb.from('idad_ped_pasta').update({ itens:novos }).eq('id', pa.id); if(r.error) return aviso(r.error.message,'erro'); pa.itens = novos; cmAtRedesenha(); }
+async function cmPedSalvar(imprimir){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel), p = cmProf(), P = cmPedSt(); if(!a || !p) return; if(!P.itens.length) return aviso('Inclua pelo menos um exame.','erro');
+  const cids = P.cids.map(x=>String(x||'').trim()).filter(Boolean);
+  const texto = 'SOLICITAÇÃO DE EXAMES\n\nPaciente: '+(a.paciente_nome||'')+'\nData da Solicitação: '+new Date().toLocaleDateString('pt-BR')+'\nCID: '+cids.join(', ')+(P.ind.trim()?'\nIndicação clínica: '+P.ind.trim():'')+'\n\nSolicito o(s) seguinte(s) EXAME(S):\n\n'+
+    P.itens.map((x,i)=>(i+1)+') '+x.n+((x.qt||1)>1?' — '+x.qt+'x':'')+(x.urg?' — URGENTE':'')+(x.obs?' — '+x.obs:'')).join('\n');
+  const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo:'solicitacao', titulo:'EXAMES SOLICITADOS', texto, dados:{ itens:P.itens, cids, ind:P.ind }, procedimento:rsmProc(a)||null, origem:'mr' };
+  const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').maybeSingle();
+  if(r.error) return aviso('Não salvou: '+r.error.message,'erro'); (C.hist = C.hist||[]).unshift(r.data); aviso('Pedido de exames salvo ('+P.itens.length+' exame(s)).');
+  if(imprimir) cmImprimir(texto, 'solicitacao'); C.ped = null; cmAtRedesenha(); }
+
 function cmCurto(n){ const w = String(n||'').trim().toUpperCase().split(/\s+/).filter(x=>x && ['DE','DA','DO','DAS','DOS','E','FILHO','JUNIOR','NETO'].indexOf(x)<0); return w.length>1 ? w[0]+' '+w[w.length-1] : (w[0]||''); }
 async function cmRegGravar(tipo, dados, texto){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel), p = cmProf()||{}; if(!a || !a.paciente_id) return aviso('Paciente sem cadastro ligado.','erro');
   const r = await sb.from('idad_registros').insert({ paciente_id:a.paciente_id, paciente_reg:(C.pac||{}).prontuario||null, agenda_id:a.id, tipo, dados:dados||{}, texto:texto||null, prof_crm:p.numero?String(p.numero):null, autor_nome:(S.perfil||{}).nome||null }).select('*').maybeSingle();
@@ -13055,7 +13123,7 @@ function cmHistHtml(){
     '<label style="font-size:12.5px;margin-top:4px;display:block">Responsável<select onchange="S.cm.rcF.med=this.value;cmAtRedesenha()" style="margin:2px 0 0"><option value="">Todos</option>'+meds.map(m=>'<option value="'+esc(m)+'"'+(F.med===m?' selected':'')+'>'+esc(m)+' ('+todos.filter(i=>i.resp===m).length+')</option>').join('')+'</select></label>';
   return '<div style="display:grid;grid-template-columns:minmax(330px,1fr) minmax(300px,1.1fr);gap:10px" class="cm-rc"><div style="border:1px solid var(--linha);border-radius:10px;max-height:620px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Descrição</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Responsável</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">O.S.</th></tr></thead><tbody>'+(lin||'<tr><td colspan="3" class="vazio" style="padding:12px">Nenhum registro clínico'+(todos.length?' com estes filtros':' deste paciente no MR')+'.</td></tr>')+'</tbody></table></div>'+
     '<div>'+cmCaixa('Registro', ver)+'<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">'+cmCaixa('Filtros', filtros)+cmCaixa('Problemas / Diagnósticos', cmDiagLista(cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), true))+'</div></div></div><style>@media(max-width:900px){.cm-rc{grid-template-columns:1fr!important}}</style>'; }
-function cmReusar(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d) return; const t = d.tipo==='orientacao' ? 'relatorio' : d.tipo;
+function cmReusar(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d) return; if(d.tipo==='solicitacao'){ C.aba = 'solicitacao'; cmPedAnterior(id); return cmAtRedesenha(); } const t = d.tipo==='orientacao' ? 'relatorio' : d.tipo;
   if(t==='ficha'){ const g = k => { const m = (d.texto||'').match(new RegExp(k+'\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(Anamnese|Exame F[ií]sico|Diagn[oó]stico|Conduta)\\s*:|$)','i')); return m ? m[1].trim() : ''; };
     C.ficha = { an:g('Anamnese'), ex:g('Exame F[ií]sico'), dg:g('Diagn[oó]stico'), co:g('Conduta') }; C.aba = 'ficha'; }
   else if(['atestado','relatorio','documento'].indexOf(t)>=0){ C.txt.textos = d.texto; C.txtTipo = t; C.aba = 'textos'; }   // v296: vão para a aba Textos
