@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v299">
+<meta name="rf-versao" content="v300">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v299',
+  versao : 'v300',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12802,7 +12802,7 @@ async function cmEncerrar(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); 
 function cmFilaImprimir(){ const t = document.getElementById('cm-fila'); if(!t) return; const p = cmProf();
   rsmJanela('Fila de espera · '+(p?agApelido(p):''), '<b style="font-size:14px">Fila de espera · '+esc(p?agApelido(p):'')+' · '+dataBR(S.cm.data||hojeISO())+'</b>'+t.outerHTML.replace(/ on(click|dblclick)="[^"]*"/g,'')); }
 async function cmAbrir(id){
-  const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.regs = null; C.ags = null; C.rcSel = null; C.pac = null; C.txt = {}; C.ficha = {}; C.abertos = {}; render();
+  const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.regs = null; C.ags = null; C.hsm = null; C.rcSel = null; C.pac = null; C.txt = {}; C.ficha = {}; C.abertos = {}; render();
   const a = C.lista.find(x=>x.id===id); if(!a) return;
   if(a.paciente_id){ const r = await sb.from('idad_pacientes').select('id,prontuario,nome,nome_social,nascimento,sexo,convenio,plano,carteirinha,cpf,estado_civil,profissao,telefone,celular,peso,altura,obs').eq('id', a.paciente_id).maybeSingle(); C.pac = r.data||null; }
   cmHistCarregar(); cmRegCarregar(); cmModelosCarregar(); render();
@@ -12952,7 +12952,11 @@ const CM_FILTROS = [['doc','Documentos (laudo, receita, atestado…)'],['atd','A
 async function cmRegCarregar(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a || !a.paciente_id){ C.regs = []; C.ags = []; return; }
   const [r, g] = await Promise.all([ sb.from('idad_registros').select('*').eq('paciente_id', a.paciente_id).eq('ativo', true).order('data',{ascending:false}).limit(500),
     sb.from('agenda').select('id,data,hora,status,tipo,profissional_id,item_id,os,os_numero,operadora_id,pagamento').eq('paciente_id', a.paciente_id).neq('status','cancelado').order('data',{ascending:false}).limit(300) ]);
-  C.regs = r.error ? [] : (r.data||[]); C.ags = g.error ? [] : (g.data||[]); if(S.tela==='idadmed') cmAtRedesenha(); }
+  C.regs = r.error ? [] : (r.data||[]); C.ags = g.error ? [] : (g.data||[]);
+  /* v300: atendimentos do Smart desde 2004 (idad_historico, 631 mil O.S.) — como aparecem no Reg. Clínicos do Smart */
+  const pr = (C.pac||{}).prontuario; C.hsm = [];
+  if(pr){ const h = await sb.from('idad_historico').select('dthr,convenio,medico,procedimentos,status,smart_os').eq('prontuario', pr).order('dthr',{ascending:false}).limit(1000); C.hsm = h.error ? [] : (h.data||[]); }
+  if(S.tela==='idadmed') cmAtRedesenha(); }
 function cmRegs(t){ return (S.cm.regs||[]).filter(x=>x.tipo===t); }
 function cmQuem(crm, nome){ const p = crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : null; return (p ? p.nome : (nome||'')).toUpperCase(); }
 async function cmRegGravar(tipo, dados, texto){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel), p = cmProf()||{}; if(!a || !a.paciente_id) return aviso('Paciente sem cadastro ligado.','erro');
@@ -12969,13 +12973,14 @@ function cmPacTabHtml(a){ const P = S.cm.pac||{}, [imc] = cmImc(P), c = (r, v) =
 /* ---- Resumo ---- */
 function cmResumoHtml(a){ const C = S.cm, H = C.hist||[], P = C.pac||{}, ult = t => H.find(d=>d.tipo===t);
   const pa = cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), al = pa.filter(x=>(x.dados||{}).alergia), dg = pa.filter(x=>!(x.dados||{}).alergia);
-  const ats = (C.ags||[]).filter(g=>g.status==='atendido' || g.data<=hojeISO()).slice(0,6);
+  const ats = (C.ags||[]).filter(g=>g.status==='atendido' || g.data<=hojeISO()).map(g=>({ d:g.data+'T'+(agHM(g.hora)||'00:00'), t:dataBR(g.data)+' '+agHM(g.hora)+' · '+rsmProc(g), m:agNome(g.profissional_id) }))
+    .concat((C.hsm||[]).map(h=>({ d:String(h.dthr).replace(' ','T'), t:cmDH(String(h.dthr).replace(' ','T'))+' · '+String(h.procedimentos||'').split('; ')[0], m:h.medico||'' }))).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,8);
   const doc = (t, n) => { const d = ult(t); return d ? '<small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(cmQuem(d.prof_crm))+'</small><div style="white-space:pre-wrap;font-size:13px;max-height:150px;overflow:auto">'+esc(String(d.texto||'').slice(0,700))+'</div>' : '<div style="color:var(--fraco);font-size:13px">Nenhum'+(n||'')+'.</div>'; };
   const ce = cmRegs('enf')[0], ct = cmRegs('ctrl')[0];
   return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px">'+
     cmCaixa('⚠ Alergias', al.length ? al.map(x=>'<div style="color:#b91c1c;font-weight:700">'+esc(x.texto||'')+'</div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhuma alergia registrada.</div>')+
     cmCaixa('🩺 Problemas / diagnósticos ativos', dg.length ? dg.map(x=>'<div style="font-size:13.5px">'+((x.dados||{}).cid?'<b>'+esc(x.dados.cid)+'</b> · ':'')+esc(x.texto||'')+' <small style="color:var(--fraco)">'+dataBR(String(x.data).slice(0,10))+'</small></div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhum registrado (aba Diag.).</div>')+
-    cmCaixa('🕘 Últimos atendimentos', ats.length ? ats.map(g=>'<div style="font-size:13px">'+dataBR(g.data)+' '+agHM(g.hora)+' · '+esc(rsmProc(g))+' · <small>'+esc(agNome(g.profissional_id))+'</small></div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhum.</div>')+
+    cmCaixa('🕘 Últimos atendimentos', ats.length ? ats.map(g=>'<div style="font-size:13px">'+esc(g.t)+' · <small>'+esc(g.m)+'</small></div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhum.</div>')+
     cmCaixa('📈 Últimos sinais / medidas', (ce||ct) ? [ce,ct].filter(Boolean).map(x=>'<div style="font-size:13px">'+cmDH(x.data)+' · '+esc(cmSinaisTxt(x.dados))+'</div>').join('') + (P.peso?'<div style="font-size:13px">Cadastro: '+esc(P.peso)+' kg'+(P.altura?' · '+esc(P.altura)+' m':'')+'</div>':'') : '<div style="color:var(--fraco);font-size:13px">Nenhum registro.</div>')+
     cmCaixa('💊 Última prescrição', doc('receita','a'))+cmCaixa('🧪 Últimos pedidos', doc('solicitacao'))+cmCaixa('🔬 Último laudo', doc('laudo'))+cmCaixa('📝 Última ficha clínica', doc('ficha','a'))+'</div>'; }
 /* ---- Diag. (Problemas / Diagnósticos) ---- */
@@ -13028,12 +13033,13 @@ async function cmArqAbrir(id){ const x = (S.cm.regs||[]).find(z=>z.id===id); if(
 function cmRcItens(){ const C = S.cm, l = [];
   (C.hist||[]).forEach(d=>l.push({ k:'d:'+d.id, f:'doc', data:d.data, desc:(d.titulo||CM_NOME[d.tipo]||d.tipo).toUpperCase(), resp:cmQuem(d.prof_crm), crm:String(d.prof_crm||''), os:'', ic:d.origem==='smart'?'':'✓', d }));
   (C.ags||[]).filter(g=>g.status==='atendido' || g.data<hojeISO() || g.id===C.sel).forEach(g=>{ const p = S.tiss.profs.find(x=>x.id===g.profissional_id)||{}; l.push({ k:'g:'+g.id, f:'atd', data:g.data+'T'+(agHM(g.hora)||'00:00')+':00', desc:String(rsmProc(g)||AG_TIPO[g.tipo]||'ATENDIMENTO').toUpperCase(), resp:(p.nome||'').toUpperCase(), crm:String(p.numero||''), os:g.os_numero||'', ic:g.status==='atendido'?'✓':g.status==='faltou'?'✗':'', g }); });
+  (C.hsm||[]).forEach((h,j)=>{ const os = String(h.smart_os||'').replace(/^\d+-/,''); String(h.procedimentos||'ATENDIMENTO').split('; ').forEach((pp,q)=>l.push({ k:'h:'+j+':'+q, f:'atd', data:String(h.dthr).replace(' ','T'), desc:pp.replace(/\s+/g,' ').toUpperCase(), resp:String(h.medico||'').toUpperCase(), crm:'', os, ic:'✓', h })); });
   (C.regs||[]).filter(x=>x.tipo!=='problema').forEach(x=>l.push({ k:'r:'+x.id, f:x.tipo, data:x.data, desc:(x.tipo==='aplic'?'APLICAÇÃO · '+((x.dados||{}).med||''):x.tipo==='arquivo'?'ARQUIVO · '+(x.texto||''):(CM_REG_NOME[x.tipo]||x.tipo)).toUpperCase(), resp:cmQuem(x.prof_crm, x.autor_nome), crm:String(x.prof_crm||''), os:'', ic:'', r:x }));
   return l.sort((a,b)=>String(b.data).localeCompare(String(a.data))); }
 function cmRcFiltro(){ const C = S.cm; C.rcF = C.rcF || { doc:1, atd:1, enf:1, aplic:1, ctrl:1, nota:1, arquivo:1, med:'' }; return C.rcF; }
 function cmHistHtml(){
   const C = S.cm; if(!C.hist || !C.regs) return '<div class="vazio">Carregando os registros clínicos…</div>';
-  const F = cmRcFiltro(), todos = cmRcItens(), L = todos.filter(i=>F[i.f] && (!F.med || i.crm===F.med)), meds = [...new Set(todos.map(i=>i.crm).filter(Boolean))];
+  const F = cmRcFiltro(), todos = cmRcItens(), L = todos.filter(i=>F[i.f] && (!F.med || (i.crm||i.resp)===F.med)), meds = [...new Set(todos.map(i=>i.crm||i.resp).filter(Boolean))];
   let dia = '', lin = '';
   L.forEach(i=>{ const d = String(i.data).slice(0,10); if(d!==dia){ dia = d; lin += '<tr><td colspan="3" style="background:#dbe7d9;font-weight:700;font-size:12.5px;padding:3px 8px">'+esc(new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</td></tr>'; }
     const s = C.rcSel===i.k; lin += '<tr onclick="S.cm.rcSel=\''+i.k+'\';cmAtRedesenha()" style="cursor:pointer;'+(s?'background:#1d6fd6;color:#fff':'')+'"><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap"><span style="display:inline-block;width:14px">'+i.ic+'</span>'+String(new Date(i.data).toTimeString()).slice(0,5)+' '+esc(i.desc.slice(0,48))+'</td><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap">'+esc(i.resp.split(' ').slice(0,2).join(' '))+'</td><td style="padding:3px 8px;font-size:12px">'+esc(i.os)+'</td></tr>'; });
@@ -13041,9 +13047,10 @@ function cmHistHtml(){
   let ver = '<div style="color:var(--fraco);font-size:13px">Toque num registro da lista para ver aqui.</div>';
   if(sel && sel.d){ const d = sel.d; ver = '<b>'+esc(sel.desc)+'</b> <small style="color:var(--fraco)">'+cmDH(d.data)+' · '+esc(sel.resp)+(d.origem==='smart'?' · Smart':'')+'</small><div style="white-space:pre-wrap;font-size:13px;margin-top:6px;max-height:330px;overflow:auto;border-top:1px solid var(--linha);padding-top:6px">'+esc(d.texto||'')+'</div><div style="text-align:right;margin-top:6px"><button class="bt g mini" onclick="cmReusar(\''+d.id+'\')">Usar como modelo</button> <button class="bt g mini" onclick="cmImprimirDoc(\''+d.id+'\')">🖨 Imprimir</button></div>'; }
   else if(sel && sel.g){ const g = sel.g; ver = '<b>'+esc(sel.desc)+'</b><div style="font-size:13px;margin-top:6px">'+dataBR(g.data)+' '+agHM(g.hora)+' · '+esc(sel.resp)+'<br>Convênio: '+esc(rsmConv(g))+(g.os_numero?'<br>O.S.: '+esc(g.os_numero):'')+'<br>Situação: '+esc(g.status||'')+'</div>'; }
+  else if(sel && sel.h){ const h = sel.h; ver = '<b>'+esc(sel.desc)+'</b><div style="font-size:13px;margin-top:6px">'+cmDH(String(h.dthr).replace(' ','T'))+' · '+esc(sel.resp)+'<br>Convênio: '+esc(h.convenio||'')+'<br>O.S. Smart: '+esc(h.smart_os||'')+'<br>Procedimentos: '+esc(h.procedimentos||'')+'</div>'; }
   else if(sel && sel.r){ const x = sel.r; ver = '<b>'+esc(sel.desc)+'</b> <small style="color:var(--fraco)">'+cmDH(x.data)+' · '+esc(sel.resp)+'</small><div style="font-size:13px;margin-top:6px">'+(Object.keys(x.dados||{}).some(k=>CM_SINAIS.some(s=>s[0]===k))?'<div style="color:#0a5bb5">'+esc(cmSinaisTxt(x.dados))+'</div>':'')+(x.tipo==='aplic'?esc([x.dados.dose,x.dados.via,x.dados.hora,x.dados.lote&&'lote '+x.dados.lote].filter(Boolean).join(' · ')):'')+'<div style="white-space:pre-wrap">'+esc(x.texto||'')+'</div>'+(x.tipo==='arquivo'?'<button class="bt g mini" onclick="cmArqAbrir(\''+x.id+'\')">Abrir arquivo</button>':'')+'</div>'; }
   const filtros = CM_FILTROS.map(f=>'<label style="display:flex;gap:6px;align-items:center;margin:2px 0;font-size:12.5px"><input type="checkbox" style="width:auto;margin:0" '+(F[f[0]]?'checked':'')+' onchange="S.cm.rcF[\''+f[0]+'\']=this.checked?1:0;cmAtRedesenha()"> '+f[1]+' <small style="color:var(--fraco)">('+todos.filter(i=>i.f===f[0]).length+')</small></label>').join('')+
-    '<label style="font-size:12.5px;margin-top:4px;display:block">Responsável<select onchange="S.cm.rcF.med=this.value;cmAtRedesenha()" style="margin:2px 0 0"><option value="">Todos</option>'+meds.map(m=>'<option value="'+m+'"'+(F.med===m?' selected':'')+'>'+esc(cmQuem(m)||('CRM '+m))+'</option>').join('')+'</select></label>';
+    '<label style="font-size:12.5px;margin-top:4px;display:block">Responsável<select onchange="S.cm.rcF.med=this.value;cmAtRedesenha()" style="margin:2px 0 0"><option value="">Todos</option>'+meds.map(m=>'<option value="'+esc(m)+'"'+(F.med===m?' selected':'')+'>'+esc(/^\d+$/.test(m)?(cmQuem(m)||('CRM '+m)):m)+'</option>').join('')+'</select></label>';
   return '<div style="display:grid;grid-template-columns:minmax(330px,1fr) minmax(300px,1.1fr);gap:10px" class="cm-rc"><div style="border:1px solid var(--linha);border-radius:10px;max-height:620px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Descrição</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Responsável</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">O.S.</th></tr></thead><tbody>'+(lin||'<tr><td colspan="3" class="vazio" style="padding:12px">Nenhum registro clínico'+(todos.length?' com estes filtros':' deste paciente no MR')+'.</td></tr>')+'</tbody></table></div>'+
     '<div>'+cmCaixa('Registro', ver)+'<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">'+cmCaixa('Filtros', filtros)+cmCaixa('Problemas / Diagnósticos', cmDiagLista(cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), true))+'</div></div></div><style>@media(max-width:900px){.cm-rc{grid-template-columns:1fr!important}}</style>'; }
 function cmReusar(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d) return; const t = d.tipo==='orientacao' ? 'relatorio' : d.tipo;
