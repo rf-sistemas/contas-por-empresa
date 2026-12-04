@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v272">
+<meta name="rf-versao" content="v273">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v272',
+  versao : 'v273',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12282,8 +12282,8 @@ function rsmAtestado(i){ const r = S.rsm.res.rows[i], a = r._a, p = S.tiss.profs
    Iniciar/Finalizar, abas de documentos com os modelos que o próprio médico já usa (vindos do Smart) e o histórico do paciente.
    Tabela idad_prontuario (RLS: só acesso Médico, mestre e dono). */
 S.cm = { data:null, prof:'', lista:[], sel:null, aba:'ficha', pac:null, hist:null, modelos:{}, favs:null, txt:{}, ficha:{}, salvando:false, carregado:false, erro:null, abertos:{} };
-const CM_TIPOS = [['ficha','📝 Ficha clínica'],['laudo','🔬 Laudo'],['receita','💊 Receita'],['atestado','📄 Atestado'],['relatorio','🗒️ Relatório / Orientação'],['hist','🕘 Histórico']];
-const CM_NOME = { ficha:'Ficha clínica', laudo:'Laudo', receita:'Receita médica', atestado:'Atestado', relatorio:'Relatório médico', orientacao:'Orientação', solicitacao:'Solicitação', documento:'Documento' };
+const CM_TIPOS = [['ficha','📝 Ficha clínica'],['laudo','🔬 Laudo'],['receita','💊 Receita'],['atestado','📄 Atestado'],['solicitacao','🧪 Solicitação de exames'],['relatorio','🗒️ Relatório / Orientação'],['hist','🕘 Histórico']];
+const CM_NOME = { ficha:'Ficha clínica', laudo:'Laudo', receita:'Receita médica', atestado:'Atestado', relatorio:'Relatório médico', orientacao:'Orientação', solicitacao:'Solicitação de exames', documento:'Documento' };
 function cmAdm(){ return ['mestre','dono'].indexOf(papel())>=0; }
 async function cmVincular(){ const p = cmProf(); if(!p) return; if(!confirm('Ligar este login ao médico '+agApelido(p)+' (CRM '+p.numero+')? Depois disso a fila abre sempre nele. Só o administrador desfaz.')) return;
   const r = await sb.from('idad_medico_login').insert({ profissional_id:p.id }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.cm.vinc = p.id; aviso('Login ligado a '+agApelido(p)+'.'); render(); }
@@ -12370,6 +12370,7 @@ function cmPadrao(a, tipo){
   if(tipo==='receita') return 'RECEITA MÉDICA\n\nSr.(a) '+nome+'.\n\nUSO ORAL:\n\n';
   if(tipo==='atestado') return 'ATESTADO\n\nAtesto, para os devidos fins, que o(a) Sr.(a) '+nome+' esteve sob meus cuidados profissionais nesta data, devendo permanecer afastado(a) de suas atividades por ___ dia(s).\n\nCID: ____';
   if(tipo==='laudo') return (rsmProc(a)||'LAUDO').toUpperCase()+'\n\n';
+  if(tipo==='solicitacao') return 'SOLICITAÇÃO DE EXAMES\n\nSr.(a) '+nome+'.\n\nSolicito:\n\n';
   return 'RELATÓRIO MÉDICO\n\n';
 }
 function cmDocHtml(a, tipo){
@@ -12379,6 +12380,9 @@ function cmDocHtml(a, tipo){
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="bt g" onclick="cmSalvar(\''+tipo+'\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\''+tipo+'\')">Salvar '+esc((CM_NOME[tipo]||tipo).toLowerCase())+'</button></div>'+(tipo==='laudo'?'<div id="cm-imgs">'+cmImgsHtml(a)+'</div>':'')+'</div>';
   h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px;max-height:520px;overflow:auto">';
   if(tipo==='atestado') h += '<button class="bt g mini" style="width:100%;margin-bottom:8px" onclick="cmComparecimento()">🕘 Declaração de comparecimento (horário real)</button>';   // v270
+  if(tipo==='solicitacao'){ if(!_exSm){ exSmCarregar().then(()=>{ if(S.cm.aba==='solicitacao') cmAtRedesenha(); }); }
+    h += '<b style="font-size:13px">Exames que você mais pede</b><input id="cm-eq" placeholder="procurar exame" oninput="cmExFiltra(this.value)" style="margin:6px 0"><div id="cm-exs">'+cmExHtml('')+'</div>'+
+      '<div style="font-size:11.5px;color:var(--fraco);margin:4px 0 8px">Toque no exame para incluir. Para um exame fora da lista, escreva direto no texto.</div>'; }   // v273
   if(tipo==='receita'){ const F = C.favs||[];
     h += '<b style="font-size:13px">Medicamentos que você mais receita</b><input id="cm-fq" placeholder="procurar" oninput="cmFavFiltra(this.value)" style="margin:6px 0"><div id="cm-favs">'+cmFavsHtml(F.slice(0,60))+'</div>'; }
   h += '<b style="font-size:13px;display:block;margin-top:6px">Seus modelos ('+(CM_NOME[tipo]||tipo).toLowerCase()+')</b><div style="font-size:11.5px;color:var(--fraco);margin-bottom:4px">Os que você já fez (Smart e MR). Toque para usar.</div>'+
@@ -12461,6 +12465,22 @@ function painelFalar(a){ const b = document.getElementById('pn-box'); if(b){ b.a
   try{ const t = a.nome_painel.toLowerCase()+', '+(a.local||'').toLowerCase()+(a.medico?', '+a.medico.toLowerCase():''); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; u.rate = .9;
     setTimeout(()=>{ speechSynthesis.speak(u); setTimeout(()=>{ const u2 = new SpeechSynthesisUtterance(t); u2.lang='pt-BR'; u2.rate=.9; speechSynthesis.speak(u2); }, 300); }, 400); }catch(e){} }
 function painelTela(){ const e = document.documentElement; try{ (e.requestFullscreen||e.webkitRequestFullscreen).call(e); }catch(x){} }
+/* ===== v273 (Renato 03/12/2026): SOLICITAÇÃO DE EXAMES — no Smart o médico pede por código (tabela exs, ~1.500 pedidos em 60 dias).
+   Lista exames_smart.json: os exames pedidos de 12/2025 a 12/2026 e os 40 mais pedidos por médico (CRM). ===== */
+var _exSm = null;
+async function exSmCarregar(){ if(_exSm) return _exSm; try{ const r = await fetch('exames_smart.json', { cache:'force-cache' }); _exSm = await r.json(); }catch(e){ _exSm = { exames:[], fav:{} }; } return _exSm; }
+function cmExHtml(q){ if(!_exSm) return '<div style="font-size:12.5px;color:var(--fraco)">Carregando…</div>'; const p = cmProf()||{}, nome = {}; (_exSm.exames||[]).forEach(x=>nome[x[0]] = x[1]);
+  const t = cidSemAcento(q||'').trim(); let L;
+  if(!t) L = ((_exSm.fav||{})[String(p.numero)]||[]).map(c=>[c, nome[c]]).filter(x=>x[1]);
+  else L = (_exSm.exames||[]).filter(x=>t.split(/\s+/).every(w=>cidSemAcento(x[1]).indexOf(w)>=0)).slice(0,60);
+  if(!t && !L.length) L = (_exSm.exames||[]).slice(0,60);
+  const txt = String((document.getElementById('cm-txt')||{}).value||S.cm.txt.solicitacao||'').toUpperCase(), linhas = new Set(txt.split('\n').map(l=>l.replace(/^\s*\d+\)\s*/,'').trim()));
+  return L.map(x=>{ const tem = linhas.has(String(x[1]).toUpperCase().trim()); return '<div onclick="cmAddExame(this)" data-t="'+esc(x[1])+'" style="cursor:pointer;padding:5px 6px;border-bottom:1px solid var(--linha);font-size:12.5px;'+(tem?'color:#0e9f6e;font-weight:700':'')+'">'+(tem?'✓ ':'+ ')+esc(x[1])+'</div>'; }).join('') || '<div style="font-size:12.5px;color:var(--fraco)">Nenhum exame encontrado.</div>'; }
+function cmExFiltra(q){ const e = document.getElementById('cm-exs'); if(e) e.innerHTML = cmExHtml(q); }
+function cmAddExame(el){ const t = document.getElementById('cm-txt'); if(!t) return; const ex = el.getAttribute('data-t');
+  if(t.value.toUpperCase().split('\n').some(l=>l.replace(/^\s*\d+\)\s*/,'').trim()===ex.toUpperCase().trim())) return aviso('Esse exame já está na solicitação.');
+  const n = (t.value.match(/^\d+\)/gm)||[]).length+1; t.value = t.value.replace(/\s*$/,'')+(n===1?'\n\n':'\n')+n+') '+ex; S.cm.txt.solicitacao = t.value;
+  const q = document.getElementById('cm-eq'); cmExFiltra(q ? q.value : ''); }
 var _cidT = null, _cidLista = null;
 async function cidCarregar(){ if(_cidLista) return _cidLista; try{ const r = await fetch('cid10.json', { cache:'force-cache' }); _cidLista = await r.json(); }catch(e){ _cidLista = []; }
   S.cid10 = S.cid10||{}; _cidLista.forEach(x=>{ if(S.cid10[x[0]]==null) S.cid10[x[0]] = x[1]; }); return _cidLista; }   // v270: CID-10 do DATASUS (14.496 códigos), no próprio app
