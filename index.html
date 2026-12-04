@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v265">
+<meta name="rf-versao" content="v266">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v265',
+  versao : 'v266',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5377,8 +5377,8 @@ function pacAbasHtml(id){
   if(!id || !agPode()) return '';
   const t = (k, ico, rot, extra) => '<button type="button" onclick="pacTrocar(\''+k+'\',\''+id+'\')" style="background:none;border:0;border-bottom:3px solid '+(_pacTela===k?'#0a6cf0':'transparent')+';color:'+(_pacTela===k?'#0a6cf0':'var(--fraco)')+';font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">'+ico+' '+rot+(extra||'')+'</button>';
   return '<div id="pc-tabs" style="display:flex;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 12px;flex-wrap:wrap">'+
-    t('ficha','🪪','1 · Ficha do paciente')+t('hist','🕘','Histórico no IDAD')+t('os','📋','2 · Lançamento (OS)',' <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F10</span>')+
-    '<button type="button" onclick="pacAgendar(\''+id+'\')" style="background:none;border:0;border-bottom:3px solid transparent;color:var(--fraco);font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">📅 3 · Agendar consulta / exame <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 5px">F6</span></button></div>';
+    t('ficha','🪪','1 · Ficha do paciente')+t('os','📋','2 · Lançamento (OS)',' <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F10</span>')+
+    '<button type="button" onclick="pacAgendar(\''+id+'\')" style="background:none;border:0;border-bottom:3px solid transparent;color:var(--fraco);font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">📅 3 · Agendar consulta / exame <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 5px">F6</span></button>'+t('hist','🕘','Histórico no IDAD')+'</div>';   // v266: Histórico depois do Agendar (pedido da recepção)
 }
 function pacTrocar(t, id){
   if(_pacTela==='ficha' && document.getElementById('pc-nome')){ pacLerTela(); const o = document.getElementById('pc-obs'); if(o) _pacReg.obs = o.value; }
