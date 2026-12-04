@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v303">
+<meta name="rf-versao" content="v304">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v303',
+  versao : 'v304',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12928,8 +12928,27 @@ function cmGuardar(){ const C = S.cm; ['an','ex','dg','cid','co'].forEach(k=>{ c
 function cmFichaHtml(a){
   const F = S.cm.ficha, ta = (k, rot, rows) => '<label style="display:block;margin-bottom:8px"><b>'+rot+'</b><textarea id="cm-f-'+k+'" rows="'+rows+'" style="width:100%;margin-top:3px">'+esc(F[k]||'')+'</textarea></label>';
   return ta('an','Anamnese',5)+ta('ex','Exame físico',3)+'<div style="display:flex;gap:8px"><div style="flex:1">'+ta('dg','Diagnóstico',2)+'</div><label style="width:230px;position:relative"><b>CID</b><input id="cm-f-cid" value="'+esc(F.cid||'')+'" placeholder="código ou nome da doença" autocomplete="off" oninput="cmCidBusca(this.value)" style="margin-top:3px"><div id="cm-cid-l" style="position:absolute;left:0;right:0;z-index:30"></div><small id="cm-cid-d" style="color:var(--fraco)">'+esc(F.cid?osCidDesc(F.cid):'')+'</small></label></div>'+ta('co','Conduta',3)+
-    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="cmSalvar(\'ficha\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'ficha\')">Salvar ficha clínica</button></div>';
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="cmSalvar(\'ficha\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'ficha\')">Salvar ficha clínica</button></div>'+cmFichasAntHtml();
 }
+/* v304 (Renato 04/12/2026, foto do Smart): abaixo da ficha nova vêm as FICHAS ANTERIORES do paciente, de todos os médicos, como no Smart
+   (Data · Dr. NOME (CRM) · CID e o texto com Anamnese / Exame Físico / Diagnóstico / Conduta), intercaladas com todos os atendimentos
+   e procedimentos que o paciente fez (O.S. do Smart desde 2004 e agenda do MR). */
+function cmFichaFmt(t){ let x = esc(String(t||'').replace(/\r/g,'')).replace(/^\s*FICHA CL[IÍ]NICA\s*/i,'');
+  x = x.replace(/(^|\n)\s*(Anamnese|Exame F[ií]sico|Diagn[oó]stico|Conduta|CD|HDA|QP|HPP|Medicamentos em uso|Alergias)\s*:/gi, (m,a,b)=>a+'<b>'+b+':</b>');
+  return '<div style="text-align:center;font-weight:800;margin:4px 0 8px">FICHA CLÍNICA</div><div style="white-space:pre-wrap;line-height:1.45">'+x.trim()+'</div>'; }
+function cmFichasAntHtml(){ const C = S.cm; if(!C.hist) return '<div class="vazio" style="margin-top:14px">Carregando as fichas anteriores…</div>';
+  C.fAt = C.fAt===undefined ? true : C.fAt;
+  const L = [];
+  C.hist.filter(d=>d.tipo==='ficha').forEach(d=>{ const D = d.dados||{}, cid = D.cid || ((String(d.texto||'').match(/CID[^:\n]*:\s*([A-Z]\s?\d{2}(?:\.?\d)?)/i)||[])[1]||''); L.push({ t:String(d.data), f:1, d, cid }); });
+  if(C.fAt){ (C.hsm||[]).forEach(h=>L.push({ t:String(h.dthr).replace(' ','T'), f:0, txt:String(h.procedimentos||'ATENDIMENTO').replace(/\s+/g,' '), m:cmCurto(h.medico), os:h.smart_os||'', c:h.convenio||'' }));
+    (C.ags||[]).filter(g=>g.id!==C.sel && (g.status==='atendido' || g.data<hojeISO())).forEach(g=>{ const p = S.tiss.profs.find(x=>x.id===g.profissional_id)||{}; L.push({ t:g.data+'T'+(agHM(g.hora)||'00:00'), f:0, txt:String(rsmProc(g)||'ATENDIMENTO').toUpperCase(), m:cmCurto(p.nome), os:g.os_numero||'', c:rsmConv(g) }); }); }
+  L.sort((a,b)=>b.t.localeCompare(a.t));
+  const nf = L.filter(x=>x.f).length;
+  return '<div style="margin-top:16px;border-top:2px solid var(--linha);padding-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:15px;color:#0a5bb5">Fichas anteriores ('+nf+')'+(C.fAt?' e atendimentos':'')+'</b><label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px"><input type="checkbox" style="width:auto;margin:0" '+(C.fAt?'checked':'')+' onchange="cmGuardar();S.cm.fAt=this.checked;cmAtRedesenha()"> mostrar também os atendimentos e procedimentos</label></div>'+
+    (L.length ? L.map(x=>{ const dt = cmDH(x.t);
+      if(!x.f) return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:5px 8px;margin:6px 0;background:#f1f6f9;border-left:3px solid #94a3b8;border-radius:4px;font-size:12.5px"><b>'+dt+'</b><span>'+esc(x.txt)+'</span><span style="color:var(--fraco)">'+esc(x.m)+(x.c?' · '+esc(x.c):'')+(x.os?' · O.S. '+esc(x.os):'')+'</span></div>';
+      const d = x.d, p = S.tiss.profs.find(z=>String(z.numero)===String(d.prof_crm))||{};
+      return '<div style="border:1px solid var(--linha);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13.5px"><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px"><b>Data: '+dt+'</b><b>Dr. '+esc(cmCurto(p.nome||cmQuem(d.prof_crm)))+(d.prof_crm?' (CRM: '+esc(d.prof_crm)+')':'')+'</b>'+(x.cid?'<b>CID: '+esc(x.cid)+'</b>':'')+(d.origem==='smart'?'<small style="color:var(--fraco)">Smart</small>':'')+'<span style="flex:1"></span><span onclick="cmReusar(\''+d.id+'\')" style="cursor:pointer;color:#2563eb" title="Trazer para a ficha nova">↺ usar como modelo</span><span onclick="cmImprimirDoc(\''+d.id+'\')" style="cursor:pointer" title="Imprimir">🖨</span></div>'+cmFichaFmt(d.texto)+'</div>'; }).join('') : '<div class="vazio" style="padding:10px">Nenhuma ficha ou atendimento anterior deste paciente.</div>')+'</div>'; }
 function cmPadrao(a, tipo){
   const nome = a.paciente_nome||'', p = cmProf()||{};
   if(tipo==='receita') return 'RECEITA MÉDICA\n\nSr.(a) '+nome+'.\n\nUSO ORAL:\n\n';
