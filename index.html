@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v304">
+<meta name="rf-versao" content="v305">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v304',
+  versao : 'v305',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5401,10 +5401,12 @@ async function histBuscar(id, p, todos){   // v254: usado pela aba da ficha e pe
   const H = { pid:id, smart:[], mr:[], total:0, carregando:false, erro:null, todos:!!todos, pront: p && p.prontuario };
   try{
     const qs = p.prontuario ? sb.from('idad_historico').select('dthr,convenio,medico,procedimentos,atend,setor,smart_os', { count:'exact' }).eq('prontuario', p.prontuario).order('dthr', { ascending:false }).limit(todos ? 2000 : 30) : null;
-    const qm = sb.from('agenda').select('id,data,hora,tipo,status,profissional_id,operadora_id,pagamento,item_id,encaixe,obs').eq('paciente_id', id).order('data', { ascending:false }).limit(300);
-    const [a, b] = await Promise.all([ qs || Promise.resolve({ data:[], count:0 }), qm ]);
+    const qm = sb.from('agenda').select('id,data,hora,tipo,status,profissional_id,operadora_id,pagamento,item_id,encaixe,obs,os_numero,os,aut_numero,aut_senha,aut_validade,carteira,guia_id').eq('paciente_id', id).order('data', { ascending:false }).limit(300);
+    const qx = p.prontuario ? sb.rpc('idad_smart_os_pac', { p_pront: +p.prontuario }) : null;   // v305: OS do Smart da carga da virada (até 03/12) que não estão no histórico
+    const [a, b, x] = await Promise.all([ qs || Promise.resolve({ data:[], count:0 }), qm, qx || Promise.resolve({ data:[] }) ]);
     if(a.error) throw a.error; if(b.error) throw b.error;
-    Object.assign(H, { smart:a.data||[], total:a.count||0, mr:(b.data||[]).filter(x=>!/^Smart 25\/11/.test(x.obs||'')) });
+    const ex = (x && !x.error && Array.isArray(x.data) ? x.data : []).map(o=>{ const pr = o.profissional_id && (S.tiss.profs||[]).find(q=>q.id===o.profissional_id); return Object.assign(o, { medico: pr ? agApelido(pr) : '' }); });
+    Object.assign(H, { smart:ex.concat(a.data||[]), total:(a.count||0)+ex.length, mr:(b.data||[]).filter(x=>!/^Smart 25\/11/.test(x.obs||'')) });
   }catch(e){ H.erro = e.message||String(e); }
   return H;
 }
@@ -5418,9 +5420,9 @@ function pacHistHtml(id){ const H = _pacHist; if(H.pid!==id || H.carregando) ret
 function histCorpoHtml(H, maisJs){
   if(H.erro) return '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(H.erro)+'</div>';
   const ST = { agendado:'Agendado', confirmado:'Confirmado', chegou:'Na recepção', atendido:'Atendido', faltou:'Faltou', cancelado:'Cancelado' };
-  const linhas = H.smart.map(x=>({ k:String(x.dthr).replace('T',' ').slice(0,16), med:x.medico||'', oq:x.procedimentos||'', conv:x.convenio||'', sit:'Atendido', ori:'Smart' }))
+  const linhas = H.smart.map(x=>({ k:String(x.dthr).replace('T',' ').slice(0,16), med:x.medico||'', oq:x.procedimentos||'', conv:x.convenio||'', sit:'Atendido', ori:'Smart', sos:x.smart_os||'' }))
     .concat(H.mr.map(a=>{ const it = a.item_id && tissIt(a.item_id), pr = S.tiss.profs.find(p=>p.id===a.profissional_id);
-      return { k:a.data+' '+agHM(a.hora), med: pr ? agApelido(pr) : '', oq: (it ? it.descricao : (AG_TIPO[a.tipo]||'')), conv: agConvRot(a), sit: ST[a.status]||a.status, ori:'MR', fut: a.data > hojeISO() && ['agendado','confirmado'].indexOf(a.status)>=0 }; }))
+      return { k:a.data+' '+agHM(a.hora), med: pr ? agApelido(pr) : '', oq: (it ? it.descricao : (AG_TIPO[a.tipo]||'')), conv: agConvRot(a), sit: ST[a.status]||a.status, ori:'MR', aid:a.id, fut: a.data > hojeISO() && ['agendado','confirmado'].indexOf(a.status)>=0 }; }))
     .sort((x,y)=>y.k.localeCompare(x.k));
   const passados = linhas.filter(l=>!l.fut && l.sit!=='Cancelado' && l.sit!=='Faltou' && l.sit!=='Agendado' && l.sit!=='Confirmado'), ult = passados[0];
   const prox = linhas.filter(l=>l.fut).sort((x,y)=>x.k.localeCompare(y.k))[0];
@@ -5432,10 +5434,10 @@ function histCorpoHtml(H, maisJs){
     '<div><small style="color:var(--fraco)">Próximo agendamento</small><br><b style="font-size:17px">'+(prox ? dataBR(prox.k.slice(0,10))+' '+prox.k.slice(11) : '—')+'</b>'+(prox && prox.med ? '<br><small>'+esc(prox.med)+'</small>' : '')+'</div></div>';
   if(!linhas.length) return h+'<div class="vazio">Nenhum atendimento encontrado para este paciente'+(H.pront ? '' : ' (sem Reg./prontuário)')+'.</div>';
   h += '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Data</th><th>Médico</th><th>Atendimento</th><th>Convênio</th><th>Situação</th><th></th></tr></thead><tbody>'+linhas.map(l=>
-    '<tr'+(l.fut?' style="background:#eef6ff"':'')+'><td style="white-space:nowrap"><b>'+dataBR(l.k.slice(0,10))+'</b> '+esc(l.k.slice(11))+'</td><td style="white-space:nowrap">'+esc(l.med)+'</td><td style="font-size:12.5px;max-width:420px">'+esc(l.oq)+'</td><td style="font-size:12.5px">'+esc(l.conv)+'</td>'+
+    '<tr'+((l.sos||l.aid)?' class="hx-lin" title="Clique para abrir a OS (nº da guia e senha do convênio)" onclick="hxOsAbrir(\''+(l.sos?'s:'+l.sos:'m:'+l.aid)+'\')"':'')+(l.fut?' style="background:#eef6ff"':'')+'><td style="white-space:nowrap"><b>'+dataBR(l.k.slice(0,10))+'</b> '+esc(l.k.slice(11))+'</td><td style="white-space:nowrap">'+esc(l.med)+'</td><td style="font-size:12.5px;max-width:420px">'+esc(l.oq)+'</td><td style="font-size:12.5px">'+esc(l.conv)+'</td>'+
     '<td style="font-size:12.5px;white-space:nowrap">'+esc(l.sit)+'</td><td><small style="color:var(--fraco)">'+l.ori+'</small></td></tr>').join('')+'</tbody></table></div>';
   if(!H.todos && H.total > H.smart.length) h += '<div style="text-align:center;margin-top:8px"><button class="bt g mini" onclick="'+maisJs+'">Ver todos os '+H.total.toLocaleString('pt-BR')+' atendimentos do Smart</button></div>';
-  return h+'<div style="font-size:12px;color:var(--fraco);margin-top:6px">Smart = histórico trazido do sistema antigo (até 25/11/2026). MR = agendamentos e atendimentos feitos no Sistema MR. Em azul, agendamentos futuros.</div>';
+  return h+'<div style="font-size:12px;color:var(--fraco);margin-top:6px">Smart = histórico trazido do sistema antigo (até 25/11/2026). MR = agendamentos e atendimentos feitos no Sistema MR. Em azul, agendamentos futuros. Clique numa linha para abrir a OS com o nº da guia e a senha do convênio.</div>';
 }
 var _pacTela = 'ficha', _pacOS = { pid:null, lista:[], sel:null, carregando:false, erro:null };
 function pacAbasHtml(id){
@@ -6308,6 +6310,63 @@ function hxDesenhar(){
       (p?'<button class="bt g mini" onclick="_hx.pac=null;_hx.H=null;hxDesenhar()">🔎 Outro paciente</button>':'')+'<span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F9</span><button class="bt g mini" onclick="hxFechar()" title="Fechar (Esc)">✕</button></div>'+
     '<div style="padding:12px 16px;overflow:auto">'+corpo+'</div></div>';
 }
+/* ===== v305 (Renato/Sandra Perazzo 04/12/2026): "precisa que abra a OS do paciente quando ela for no histórico, para pegar o número e a senha do convênio".
+   Clicar numa linha do Histórico abre a OS por cima (sem fechar nada): nº da OS, convênio, carteira, Guia Oper., guia, senha, liberação e validade
+   da senha, CID e procedimentos. Smart: vem da carga do Smart (idad_smart_pend) pela função idad_smart_os — sem valores para quem não é do
+   financeiro/faturamento (valor é dado exclusivo no IDAD). MR: vem da própria OS (agenda), com botão para abrir a OS completa na ficha. */
+var _hxOs = null;
+(function(){ const st = document.createElement('style'); st.textContent = '.hx-lin{cursor:pointer}.hx-lin:hover td{background:#e8f1ff}'; document.head.appendChild(st); })();
+function hxOsFechar(){ _hxOs = null; const w = document.getElementById('hxos-win'); if(w) w.remove(); }
+async function hxOsAbrir(k){
+  const H = _hx.aberta ? _hx.H : _pacHist; if(!H) return;
+  _hxOs = { k, carregando:true }; hxOsDesenhar();
+  try{
+    if(k.slice(0,2)==='s:'){ const os = k.slice(2), h = (H.smart||[]).find(x=>x.smart_os===os)||{};
+      const r = await sb.rpc('idad_smart_os', { p_os: os }); if(r.error) throw r.error;
+      const d = r.data;
+      _hxOs = { k, ori:'Smart', os, data: String(h.dthr||'').slice(0,16).replace('T',' '), conv: (d&&d.convenio)||h.convenio||'', med: h.medico||'',
+        tem: !!d, cart: d&&d.carteira, goper: d&&d.goper, guia: d&&d.guia, guiaPrinc: d&&d.guia_principal, senha: d&&d.senha, senhaLib: d&&d.senha_lib, senhaVal: d&&d.senha_valid, cid: d&&d.cid,
+        itens: d ? (d.itens||[]).map(i=>({ cod:i.cod, desc:i.desc||i.rot, qtd:i.qtd, valor:i.valor })) : (h.procedimentos ? [{ desc:h.procedimentos }] : []) }; }
+    else { const aid = k.slice(2), a = (H.mr||[]).find(x=>x.id===aid); if(!a) throw new Error('OS não encontrada');
+      const o = a.os||{}, it = a.item_id && tissIt(a.item_id), pr = S.tiss.profs.find(p=>p.id===a.profissional_id);
+      let g = a.guia_id && (S.tiss.guias||[]).find(x=>x.id===a.guia_id);
+      _hxOs = { k, ori:'MR', aid, pid:H.pid, os: a.os_numero ? String(a.os_numero) : '', data: a.data+' '+agHM(a.hora), conv: agConvRot(a), med: pr ? agApelido(pr) : '', tem:true,
+        cart: a.carteira||'', goper: o.goper||a.aut_numero||'', guia: (g&&g.numero_guia_prestador)||o.guia||'', guiaPrinc: o.guiaPrinc||'', senha: a.aut_senha||'', senhaLib: o.dataAut||'', senhaVal: o.valSenha||a.aut_validade||'', cid: o.cid||'',
+        itens: (o.itens&&o.itens.length ? o.itens.map(x=>{ const t = tissIt(x.itemId)||{}; return { cod:t.codigo, desc:t.descricao, qtd:x.qtd||1, senha:x.senha }; }) : (it ? [{ cod:it.codigo, desc:it.descricao, qtd:1 }] : [])) };
+      if(!_hxOs.senha){ const s1 = _hxOs.itens.map(x=>x.senha).find(Boolean); if(s1) _hxOs.senha = s1; } }
+  }catch(e){ _hxOs = { k, erro: e.message||String(e) }; }
+  if(_hxOs && _hxOs.k===k) hxOsDesenhar();
+}
+function hxOsCopiar(t){ try{ navigator.clipboard.writeText(String(t)); aviso('Copiado: '+t,'ok'); }catch(e){} }
+function hxOsCampo(rot, v, grande){ const t = v ? esc(String(v)) : '<span style="color:var(--fraco);font-weight:400">—</span>';
+  return '<div style="min-width:150px;flex:1"><small style="color:var(--fraco)">'+rot+'</small><div style="font-size:'+(grande?'20px':'15px')+';font-weight:800;display:flex;align-items:center;gap:6px">'+t+
+    (v ? ' <button class="bt g mini" style="padding:1px 6px" title="Copiar" onclick="hxOsCopiar(\''+esc(String(v)).replace(/'/g,"\\'")+'\')">📋</button>' : '')+'</div></div>'; }
+function hxOsDesenhar(){
+  if(!_hxOs) return; let w = document.getElementById('hxos-win'); if(!w){ w = document.createElement('div'); w.id = 'hxos-win'; document.body.appendChild(w); }
+  const o = _hxOs, vt = typeof tissPode==='function' && tissPode();
+  let c;
+  if(o.carregando) c = '<div class="vazio">Abrindo a OS…</div>';
+  else if(o.erro) c = '<div class="card" style="color:var(--vermelho)">Não abriu: '+esc(o.erro)+'</div>';
+  else c = '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;margin-bottom:10px"><div><small style="color:var(--fraco)">Data</small><br><b>'+dataBR(o.data.slice(0,10))+' '+esc(o.data.slice(11))+'</b></div><div><small style="color:var(--fraco)">Convênio</small><br><b>'+esc(o.conv||'—')+'</b></div><div><small style="color:var(--fraco)">Médico</small><br><b>'+esc(o.med||'—')+'</b></div><div><small style="color:var(--fraco)">Matrícula / carteira</small><br><b>'+esc(o.cart||'—')+'</b></div></div>'+
+    (o.tem ? '<div class="card" style="display:flex;gap:14px;flex-wrap:wrap;border-left:4px solid #0e9f6e;background:#f3fbf7">'+hxOsCampo('Guia Oper. (nº da guia no convênio)', o.goper, true)+hxOsCampo('Senha de autorização', o.senha, true)+
+        hxOsCampo('Liberação da senha', o.senhaLib && /^\d{4}-\d\d-\d\d/.test(o.senhaLib) ? dataBR(String(o.senhaLib).slice(0,10)) : o.senhaLib)+hxOsCampo('Validade da senha', o.senhaVal && /^\d{4}-\d\d-\d\d/.test(o.senhaVal) ? dataBR(String(o.senhaVal).slice(0,10)) : o.senhaVal)+
+        hxOsCampo('Nº da guia (prestador)', o.guia)+(o.guiaPrinc?hxOsCampo('Guia principal', o.guiaPrinc):'')+(o.cid?hxOsCampo('CID', o.cid):'')+'</div>'+
+        (!o.senha ? '<div style="font-size:12.5px;color:#b45309;margin:-4px 0 10px">Esta OS não tem senha registrada'+(o.ori==='Smart'?' no Smart':'')+' (consulta normalmente não pede senha).</div>' : '')
+      : '<div class="card" style="border-left:4px solid #d97706;background:#fff8eb;font-size:13.5px">A guia e a senha desta OS não vieram na carga do Smart — a carga trouxe as OS a partir de 03/08/2026. Para OS mais antigas, por enquanto, consulte no Smart.</div>')+
+    (o.itens && o.itens.length ? '<table class="tb"><thead><tr><th>Código</th><th>Procedimento</th><th>Qtd</th>'+(vt?'<th style="text-align:right">Valor</th>':'')+'</tr></thead><tbody>'+o.itens.map(i=>'<tr><td>'+esc(i.cod||'')+'</td><td style="font-size:12.5px">'+esc(i.desc||'')+'</td><td>'+(i.qtd||'')+'</td>'+(vt?'<td style="text-align:right">'+(i.valor!=null&&i.valor!==''?brl(+i.valor):'')+'</td>':'')+'</tr>').join('')+'</tbody></table>' : '')+
+    (o.ori==='MR' && o.pid ? '<div style="margin-top:12px"><button class="bt" onclick="hxOsCompleta()">📋 Abrir a OS completa na ficha</button></div>' : '');
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.30);z-index:10020" onclick="hxOsFechar()"></div>'+
+    '<div style="position:fixed;z-index:10021;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,96vw);max-height:90vh;display:flex;flex-direction:column;background:var(--carta,#fff);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden">'+
+    '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;flex:1;color:#0a5bb5">📋 OS '+esc(o.os||'')+' <small style="color:var(--fraco);font-weight:600">'+(o.ori||'')+'</small></b><button class="bt g mini" onclick="hxOsFechar()" title="Fechar (Esc)">✕</button></div>'+
+    '<div style="padding:12px 16px;overflow:auto">'+c+'</div></div>';
+}
+async function hxOsCompleta(){ const o = _hxOs; if(!o || !o.aid || !o.pid) return;
+  if(document.getElementById('pc-id') && val('pc-id')!==o.pid && !confirm('Há uma ficha aberta. Abrir a ficha deste paciente? O que não foi salvo na ficha atual será perdido.')) return;
+  if(!(S.idad.pac||[]).find(x=>x.id===o.pid) && _hx.pac && _hx.pac.id===o.pid) pacGuardar([_hx.pac]);
+  hxOsFechar(); hxFechar();
+  if(!(document.getElementById('pc-id') && val('pc-id')===o.pid)) await idadPacAbrir(o.pid);
+  _pacTela = 'os'; await pacOsCarregar(o.pid); osAbrir(o.aid, o.pid); }
+document.addEventListener('keydown', e=>{ if(_hxOs && e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); hxOsFechar(); } }, true);
 document.addEventListener('keydown', e=>{
   if(e.key==='F9'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return;   // v286: o Histórico passou do F8 para o F9 (o F8 é Imprimir, como no Smart)
     e.preventDefault(); if(_hx.aberta) return hxFechar(); return hxAbrir(); }
