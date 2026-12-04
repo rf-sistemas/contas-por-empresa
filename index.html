@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v277">
+<meta name="rf-versao" content="v278">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v277',
+  versao : 'v278',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12142,7 +12142,9 @@ async function rsmGerar(n, F){
     return { rows:Object.values(g).sort((a,b)=>b.Valor-a.Valor), cols:['Convênio','Qtd OS','Valor'], soma:['Qtd OS','Valor'] }; }
   if(n===11||n===12){   // v275 (Sandra 04/12/2026: "tem que ficar como está no Smart"): uma linha por procedimento, agrupado por Setor Solicitante e Convênio,
     // colunas OS · Dt. OS · Paciente · Rótulo · Valor · Qtd · Cód. Conv. · Senha · Guia · Guia Oper. e "Total de atendimento" por convênio. Fontes: Smart (idad_smart_pend), guias do MR e atendidos no MR sem guia.
-    const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
+    // v278 (Renato 04/12/2026: "já faz logo todos"): com um convênio escolhido no filtro, o relatório sai no mesmo formato para QUALQUER convênio
+    const convSel = F.conv && F.conv!=='part' ? F.conv : '';
+    const opOk = id => { if(convSel) return id===convSel; const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; return true; };
     const d2 = d => { const x = String(d||'').slice(0,10).split('-'); return x.length===3 ? x[2]+'/'+x[1]+'/'+x[0].slice(2) : ''; };
     const L = [];   // { setor, conv, sub, ord, linhas:[...] }
     const subDe = (opId, cart, nome) => { const nm = (tissOp(opId).nome||'').toUpperCase(); if(/UNIMED/.test(nm) && !/COOPASE/.test(nm)) return /^0865/.test(soDig(cart||'')) ? 'UNIMED-LOCAL CNU' : 'UNIMED INTERCÂMB CNU'; return nome || nm; };   // v277
@@ -12161,7 +12163,7 @@ async function rsmGerar(n, F){
       linhas:[{ OS:'MR', 'Dt. OS':d2(a.data), Paciente:a.paciente_nome||'', 'Rótulo': rsmProc(a)||'', Valor:rsmVal(a), Qtd:1, 'Cód. Conv.':'', Senha:a.aut_senha||'', Guia:'', 'Guia Oper.':(a.os||{}).goper||a.aut_numero||'' }] }));
     // v277 (Vinicius/Sandra 04/12/2026): todas as Unimed juntas; no relatório um filtro escolhe uma só para imprimir separado
     const subs = [...new Set(L.map(o=>o.sub))].sort();
-    const out = { smg:true, blocos:L, subs, sub:'', convTodos: n===12 ? 'UNIMED' : 'PLANSERV', cols:['OS','Dt. OS','Paciente','Rótulo','Valor','Qtd','Cód. Conv.','Senha','Guia','Guia Oper.'], soma:['Valor','Qtd'] };
+    const out = { smg:true, blocos:L, subs, sub:'', convTodos: convSel ? (tissOp(convSel).nome||'').toUpperCase() : (n===12 ? 'UNIMED' : 'PLANSERV'), cols:['OS','Dt. OS','Paciente','Rótulo','Valor','Qtd','Cód. Conv.','Senha','Guia','Guia Oper.'], soma:['Valor','Qtd'] };
     rsmSmgAgrupa(out); return out; }
   if(n===27){   // v274 (Sandra/Renato 04/12/2026): "filtrei e não saiu nada" — além das guias do MR, traz os atendimentos do Smart (pendentes e já cobrados) e os atendidos no MR ainda sem guia
     const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
