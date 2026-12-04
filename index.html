@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v262">
+<meta name="rf-versao" content="v263">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v262',
+  versao : 'v263',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5486,7 +5486,7 @@ function pacOsHtml(id){
   const vis = osVisao();
   h += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:var(--fraco)">Visão:</span>'+
     '<button type="button" class="bt '+(vis==='rec'?'':'g ')+'mini" onclick="osVisaoSet(\'rec\')">🧾 Recepção</button>'+
-    '<button type="button" class="bt '+(vis==='guia'?'':'g ')+'mini" onclick="osVisaoSet(\'guia\')">📄 Guia TISS (faturamento)</button></div>';
+    osMarcasHtml(vis, e)+'</div>';
   if(vis==='rec') h += osRecHtml(e, ro, profs, convs, exame, senOS);
   else {
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
@@ -5545,6 +5545,29 @@ function pacOsHtml(id){
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ Pago'+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
 }
+
+/* v263 (Renato 03/12/2026): no lugar do botão "Guia TISS (faturamento)", um botão por convênio (Unimed, Bradesco, Planserv…).
+   Convênios da mesma marca com finalidades diferentes ficam DENTRO do botão da marca (ex.: Bradesco ▾ Saúde / Operadora). */
+const OS_MARCAS = ['Bradesco','Unimed','Camed','SulAmérica','Sul América','Amil','União Médica','Planserv','Petrobras','CASSI','GEAP'];
+const OS_PART = /^(SUS|TABELA IDAD|CORTESIA)\b/i;   // v263: não cobram de plano → ficam dentro do botão Particular
+function osMarca(o){ if(String(o.id||'').indexOf('p:')===0 || OS_PART.test(String(o.nome||'').trim())) return 'Particular'; const n = String(o.nome||'').replace(/\s*\(ANS[^)]*\)/i,'').replace(' · pré-pago','').trim(), up = n.toUpperCase();
+  const m = OS_MARCAS.find(b=>up.indexOf(b.toUpperCase())===0 || up.indexOf(' '+b.toUpperCase())>=0); return m ? m.replace('Sul América','SulAmérica') : n; }
+function osMarcasHtml(vis, e){
+  const grp = { Particular:[{ id:'p:avista', nome:'Particular · à vista', ans:'' }, { id:'p:cartao', nome:'Particular · cartão de crédito', ans:'' }] };
+  const pps = tissOpsPP().filter(o=>o.ativo).map(o=>({ id:'pp:'+o.id, nome:o.nome+' · pré-pago', ans:'' }));
+  tissOpsAtivas().concat(pps).forEach(o=>{ const m = osMarca(o); (grp[m] = grp[m]||[]).push(o); });
+  const cv = String(e.conv||''), atual = cv.indexOf('p:')===0 ? grp.Particular.find(o=>o.id===cv)||null : cv.indexOf('pp:')===0 ? pps.find(o=>o.id===cv)||null : (S.tiss.ops.find(o=>o.id===convOpId(e.conv))||null), mAt = atual && (vis==='guia' || osMarca(atual)==='Particular' || cv.indexOf('pp:')===0) ? osMarca(atual) : '';
+  const ordem = Object.keys(grp).filter(m=>m!=='Particular').sort((a,b)=>a.localeCompare(b,'pt-BR')); ordem.unshift('Particular');
+  return ordem.map(m=>{ const l = grp[m], on = m===mAt, aberto = window._osMarcaAb===m;
+    const bt = '<button type="button" class="bt '+(on?'':'g ')+'mini" title="'+esc(l.map(o=>o.nome).join(' · '))+'" onclick="'+(l.length>1 ? 'window._osMarcaAb=(window._osMarcaAb===\''+esc(m)+'\'?null:\''+esc(m)+'\');pacDesenhar(_pacReg.id)' : 'osMarcaEscolhe(\''+l[0].id+'\')')+'">'+esc(m)+(l.length>1?' ▾':'')+'</button>';
+    if(l.length<2) return bt;
+    return '<span style="position:relative;display:inline-block">'+bt+(aberto ? '<div style="position:absolute;top:100%;left:0;z-index:50;background:#fff;border:1px solid var(--linha,#ccd);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:4px;min-width:230px;margin-top:3px">'+
+      l.map(o=>'<div onclick="osMarcaEscolhe(\''+o.id+'\')" style="padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13.5px;font-weight:'+(atual&&atual.id===o.id?'800;background:#e0f2fe':'600')+'" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\''+(atual&&atual.id===o.id?'#e0f2fe':'')+'\'">'+esc(o.nome)+(o.ans?' <small style="color:#64748b">ANS '+esc(o.ans)+'</small>':'')+'</div>').join('')+'</div>' : '')+'</span>'; }).join('');
+}
+function osMarcaEscolhe(id){ window._osMarcaAb = null; if(_osEd && !_osEd.guia_id && _osEd.conv!==id){ _osEd.conv = id; const e = _osEd, opId = convOpId(id);
+    e.itens.forEach(x=>{ if(x.auto!==false && opId){ x.valor = tissPreco(opId, x.itemId, e.data); } }); }
+  const o = S.tiss.ops.find(x=>x.id===id); if(String(id).indexOf('p:')===0 || String(id).indexOf('pp:')===0 || (o && osMarca(o)==='Particular')) return pacDesenhar(_pacReg.id);   // particular não tem guia TISS
+  osVisaoSet('guia'); }
 function osVisao(){ let v = null; try{ v = localStorage.getItem('cpe_os_visao'); }catch(e){}
   if(v==='rec' || v==='guia') return v;
   const ab = (S.perfil||{}).abas||[]; return (ab.indexOf('idad:recepcao')>=0 && ab.indexOf('idad:faturamento')<0) ? 'rec' : 'guia'; }
