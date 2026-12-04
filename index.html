@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v293">
+<meta name="rf-versao" content="v294">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v293',
+  versao : 'v294',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6058,7 +6058,7 @@ function filaBotaoGlobal(){
      navegando — sempre vai ter alguém para colocar na fila". Agora aparece também com a ficha/OS aberta (antes sumia — v232).
      Com janela aberta fica compacto, no meio da borda direita, para não cobrir os botões da janela (Salvar/Receber/Fechar).
      Continua só dentro do Hospital IDAD (o IDAD é individual dentro do MR). */
-  const base = !!S.user && !S.mfa && !S.anesTok && filaIdadTela(), compacto = !!S.modal;
+  const base = !!S.user && !S.mfa && !S.anesTok && filaIdadTela() && !(S.tela==='idadmed' && !S.modal), compacto = !!S.modal;   // v294: no Consultório a Fila de espera fica na barra da fila, e o Histórico sai (o médico usa o do prontuário)
   const estilo = (el, ordem, grande, cor) => { el.style.cssText = compacto
       ? 'position:fixed;right:0;top:calc(50% '+(ordem?'+ 8px':'- 58px')+');z-index:9000;border:0;border-radius:12px 0 0 12px;padding:10px 10px 10px 12px;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:-3px 4px 14px rgba(10,108,240,.35);'+cor
       : 'position:fixed;right:18px;bottom:'+(ordem?'46':'104')+'px;z-index:9000;border-radius:999px;font-weight:800;cursor:pointer;'+grande+cor; };
@@ -12740,7 +12740,7 @@ function cmFilaHtml(){ const C = S.cm, L = C.lista, agora = new Date().toISOStri
   const grp = (t, l, g, cor) => l.length ? '<tr><td colspan="13" style="background:#f1f5f9;font-weight:800;color:'+cor+';padding:6px 8px">'+t+' · '+l.length+' paciente(s)</td></tr>'+l.map(a=>lin(a,g)).join('') : '';
   const so = C.soEsp;
   let h = '<div class="card" style="padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
-    '<button class="bt" onclick="cmChamarProximo()"'+(esp.length?'':' disabled')+'>📣 Chamar próximo</button><button class="bt g" onclick="cmChamarSel()"'+(C.sel?'':' disabled')+'>📣 Chamar selecionado</button>'+
+    '<button class="bt" onclick="filaAbrir()" title="Fila de espera da recepção">👥 Fila de espera</button><button class="bt" onclick="cmChamarProximo()"'+(esp.length?'':' disabled')+'>📣 Chamar próximo</button><button class="bt g" onclick="cmChamarSel()"'+(C.sel?'':' disabled')+'>📣 Chamar selecionado</button>'+
     '<button class="bt g" onclick="cmEncerrar()"'+(C.sel?'':' disabled')+'>✔ Encerrar atendimento</button><button class="bt g" onclick="cmDetalheAbrir(S.cm.sel)"'+(C.sel?'':' disabled')+'>📋 Detalhe</button>'+(cmVePront()?'<button class="bt g" onclick="cmDetalhe(S.cm.sel)"'+(C.sel?'':' disabled')+'>🩺 Prontuário</button>':'')+''+
     '<div style="flex:1"></div><label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none;font-size:13.5px;cursor:pointer"><input type="checkbox" style="width:auto"'+(so?'':' checked')+' onchange="S.cm.soEsp=!this.checked;render()"> Pacientes atendidos</label>'+
     '<button class="bt g mini" onclick="cmFilaImprimir()">🖨 Imprimir</button></div>';
