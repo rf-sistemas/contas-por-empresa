@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v275">
+<meta name="rf-versao" content="v276">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v275',
+  versao : 'v276',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12145,18 +12145,16 @@ async function rsmGerar(n, F){
     const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
     const d2 = d => { const x = String(d||'').slice(0,10).split('-'); return x.length===3 ? x[2]+'/'+x[1]+'/'+x[0].slice(2) : ''; };
     const L = [];   // { setor, conv, ord, linhas:[...] }
-    const rp = await (F.med ? sb.from('idad_smart_pend').select('*').gte('data', F.de).lte('data', F.ate).eq('profissional_id', F.med) : sb.from('idad_smart_pend').select('*').gte('data', F.de).lte('data', F.ate)).order('data').limit(20000);
-    if(rp.error) throw rp.error;
-    let qg = sb.from('tiss_guias').select('*').gte('data_atendimento', F.de).lte('data_atendimento', F.ate).limit(20000); if(F.med) qg = qg.eq('profissional_id', F.med);
-    const rg = await qg; if(rg.error) throw rg.error; const gs = (rg.data||[]).filter(g=>opOk(g.operadora_id)), gIds = new Set(gs.map(g=>g.id)), agComGuia = new Set(gs.map(g=>g.agenda_id).filter(Boolean));
-    (rp.data||[]).filter(x=>opOk(x.operadora_id) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{
-      const its = (x.itens||[]).filter(i=>(+i.valor||0)>0);
+    // v276: dados por RPC (idad_rel_guias) — a recepção também gera o relatório; sem valores para quem não é do faturamento; guias de teste ficam fora
+    const rr = await sb.rpc('idad_rel_guias', { p_de:F.de, p_ate:F.ate }); if(rr.error) throw rr.error; const RD = rr.data||{};
+    const gs = (RD.guias||[]).filter(g=>opOk(g.operadora_id) && (!F.med || g.profissional_id===F.med)), gIds = new Set(gs.map(g=>g.id)), agComGuia = new Set(gs.map(g=>g.agenda_id).filter(Boolean));
+    (RD.pend||[]).filter(x=>opOk(x.operadora_id) && (!F.med || x.profissional_id===F.med) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{
+      const its = (x.itens||[]).filter(i=>i.valor!=null ? (+i.valor||0)>0 : !!i.temValor);
       L.push({ setor:x.setor||'RECEPÇÃO IDAD', conv:x.cnv_nome||(tissOp(x.operadora_id).nome||'').toUpperCase(), ord:x.data+' '+String(x.smart_num).padStart(8,'0'),
         linhas: its.map((i,k)=>({ OS: k?'':x.smart_num, 'Dt. OS': k?'':d2(x.data), Paciente: k?'':(x.paciente_nome||('Reg. '+(x.paciente_reg||''))), 'Rótulo': i.rot||i.desc||i.cod||'',
-          Valor: +((+i.valor||0)*(+i.qtd||1)).toFixed(2), Qtd: +i.qtd||1, 'Cód. Conv.': (i.itemId && (tissIt(i.itemId)||{}).codigo) || i.cod || '', Senha: x.senha||'', Guia: x.guia_smart||'', 'Guia Oper.': x.goper||'' })) }); });
-    const fg = g => ((g.dados||{}).form)||{};
+          Valor: i.valor!=null ? +((+i.valor||0)*(+i.qtd||1)).toFixed(2) : null, Qtd: +i.qtd||1, 'Cód. Conv.': (i.itemId && (tissIt(i.itemId)||{}).codigo) || i.cod || '', Senha: x.senha||'', Guia: x.guia_smart||'', 'Guia Oper.': x.goper||'' })) }); });
     gs.forEach(g=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(g.operadora_id).nome||'').toUpperCase(), ord:g.data_atendimento+' MR'+(g.numero_guia_prestador||''),
-      linhas:[{ OS:'MR', 'Dt. OS':d2(g.data_atendimento), Paciente:g.paciente_nome||'', 'Rótulo': g.tipo==='consulta'?'CONSULTA':'SP/SADT', Valor:+g.valor_total||0, Qtd:1, 'Cód. Conv.':'', Senha:fg(g).senha||'', Guia:g.numero_guia_prestador||'', 'Guia Oper.':fg(g).numeroGuiaOperadora||'' }] }));
+      linhas:[{ OS:'MR', 'Dt. OS':d2(g.data_atendimento), Paciente:g.paciente_nome||'', 'Rótulo': g.tipo==='consulta'?'CONSULTA':'SP/SADT', Valor:g.valor_total!=null?+g.valor_total:null, Qtd:1, 'Cód. Conv.':'', Senha:g.senha||'', Guia:g.numero_guia_prestador||'', 'Guia Oper.':g.goper||'' }] }));
     const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id));
     ag.forEach(a=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(a.operadora_id).nome||'').toUpperCase(), ord:a.data+' MR'+(a.hora||''),
       linhas:[{ OS:'MR', 'Dt. OS':d2(a.data), Paciente:a.paciente_nome||'', 'Rótulo': rsmProc(a)||'', Valor:rsmVal(a), Qtd:1, 'Cód. Conv.':'', Senha:a.aut_senha||'', Guia:'', 'Guia Oper.':(a.os||{}).goper||a.aut_numero||'' }] }));
