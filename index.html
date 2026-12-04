@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v309">
+<meta name="rf-versao" content="v310">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v309',
+  versao : 'v310',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -493,7 +493,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
@@ -557,7 +557,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -650,6 +650,7 @@ function renderBase(){
   else if(S.tela==='idadfixas')  corpo = telaIdadFixas();
   else if(S.tela==='idadconv')  corpo = telaIdadConv();
   else if(S.tela==='idadtiss')  corpo = telaIdadTiss();   // v140
+  else if(S.tela==='idadnfse')  corpo = telaIdadNfse();   // v310
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
@@ -4149,7 +4150,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4731,6 +4732,7 @@ function telaIdad(){
     (idadVeTela('idadmed') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')+   // v267
     (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')+   // v260
     (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
+    (idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')) ? '<button type="button" class="bx" onclick="irPara(\'idadnfse\')"><div class="ic" style="font-size:30px">🧾</div><div><b>Notas fiscais (NFS-e) <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">homologação</span></b><small>emissão própria na prefeitura · particulares recebidos sem nota</small></div><span class="seta">›</span></button>' : '')+   // v310
     (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
   '</div>';
   h += '<div class="card" style="border-style:dashed"><div style="font-weight:800;margin-bottom:6px">Em construção</div>'+
@@ -6274,6 +6276,100 @@ document.addEventListener('keydown', e=>{
   if(_fila.aberta && !_fila.novo && e.key==='Enter' && _fila.sel && e.target && e.target.id!=='fila-busca'){ e.preventDefault(); filaFicha(); }
 });
 
+
+/* ===== v310 (Renato 04/12/2026): NFS-e PRÓPRIA do Sistema MR — "não vamos usar a Focus, precisamos ter lucro e não aumentar custos;
+   essa emissão será para 90% dos clientes futuros". Emite direto no provedor da prefeitura (Feira de Santana = WebISS, ABRASF 2.02)
+   pela função "nfse" (assina com o certificado A1 do CNPJ). Um cadastro por CNPJ (nfse_config) — serve ao IDAD e aos próximos clientes.
+   Começa em HOMOLOGAÇÃO; produção só quando os testes passarem. Certificado: arquivo no depósito fechado e senha no cofre (Vault). */
+S.nf = { cfg:null, lista:[], part:[], carregando:false, erro:null, aba:'emitir', nova:null, enviando:false };
+async function nfCarregar(){ if(S.nf.carregando) return; S.nf.carregando = true; S.nf.erro = null;
+  try{ const c = await sb.from('nfse_config').select('*').order('razao_social'); if(c.error) throw c.error; S.nf.cfgs = c.data||[]; S.nf.cfg = S.nf.cfg ? (S.nf.cfgs.find(x=>x.empresa_id===S.nf.cfg.empresa_id)||S.nf.cfgs[0]) : S.nf.cfgs[0];
+    const n = await sb.from('nfse_notas').select('*').order('criado_em',{ascending:false}).limit(300); S.nf.lista = n.data||[];
+    const d0 = new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+    const p = await sb.from('agenda').select('id,data,hora,paciente_id,paciente_nome,profissional_id,item_id,tipo,valor,valor_pago,forma_pag,pagamento,pago,status').eq('pago',true).gte('data', d0).not('pagamento','in','("convenio","prepago")').order('data',{ascending:false}).limit(300);
+    const com = new Set((S.nf.lista||[]).filter(x=>x.origem==='agenda' && x.status!=='erro' && x.status!=='cancelada').map(x=>x.origem_id));
+    S.nf.part = (p.data||[]).filter(a=>!com.has(a.id));
+  }catch(e){ S.nf.erro = e.message||String(e); }
+  S.nf.carregando = false; if(S.tela==='idadnfse') render(); }
+async function nfChamar(corpo){ const { data, error } = await sb.functions.invoke('nfse', { body: corpo });
+  if(error){ let m = error.message; try{ const j = await error.context.json(); m = j.erro || m; if(j.erros) return Object.assign({ ok:false }, j); }catch(e){} return { ok:false, erro:m }; }
+  return data; }
+function nfCfgFalta(c){ return [!c.inscricao_municipal&&'Inscrição municipal', !c.item_lista_servico&&'Item da lista de serviço', !c.aliquota_iss&&'Alíquota do ISS', !c.cert_path&&'Certificado A1'].filter(Boolean); }
+const NF_ST = { rascunho:['Rascunho','#6b7280'], enviando:['Enviando','#d97706'], emitida:['Emitida','#047857'], erro:['Erro','#dc2626'], cancelada:['Cancelada','#6b7280'] };
+function telaIdadNfse(){
+  if(!S.nf.cfgs && !S.nf.carregando) nfCarregar();
+  const c = S.nf.cfg, adm = tissPode() && podeEditar();
+  let h = '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0">🧾 Notas fiscais de serviço (NFS-e)</h2><small style="color:var(--fraco)">Emissão própria do Sistema MR, direto na prefeitura — sem intermediário e sem custo por nota.</small></div>'+
+    (c ? '<span style="font-weight:800;border-radius:8px;padding:4px 10px;'+(c.ambiente==='producao'?'background:#d9f7ea;color:#047857':'background:#FFF4CC;color:#7a5a00')+'">'+(c.ambiente==='producao'?'PRODUÇÃO':'HOMOLOGAÇÃO (teste)')+'</span>' : '')+
+    '<button class="bt g mini" onclick="S.nf.cfgs=null;nfCarregar()">⟳</button></div>';
+  if(S.nf.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(S.nf.erro)+'</div>';
+  if(!c) return h+'<div class="vazio">'+(S.nf.carregando?'Carregando…':'Nenhum CNPJ configurado para NFS-e.')+'</div>';
+  const falta = nfCfgFalta(c);
+  h += '<div style="display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap">'+[['emitir','📤 Emitir ('+S.nf.part.length+' sem nota)'],['notas','📄 Notas emitidas ('+S.nf.lista.length+')'],['config','⚙ Configuração'+(falta.length?' ⚠':'')]].map(([k,r])=>'<button class="bt'+(S.nf.aba===k?'':' g')+'" onclick="S.nf.aba=\''+k+'\';render()">'+r+'</button>').join('')+'</div>';
+  if(falta.length && S.nf.aba!=='config') h += '<div class="card" style="border-left:4px solid #d97706;background:#fff8eb;font-size:13.5px">Para emitir falta: <b>'+falta.join(', ')+'</b>. '+(adm?'<a href="#" onclick="S.nf.aba=\'config\';render();return false">Completar a configuração</a>':'Peça ao financeiro para completar a configuração.')+'</div>';
+  if(S.nf.aba==='emitir'){
+    h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1">Particulares recebidos nos últimos 30 dias sem nota</b><button class="bt mini" onclick="nfNova(null)">+ Nota avulsa</button></div>'+
+      (!S.nf.part.length ? '<div class="vazio">Nenhum pagamento particular sem nota.</div>' : '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Data</th><th>Paciente</th><th>Atendimento</th><th>Forma</th><th style="text-align:right">Valor</th><th></th></tr></thead><tbody>'+
+        S.nf.part.map(a=>{ const it = a.item_id && tissIt(a.item_id); return '<tr><td>'+dataBR(a.data)+'</td><td><b>'+esc(a.paciente_nome||'')+'</b></td><td style="font-size:12.5px">'+esc(it?it.descricao:(AG_TIPO[a.tipo]||''))+'</td><td>'+esc(a.forma_pag||'')+'</td><td style="text-align:right">'+brl(+(a.valor_pago||a.valor||0))+'</td><td><button class="bt mini" onclick="nfNova(\''+a.id+'\')">🧾 Emitir</button></td></tr>'; }).join('')+'</tbody></table></div>')+'</div>';
+  }
+  if(S.nf.aba==='notas'){
+    h += '<div class="card">'+(!S.nf.lista.length?'<div class="vazio">Nenhuma nota ainda.</div>':'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>RPS</th><th>NFS-e</th><th>Data</th><th>Tomador</th><th style="text-align:right">Valor</th><th>Situação</th><th></th></tr></thead><tbody>'+
+      S.nf.lista.map(n=>{ const st = NF_ST[n.status]||[n.status,'#666']; return '<tr><td>'+esc(n.rps_serie)+'-'+n.rps_numero+(n.ambiente!=='producao'?' <small style="color:#7a5a00">teste</small>':'')+'</td><td><b>'+esc(n.numero_nfse||'—')+'</b></td><td>'+dataBR(String(n.criado_em).slice(0,10))+'</td><td>'+esc((n.tomador||{}).nome||'')+'</td><td style="text-align:right">'+brl(+n.valor_servicos)+'</td>'+
+        '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(n.status==='erro'&&n.erros?'<br><small style="color:var(--vermelho)">'+esc((n.erros[0]||{}).mensagem||'')+'</small>':'')+'</td>'+
+        '<td style="white-space:nowrap">'+(n.link?'<a class="bt g mini" style="text-decoration:none" target="_blank" href="'+esc(n.link)+'">Ver nota</a> ':'')+(n.status==='emitida'&&adm?'<button class="bt g mini" style="color:var(--vermelho)" onclick="nfCancelar(\''+n.id+'\')">Cancelar</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>')+'</div>';
+  }
+  if(S.nf.aba==='config') h += nfConfigHtml(c, adm);
+  return h;
+}
+function nfConfigHtml(c, adm){ const d = adm?'':' disabled';
+  const campo = (k, rot, dica, tipo) => '<label style="flex:1;min-width:200px">'+rot+'<input id="nfc-'+k+'"'+(tipo?' type="'+tipo+'" step="0.01"':'')+' value="'+esc(c[k]==null?'':String(c[k]))+'"'+d+'>'+(dica?'<small style="color:var(--fraco)">'+dica+'</small>':'')+'</label>';
+  return '<div class="card"><h3 style="margin-top:0">'+esc(c.razao_social||'')+' · CNPJ '+esc(c.cnpj)+'</h3>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap">'+campo('inscricao_municipal','Inscrição municipal')+campo('item_lista_servico','Item da lista de serviço (LC 116)','ex.: 4.03 — clínicas e ambulatórios')+campo('codigo_tributario_municipio','Código de tributação do município','em Feira, o mesmo do item da lista')+'</div>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap">'+campo('cnae','CNAE')+campo('codigo_nbs','Código NBS','reforma tributária (IBS/CBS)')+campo('aliquota_iss','Alíquota do ISS (%)','', 'number')+'</div>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap">'+campo('serie_rps','Série do RPS')+campo('proximo_rps','Próximo nº de RPS','continuar a numeração do Smart, sem pular nem repetir','number')+
+      '<label style="flex:1;min-width:200px">Optante do Simples Nacional<select id="nfc-optante_simples"'+d+'><option value="false"'+(!c.optante_simples?' selected':'')+'>Não</option><option value="true"'+(c.optante_simples?' selected':'')+'>Sim</option></select></label></div>'+
+    '<label>Descrição padrão do serviço<input id="nfc-discriminacao_padrao" value="'+esc(c.discriminacao_padrao||'')+'" placeholder="ex.: Consulta médica / exame — Instituto de Doenças do Aparelho Digestivo"'+d+'></label>'+
+    '<label>Ambiente<select id="nfc-ambiente"'+d+'><option value="homologacao"'+(c.ambiente!=='producao'?' selected':'')+'>Homologação (teste — não vale como nota)</option><option value="producao"'+(c.ambiente==='producao'?' selected':'')+'>Produção (nota de verdade)</option></select></label>'+
+    (adm?'<div style="margin-top:10px"><button class="bt" onclick="nfCfgSalvar()">Salvar configuração</button></div>':'')+'</div>'+
+    '<div class="card"><h3 style="margin-top:0">🔐 Certificado digital A1</h3>'+
+      (c.cert_path ? '<div style="font-size:14px">Carregado: <b>'+esc(c.cert_titular||'')+'</b> · válido até <b>'+dataBR(c.cert_validade)+'</b></div>' : '<div style="color:#b45309;font-weight:700">Nenhum certificado carregado.</div>')+
+      (adm ? '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px"><label style="flex:2;min-width:220px">Arquivo do certificado (.pfx ou .p12)<input type="file" id="nfc-pfx" accept=".pfx,.p12"></label><label style="flex:1;min-width:180px">Senha do certificado<input type="password" id="nfc-senha" autocomplete="new-password"></label><button class="bt" onclick="nfCertEnviar()">Carregar certificado</button></div>'+
+        '<small style="color:var(--fraco)">O arquivo fica num depósito fechado e a senha num cofre criptografado. Nenhuma tela do sistema mostra a senha depois de carregada.</small>' : '')+'</div>'; }
+async function nfCfgSalvar(){ const c = S.nf.cfg; const v = k=>{ const e = document.getElementById('nfc-'+k); return e ? e.value.trim() : null; };
+  const up = { inscricao_municipal:v('inscricao_municipal')||null, item_lista_servico:v('item_lista_servico')||null, codigo_tributario_municipio:v('codigo_tributario_municipio')||null, cnae:v('cnae')||null, codigo_nbs:v('codigo_nbs')||null,
+    aliquota_iss: v('aliquota_iss')? Number(v('aliquota_iss').replace(',','.')) : null, serie_rps:v('serie_rps')||'1', proximo_rps: Number(v('proximo_rps'))||1, optante_simples: v('optante_simples')==='true', discriminacao_padrao:v('discriminacao_padrao')||null, ambiente:v('ambiente'), atualizado_em:new Date().toISOString() };
+  if(up.ambiente==='producao' && c.ambiente!=='producao' && !confirm('Passar para PRODUÇÃO? A partir daí cada nota emitida vale de verdade na prefeitura.')) return;
+  const r = await sb.from('nfse_config').update(up).eq('empresa_id', c.empresa_id).select().maybeSingle();
+  if(r.error || !r.data) return aviso('Não gravou: '+((r.error&&r.error.message)||'sem permissão'),'erro'); S.nf.cfg = r.data; aviso('✔ Configuração salva.','ok'); render(); }
+async function nfCertEnviar(){ const f = (document.getElementById('nfc-pfx')||{}).files, s = val('nfc-senha'); if(!f || !f[0]) return aviso('Escolha o arquivo do certificado.','erro'); if(!s) return aviso('Digite a senha do certificado.','erro');
+  const b = new Uint8Array(await f[0].arrayBuffer()); let bin = ''; for(let i=0;i<b.length;i+=8192) bin += String.fromCharCode.apply(null, b.subarray(i,i+8192));
+  aviso('Conferindo o certificado…','ok'); const r = await nfChamar({ acao:'cert', empresa_id:S.nf.cfg.empresa_id, pfx:btoa(bin), senha:s });
+  if(!r || !r.ok) return aviso('Certificado não aceito: '+((r&&r.erro)||'erro'),'erro'); aviso('✔ Certificado de '+r.titular+' carregado (válido até '+dataBR(String(r.validade).slice(0,10))+').','ok'); S.nf.cfgs = null; nfCarregar(); }
+async function nfNova(aid){ const a = aid ? S.nf.part.find(x=>x.id===aid) : null; let p = null;
+  if(a && a.paciente_id){ p = (S.idad.pac||[]).find(x=>x.id===a.paciente_id); if(!p){ const r = await sb.from('idad_pacientes').select('*').eq('id', a.paciente_id).maybeSingle(); p = r.data; } }
+  const it = a && a.item_id && tissIt(a.item_id), c = S.nf.cfg;
+  S.nf.nova = { aid: a?a.id:null, nome:(p&&p.nome)||(a&&a.paciente_nome)||'', cpf:(p&&p.cpf)||'', email:(p&&p.email)||'', tel:(p&&(p.celular||p.telefone))||'', logradouro:(p&&p.endereco)||'', numero:(p&&p.numero)||'', complemento:(p&&p.complemento)||'', bairro:(p&&p.bairro)||'', cep:(p&&p.cep)||'', uf:(p&&p.uf)||'BA',
+    valor: a ? +(a.valor_pago||a.valor||0) : '', discr: (it ? it.descricao+' — ' : '')+(c.discriminacao_padrao||'Serviços médicos')+(a ? ' · atendimento de '+dataBR(a.data) : '') };
+  nfNovaModal(); }
+function nfNovaModal(){ const n = S.nf.nova, c = S.nf.cfg, f = (k,r,w)=>'<label style="flex:'+(w||1)+';min-width:140px">'+r+'<input value="'+esc(String(n[k]==null?'':n[k]))+'" oninput="S.nf.nova.'+k+'=this.value"></label>';
+  abrirModal('<style>.modal{max-width:760px}</style><h2 style="margin-top:0">🧾 Emitir NFS-e'+(c.ambiente!=='producao'?' <small style="font-size:12px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:2px 8px">homologação — não vale como nota</small>':'')+'</h2>'+
+    '<b style="font-size:13px;color:var(--fraco)">TOMADOR (quem pagou)</b><div style="display:flex;gap:8px;flex-wrap:wrap">'+f('nome','Nome',3)+f('cpf','CPF ou CNPJ',2)+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+f('logradouro','Endereço',3)+f('numero','Nº')+f('complemento','Compl.')+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+f('bairro','Bairro',2)+f('cep','CEP')+f('uf','UF')+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+f('email','E-mail (a prefeitura só cancela pelo sistema se a nota tiver e-mail)',3)+f('tel','Telefone',2)+'</div>'+
+    '<b style="font-size:13px;color:var(--fraco)">SERVIÇO</b><label>Descrição<input value="'+esc(n.discr)+'" oninput="S.nf.nova.discr=this.value"></label>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+f('valor','Valor (R$)')+'<div style="flex:2;font-size:13px;color:var(--fraco);align-self:center">Item '+esc(c.item_lista_servico||'?')+' · ISS '+(c.aliquota_iss!=null?String(c.aliquota_iss).replace('.',',')+'%':'?')+' · RPS série '+esc(c.serie_rps)+' nº '+c.proximo_rps+'</div></div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" '+(S.nf.enviando?'disabled':'')+' onclick="nfEmitir()">'+(S.nf.enviando?'Enviando à prefeitura…':'Emitir nota')+'</button><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+async function nfEmitir(){ const n = S.nf.nova, c = S.nf.cfg; if(S.nf.enviando) return; const v = Number(String(n.valor).replace(',','.')); if(!(v>0)) return aviso('Valor inválido.','erro'); if(!String(n.nome).trim()) return aviso('Informe o nome do tomador.','erro');
+  S.nf.enviando = true; nfNovaModal();
+  const r = await nfChamar({ acao:'emitir', empresa_id:c.empresa_id, origem: n.aid?'agenda':'avulsa', origem_id: n.aid, valor: v, discriminacao: n.discr,
+    tomador:{ nome:String(n.nome).trim().toUpperCase(), cpf_cnpj:soDig(n.cpf), email:n.email||null, telefone:n.tel||null, endereco: n.logradouro ? { logradouro:n.logradouro, numero:n.numero, complemento:n.complemento, bairro:n.bairro, cep:n.cep, uf:n.uf, codigo_municipio:c.municipio_ibge } : null } });
+  S.nf.enviando = false;
+  if(r && r.ok){ fecharModal(); aviso('✔ NFS-e nº '+r.nota.numero_nfse+' emitida.','ok'); S.nf.aba = 'notas'; S.nf.cfgs = null; nfCarregar(); return; }
+  nfNovaModal(); aviso('A prefeitura recusou: '+((((r&&r.erros)||[])[0]||{}).mensagem || (r&&r.erro) || 'erro'),'erro'); S.nf.cfgs = null; nfCarregar(); }
+async function nfCancelar(id){ const n = S.nf.lista.find(x=>x.id===id); if(!n) return;
+  if(!confirm('Cancelar a NFS-e nº '+n.numero_nfse+' de '+((n.tomador||{}).nome||'')+' ('+brl(+n.valor_servicos)+')? O cancelamento vai para a prefeitura e não pode ser desfeito.')) return;
+  const r = await nfChamar({ acao:'cancelar', empresa_id:n.empresa_id, nota_id:id }); if(r && r.ok){ aviso('✔ Nota cancelada.','ok'); S.nf.cfgs = null; nfCarregar(); } else aviso('Não cancelou: '+((((r&&r.erros)||[])[0]||{}).mensagem || (r&&r.erro) || (r&&r.retorno) || 'erro'),'erro'); }
 /* ===== v254 (Polyana/Renato 03/12/2026): F8 abre o HISTÓRICO DO PACIENTE numa janela por cima de qualquer tela —
    "assim ela não precisa sair de onde está fazendo e depois voltar e às vezes refazer tudo". Nada do que está aberto é fechado.
    Com a ficha de um paciente aberta, já abre o histórico dele; senão, busca por nome, Reg. ou CPF. No tablet: botão "🕘 Histórico". */
@@ -8129,7 +8225,7 @@ async function prevGravar(opId){ const v = id => (document.getElementById(id)||{
    ✓ = vê pela área dele · ✓+ = liberado aqui · ✕ = bloqueado aqui. Só o login mestre/dono mexe. Grava em perfis.abas ('idad+tela' / 'idad-tela'). */
 const IDAD_MODULOS = [['idadpac','Cadastro do paciente'],['idadagenda','Agenda do médico'],['idadexames','Agenda de exames'],['idadmed','Consultório do médico'],['idadpainel','Painel de chamada'],
   ['idadreceb','Dinheiro a caminho'],['idadrdia','Relatório do dia'],['idadrelsm','Emissão de relatórios'],['idadrel','Relatórios e repasse'],['idadimport','Importar do Smart'],
-  ['idadtiss','Faturamento TISS','faturamento'],['idadconv','Convênios e procedimentos'],['idadfin','Financeiro do IDAD','financeiro'],['idadconc','Conciliação','financeiro'],['idadprev','Previsionamento de caixa','faturamento'],
+  ['idadtiss','Faturamento TISS','faturamento'],['idadnfse','Notas fiscais (NFS-e)'],['idadconv','Convênios e procedimentos'],['idadfin','Financeiro do IDAD','financeiro'],['idadconc','Conciliação','financeiro'],['idadprev','Previsionamento de caixa','faturamento'],
   ['idadobra','Obra do IDAD','financeiro'],['idadfixas','Despesas fixas','financeiro'],['idadfarm','Farmácia'],['idadalmox','Almoxarifado'],['idadcc','Centro cirúrgico']];
 var _ipar = { lista:null, carregando:false, busca:'' };
 function idadVeTelaAbas(ab, pap, t){ if(pap==='mestre') return true; ab = Array.isArray(ab) ? ab : [];
