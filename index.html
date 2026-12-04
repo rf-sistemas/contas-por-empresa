@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v284">
+<meta name="rf-versao" content="v285">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v284',
+  versao : 'v285',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12058,6 +12058,12 @@ const RSM_PROV = { 7:'Resumo do dia (produção por médico, tipo e convênio)',
   21:'Acompanhamento — primeira e última vinda', 22:'Acompanhamento — retornos no período', 23:'Acompanhamento — pacientes que não voltaram há 60+ dias' };
 /* v260: valor é dado exclusivo — só quem vê "Relatórios e repasse" (financeiro) vê valores; o resto vê só quantidades. */
 const RSM_SO_FIN = [5,14];
+/* v285 (Renato 04/12/2026: "libera o 14 para a Polyana, ela tem que fechar o caixa diário"): o 14 (caixa do dia) também abre para quem
+   recebe no caixa (área Recepção ou Financeiro, a mesma da tela de Recebimentos). Para quem não é do financeiro, os valores dos PLANOS não aparecem
+   (só a quantidade) — o caixa precisa só do dinheiro do particular. */
+function rsmCaixaSemPl(out){ if(rsmVeValor()) return out; out.semValPl = true; Object.keys(out.planos||{}).forEach(k=>out.planos[k].forEach(x=>{ delete x.Valor; })); out.rows = (out.rows||[]).filter(r=>!/^Plano: /.test(r.Forma||'')); return out; }
+function rsmCaixaPode(){ return rsmVeValor() || (agPode() && idadVeTela('idadreceb')); }
+function rsmPodeRel(n){ return rsmVeValor() || RSM_SO_FIN.indexOf(n)<0 || (n===14 && rsmCaixaPode()); }
 function rsmVeValor(){ return tissPode() && idadVeTela('idadrel'); }
 const RSM_COL_VALOR = /Valor|Bruto|Taxa|Líquido/;
 function rsmSemValor(out){ if(rsmVeValor()) return out; const ok = c => !RSM_COL_VALOR.test(c);
@@ -12068,7 +12074,7 @@ function telaRelSm(){
   if(!agPode()) return '<div class="card">Você não tem acesso aos relatórios do IDAD.</div>';
   const R = S.rsm; if(!R.de){ const h = hojeISO(); R.de = h.slice(0,8)+'01'; R.ate = h; }
   if(!S.tiss.carregado){ tissCarregar().then(()=>{ if(S.tela==='idadrelsm') render(); }); return '<div class="vazio">Carregando…</div>'; }
-  const q = (R.busca||'').toUpperCase(), lista = RSM_LISTA.filter(r=>rsmVeValor() || RSM_SO_FIN.indexOf(r[0])<0).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0);
+  const q = (R.busca||'').toUpperCase(), lista = RSM_LISTA.filter(r=>rsmPodeRel(r[0])).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0);
   const meds = S.tiss.profs.slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))), ops = S.tiss.ops.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
   let h = '<div class="secao"><b>EMISSÃO DE RELATÓRIOS</b><span>Hospital IDAD · os relatórios do Smart ("Selecione o Relatório")</span></div>';
   h += '<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>Descrição:</b><input value="'+esc(R.busca)+'" oninput="S.rsm.busca=this.value;rsmLista()" placeholder="procurar o relatório" style="margin:0;flex:1;min-width:220px"></div>'+
@@ -12082,7 +12088,7 @@ function telaRelSm(){
 }
 function rsmListaHtml(lista){ const R = S.rsm; return lista.map(r=>'<div onclick="S.rsm.sel='+r[0]+';S.rsm.res=null;if('+r[0]+'===14){S.rsm.de=S.rsm.ate=hojeISO();}render()" ondblclick="S.rsm.sel='+r[0]+';rsmRodar()" style="display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--linha);'+(R.sel===r[0]?'background:#e0f2fe;font-weight:700':'')+'">'+
   '<span style="width:30px;color:var(--fraco)">'+String(r[0]).padStart(2,'0')+')</span><span style="flex:1;color:#0e7a4f">'+esc(r[1])+'</span>'+(r[2]==='prov'?'<small style="color:#b45309">modelo provisório</small>':'')+'</div>').join('') || '<div style="padding:10px;color:var(--fraco)">Nenhum relatório com esse nome.</div>'; }
-function rsmLista(){ const q = (S.rsm.busca||'').toUpperCase(), e = document.getElementById('rsm-lista'); if(e) e.innerHTML = rsmListaHtml(RSM_LISTA.filter(r=>rsmVeValor() || RSM_SO_FIN.indexOf(r[0])<0).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0)); }
+function rsmLista(){ const q = (S.rsm.busca||'').toUpperCase(), e = document.getElementById('rsm-lista'); if(e) e.innerHTML = rsmListaHtml(RSM_LISTA.filter(r=>rsmPodeRel(r[0])).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0)); }
 /* ---- dados ---- */
 async function rsmAgenda(F, extra){   // agenda/OS do período, com paciente
   let q = sb.from('agenda').select('*').gte('data', F.de).lte('data', F.ate).order('data').order('hora').limit(20000);
@@ -12104,8 +12110,8 @@ async function rsmRodar(){
   const R = S.rsm; if(!R.sel) return; if(!R.de || !R.ate || R.ate < R.de) return aviso('Confira o período (de / até).','erro');
   R.rodando = true; R.erro = null; R.res = null; render();
   const F = { de:R.de, ate:R.ate, med:R.med, conv:R.conv }, n = R.sel, nome = (RSM_LISTA.find(x=>x[0]===n)||[])[1];
-  if(!rsmVeValor() && RSM_SO_FIN.indexOf(n)>=0){ R.rodando=false; render(); return aviso('Este relatório tem valores e é só do financeiro.','erro'); }
-  try{ const out = rsmSemValor(await rsmGerar(n, F)); R.res = Object.assign({ n, nome, prov: RSM_PROV[n]||'', F }, out); }catch(e){ R.erro = e.message||String(e); }
+  if(!rsmPodeRel(n)){ R.rodando=false; render(); return aviso('Este relatório tem valores e é só do financeiro.','erro'); }
+  try{ const out0 = await rsmGerar(n, F); const out = (n===14 && rsmCaixaPode()) ? rsmCaixaSemPl(out0) : rsmSemValor(out0); R.res = Object.assign({ n, nome, prov: RSM_PROV[n]||'', F }, out); }catch(e){ R.erro = e.message||String(e); }
   R.rodando = false; render();
   if(R.res) rsmMostrar(R.res);
 }
@@ -12343,13 +12349,13 @@ function rsmCaixaHtml(res){
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
     card('🧾','Recebido no caixa (particular)', totPart, ordem.reduce((s,k)=>s+res.formas[k].length,0)+' pagamento(s)', '#0e9f8a')+
     ordem.map(k=>card(RSM_CX[k][0], RSM_CX[k][1], soma(res.formas[k],'Valor'), res.formas[k].length+' pagamento(s)'+(k==='debito'||k==='credito' ? ' · taxa '+brl(soma(res.formas[k],'Taxa')) : ''), k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
-    card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb')+'</div>';
-  h += '<div style="margin-top:8px;font-size:13px"><b>Líquido particular</b> (o que fica depois das taxas das maquininhas): <b>'+brl(totLiq)+'</b> · taxas: '+brl(totTaxa)+' · <b>Movimento total do dia</b> (particular + planos): <b>'+brl(totPart+totPl)+'</b></div>';
+    (res.semValPl ? '' : card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb'))+'</div>';
+  h += '<div style="margin-top:8px;font-size:13px"><b>Líquido particular</b> (o que fica depois das taxas das maquininhas): <b>'+brl(totLiq)+'</b> · taxas: '+brl(totTaxa)+' '+(res.semValPl ? '' : '· <b>Movimento total do dia</b> (particular + planos): <b>'+brl(totPart+totPl)+'</b>')+'</div>';
   ordem.forEach(k=>{ const l = res.formas[k], cart = k==='debito'||k==='credito';
     h += tit(RSM_CX[k][0]+' '+RSM_CX[k][1], l.length+' pagamento(s) · '+brl(soma(l,'Valor')));
     h += tab(cD.concat(['Hora','Paciente','Atendimento','Médico']).concat(cart?['Bandeira']:[]).concat(k==='credito'?['Parcela']:[]).concat(['Etapa','Valor']).concat(cart?['Taxa','Líquido']:[]), l, cart?['Valor','Taxa','Líquido']:['Valor']); });
-  if(pl.length){ h += tit('🏥 Planos / convênios', qPl+' atendimento(s) · '+brl(totPl)+' a faturar');
-    pl.forEach(k=>{ h += '<div style="font-weight:800;margin:8px 0 2px;color:#1d4ed8">'+esc(k)+' <small style="color:#666;font-weight:600">('+res.planos[k].length+')</small></div>'+tab(cD.concat(['Hora','Paciente','Atendimento','Médico','Guia/Senha','Valor']), res.planos[k], ['Valor']); }); }
+  if(pl.length){ h += tit('🏥 Planos / convênios', qPl+' atendimento(s)'+(res.semValPl ? '' : ' · '+brl(totPl)+' a faturar'));
+    pl.forEach(k=>{ h += '<div style="font-weight:800;margin:8px 0 2px;color:#1d4ed8">'+esc(k)+' <small style="color:#666;font-weight:600">('+res.planos[k].length+')</small></div>'+tab(cD.concat(['Hora','Paciente','Atendimento','Médico','Guia/Senha']).concat(res.semValPl?[]:['Valor']), res.planos[k], res.semValPl?[]:['Valor']); }); }
   if(res.semRec.length){ h += tit('⚠️ Particulares atendidos sem pagamento lançado', 'conferir antes de fechar');
     h += tab(cD.concat(['Hora','Paciente','Atendimento','Médico','Valor']), res.semRec, ['Valor']); }
   if(!ordem.length && !pl.length && !res.semRec.length) h += '<div class="vazio">Nenhum movimento no período.</div>';
