@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v285">
+<meta name="rf-versao" content="v286">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v285',
+  versao : 'v286',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5301,7 +5301,7 @@ function pacDesenhar(id){
     '.pxsep{border-top:1px solid var(--linha);margin:10px 0 12px}.pxbt{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}'+
     '.pxbt button.on{background:var(--ouro);color:#fff;border-color:var(--ouro)}.pxaba{border:1px solid var(--linha);border-radius:10px;padding:12px;margin-top:10px}'+
     '@media(max-width:620px){.pxf{flex-wrap:wrap}.pxf input,.pxf select{width:100%!important}}</style>'+
-    '<div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">Atendimento ao Paciente'+(id?' · Reg. '+(p.prontuario||''):' · novo')+'</h2>'+(agPode()?'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F8)" style="margin-right:6px">🕘 Histórico <small>F8</small></button>':'')+(agPode()?'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera — abre por cima, sem fechar a ficha" style="margin-right:6px">👥 Fila do dia</button>':'')+pacBotaoX()+'</div>'+
+    '<div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">Atendimento ao Paciente'+(id?' · Reg. '+(p.prontuario||''):' · novo')+'</h2>'+(agPode()?'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F9)" style="margin-right:6px">🕘 Histórico <small>F9</small></button>':'')+(agPode()?'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera — abre por cima, sem fechar a ficha" style="margin-right:6px">👥 Fila do dia</button>':'')+pacBotaoX()+'</div>'+
     pacAbasHtml(id)+
     (podeEditar() ? pacBarraDoc() : '')+
     '<input type="hidden" id="pc-id" value="'+(id||'')+'"><datalist id="pc-convs">'+pacConvenios().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
@@ -5435,7 +5435,8 @@ function pacAbasHtml(id){
   const t = (k, ico, rot, extra) => '<button type="button" onclick="pacTrocar(\''+k+'\',\''+id+'\')" style="background:none;border:0;border-bottom:3px solid '+(_pacTela===k?'#0a6cf0':'transparent')+';color:'+(_pacTela===k?'#0a6cf0':'var(--fraco)')+';font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">'+ico+' '+rot+(extra||'')+'</button>';
   return '<div id="pc-tabs" style="display:flex;gap:4px;border-bottom:1px solid var(--linha);margin:0 0 12px;flex-wrap:wrap">'+
     t('ficha','🪪','1 · Ficha do paciente')+t('os','📋','2 · Lançamento (OS)',' <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F10</span>')+
-    '<button type="button" onclick="pacAgendar(\''+id+'\')" style="background:none;border:0;border-bottom:3px solid transparent;color:var(--fraco);font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">📅 3 · Agendar consulta / exame <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 5px">F6</span></button>'+t('hist','🕘','Histórico no IDAD')+'</div>';   // v266: Histórico depois do Agendar (pedido da recepção)
+    '<button type="button" onclick="pacAgendar(\''+id+'\')" style="background:none;border:0;border-bottom:3px solid transparent;color:var(--fraco);font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">📅 3 · Agendar consulta / exame <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 5px">F6</span></button>'+
+    '<button type="button" onclick="fpImprimirAbrir()" title="Ficha de evolução / acompanhamento — formulário da enfermagem (F8)" style="background:none;border:0;border-bottom:3px solid transparent;color:var(--fraco);font-weight:800;padding:8px 12px;cursor:pointer;font-size:14px">📝 Ficha de evolução / acompanhamento <span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 5px">F8</span></button>'+t('hist','🕘','Histórico no IDAD')+'</div>';   // v286 (Polyana 04/12/2026): Ficha de evolução antes, Histórico no IDAD por último   // v266: Histórico depois do Agendar (pedido da recepção)
 }
 function pacTrocar(t, id){
   if(_pacTela==='ficha' && document.getElementById('pc-nome')){ pacLerTela(); const o = document.getElementById('pc-obs'); if(o) _pacReg.obs = o.value; }
@@ -6055,7 +6056,7 @@ function filaBotaoGlobal(){
       : 'position:fixed;right:18px;bottom:'+(ordem?'46':'104')+'px;z-index:9000;border-radius:999px;font-weight:800;cursor:pointer;'+grande+cor; };
   { let h = document.getElementById('hx-fab'); const ok = base && hxPode();   // v254: botão do F8 (tablet)
     if(!ok){ if(h) h.remove(); }
-    else { if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F8)'; h.onclick = ()=>hxAbrir(); document.body.appendChild(h); }
+    else { if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F9)'; h.onclick = ()=>hxAbrir(); document.body.appendChild(h); }
       estilo(h, 0, 'padding:10px 16px;font-size:14px;', 'color:#0a5bb5;background:#fff;border:2px solid #0a6cf0;'); h.textContent = compacto ? '🕘 Histórico' : '🕘 Histórico'; } }
   let b = document.getElementById('fila-fab');
   if(!(base && filaPode())){ if(b) b.remove(); return; }
@@ -6290,11 +6291,11 @@ function hxDesenhar(){
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.30);z-index:10000" onclick="hxFechar()"></div>'+
     '<div style="position:fixed;z-index:10001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1150px,97vw);max-height:92vh;display:flex;flex-direction:column;background:var(--carta,#fff);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
     '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;flex:1;color:#0a5bb5">🕘 Histórico do paciente'+(p?' · '+esc(p.nome||'')+' <small style="color:var(--fraco);font-weight:600">Reg. '+(p.prontuario||'—')+'</small>':'')+'</b>'+
-      (p?'<button class="bt g mini" onclick="_hx.pac=null;_hx.H=null;hxDesenhar()">🔎 Outro paciente</button>':'')+'<span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F8</span><button class="bt g mini" onclick="hxFechar()" title="Fechar (Esc)">✕</button></div>'+
+      (p?'<button class="bt g mini" onclick="_hx.pac=null;_hx.H=null;hxDesenhar()">🔎 Outro paciente</button>':'')+'<span style="font-size:11px;background:#e8f1ff;color:#0a6cf0;border-radius:6px;padding:1px 6px">F9</span><button class="bt g mini" onclick="hxFechar()" title="Fechar (Esc)">✕</button></div>'+
     '<div style="padding:12px 16px;overflow:auto">'+corpo+'</div></div>';
 }
 document.addEventListener('keydown', e=>{
-  if(e.key==='F8'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; if(_pacTela==='os' && document.getElementById('pc-tabs') && !_hx.aberta) return;   // na OS o F8 é Imprimir (como no Smart)
+  if(e.key==='F9'){ if(!hxPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return;   // v286: o Histórico passou do F8 para o F9 (o F8 é Imprimir, como no Smart)
     e.preventDefault(); if(_hx.aberta) return hxFechar(); return hxAbrir(); }
   if(_hx.aberta && e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); hxFechar(); }
 }, true);
@@ -6368,6 +6369,76 @@ document.addEventListener('keydown', e=>{
   if(bt){ e.preventDefault(); if(!bt.disabled) bt.click(); return; }
 });
 document.addEventListener('keydown', e=>{ if(e.key!=='F8' || !document.getElementById('pc-tabs') || _pacTela!=='os' || !_osEd) return; e.preventDefault(); osImprimirAbrir(); });
+/* ===== v286 (Polyana/Renato 04/12/2026): na FICHA do paciente o F8 abre "Imprimir", igual ao Smart. Por enquanto só o
+   Formulário de Prontuário — "Centro de Procedimento", a ficha da ENFERMAGEM para paciente que vai ser sedado. Sai só com o
+   cabeçalho do paciente (como no Smart); o resto é marcado à mão, porque cada paciente é diferente. As etiquetas vêm depois. */
+document.addEventListener('keydown', e=>{ if(e.key!=='F8' || !document.getElementById('pc-tabs') || _pacTela==='os' || !_pacReg || !_pacReg.id || document.getElementById('fp-imp')) return; e.preventDefault(); fpImprimirAbrir(); });
+function fpImprimirFechar(){ const d = document.getElementById('fp-imp'); if(d) d.remove(); }
+function fpImprimirAbrir(){
+  if(!_pacReg || !_pacReg.id) return aviso('Grave a ficha do paciente antes de imprimir.','erro'); fpImprimirFechar();
+  const lin = (t, id, ativo) => '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--linha,#e5e7eb)'+(ativo?'':';opacity:.45')+'"><span style="flex:1;font-size:14px;font-weight:'+(ativo?'700':'500')+'">'+t+(ativo?'':' <small>(em breve)</small>')+'</span>'+
+    '<input type="number" min="0" max="9" value="'+(ativo?1:0)+'" id="'+id+'" '+(ativo?'':'disabled ')+'style="width:70px;margin:0;padding:5px 7px"></div>';
+  const d = document.createElement('div'); d.id = 'fp-imp'; d.className = 'modalbg'; d.style.zIndex = 80; d.onclick = ev=>{ if(ev.target===d) fpImprimirFechar(); };
+  d.innerHTML = '<div class="modal" style="max-width:520px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:17px">Imprimir</h2><button type="button" onclick="fpImprimirFechar()" class="bt mini">✕</button></div>'+
+    '<div style="font-size:13px;color:var(--fraco);margin-bottom:6px">'+esc(_pacReg.nome||'')+' · Reg. '+esc(_pacReg.prontuario||'')+'</div><div style="font-size:13px;font-weight:700;margin:6px 0">Selecione os itens a serem impressos:</div>'+
+    lin('Etiqueta para Envelope','fp-q1',false)+lin('Etiqueta para Prontuário','fp-q2',false)+lin('Etiqueta para Internamento','fp-q3',false)+lin('Formulário de Prontuário <small style="font-weight:500">(enfermagem · Centro de Procedimento)</small>','fp-q4',true)+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="bt mini" onclick="fpImprimirFechar()">Cancelar</button><button class="bt g" onclick="fpVisualizar()">👁 Visualizar</button><button class="bt" onclick="fpImprimir()">🖨 OK · Imprimir</button></div></div>';
+  document.body.appendChild(d); setTimeout(()=>{ const i = document.getElementById('fp-q4'); if(i){ i.focus(); i.select(); } }, 50);
+}
+function fpFolhaHtml(p){
+  const idade = p.nascimento ? Math.floor((new Date(hojeISO()) - new Date(p.nascimento))/31557600000) : '';
+  const sx = /^m/i.test(p.sexo||'') ? 'Masculino' : /^f/i.test(p.sexo||'') ? 'Feminino' : (p.sexo||'');
+  const o = '( )', L = n => '<span style="display:inline-block;border-bottom:1px solid #000;width:'+n+'mm"></span>';
+  const sec = t => '<div style="font-weight:800;margin-top:9px">'+t+'</div>';
+  return '<div class="fp-folha"><div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">'+(typeof IDAD_LOGO_IMG!=='undefined'&&IDAD_LOGO_IMG?'<img src="'+IDAD_LOGO_IMG+'" style="height:20mm">':'<div style="font-size:22px;font-weight:900;color:#1d6fb8;letter-spacing:1px">IDAD</div>')+
+    '<div style="flex:1;text-align:center"><div style="font-weight:900;font-size:14px">INSTITUTO DE DOENÇAS DO APARELHO DIGESTIVO</div><div style="font-weight:900;font-size:13px;margin-top:6px">CENTRO DE PROCEDIMENTO</div></div></div>'+
+    '<div><b>Paciente:</b> '+esc(p.nome||'')+' &nbsp; <b>Sexo:</b> '+esc(sx)+'</div>'+
+    '<div><b>Registro:</b> '+esc(p.prontuario||'')+' &nbsp; <b>Data Nasc.:</b> '+(p.nascimento?dataBR(p.nascimento):'')+' &nbsp; <b>Convênio:</b> '+esc(p.convenio||'')+' &nbsp; <b>Idade:</b> '+idade+'</div>'+
+    '<div><b>Médico Atendente:</b> '+L(95)+'</div><div><b>Data:</b> '+dataBR(hojeISO())+'</div>'+
+    '<div style="margin-top:6px"><b>TIPO DE PROCEDIMENTO:</b> '+o+' Endoscopia &nbsp; '+o+' Colonoscopia &nbsp; '+o+' Reto-Flexível &nbsp; '+o+' Outros '+L(40)+'</div>'+
+    sec('CONDIÇÕES GERAIS:')+
+    '<div>NÍVEL DE ORIENTAÇÃO: '+o+' Consciente &nbsp; '+o+' Orientado &nbsp; '+o+' Desorientado</div>'+
+    '<div>ESTADO EMOCIONAL: '+o+' Calmo &nbsp; '+o+' Ansioso &nbsp; '+o+' Agitado</div>'+
+    '<div>ALERGIA MEDICAMENTOSA: '+o+' Não &nbsp; '+o+' Sim &nbsp; Qual: '+L(70)+'</div>'+
+    '<div>ALERGIA ALIMENTAR: '+o+' Não &nbsp; '+o+' Sim &nbsp; Qual: '+L(70)+'</div>'+
+    sec('ANTECEDENTES PATOLÓGICOS')+
+    '<div>'+o+' Diabetes &nbsp; '+o+' Hipertensão &nbsp; '+o+' Etilista &nbsp; '+o+' Epilepsia &nbsp; '+o+' Cardiopatia &nbsp; '+o+' Marcapasso</div>'+
+    '<div>'+o+' Outros '+L(60)+'</div>'+
+    '<div>MEDICAMENTO DE ROTINA: '+L(70)+' &nbsp; Eventual: '+L(45)+'</div>'+
+    '<div>SINAIS VITAIS NA ADMISSÃO: FC: '+L(18)+' SATURAÇÃO: '+L(18)+' PA: '+L(22)+'</div>'+
+    '<div>TIPO DE PREPARO: '+L(50)+' TEMPO DE JEJUM: '+L(40)+'</div>'+
+    sec('CHECK-LIST')+
+    '<div>REMOÇÃO: '+o+' Prótese &nbsp; '+o+' Jóia &nbsp; '+o+' Roupa íntima</div>'+
+    '<div>ACESSO VENOSO: '+o+' MSD &nbsp; '+o+' MSE</div>'+
+    '<div>MONITORIZAÇÃO: '+o+' Sim &nbsp; '+o+' Não &nbsp;&nbsp; OXIGÊNIO: '+o+' Não &nbsp; '+o+' Sim l/min: '+L(18)+'</div>'+
+    '<div>POSIÇÃO DURANTE O PROCEDIMENTO: '+o+' Ventral &nbsp; '+o+' Dorsal &nbsp; '+o+' D.L &nbsp; '+o+' Esquerdo</div>'+
+    '<div>TIPO DE ANESTESIA: '+o+' Local &nbsp; '+o+' Sedação &nbsp; '+o+' Local + Sedação</div>'+
+    '<div>TIPO DE BISTURI: '+o+' Elétrico &nbsp; '+o+' Lâmina</div>'+
+    sec('PRESCRIÇÃO MÉDICA')+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">'+
+      '<div>1. LUFTAL 35 GOTAS '+o+'</div><div>6. LANEXAT 0,5 mg E.V '+o+' 2 ml '+o+' 3 ml '+o+' 4 ml '+o+' 5 ml</div>'+
+      '<div>2. XILOCAÍNA SPRAY 2 ML V.O '+o+'</div><div>7. SF 0,9% 500ML '+o+' &nbsp; SG 5% 500 ML '+o+'</div>'+
+      '<div>3. DORMONID E.V '+o+' 5mg '+o+' 7,5mg '+o+' 10mg</div><div>PROPOFOL 1%: '+L(35)+'</div>'+
+      '<div>4. DOLANTINA E.V '+o+' 25mg '+o+' 50mg</div><div></div>'+
+      '<div>5. BUSCOPAN SIMPLES E.V '+o+' 1ml '+o+' 2ml</div><div>OUTROS: '+L(55)+'</div></div>'+
+    '<div style="margin-left:20mm">ASSINATURA: '+L(70)+'</div>'+
+    sec('EVOLUÇÃO DE ENFERMAGEM')+'<div style="border-bottom:1px solid #000;height:6mm"></div><div style="border-bottom:1px solid #000;height:6mm"></div><div style="border-bottom:1px solid #000;height:6mm"></div>'+
+    sec('SERVIÇOS REQUISITADOS')+'<div>ANATOMIA PATOLÓGICA: '+o+' Sim &nbsp; '+o+' Não</div>'+
+    sec('ALTA PÓS-PROCEDIMENTO')+
+    '<div>PA: '+L(22)+' SAT: '+L(18)+' F.C: '+L(18)+'</div>'+
+    '<div>ESTADO GERAL: '+o+' Sonolento &nbsp; '+o+' Vigil &nbsp; '+o+' Alerta</div>'+
+    '<div>ENTREGUE: '+o+' Laudos &nbsp; '+o+' Anatomia &nbsp; '+o+' Solicitação &nbsp; '+o+' Receita &nbsp; '+o+' Atestado &nbsp; HORA: '+L(20)+'</div>'+
+    '<div style="margin-top:4px">ASSINATURA DA FUNCIONÁRIA: '+L(80)+'</div></div>';
+}
+function fpDoc(n){ const p = _pacReg; let c = ''; for(let i=0;i<n;i++) c += fpFolhaHtml(p);
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Centro de Procedimento · '+esc(p.nome||'')+'</title><style>@page{size:A4 portrait;margin:12mm 14mm}body{font-family:"Times New Roman",serif;font-size:12.2px;color:#000;margin:0;line-height:1.5}.fp-folha{break-after:page;page-break-after:always}.fp-folha:last-child{break-after:auto;page-break-after:auto}</style></head><body>'+c+'</body></html>'; }
+function fpImprimir(){ const n = Math.max(0, Math.min(9, +((document.getElementById('fp-q4')||{}).value)||0)); if(!n) return aviso('Informe a quantidade do formulário.','erro');
+  const old = document.getElementById('fp-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'fp-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+  const w = f.contentWindow; w.document.open(); w.document.write(fpDoc(n)); w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); fpImprimirFechar(); }
+function fpVisualizar(){ const d = document.getElementById('fp-imp'); if(!d) return;
+  d.innerHTML = '<div class="modal" style="max-width:880px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:17px">Formulário de Prontuário · Centro de Procedimento</h2><button class="bt" onclick="fpImprimir()">🖨 Imprimir</button><button class="bt mini" onclick="fpImprimirAbrir()">‹ Voltar</button><button type="button" onclick="fpImprimirFechar()" class="bt mini">✕</button></div>'+
+    '<input type="hidden" id="fp-q4" value="1"><div style="background:#fff;color:#000;border:1px solid #ccc;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:12mm 14mm;font-family:\'Times New Roman\',serif;font-size:12.2px;line-height:1.5">'+fpFolhaHtml(_pacReg)+'</div></div>'; }
+
 document.addEventListener('keydown', e=>{ // F10 troca Ficha ⇄ Lançamento, como no Smart
   if(e.key!=='F10' || !document.getElementById('pc-tabs') || !_pacReg || !_pacReg.id) return;
   e.preventDefault(); pacTrocar(_pacTela==='ficha'?'os':'ficha', _pacReg.id);
