@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v279">
+<meta name="rf-versao" content="v280">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v279',
+  versao : 'v280',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5485,7 +5485,7 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
     externo:o.externo||'', tpAtd:o.tpAtd||(a.tipo==='consulta'?'04':'23'), saida:o.saida||'', regime:o.regime||'01', saudeOcup:o.saudeOcup||'', cobertura:o.cobertura||'',
-    medTxt:o.medTxt||'', medCrm:o.medCrm||'', ocorrencias:o.ocorrencias||[], itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
+    medTxt:o.medTxt||'', medCrm:o.medCrm||'', resp:o.resp||'', ocorrencias:o.ocorrencias||[], itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
 /* v212 (Renato 01/12/2026: "no Smart a ficha já tem o convênio; na OS já tem que vir preenchido"): o convênio da ficha vem com o nome
    curto do Smart (DR SAUDE CENT MEDICO, UNIMED-LOCAL CNU, PLANSER TISS…). Tabela de apelidos + comparação sem acento e por início de palavra. */
 const PAC_CONV_APELIDO = [[/^unimed coopase/,'unimed coopase'],[/^unimed/,'unimed'],[/^planser/,'planserv'],[/^bradesco s operadora/,'bradesco saude operadora de planos'],
@@ -5865,6 +5865,7 @@ async function osGravar(quieto){
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
   const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm'].forEach(k=>os[k]=e[k]);
+  os.resp = e.resp || (S.perfil&&(S.perfil.nome||S.perfil.email)) || '';   // v280: quem abriu a OS (coluna Responsável do relatório 25, como no Smart)
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
   if(!e.id && !e._semAgenda){   // v259: OS nova de quem tem agendamento hoje → usa o agendamento (não duplica a agenda)
@@ -12197,9 +12198,27 @@ async function rsmGerar(n, F){
     return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { 'G. Oper.':(a.os||{}).goper||a.aut_numero||'', Senha:a.aut_senha||'', Validade: a.aut_validade ? dataBR(a.aut_validade) : ((a.os||{}).valSenha ? dataBR((a.os||{}).valSenha) : ''), 'Autorização':a.aut_status||'' })), 'Convênio'), cols:['Data','Paciente','Pront.','Procedimento','G. Oper.','Senha','Validade','Autorização'] }; }
   if(n===24){ const l = (await rsmAgenda(F)).filter(a=>a.status==='atendido');
     return { grupos: rsmAgrupa(l.map(a=>Object.assign(rsmLinAg(a), { Valor:rsmVal(a) })), 'Médico'), cols:['Data','Hora','Paciente','Pront.','Convênio','Procedimento','Valor'], soma:['Valor'] }; }
-  if(n===25){ const l = (await rsmAgenda(F)).filter(ativo); const g = {};
-    l.forEach(a=>{ const k = rsmMed(a.profissional_id), x = (g[k] = g[k] || { 'Médico':k, Agendados:0, Atendidos:0, Faltas:0, Extras:0, 'Em aberto':0, Valor:0 }); x.Agendados++; if(a.status==='atendido'){ x.Atendidos++; x.Valor += rsmVal(a); } else if(a.status==='faltou') x.Faltas++; else x['Em aberto']++; if(a.encaixe) x.Extras++; });
-    return { rows:Object.values(g).sort((a,b)=>a['Médico'].localeCompare(b['Médico'])), cols:['Médico','Agendados','Atendidos','Faltas','Extras','Em aberto','Valor'], soma:['Agendados','Atendidos','Faltas','Extras','Em aberto','Valor'] }; }
+  if(n===25){   // v280 (Polyana/Renato 04/12/2026: "o 25 é o relatório geral de atendimento" — igual ao Smart "Relatório de Produção por Agendamento"):
+    // uma linha por procedimento de cada OS do período, agrupado por Convênio (particular e pré-pago incluídos), com Sub Total por convênio.
+    // Colunas do Smart: Dt. OS · Num · Paciente · Descrição · Qtde · Valor · Médico Executante · Médico Auxiliar · Responsável · Médico Marcação.
+    const l = (await rsmAgenda(F)).filter(a=>ativo(a) && a.os_numero && ((a.os||{}).itens||[]).some(x=>x.itemId));
+    const resp = {}; try{ const ids = [...new Set(l.map(a=>a.criado_por).filter(Boolean))]; if(ids.length){ const pr = await sb.from('perfis').select('id,nome,email').in('id', ids); (pr.data||[]).forEach(p=>resp[p.id] = String(p.nome||p.email||'').toUpperCase()); } }catch(e){}
+    const rows = [];
+    l.forEach(a=>{ const o = a.os||{}, part = a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago';
+      const conv = part ? 'PARTICULAR' : ((a.pagamento==='prepago'?'PRÉ-PAGO · ':'')+String(tissOp(a.operadora_id).nome||'Convênio não informado').toUpperCase());
+      (o.itens||[]).filter(x=>x.itemId && (tissIt(x.itemId)||{}).tipo!=='despesa').forEach((x,k)=>{ const it = tissIt(x.itemId)||{}, q = +x.qtd||1;   // como no Smart: só procedimentos (taxas, materiais e medicamentos ficam fora)
+        const v = x.valor!=null && x.valor!=='' ? +x.valor : (part ? null : tissPreco(a.operadora_id, x.itemId, a.data));
+        rows.push({ 'Convênio':'Convênio: '+conv, _ord:a.data+' '+String(a.os_numero).padStart(8,'0')+' '+k, 'Dt. OS': k?'':dataBR(a.data), 'Série': k?'':'MR', Num: k?'':a.os_numero, Paciente: k?'':(a.paciente_nome||''),
+          'Descrição': it.descricao||'', Qtde:q, Valor: v!=null ? tissN(v*q) : 0, 'Médico Executante': rsmMed(x.profId||a.profissional_id), 'Médico Auxiliar': x.auxId ? rsmMed(x.auxId) : '',
+          'Responsável': o.resp || resp[a.criado_por] || '', 'Médico Marcação': rsmMed(a.profissional_id) }); }); });
+    // Atendimentos de convênio feitos no Smart (até a virada) — mesma linha, Num = OS do Smart. As OS abertas no MR saem como "MR nº".
+    try{ const rr = await sb.rpc('idad_rel_guias', { p_de:F.de, p_ate:F.ate }); 
+      ((rr.data||{}).pend||[]).filter(x=>(!F.conv || (F.conv!=='part' && x.operadora_id===F.conv)) && (!F.med || x.profissional_id===F.med)).forEach(x=>{
+        const conv = 'Convênio: '+String(x.cnv_nome || tissOp(x.operadora_id).nome || 'Convênio não informado').toUpperCase();
+        (x.itens||[]).filter(i=>i.itemId && tissIt(i.itemId) ? tissIt(i.itemId).tipo!=='despesa' : i.tp==='S').forEach((i,k)=>{ const q = +i.qtd||1; rows.push({ 'Convênio':conv, _ord:x.data+' '+String(x.smart_num).padStart(8,'0')+' '+k, 'Dt. OS': k?'':dataBR(x.data), 'Série': k?'':(x.smart_serie||''), Num: k?'':x.smart_num, Paciente: k?'':(x.paciente_nome||''),
+          'Descrição': i.desc||i.rot||((i.itemId&&tissIt(i.itemId))||{}).descricao||i.cod||'', Qtde:q, Valor: i.valor!=null ? tissN((+i.valor||0)*q) : 0, 'Médico Executante': x.profissional_id ? rsmMed(x.profissional_id) : '', 'Médico Auxiliar':'', 'Responsável':'', 'Médico Marcação':'' }); }); }); }catch(e){}
+    rows.sort((a,b)=>a._ord.localeCompare(b._ord));
+    return { grupos: rsmAgrupa(rows, 'Convênio'), cols:['Dt. OS','Série','Num','Paciente','Descrição','Qtde','Valor','Médico Executante','Médico Auxiliar','Responsável','Médico Marcação'], soma:['Qtde','Valor'] }; }
   if(n===26){ const r = await sb.from('tiss_lotes').select('*').gte('criado_em', F.de+'T00:00:00').lte('criado_em', F.ate+'T23:59:59').order('criado_em').limit(5000); if(r.error) throw r.error;
     let l = r.data||[]; if(F.conv && F.conv!=='part') l = l.filter(x=>x.operadora_id===F.conv);
     return { protocolo:true, rows:l.map(x=>({ Data:dataBR(String(x.criado_em).slice(0,10)), 'Convênio':tissOp(x.operadora_id).nome||'', Lote:x.numero_lote||'', Tipo:x.tipo_guia||'', 'Qtd guias':x.qtd_guias||0, Valor:+x.valor_total||0, Arquivo:x.nome_arquivo||'', Status:x.status||'' })), cols:['Data','Convênio','Lote','Tipo','Qtd guias','Valor','Arquivo','Status'], soma:['Qtd guias','Valor'] }; }
