@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v270">
+<meta name="rf-versao" content="v271">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v270',
+  versao : 'v271',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5736,7 +5736,8 @@ async function osCidCarregar(pront){ if(!pront || _pacCid.pront===pront || _pacC
     _pacCid.lista = r.data||[]; await osCidDescBuscar(_pacCid.lista.map(x=>x.cid));
     if(_osEd && !_osEd.id && !String(_osEd.cid||'').trim() && _pacCid.lista[0]){ _osEd.cid = _pacCid.lista[0].cid; _osEd.cidDesc = osCidDesc(_osEd.cid); }
   }catch(e){} _pacCid.carregando = false; if(_pacReg && _pacReg.prontuario===pront && _pacTela==='os') pacDesenhar(_pacReg.id); }
-async function osCidDescBuscar(cods){ S.cid10 = S.cid10||{}; const f = [...new Set((cods||[]).map(c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')).filter(c=>c && S.cid10[c]==null))]; if(!f.length) return;
+async function osCidDescBuscar(cods){ S.cid10 = S.cid10||{}; if((cods||[]).length) await cidCarregar();   // v271: descrição pelo CID-10 do DATASUS
+  const f = [...new Set((cods||[]).map(c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')).filter(c=>c && S.cid10[c]==null))]; if(!f.length) return;
   try{ const r = await sb.from('cid10').select('codigo,descricao').in('codigo', f.concat(f.map(c=>c.slice(0,3)))); (r.data||[]).forEach(x=>S.cid10[x.codigo] = x.descricao); f.forEach(c=>{ if(S.cid10[c]==null) S.cid10[c] = S.cid10[c.slice(0,3)]||''; }); }catch(e){} }
 function osCidUsar(c){ const e = _osEd; e.cid = c; e.cidDesc = osCidDesc(c); pacDesenhar(_pacReg.id); }
 function osCidHist(){ const l = _pacCid.pront===(_pacReg||{}).prontuario ? _pacCid.lista : []; if(!l.length) return '';
@@ -6032,7 +6033,7 @@ var _fila = { med:'', aba:'agenda', lista:[], pac:{}, conv:'', busca:'', sel:nul
 function filaPode(){ try{ return !!S.perfil && agPode(); }catch(e){ return false; } }
 /* v230 (Polyana/Renato, 02/12/2026): a Fila de espera NÃO depende de abrir um paciente — no Smart é um botão/comando direto.
    v231: o botão fixo "👥 Fila de espera" aparece SÓ nas telas do Hospital IDAD (o MR é o ecossistema; o IDAD é individual). */
-function filaIdadTela(){ return /^idad/.test(String(S.tela||'')); }
+function filaIdadTela(){ return /^idad/.test(String(S.tela||'')) && S.tela!=='idadpainel'; }   // v271: o painel da TV não mostra os botões flutuantes
 function filaBotaoGlobal(){
   /* v255 (Renato/Polyana 03/12/2026): "Fila de espera é um botão que sempre tem que estar visível, independentemente de onde ela esteja
      navegando — sempre vai ter alguém para colocar na fila". Agora aparece também com a ficha/OS aberta (antes sumia — v232).
@@ -12440,7 +12441,7 @@ function telaPainel(){
 }
 function painelHtml(){ const L = (S.pn&&S.pn.lista)||[], a = L[0];
   let h = '<div id="pn-box" style="background:linear-gradient(135deg,#13b981,#00b8d9,#0a6cf0);color:#fff;border-radius:18px;padding:28px 24px;text-align:center;min-height:46vh;display:flex;flex-direction:column;justify-content:center">';
-  if(!a) h += '<div style="font-size:clamp(22px,4vw,42px);font-weight:800;opacity:.9">Aguarde ser chamado</div><div style="font-size:16px;opacity:.8;margin-top:8px">IDAD · Instituto de Doenças do Aparelho Digestivo</div>';
+  if(!a) h += '<div id="pn-hora" style="font-size:clamp(60px,12vw,160px);font-weight:900;line-height:1">'+String(new Date().toTimeString()).slice(0,5)+'</div><div style="font-size:clamp(18px,2.6vw,30px);opacity:.9;margin-top:6px">'+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})+'</div><div style="font-size:clamp(22px,4vw,42px);font-weight:800;opacity:.9;margin-top:22px">Aguarde ser chamado</div><div style="font-size:16px;opacity:.8;margin-top:8px">IDAD · Instituto de Doenças do Aparelho Digestivo</div>';
   else h += '<div style="font-size:clamp(16px,2.2vw,26px);opacity:.9;font-weight:700;letter-spacing:.5px">CHAMANDO</div>'+
     '<div style="font-size:clamp(38px,8vw,110px);font-weight:900;line-height:1.05;margin:10px 0">'+esc(a.nome_painel)+'</div>'+
     '<div style="font-size:clamp(20px,3.6vw,48px);font-weight:800">'+esc(a.local||'')+(a.medico?' · '+esc(a.medico):'')+'</div>';
