@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
     <application
         android:label="Sistema MR"
         android:icon="@mipmap/ic_launcher"
@@ -19,5 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider android:name=".Arquivos" android:authorities="br.com.rfsistemas.sistemamr.arquivos"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

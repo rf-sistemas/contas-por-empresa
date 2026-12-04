@@ -16,6 +16,15 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.webkit.JavascriptInterface;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /* Sistema MR — app Android da RF Sistemas.
    Abre o sistema (GitHub Pages) em tela cheia. Tudo vem da internet: atualizou o site, o app já está atualizado. */
@@ -84,7 +93,56 @@ public class MainActivity extends Activity {
                 ((WebView.WebViewTransport) m.obj).setWebView(tmp); m.sendToTarget(); return true;
             }
         });
+        web.addJavascriptInterface(new Ponte(), "MRAndroid");   // v308: mandar o PDF do preparo direto no WhatsApp do paciente
         if (b != null) web.restoreState(b); else web.loadUrl(SITE);
+    }
+
+    /* Ponte com o sistema: compartilharArquivos(json [{url,nome}], texto, telefone).
+       Baixa os arquivos (links assinados do próprio sistema), e abre o WhatsApp JÁ NA CONVERSA do paciente com o PDF anexado.
+       Sem WhatsApp instalado, abre o Compartilhar normal do Android. Só funciona com a página do sistema carregada. */
+    class Ponte {
+        @JavascriptInterface public int versao() { return 2; }
+        @JavascriptInterface public void compartilharArquivos(final String json, final String texto, final String telefone) {
+            new Thread(() -> {
+                try {
+                    JSONArray a = new JSONArray(json);
+                    File dir = new File(getCacheDir(), "compartilhar"); dir.mkdirs();
+                    for (File f : dir.listFiles()) f.delete();
+                    ArrayList<Uri> uris = new ArrayList<>();
+                    for (int i = 0; i < a.length(); i++) {
+                        JSONObject o = a.getJSONObject(i);
+                        String url = o.getString("url");
+                        if (!url.startsWith("https://btbxqbozmrbbhjjpajbv.supabase.co/")) continue;   // só arquivos do próprio sistema
+                        String nome = o.optString("nome", "arquivo.pdf").replaceAll("[\\/:*?\"<>|]", " ");
+                        File f = new File(dir, nome);
+                        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                        try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(f)) {
+                            byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        }
+                        uris.add(Uri.parse("content://" + Arquivos.AUT + "/" + Uri.encode(nome)));
+                    }
+                    if (uris.isEmpty()) throw new Exception("nenhum arquivo");
+                    runOnUiThread(() -> enviar(uris, texto, telefone));
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Não consegui baixar o preparo: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }).start();
+        }
+    }
+    void enviar(ArrayList<Uri> uris, String texto, String telefone) {
+        Intent i = new Intent(uris.size() == 1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE);
+        i.setType("application/pdf");
+        if (uris.size() == 1) i.putExtra(Intent.EXTRA_STREAM, uris.get(0)); else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        if (texto != null && !texto.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, texto);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        String tel = telefone == null ? "" : telefone.replaceAll("\\D", "");
+        if (tel.length() == 10 || tel.length() == 11) tel = "55" + tel;
+        if (!tel.isEmpty()) i.putExtra("jid", tel + "@s.whatsapp.net");
+        for (String pk : new String[]{ "com.whatsapp", "com.whatsapp.w4b" }) {
+            try { Intent w = new Intent(i); w.setPackage(pk); startActivity(w); return; } catch (Exception e) { }
+        }
+        try { startActivity(Intent.createChooser(i, "Mandar o preparo")); }
+        catch (Exception e) { Toast.makeText(this, "Nenhum app para mandar o arquivo.", Toast.LENGTH_LONG).show(); }
     }
 
     void abrirFora(Uri u) {
