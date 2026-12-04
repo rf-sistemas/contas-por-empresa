@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v296">
+<meta name="rf-versao" content="v297">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v296',
+  versao : 'v297',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12817,6 +12817,7 @@ async function cmModelosCarregar(){
   const r = await sb.from('idad_prontuario').select('tipo,titulo,texto,data,procedimento').eq('prof_crm', String(p.numero)).in('tipo',['laudo','relatorio','orientacao','atestado','receita','solicitacao','documento']).order('data',{ascending:false}).limit(1500);
   const M = {}; (r.data||[]).forEach(d=>{ const k = d.tipo==='orientacao' ? 'relatorio' : d.tipo; const t = (d.titulo||'').trim().toUpperCase(); (M[k] = M[k]||[]); if(M[k].length<40 && !M[k].some(x=>x.t===t)) M[k].push({ t, texto:d.texto, data:d.data }); });
   C.modelos[p.numero] = M;
+  const mt = await sb.from('idad_modelos_texto').select('id,prof_crm,nome,tipo,texto,ordem').eq('ativo',true).or('prof_crm.is.null,prof_crm.eq.'+String(p.numero)).order('nome'); C.modTx = C.modTx||{}; C.modTx[p.numero] = mt.error ? [] : (mt.data||[]);
   const f = await sb.from('idad_receita_fav').select('texto,usos').eq('prof_crm', String(p.numero)).order('usos',{ascending:false}).limit(400); C.favs = f.data||[];
   if(S.tela==='idadmed') cmAtRedesenha();
 }
@@ -12829,8 +12830,9 @@ function cmTextosHtml(a){ const C = S.cm, L = cmTxtModelos();
   if(C.txt.textos==null){ C.txt.textos = cmPadrao(a, 'atestado'); C.txtTipo = 'atestado'; }
   const ant = (C.hist||[]).filter(d=>['atestado','relatorio','orientacao','documento'].indexOf(d.tipo)>=0);
   let h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:14px">Atestado / Texto:</b>'+
-    '<select onchange="cmTxtEscolhe(this.value)" style="width:auto;min-width:280px;margin:0"><option value="">— escolha o modelo —</option><option value="_ates">Atestado médico (em branco)</option><option value="_comp">Declaração de comparecimento (horário real)</option>'+
-    L.map(m=>'<option value="'+m.k+'">'+esc(m.t||'(sem título)')+'</option>').join('')+'</select>'+
+    '<select onchange="cmTxtEscolhe(this.value)" style="width:auto;min-width:280px;margin:0"><option value="">— escolha o modelo —</option>'+cmTxtMods().map(m=>'<option value="mt:'+m.id+'">'+esc(m.nome)+(m.prof_crm?'':' ')+'</option>').join('')+'<option value="_comp">Declaração de comparecimento (horário real)</option>'+
+    (L.length ? '<optgroup label="Títulos dos textos anteriores do médico">'+L.map(m=>'<option value="'+m.k+'">'+esc(m.t||'(sem título)')+'</option>').join('')+'</optgroup>' : '')+'</select>'+
+    '<button class="bt g mini" onclick="cmTxtSalvarModelo()" title="Grava o texto que está no editor como modelo seu (o nome do paciente e a data viram campos automáticos)">💾 Salvar como modelo</button>'+
     '<div style="flex:1"></div><button class="bt g mini" onclick="S.cm.txAnt=!S.cm.txAnt;cmAtRedesenha()">📂 Textos anteriores ('+ant.length+')</button></div>';
   if(C.txAnt) h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:6px;max-height:220px;overflow:auto;margin-bottom:8px">'+(ant.length ? ant.map(d=>'<div onclick="cmTxtAnterior(\''+d.id+'\')" style="cursor:pointer;padding:5px 6px;border-bottom:1px solid var(--linha);font-size:12.5px"><b>'+esc(d.titulo||CM_NOME[d.tipo]||'')+'</b> <small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(d.prof_crm?('CRM '+d.prof_crm):'')+'</small><div style="color:var(--fraco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(String(d.texto||'').slice(0,160))+'</div></div>').join('') : '<div class="vazio" style="padding:8px">Nenhum texto anterior deste paciente.</div>')+'</div>';
   h += '<textarea id="cm-txt" rows="20" style="width:100%;font-family:\'Times New Roman\',serif;font-size:15px">'+esc(C.txt.textos)+'</textarea>'+
@@ -12840,11 +12842,27 @@ function cmTxtTrocar(x, tipo, nome){ const C = S.cm, t = document.getElementById
   if(atual && atual!==pad && atual!==String(x||'').trim() && !confirm('Trocar o texto atual por "'+nome+'"?')) return false;
   C.txt.textos = x; C.txtTipo = tipo; cmAtRedesenha(); return true; }
 function cmTxtEscolhe(v){ const C = S.cm, a = C.lista.find(z=>z.id===C.sel)||{}; if(!v) return;
+  if(v.slice(0,3)==='mt:'){ const m = cmTxtMods().find(x=>x.id===v.slice(3)); if(m) cmTxtTrocar(cmTxtPreenche(m.texto, a), m.tipo||'atestado', m.nome); return; }
   if(v==='_ates') return cmTxtTrocar(cmPadrao(a,'atestado'), 'atestado', 'Atestado médico');
   if(v==='_comp'){ const hm = x => x ? String(new Date(x).toTimeString()).slice(0,5) : ''; const ini = hm(a.chegou_em) || agHM(a.hora), fim = hm(a.atend_fim) || hm(new Date().toISOString());
     return cmTxtTrocar('DECLARAÇÃO DE COMPARECIMENTO\n\nDeclaro, para os devidos fins, que o(a) Sr.(a) '+(a.paciente_nome||'')+' esteve neste serviço no dia '+dataBR(a.data)+', das '+ini+' às '+fim+', para '+(a.tipo==='exame'?'realização de exame':'consulta médica')+'.', 'atestado', 'Declaração de comparecimento'); }
   const m = cmTxtModelos().find(x=>x.k===v); if(!m) return; let x = m.texto||''; if(a.paciente_nome) x = x.replace(/Sr\.\(a\)[^\n.]*/,'Sr.(a) '+a.paciente_nome);
   cmTxtTrocar(x, m.tipo, m.t||'modelo'); }
+/* v297 (Renato 04/12/2026, foto do Smart): modelos de texto do médico com os MESMOS nomes do Smart (Atestado Médico, Atestado de
+   Acompanhante, Fibras, Orientação Valdemir, Orientação Valdemir/fibra, Receita…). Tabela idad_modelos_texto: gerais (prof_crm vazio) e
+   do médico. Campos automáticos: {PACIENTE}, {IDADE}, {DATA}. O médico grava os próprios modelos (melhor que o Smart). */
+function cmTxtMods(){ const p = cmProf()||{}; return ((S.cm.modTx||{})[p.numero]||[]).slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR')); }
+function cmTxtIdade(){ const n = (S.cm.pac||{}).nascimento; if(!n) return '__'; const d = new Date(String(n).slice(0,10)+'T12:00:00'), h = new Date(); let i = h.getFullYear()-d.getFullYear(); if(h.getMonth()<d.getMonth() || (h.getMonth()===d.getMonth() && h.getDate()<d.getDate())) i--; return String(i); }
+function cmTxtPreenche(t, a){ return String(t||'').split('{PACIENTE}').join(a.paciente_nome||'________________').split('{IDADE}').join(cmTxtIdade()).split('{DATA}').join(new Date().toLocaleDateString('pt-BR')); }
+async function cmTxtSalvarModelo(){ const C = S.cm, p = cmProf(), t = document.getElementById('cm-txt'); if(!p || !t) return; let x = t.value; if(!x.trim()) return aviso('O texto está vazio.','erro');
+  const a = C.lista.find(z=>z.id===C.sel)||{}; if(a.paciente_nome) x = x.split(a.paciente_nome).join('{PACIENTE}'); x = x.split(new Date().toLocaleDateString('pt-BR')).join('{DATA}');
+  const nome = (prompt('Nome do modelo (aparece na lista "Atestado / Texto"):', (x.split('\n')[0]||'').trim().slice(0,60))||'').trim(); if(!nome) return;
+  const ex = cmTxtMods().find(m=>m.prof_crm===String(p.numero) && m.nome.toLowerCase()===nome.toLowerCase());
+  if(ex && !confirm('Já existe o modelo "'+ex.nome+'". Substituir pelo texto atual?')) return;
+  const r = ex ? await sb.from('idad_modelos_texto').update({ texto:x, tipo:C.txtTipo||'atestado', updated_at:new Date().toISOString() }).eq('id', ex.id)
+               : await sb.from('idad_modelos_texto').insert({ prof_crm:String(p.numero), nome, tipo:C.txtTipo||'atestado', texto:x });
+  if(r.error) return aviso('Não gravou o modelo: '+r.error.message,'erro');
+  C.modelos[p.numero] = null; await cmModelosCarregar(); aviso('✔ Modelo "'+nome+'" gravado para '+(p.nome||'o médico')+'.'); cmAtRedesenha(); }
 function cmTxtAnterior(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!d) return; cmTxtTrocar(d.texto||'', d.tipo==='orientacao'?'relatorio':d.tipo, d.titulo||'texto anterior'); S.cm.txAnt = false; cmAtRedesenha(); }
 /* v296: cabeçalho do paciente como no Smart — Reg., Pront., Nome, Nome social, Id, nascimento, estado civil, convênio, sexo, profissão,
    telefone, Peso, Altura, IMC e SC (calculados) e Obs. Peso e altura gravam na ficha do paciente. */
@@ -13092,12 +13110,13 @@ function cmImprimir(texto, tipo, crm, agId){
     if(!agId || (S.cm.imgs||{})[ag]) return cmImprimirCore(texto, tipo, crm, L);
     return cmImgsCarregar(ag).then(()=>cmImprimirCore(texto, tipo, crm, ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url))); }
   return cmImprimirCore(texto, tipo, crm, []); }
+function cmTxtFmt(t){ const L = String(t||'').replace(/^\s*\n/,'').split('\n'), h = (L[0]||'').trim(); if(h && h.length<=60 && h===h.toUpperCase() && /[A-ZÀ-Ú]/.test(h)) return '<div style="text-align:center;font-weight:bold;font-size:15px;margin-bottom:10px">'+esc(h)+'</div>'+esc(L.slice(1).join('\n')); return esc(t); }
 function cmImprimirCore(texto, tipo, crm, imgs){
   const p = (crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : cmProf()) || {}, a = S.cm.lista.find(x=>x.id===S.cm.sel)||{};
   const old = document.getElementById('cm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'cm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.ass{margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+
     '<div class="cab"><div><b style="font-size:16px">IDAD · Clínica Médica Nascimento Cruz</b><br><small>Feira de Santana · BA</small></div><div style="text-align:right;font-size:12px">'+esc(a.paciente_nome||'')+'<br>'+new Date().toLocaleDateString('pt-BR')+'</div></div>'+
-    '<div class="tx">'+esc(texto)+'</div>'+((imgs||[]).length ? '<div style="display:grid;grid-template-columns:repeat('+((imgs.length<=4)?2:3)+',1fr);gap:6px;margin-top:12px;page-break-inside:auto">'+imgs.map((x,i)=>'<div style="text-align:center;page-break-inside:avoid"><img src="'+x.url+'" style="width:100%;border:1px solid #ccc;border-radius:4px"><div style="font-size:10.5px;color:#333">'+(i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div>' : '')+
+    '<div class="tx">'+cmTxtFmt(texto)+'</div>'+((imgs||[]).length ? '<div style="display:grid;grid-template-columns:repeat('+((imgs.length<=4)?2:3)+',1fr);gap:6px;margin-top:12px;page-break-inside:auto">'+imgs.map((x,i)=>'<div style="text-align:center;page-break-inside:avoid"><img src="'+x.url+'" style="width:100%;border:1px solid #ccc;border-radius:4px"><div style="font-size:10.5px;color:#333">'+(i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div>' : '')+
     '<div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div></body></html>');
   w.document.close();
   const go = ()=>setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 300), im = Array.from(w.document.images||[]); let n = im.length;
