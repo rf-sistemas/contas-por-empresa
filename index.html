@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v263">
+<meta name="rf-versao" content="v264">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v263',
+  versao : 'v264',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4796,6 +4796,10 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-his\').click()">Escolher o arquivo historico_smart_importar.txt.gz</button>'+
     '<input type="file" id="imp-his" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
     '<div id="imp-hst" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';   // v253
+  h += '<div class="card"><b>Atendimentos do Smart ainda não cobrados</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>pendencias_smart_importar.txt.gz</b> (enviado no chat, não precisa descompactar). Atendimentos de convênio feitos no Smart nos últimos 90 dias — aparecem em Faturamento TISS › ⏳ Pendências do Smart, prontos para virar guia. Pode rodar de novo: não duplica.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pend\').click()">Escolher o arquivo pendencias_smart_importar.txt.gz</button>'+
+    '<input type="file" id="imp-pend" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
+    '<div id="imp-pnd" style="margin-top:10px;font-size:13.5px">'+impFichaHtml()+'</div></div>';   // v264
   h += '<div class="card"><b>Médicos solicitantes do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>medicos_smart_importar.txt</b> (enviado no chat). São os cerca de 13 mil médicos de fora cadastrados no Smart: ao digitar o CRM na OS, o nome aparece sozinho. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPM.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-med\').click()">Escolher o arquivo medicos_smart_importar.txt</button>'+
     '<input type="file" id="imp-med" accept=".txt,.csv" hidden onchange="impMedicos(this.files[0])"></div>'+
@@ -4861,7 +4865,7 @@ function impFichaHtml(){ if(!IMPF.total && !IMPF.erro) return '';
   return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
     (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… '+pct+'% · ':'')+'Linhas no arquivo: '+n(IMPF.total)+' · gravadas '+n(IMPF.gravados)+
     (IMPF.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPF.erro)+'</div>':''); }
-function impFichaAtu(){ ['imp-fst','imp-hst'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(); }); }
+function impFichaAtu(){ ['imp-fst','imp-hst','imp-pnd'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(); }); }
 async function impFicha(file){
   if(!file || IMPF.rodando) return;
   Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false }); render();
@@ -4869,11 +4873,11 @@ async function impFicha(file){
     const L = [];
     let txt = '';   // v253: aceita o arquivo compactado (.gz) — o histórico do Smart tem 631 mil linhas
     if(/\.gz$/i.test(file.name) && window.DecompressionStream) txt = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text(); else txt = await file.text();
-    txt.split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && (o.p || o.h)) L.push(o); }catch(e){} });
+    txt.split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && (o.p || o.h || o.sp)) L.push(o); }catch(e){} });
     if(!L.length) throw new Error('Este não é o arquivo ficha_smart_importar.txt.');
-    const fn = L.some(o=>o.h) ? 'idad_carga_hist' : L.some(o=>o.a) ? 'idad_carga_acomp' : L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt · v225: acompanhantes_smart_importar.txt
+    const fn = L.some(o=>o.sp) ? 'idad_carga_pend' : L.some(o=>o.h) ? 'idad_carga_hist' : L.some(o=>o.a) ? 'idad_carga_acomp' : L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt · v225: acompanhantes_smart_importar.txt
     IMPF.total = L.length; impFichaAtu();
-    const LT = fn==='idad_carga_hist' ? 2000 : 1000;
+    const LT = fn==='idad_carga_hist' ? 2000 : fn==='idad_carga_pend' ? 300 : 1000;
     for(let i=0;i<L.length;i+=LT){
       let q = null;
       for(let t=0;t<3;t++){ try{ q = await sb.rpc(fn, { p: L.slice(i,i+LT) }); }catch(e){ q = { error:e }; } if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
@@ -9558,7 +9562,7 @@ function telaIdadTiss(){
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'), lt = S.tiss.guias.filter(g=>g.status==='no_lote');
   h += '<div class="card"><div class="kpis">'+kpi('Guias abertas', String(ab.length))+kpi('A faturar', brl(ab.reduce((s,g)=>s+(+g.valor_total||0),0)))+
     kpi('Em lote', String(lt.length))+kpi('Lotes gerados', String(S.tiss.lotes.length))+kpi('Convênios ativos', String(S.tiss.ops.filter(o=>o.ativo).length))+'</div></div>';
-  const abas = [['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['conf','Conferir com o Smart']];
+  const abas = [['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
   // v181: passo a passo do faturamento (a Sandra não estava entendendo por onde sai o XML)
   const passos = [['guias','1','Guia','gerada na OS'],['prefat','2','Pré-Fatura','convênio + período'],['fatura','3','Fatura','junta as pré-faturas'],['exportar','4','Exportar XML','gera o arquivo para a operadora']];
   h += '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+passos.map((x,i)=>'<button onclick="S.tiss.aba=\''+x[0]+'\';render()" style="flex:1;min-width:150px;display:flex;gap:8px;align-items:center;text-align:left;cursor:pointer;border-radius:10px;padding:8px 10px;border:1px solid '+(S.tiss.aba===x[0]?'#0a6cf0':'var(--linha)')+';background:'+(S.tiss.aba===x[0]?'#e8f1ff':'transparent')+';color:var(--texto)">'+
@@ -9573,6 +9577,7 @@ function telaIdadTiss(){
   else if(S.tiss.aba==='lotes') h += tissTelaLotes();
   else if(S.tiss.aba==='pp') h += ppTela();
   else if(S.tiss.aba==='conv') h += tissTelaConv();
+  else if(S.tiss.aba==='smart') h += spTela();   // v264
   else h += tissTelaConf();
   return h;
 }
@@ -9910,6 +9915,7 @@ async function tissGuiaSalvar(){
     const r = f.id ? await sb.from('tiss_guias').update(reg).eq('id', f.id).eq('status','aberta').select().maybeSingle() : await sb.from('tiss_guias').insert(reg).select().maybeSingle();
     if(r.error) throw r.error; if(!r.data) throw new Error('A guia não está mais aberta.');
     const i = S.tiss.guias.findIndex(g=>g.id===r.data.id); if(i>=0) S.tiss.guias[i] = r.data; else S.tiss.guias.unshift(r.data);
+    if(f.smartPendId){ await sb.from('idad_smart_pend').update({ situacao:'guia_gerada', guia_id:r.data.id, atualizado_em:new Date().toISOString() }).eq('id', f.smartPendId); S.sp.lista = (S.sp.lista||[]).filter(x=>x.id!==f.smartPendId); }   // v264
     S.modal = null; aviso('Guia '+num+' salva ('+brl(r.data.valor_total)+').');
     if(typeof agDepoisDaGuia==='function' && (f.agendaId || !f.pacienteId)) agDepoisDaGuia(f, r.data);
   }catch(e){ aviso('Não salvou: '+(e.message||e),'erro'); }
@@ -10924,6 +10930,53 @@ async function tissConvSalvar(id){
 }
 
 /* ---------- conferência com o Smart ---------- */
+
+/* ===== v264 (Renato 03/12/2026): PENDÊNCIAS DO SMART — atendimentos de convênio feitos no Smart que ainda não foram cobrados.
+   A diretora quer desligar o Smart na segunda; planos que faturam com 60/70 dias deixam atendimentos sem XML. Cada linha vira guia do MR
+   ("Abrir guia" já preenchida → conferir → salvar → pré-fatura → XML). Fonte: idad_smart_pend (carga do Smart). */
+S.sp = { carregado:false, lista:[], op:'', busca:'', erro:null };
+async function spCarregar(){
+  S.sp.erro = null; const L = [];
+  for(let i=0;i<20000;i+=1000){ const r = await sb.from('idad_smart_pend').select('*').eq('situacao','pendente').order('data').range(i, i+999); if(r.error){ S.sp.erro = r.error.message; break; } L.push(...(r.data||[])); if((r.data||[]).length<1000) break; }
+  S.sp.lista = L; S.sp.carregado = true; if(S.tiss.aba==='smart') render();
+}
+function spTela(){
+  const P = S.sp; if(!P.carregado){ spCarregar(); return '<div class="vazio">Carregando as pendências do Smart…</div>'; }
+  if(P.erro) return '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(P.erro)+'</div>';
+  const q = (P.busca||'').toUpperCase(), L = P.lista.filter(x=>(!P.op || x.operadora_id===P.op) && (!q || (x.paciente_nome||'').toUpperCase().indexOf(q)>=0 || String(x.carteira||'').indexOf(q)>=0 || String(x.goper||'').indexOf(q)>=0));
+  const porOp = {}; P.lista.forEach(x=>{ const k = x.operadora_id; (porOp[k] = porOp[k] || { n:0, v:0 }); porOp[k].n++; porOp[k].v += +x.valor_total||0; });
+  const ops = Object.keys(porOp).sort((a,b)=>porOp[b].v-porOp[a].v);
+  let h = '<div class="card"><b style="font-size:16px">⏳ Pendências do Smart</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 8px">Atendimentos de convênio feitos no Smart e ainda sem guia no MR. Em cada um: <b>Abrir guia</b> → conferir → <b>Salvar</b>; a guia segue o caminho normal (Pré-Fatura › Fatura › XML). Se o Smart já cobrou, use <b>Já cobrado</b>. Procedimento em vermelho = sem código do convênio no MR: escolha na guia.</div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="bt '+(P.op?'g ':'')+'mini" onclick="S.sp.op=\'\';render()">Todos · '+P.lista.length+' · '+brl(P.lista.reduce((s,x)=>s+(+x.valor_total||0),0))+'</button>'+
+    ops.map(id=>'<button class="bt '+(P.op===id?'':'g ')+'mini" onclick="S.sp.op=\''+id+'\';render()">'+esc(tissOp(id).nome||'?')+' · '+porOp[id].n+' · '+brl(porOp[id].v)+'</button>').join('')+'</div>'+
+    '<input placeholder="procurar paciente, carteirinha ou guia da operadora" value="'+esc(P.busca)+'" oninput="S.sp.busca=this.value;clearTimeout(window._spT);window._spT=setTimeout(render,300)" style="margin:0;max-width:420px"></div>';
+  if(!L.length) return h+'<div class="vazio">'+(P.lista.length?'Nada com esse filtro.':'Nenhuma pendência do Smart. 🎉')+'</div>';
+  const med = c => { const p = S.tiss.profs.find(x=>String(x.numero)===String(c)); return p ? agApelido(p) : (c ? 'CRM '+c : '—'); };
+  h += '<div class="card" style="padding:0;overflow:auto"><table class="tb"><thead><tr><th>Data</th><th>Paciente</th><th>Carteirinha</th><th>Guia oper. / senha</th><th>Médico</th><th>Procedimentos</th><th style="text-align:right">Valor</th><th></th></tr></thead><tbody>'+
+    L.slice(0,400).map(x=>'<tr><td>'+dataBR(x.data)+'<br><small style="color:var(--fraco)">OS '+esc(x.smart_serie+'-'+x.smart_num)+'</small></td><td><b>'+esc(x.paciente_nome||'Reg. '+x.paciente_reg)+'</b>'+(x.paciente_id?'':'<br><small style="color:var(--vermelho)">paciente não achado no MR</small>')+'</td><td>'+esc(x.carteira||'—')+'</td>'+
+      '<td>'+esc(x.goper||'—')+'<br><small>'+esc(x.senha||'')+'</small></td><td>'+esc(med(x.prof_crm))+'</td>'+
+      '<td style="font-size:12.5px">'+(x.itens||[]).map(i=>'<div style="'+(i.itemId?'':'color:var(--vermelho);font-weight:700')+'">'+(i.qtd>1?i.qtd+'× ':'')+esc((i.itemId&&tissIt(i.itemId)?tissIt(i.itemId).descricao:i.desc)||i.cod)+' · '+brl(i.valor)+'</div>').join('')+'</td>'+
+      '<td style="text-align:right;font-weight:800">'+brl(x.valor_total)+'</td><td style="white-space:nowrap"><button class="bt mini" onclick="spAbrir(\''+x.id+'\')">Abrir guia</button> <button class="bt g mini" onclick="spDescartar(\''+x.id+'\')">Já cobrado</button></td></tr>').join('')+
+    '</tbody></table>'+(L.length>400?'<div style="padding:8px;color:var(--fraco)">Mostrando 400 de '+L.length+' — use o filtro por convênio ou a busca.</div>':'')+'</div>';
+  return h;
+}
+function spAbrir(id){
+  const x = S.sp.lista.find(z=>z.id===id); if(!x) return;
+  const its = x.itens||[], S_ = its.filter(i=>i.tp!=='M'), M = its.filter(i=>i.tp==='M');
+  const consulta = S_.length===1 && !M.length && /CONSULTA/i.test(((S_[0].itemId&&tissIt(S_[0].itemId))||{}).descricao||S_[0].desc||'');
+  const ct = S.tiss.contratos.find(c=>c.operadora_id===x.operadora_id && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===x.operadora_id);
+  const sol = S.tiss.profs.find(p=>String(p.numero)===String(x.solicitante_crm||''));
+  S.tiss.form = { id:null, tipo: consulta?'consulta':'sadt', opId:x.operadora_id, ctId: ct?ct.id:'', paciente:x.paciente_nome||'', pacienteId:x.paciente_id||null, carteira:x.carteira||'', rn:'N',
+    numeroGuia:'', numeroGuiaOperadora:x.goper||'', senha:x.senha||'', dataAut:x.senha_lib||(x.senha?x.data:''), validadeSenha:x.senha_valid||'', data:x.data, hora:x.hora||'',
+    profId:x.profissional_id||'', tipoConsulta:'1', regime:'01', acidente:'9', carater:'1', tipoAtend: consulta?'04':'23', indicacao:x.cid||'', solProfId: sol?sol.id:(x.profissional_id||''), solNome:'',
+    obs:'Smart OS '+x.smart_serie+'-'+x.smart_num, guiaSolic:'', localNome:'', localCodigo:'', localCnes:'', guiaPrincipal:x.guia_principal||'',
+    procs: S_.map(i=>({ qtd:i.qtd||1, red:1, auto:false, valor:+i.valor||0, itemId:i.itemId||null })), desps: M.filter(i=>i.itemId).map(i=>({ qtd:i.qtd||1, valor:+i.valor||0, itemId:i.itemId })),
+    validadeCart:'', nomeSocial:'', cobertura:'', saudeOcup:'', smartPendId:x.id };
+  tissGuiaModal(); tissReservarNumero(S.tiss.form);
+}
+async function spDescartar(id){ if(!confirm('Marcar como JÁ COBRADO pelo Smart? Sai da lista de pendências (fica registrado).')) return;
+  const r = await sb.from('idad_smart_pend').update({ situacao:'cobrada_smart', atualizado_em:new Date().toISOString() }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  S.sp.lista = S.sp.lista.filter(x=>x.id!==id); render(); }
 function tissTelaConf(){
   let h = '<div class="card"><b style="font-size:15px">Conferir com o Smart</b><div style="font-size:13.5px;color:var(--fraco);margin:4px 0 10px;line-height:1.5">'+
     'Escolha um ou vários XML gerados pelo Smart. O Sistema MR lê cada lote, monta de novo com o gerador dele e compara byte a byte. '+
