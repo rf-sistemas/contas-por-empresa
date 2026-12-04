@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v307">
+<meta name="rf-versao" content="v308">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v307',
+  versao : 'v308',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11506,7 +11506,8 @@ async function prepGravar(){ if(!_prep.novos.length || _prep.gravando) return; _
   (S.prep.lista||[]).sort((a,b)=>String(a.titulo).localeCompare(String(b.titulo),'pt-BR')); prepDesenhar();
   if(erros.length){ console.warn('[preparos] não gravados:', erros); aviso('✔ '+ok+' gravado(s). '+erros.length+' não gravaram e continuam na lista — aperte Gravar de novo. Primeiro erro: '+erros[0], 'erro'); }
   else aviso('✔ '+ok+' arquivo(s) gravado(s).','ok'); }
-async function prepLink(p, dias){ const r = await sb.storage.from('preparos').createSignedUrl(p.path, (dias||1)*86400); return r.error ? null : r.data.signedUrl; }
+async function prepLink(p, dias){ const r = await sb.storage.from('preparos').createSignedUrl(p.pdf_path||p.path, (dias||1)*86400);   // v308: usa o PDF convertido quando existe
+  return r.error ? null : r.data.signedUrl; }
 async function prepVer(id){ const p = (S.prep.lista||[]).find(x=>x.id===id); if(!p) return; const w = window.open('', '_blank'); const u = await prepLink(p, 1);
   if(!u){ if(w) w.close(); return aviso('Não abriu o arquivo.','erro'); } if(w) w.location = u; else location.href = u; }
 function prepEditar(id){ const p = S.prep.lista.find(x=>x.id===id); if(!p) return;
@@ -11685,7 +11686,7 @@ function exPrepLista(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(!a) ret
     return '<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--linha);margin:0;cursor:pointer;'+(on?'background:#e6f8f1':'')+'"><input type="checkbox" style="width:auto;transform:scale(1.25)" '+(on?'checked':'')+' onchange="exPrepMarca(\''+x.p.id+'\',this.checked)">'+
       '<span style="flex:1;font-size:13.5px"><b>'+esc(x.p.titulo)+'</b>'+(x.n>0?' <small style="background:#0e9f6e;color:#fff;border-radius:6px;padding:1px 6px;font-weight:800">deste exame</small>':'')+'</span>'+
       '<button type="button" class="bt g mini" onclick="event.preventDefault();prepVer(\''+x.p.id+'\')">Abrir</button></label>'; }).join(''); }
-function exPrepMarca(id, on){ const s = _exp.prepSel = (_exp.prepSel||[]).filter(x=>x!==id); if(on) s.push(id); const e = document.getElementById('ex-prep-lista'); if(e) e.innerHTML = exPrepLista(); exPrepRodape(); }
+function exPrepMarca(id, on){ const s = _exp.prepSel = (_exp.prepSel||[]).filter(x=>x!==id); if(on){ s.push(id); exPrepBaixar(id); } const e = document.getElementById('ex-prep-lista'); if(e) e.innerHTML = exPrepLista(); exPrepRodape(); }
 function exPrepBuscar(v){ _exp.prepBusca = v; const e = document.getElementById('ex-prep-lista'); if(e) e.innerHTML = exPrepLista(); }
 function exPrepRodape(){ const e = document.getElementById('ex-prep-env'); if(!e) return; const n = (_exp.prepSel||[]).length; e.disabled = !n; e.textContent = n ? '📱 Mandar '+n+' preparo'+(n>1?'s':'')+' no WhatsApp' : '📱 Marque o preparo'; }
 function exPrepHtml(a){ const n = (_exp.prepSel||[]).length;
@@ -11697,22 +11698,44 @@ function exPrepHtml(a){ const n = (_exp.prepSel||[]).length;
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">WhatsApp do paciente:</b><input value="'+esc(exPrepFone(_exp.tel||''))+'" oninput="_exp.tel=this.value" placeholder="(75) 9 9999-9999" style="margin:0;width:170px"></label>'+
       '<small style="color:var(--fraco)">'+(_exp.telOri==='ficha'?'da ficha do paciente — se não for o WhatsApp, corrija aqui que a ficha é atualizada':a.paciente_id?'sem celular na ficha — digite, que fica gravado na ficha':'')+'</small>'+
       '<button id="ex-prep-env" class="bt" style="background:#25d366" '+(n?'':'disabled')+' onclick="exPrepEnviar()">'+(n?'📱 Mandar '+n+' preparo'+(n>1?'s':'')+' no WhatsApp':'📱 Marque o preparo')+'</button></div>'+
-    '<div style="font-size:12px;color:var(--fraco);margin-top:6px">O paciente recebe o nome de cada preparo com o link para abrir (vale 7 dias). Documentos internos não aparecem nesta lista.</div></div>'; }
+    '<div style="font-size:12px;color:var(--fraco);margin-top:6px">O preparo vai <b>anexado em PDF</b>: abre o Compartilhar do aparelho → WhatsApp → contato (o número já fica copiado para colar na busca). Cópias de pacientes e documentos internos não aparecem nesta lista.</div></div>'; }
 function exPrepFone(t){ const d = soDig(t); return d.length===11 ? '('+d.slice(0,2)+') '+d[2]+' '+d.slice(3,7)+'-'+d.slice(7) : d.length===10 ? '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6) : t; }
+/* v308 (Renato 04/12/2026, foto do tablet: "é para mandar o PDF e mandou uma mensagem"): o link wa.me só leva texto.
+   Agora o arquivo vai ANEXADO: o botão abre o "Compartilhar" do aparelho (tablet, celular ou Windows) com o PDF do preparo
+   → escolhe o WhatsApp → o contato. O número do paciente já fica copiado para colar na busca do WhatsApp.
+   Os arquivos são baixados ao marcar o preparo, para o Compartilhar abrir na hora. Sem Compartilhar no aparelho: baixa o PDF e abre a conversa. */
+var _expArq = {};
+function exPrepNomeArq(p){ const ext = p.pdf_path ? '.pdf' : (String(p.arquivo||'').match(/\.[a-z0-9]+$/i)||['.pdf'])[0];
+  return ('Preparo IDAD - '+String(p.titulo||'preparo').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()).slice(0,90)+ext; }
+async function exPrepBaixar(id){ const p = (S.prep.lista||[]).find(x=>x.id===id); if(!p) return null; const k = id+'|'+(p.pdf_path||p.path);
+  if(_expArq[k]) return _expArq[k];
+  _expArq[k] = (async()=>{ const u = await prepLink(p, 1); if(!u) return null; const r = await fetch(u); if(!r.ok) return null; const bl = await r.blob();
+    return new File([bl], exPrepNomeArq(p), { type: p.pdf_path ? 'application/pdf' : (bl.type||p.mime||'application/octet-stream') }); })().catch(()=>null);
+  return _expArq[k]; }
 async function exPrepEnviar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(!a) return;
   const tel = soDig(_exp.tel||'').replace(/^55(?=\d{10,11}$)/,''); if(tel.length<10) return aviso('Digite o WhatsApp do paciente (com DDD).','erro');
   const ps = (_exp.prepSel||[]).map(id=>(S.prep.lista||[]).find(x=>x.id===id)).filter(Boolean); if(!ps.length) return aviso('Marque pelo menos um preparo.','erro');
-  const w = window.open('', '_blank'); const us = await Promise.all(ps.map(p=>prepLink(p, 7)));
-  if(us.some(u=>!u)){ if(w) w.close(); return aviso('Não gerou o link de um dos preparos.','erro'); }
   const it = a.item_id ? tissIt(a.item_id) : null, nome = String(a.paciente_nome||'').split(' ')[0].toLowerCase().replace(/^./,c=>c.toUpperCase());
-  const txt = 'Olá, '+nome+'! Aqui é do IDAD. Seu exame'+(it?' ('+it.descricao.toLowerCase()+')':'')+' está marcado para '+dataBR(a.data)+' às '+agHM(a.hora)+'.\n\nSegue'+(ps.length>1?'m os preparos/orientações':' o preparo/orientação')+':\n\n'+
-    ps.map((p,i)=>'📋 '+p.titulo+'\n'+us[i]).join('\n\n')+'\n\n(O link vale por 7 dias.) Qualquer dúvida, é só responder.';
-  const link = 'https://wa.me/55'+tel+'?text='+encodeURIComponent(txt); if(w) w.location = link; else location.href = link;
-  let fichaOk = false;
-  if(a.paciente_id && tel!==(_exp.telFicha||'')){ const r = await sb.rpc('idad_pac_fone', { p_id: a.paciente_id, p_fone: tel }); fichaOk = !r.error && r.data===true;
-    if(fichaOk){ _exp.telFicha = tel; _exp.telOri = 'ficha'; const pc = (S.idad.pac||[]).find(x=>x.id===a.paciente_id); if(pc){ pc.celular = tel; pc.whatsapp = true; } } }
-  if(soDig(a.telefone||'')!==tel){ const r = await sb.from('agenda').update({ telefone: tel, atualizado_em: new Date().toISOString() }).eq('id', a.id).select().maybeSingle(); if(r.data){ const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data; } }
-  aviso('✔ WhatsApp aberto com '+ps.length+' preparo'+(ps.length>1?'s':'')+'.'+(fichaOk?' Celular atualizado na ficha do paciente.':'')+' Confira e toque em enviar.','ok'); }
+  const txt = 'Olá, '+nome+'! Aqui é do IDAD. Seu exame'+(it?' ('+it.descricao.toLowerCase()+')':'')+' está marcado para '+dataBR(a.data)+' às '+agHM(a.hora)+'. Segue'+(ps.length>1?'m em anexo os preparos/orientações':' em anexo o preparo/orientação')+'. Qualquer dúvida, é só responder.';
+  try{ navigator.clipboard.writeText(tel.length===11||tel.length===10 ? '+55'+tel : tel); }catch(e){}
+  const files = (await Promise.all(ps.map(p=>exPrepBaixar(p.id)))).filter(Boolean);
+  if(files.length < ps.length) return aviso('Não consegui baixar um dos preparos. Tente de novo.','erro');
+  exPrepGravarFone(a, tel);
+  if(navigator.canShare && navigator.canShare({ files })){
+    try{ await navigator.share({ files, text: txt }); aviso('✔ Enviado pelo Compartilhar. Se escolheu o WhatsApp, confira o contato '+exPrepFone(tel)+'.','ok'); }
+    catch(e){ if(e && e.name==='NotAllowedError') exPrepCompartilharDeNovo(files, txt, tel); else if(!(e && e.name==='AbortError')) aviso('Não abriu o Compartilhar: '+(e.message||e),'erro'); }
+    return; }
+  files.forEach(f=>{ const u = URL.createObjectURL(f), l = document.createElement('a'); l.href = u; l.download = f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000); });
+  window.open('https://wa.me/55'+tel+'?text='+encodeURIComponent(txt), '_blank');
+  aviso('📎 O PDF foi baixado e a conversa abriu: arraste o arquivo baixado para a conversa (ou clique no clipe 📎 e escolha o arquivo).','ok'); }
+function exPrepCompartilharDeNovo(files, txt, tel){   // o aparelho pede um segundo toque quando o download demorou
+  window._expShare = { files, txt, tel };
+  abrirModal('<h2 style="margin-top:0">📎 Preparo pronto</h2><div style="font-size:14px;margin-bottom:12px">Toque abaixo para abrir o Compartilhar, escolha o <b>WhatsApp</b> e o contato <b>'+esc(exPrepFone(tel))+'</b> (o número já está copiado — é só colar na busca).</div>'+
+    '<button class="bt" style="background:#25d366" onclick="navigator.share({ files:_expShare.files, text:_expShare.txt }).then(()=>{ fecharModal(); aviso(\'✔ Enviado pelo Compartilhar.\',\'ok\'); }).catch(()=>{})">📎 Compartilhar o preparo</button> <button class="bt g" onclick="fecharModal()">Fechar</button>'); }
+async function exPrepGravarFone(a, tel){
+  if(a.paciente_id && tel!==(_exp.telFicha||'')){ const r = await sb.rpc('idad_pac_fone', { p_id: a.paciente_id, p_fone: tel });
+    if(!r.error && r.data===true){ _exp.telFicha = tel; _exp.telOri = 'ficha'; const pc = (S.idad.pac||[]).find(x=>x.id===a.paciente_id); if(pc){ pc.celular = tel; pc.whatsapp = true; } aviso('Celular atualizado na ficha do paciente.','ok'); } }
+  if(soDig(a.telefone||'')!==tel){ const r = await sb.from('agenda').update({ telefone: tel, atualizado_em: new Date().toISOString() }).eq('id', a.id).select().maybeSingle(); if(r.data){ const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data; } } }
 async function exPendSalvar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(!a) return;
   const up = { obs: String(_exp.obs||'').trim()||null, atualizado_em: new Date().toISOString() };
   if(a.tipo==='exame'){ Object.assign(up, { soli_status:_exp.soli, carteira_status:_exp.cart, aut_status:_exp.aut, aut_numero:String(_exp.num||'').trim()||null, aut_senha:String(_exp.senha||'').trim()||null, aut_validade:_exp.val||null });
