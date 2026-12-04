@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v286">
+<meta name="rf-versao" content="v287">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v286',
+  versao : 'v287',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6377,11 +6377,11 @@ function fpImprimirFechar(){ const d = document.getElementById('fp-imp'); if(d) 
 function fpImprimirAbrir(){
   if(!_pacReg || !_pacReg.id) return aviso('Grave a ficha do paciente antes de imprimir.','erro'); fpImprimirFechar();
   const lin = (t, id, ativo) => '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--linha,#e5e7eb)'+(ativo?'':';opacity:.45')+'"><span style="flex:1;font-size:14px;font-weight:'+(ativo?'700':'500')+'">'+t+(ativo?'':' <small>(em breve)</small>')+'</span>'+
-    '<input type="number" min="0" max="9" value="'+(ativo?1:0)+'" id="'+id+'" '+(ativo?'':'disabled ')+'style="width:70px;margin:0;padding:5px 7px"></div>';
+    '<input type="number" min="0" max="9" value="'+(ativo&&id==='fp-q4'?1:0)+'" id="'+id+'" '+(ativo?'':'disabled ')+'style="width:70px;margin:0;padding:5px 7px"></div>';
   const d = document.createElement('div'); d.id = 'fp-imp'; d.className = 'modalbg'; d.style.zIndex = 80; d.onclick = ev=>{ if(ev.target===d) fpImprimirFechar(); };
   d.innerHTML = '<div class="modal" style="max-width:520px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:17px">Imprimir</h2><button type="button" onclick="fpImprimirFechar()" class="bt mini">✕</button></div>'+
     '<div style="font-size:13px;color:var(--fraco);margin-bottom:6px">'+esc(_pacReg.nome||'')+' · Reg. '+esc(_pacReg.prontuario||'')+'</div><div style="font-size:13px;font-weight:700;margin:6px 0">Selecione os itens a serem impressos:</div>'+
-    lin('Etiqueta para Envelope','fp-q1',false)+lin('Etiqueta para Prontuário','fp-q2',false)+lin('Etiqueta para Internamento','fp-q3',false)+lin('Formulário de Prontuário <small style="font-weight:500">(enfermagem · Centro de Procedimento)</small>','fp-q4',true)+
+    lin('Etiqueta para Envelope','fp-q1',false)+lin('Etiqueta para Prontuário','fp-q2',false)+lin('Etiqueta para Internamento','fp-q3',false)+lin('Formulário de Prontuário <small style="font-weight:500">(enfermagem · Centro de Procedimento)</small>','fp-q4',true)+lin('Diário de Acompanhamento <small style="font-weight:500">(pH-metria)</small>','fp-q5',true)+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="bt mini" onclick="fpImprimirFechar()">Cancelar</button><button class="bt g" onclick="fpVisualizar()">👁 Visualizar</button><button class="bt" onclick="fpImprimir()">🖨 OK · Imprimir</button></div></div>';
   document.body.appendChild(d); setTimeout(()=>{ const i = document.getElementById('fp-q4'); if(i){ i.focus(); i.select(); } }, 50);
 }
@@ -6430,14 +6430,41 @@ function fpFolhaHtml(p){
     '<div>ENTREGUE: '+o+' Laudos &nbsp; '+o+' Anatomia &nbsp; '+o+' Solicitação &nbsp; '+o+' Receita &nbsp; '+o+' Atestado &nbsp; HORA: '+L(20)+'</div>'+
     '<div style="margin-top:4px">ASSINATURA DA FUNCIONÁRIA: '+L(80)+'</div></div>';
 }
-function fpDoc(n){ const p = _pacReg; let c = ''; for(let i=0;i<n;i++) c += fpFolhaHtml(p);
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Centro de Procedimento · '+esc(p.nome||'')+'</title><style>@page{size:A4 portrait;margin:12mm 14mm}body{font-family:"Times New Roman",serif;font-size:12.2px;color:#000;margin:0;line-height:1.5}.fp-folha{break-after:page;page-break-after:always}.fp-folha:last-child{break-after:auto;page-break-after:auto}</style></head><body>'+c+'</body></html>'; }
-function fpImprimir(){ const n = Math.max(0, Math.min(9, +((document.getElementById('fp-q4')||{}).value)||0)); if(!n) return aviso('Informe a quantidade do formulário.','erro');
+/* v287 (Polyana/Renato 04/12/2026): DIÁRIO DE ACOMPANHAMENTO da pH-metria — o paciente leva para casa e anota refeições, repouso e sintomas.
+   Igual ao Smart; sai com paciente, nascimento e data. O resto é preenchido à mão. */
+function fpDiarioHtml(p){
+  const L = n => '<span style="display:inline-block;border-bottom:1px solid #000;width:'+n+'mm;vertical-align:bottom"></span>';
+  const grade = (c1, c2, t1, t2, n) => '<table style="width:100%;border-collapse:collapse;font-size:11px"><tr><th colspan="2" style="text-align:left;border:1px solid #000;padding:2px 4px">'+t1+'</th><th colspan="2" style="text-align:left;border:1px solid #000;padding:2px 4px">'+t2+'</th></tr>'+
+    '<tr>'+c1.concat(c2).map(c=>'<td style="border:1px solid #000;padding:2px 4px;width:25%;font-size:10.5px">'+c+'</td>').join('')+'</tr>'+
+    Array.from({length:n}).map(()=>'<tr>'+'<td style="border:1px solid #000;height:6.2mm"></td>'.repeat(4)+'</tr>').join('')+'</table>';
+  return '<div class="fp-folha" style="font-family:Arial,sans-serif;font-size:11.5px;line-height:1.55">'+
+    '<div style="text-align:center;font-weight:900;font-size:16px;margin-bottom:8px">DIÁRIO DE ACOMPANHAMENTO</div>'+
+    '<div style="display:flex;gap:10px"><div style="flex:1"><b>PACIENTE:</b> '+esc(p.nome||'')+'</div><div><b>DATA DE NASCIMENTO:</b> '+(p.nascimento?dataBR(p.nascimento):'')+'</div></div>'+
+    '<div><b>APARELHO Nº DE SÉRIE:</b> '+L(80)+'</div><div><b>REALIZADO POR DR.:</b> '+L(100)+'</div><div><b>AUXILIADO POR:</b> '+L(100)+'</div>'+
+    '<div><b>DATA:</b> '+dataBR(hojeISO())+' &nbsp;&nbsp; <b>HORÁRIO DA INSTALAÇÃO:</b> '+L(30)+'</div>'+
+    '<div style="margin-top:4px"><b>SETOR: AVALIAÇÃO FUNCIONAL</b><br><b>EXAME: pH-METRIA</b></div>'+
+    '<div style="text-align:center;font-weight:800;margin:6px 0 2px">REFEIÇÕES</div>'+
+    grade(['Início (00:00)','Fim (00:00)'],['Início (00:00)','Fim (00:00)'],'SÓLIDO (comer, mastigar)','LÍQUIDO (tomar de colher, chupar, beber)',11)+
+    '<div style="height:3mm"></div>'+grade(['Deitou (00:00)','Levantou (00:00)'],['Horário (00:00)','Tipo'],'REPOUSO','SINTOMAS',10)+
+    '<div style="margin-top:6px"><b>Orientações:</b></div><div style="font-size:11px;line-height:1.45">'+
+    '• Dieta normal do dia a dia; evitar dirigir, andar de moto ou bicicleta para não causar impactos fortes no aparelho;<br>'+
+    '• Não tomar banho de chuveiro ou banheira; não mover o eletrodo e as fitas adesivas;<br>'+
+    '• Em caso de dor tomar: <b>Anador, Dipirona, Dorflex, Tylenol ou Paracetamol</b>;<br>'+
+    '• Em caso de náuseas e vômitos tomar: <b>MECLIN</b> — não pode tomar outros, pois pode alterar o exame;<br>'+
+    '• Manter a roupa aberta na frente, para não descolar o eletrodo elevando os braços para o alto;<br>'+
+    '• Em caso de dúvidas ligar para a Clínica IDAD: <b>(75) 3603-5800</b>.</div>'+
+    '<div style="border-top:1px solid #000;margin-top:8px;padding-top:3px;font-size:9.5px">IDAD · Instituto de Doenças do Aparelho Digestivo Ltda · CNPJ 33.231.594/0001-09 · Av. Getúlio Vargas, 854 – Edf. Medical Service, 5º andar – Centro – Feira de Santana/BA</div></div>';
+}
+function fpDoc(n, nd){ const p = _pacReg; let c = ''; for(let i=0;i<n;i++) c += fpFolhaHtml(p); for(let i=0;i<(nd||0);i++) c += fpDiarioHtml(p);
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>IDAD · '+esc(p.nome||'')+'</title><style>@page{size:A4 portrait;margin:12mm 14mm}body{font-family:"Times New Roman",serif;font-size:12.2px;color:#000;margin:0;line-height:1.5}.fp-folha{break-after:page;page-break-after:always}.fp-folha:last-child{break-after:auto;page-break-after:auto}</style></head><body>'+c+'</body></html>'; }
+function fpQtd(id){ return Math.max(0, Math.min(9, +((document.getElementById(id)||{}).value)||0)); }
+function fpImprimir(){ const n = fpQtd('fp-q4'), nd = fpQtd('fp-q5'); if(!n && !nd) return aviso('Informe a quantidade de pelo menos um item.','erro');
   const old = document.getElementById('fp-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'fp-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
-  const w = f.contentWindow; w.document.open(); w.document.write(fpDoc(n)); w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); fpImprimirFechar(); }
-function fpVisualizar(){ const d = document.getElementById('fp-imp'); if(!d) return;
-  d.innerHTML = '<div class="modal" style="max-width:880px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:17px">Formulário de Prontuário · Centro de Procedimento</h2><button class="bt" onclick="fpImprimir()">🖨 Imprimir</button><button class="bt mini" onclick="fpImprimirAbrir()">‹ Voltar</button><button type="button" onclick="fpImprimirFechar()" class="bt mini">✕</button></div>'+
-    '<input type="hidden" id="fp-q4" value="1"><div style="background:#fff;color:#000;border:1px solid #ccc;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:12mm 14mm;font-family:\'Times New Roman\',serif;font-size:12.2px;line-height:1.5">'+fpFolhaHtml(_pacReg)+'</div></div>'; }
+  const w = f.contentWindow; w.document.open(); w.document.write(fpDoc(n, nd)); w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); fpImprimirFechar(); }
+function fpVisualizar(){ const d = document.getElementById('fp-imp'); if(!d) return; const n = fpQtd('fp-q4'), nd = fpQtd('fp-q5'); if(!n && !nd) return aviso('Informe a quantidade de pelo menos um item.','erro');
+  const folha = h => '<div style="background:#fff;color:#000;border:1px solid #ccc;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:12mm 14mm;font-family:\'Times New Roman\',serif;font-size:12.2px;line-height:1.5;margin-bottom:12px">'+h+'</div>';
+  d.innerHTML = '<div class="modal" style="max-width:880px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:17px">Visualizar impressão</h2><button class="bt" onclick="fpImprimir()">🖨 Imprimir</button><button class="bt mini" onclick="fpImprimirAbrir()">‹ Voltar</button><button type="button" onclick="fpImprimirFechar()" class="bt mini">✕</button></div>'+
+    '<input type="hidden" id="fp-q4" value="'+n+'"><input type="hidden" id="fp-q5" value="'+nd+'">'+(n?folha(fpFolhaHtml(_pacReg)):'')+(nd?folha(fpDiarioHtml(_pacReg)):'')+'</div>'; }
 
 document.addEventListener('keydown', e=>{ // F10 troca Ficha ⇄ Lançamento, como no Smart
   if(e.key!=='F10' || !document.getElementById('pc-tabs') || !_pacReg || !_pacReg.id) return;
