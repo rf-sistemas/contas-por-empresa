@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v282">
+<meta name="rf-versao" content="v283">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v282',
+  versao : 'v283',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12283,8 +12283,14 @@ function rsmCorpo(res){
   const v = rsmGrpVis(res), opts = rsmGrpOpts(res);
   const filtro = opts.length>1 ? '<div class="rsm-nopr" style="display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap"><b style="font-size:13px">Mostrar:</b><select onchange="rsmGrpFiltro(this.value)" style="margin:0;min-width:260px">'+
     '<option value=""'+(res.gsel?'':' selected')+'>Todos juntos</option>'+opts.map(x=>'<option value="'+esc(x)+'"'+(res.gsel===x?' selected':'')+'>Só '+esc(String(x).replace(/^Convênio: /,''))+'</option>').join('')+'</select></div>' : '';
-  if(res.grupos) return filtro + (v.grupos.length ? v.grupos.map(g=>'<div style="font-weight:800;margin:12px 0 4px;color:#0a5bb5">'+esc(g.titulo)+' <small style="color:var(--fraco);font-weight:600">('+g.rows.length+')</small></div>'+rsmTabela(res.cols, g.rows, res.soma)).join('') +
-    (res.soma && v.grupos.length>1 ? '<div style="margin-top:10px;font-weight:800">Total geral: '+res.soma.map(c=>esc(c)+' '+esc(rsmFmt(c, v.grupos.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+(+r[c]||0),0),0)))).join(' · ')+'</div>' : '') : '<div class="vazio">Nada encontrado no período.</div>');
+  // v283 (Renato 04/12/2026: "no Smart imprime todos de uma vez mas cada plano sai em uma folha, não se mistura — vai para os planos"):
+  // relatório separado por convênio → na impressão cada convênio começa numa folha nova, com o cabeçalho completo (IDAD, relatório, período, convênio).
+  const porConv = res.grupos && res.grupos.length && res.grupos.every(g=>!g.rows.length || g.rows[0]['Convênio']===g.titulo);
+  const F = res.F||{}, cabPrt = g => porConv ? '<div class="rsm-cab-prt" style="display:none"><div style="display:flex;justify-content:space-between"><b>IDAD · Clínica Médica Nascimento Cruz</b><span>Emitido em '+new Date().toLocaleString('pt-BR')+'</span></div>'+
+    '<div style="font-size:14px;font-weight:800;margin-top:4px">'+String(res.n).padStart(2,'0')+') '+esc(res.nome||'')+'</div><div>Período: '+dataBR(F.de)+' a '+dataBR(F.ate)+(F.med?' · Médico: '+esc(rsmMed(F.med)):'')+'</div></div>' : '';
+  const pag = porConv ? ' class="rsm-pag"' : '';
+  if(res.grupos) return filtro + (v.grupos.length ? v.grupos.map(g=>'<div'+pag+'>'+cabPrt(g)+'<div style="font-weight:800;margin:12px 0 4px;color:#0a5bb5">'+esc(g.titulo)+' <small style="color:var(--fraco);font-weight:600">('+g.rows.length+')</small></div>'+rsmTabela(res.cols, g.rows, res.soma)+'</div>').join('') +
+    (res.soma && v.grupos.length>1 ? '<div'+pag+'>'+(porConv?cabPrt({}).replace('</div></div>','</div><div><b>Resumo de todos os convênios</b> (uso interno)</div></div>'):'')+'<div style="margin-top:10px;font-weight:800">Total geral: '+res.soma.map(c=>esc(c)+' '+esc(rsmFmt(c, v.grupos.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+(+r[c]||0),0),0)))).join(' · ')+'</div></div>' : '') : '<div class="vazio">Nada encontrado no período.</div>');
   return filtro + (v.rows.length ? rsmTabela(res.cols, v.rows, res.soma) : '<div class="vazio">Nada encontrado no período.</div>');
 }
 function rsmGrpOpts(res){ if(res.grupos) return res.grupos.length>1 ? res.grupos.map(g=>g.titulo) : [];
@@ -12356,9 +12362,9 @@ function rsmCaixaHtml(res){
 }
 function rsmResHtml(res){
   const F = res.F, filt = 'Período: '+dataBR(F.de)+' a '+dataBR(F.ate)+(F.med?' · Médico: '+rsmMed(F.med):'')+(F.conv?' · Convênio: '+(F.conv==='part'?'PARTICULAR':tissOp(F.conv).nome||''):'');
-  let h = '<div class="card" id="rsm-res"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px;flex:1">'+String(res.n).padStart(2,'0')+') '+esc(res.nome)+'</b>'+
+  let h = '<div class="card" id="rsm-res"><div class="rsm-tit"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px;flex:1">'+String(res.n).padStart(2,'0')+') '+esc(res.nome)+'</b>'+
     '<button class="bt g mini" onclick="rsmImprimir()">🖨 Imprimir / PDF</button><button class="bt g mini" onclick="rsmCsv()">📊 Excel</button></div>'+
-    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+esc(filt)+'</div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+esc(filt)+'</div></div>'+
     (res.prov?'<div style="font-size:12.5px;background:#fff7e6;border:1px solid #f3d36b;border-radius:8px;padding:6px 10px;margin-bottom:8px">Modelo provisório: <b>'+esc(res.prov)+'</b>. Será ajustado ao modelo do Smart quando a tabela de relatórios (RPT) for exportada.</div>':'')+
     (res.nota?'<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(res.nota)+'</div>':'');
   if(res.caixa) h += rsmCaixaHtml(res);
@@ -12369,8 +12375,8 @@ function rsmResHtml(res){
   return h+'</div>';
 }
 function rsmJanela(titulo, corpo){ const old = document.getElementById('rsm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'rsm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
-  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
-    '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
+  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}.rsm-pag{break-after:page;page-break-after:always}.rsm-pag:last-child{break-after:auto;page-break-after:auto}.rsm-cab-prt{display:block!important;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px}body:has(.rsm-cab-prt) .rsm-cab-geral,body:has(.rsm-cab-prt) .rsm-tit{display:none}</style></head><body>'+
+    '<div class="rsm-cab-geral" style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
 function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'').replace(/<div class="rsm-nopr"[\s\S]*?<\/select><\/div>/g,'')); }   // v277: o filtro não sai na impressão
 function rsmCsv(){ const res = S.rsm.res; if(!res) return; const vis = (res.smg||res.caixa||res.atestado) ? res : rsmGrpVis(res); const rows = vis.grupos ? vis.grupos.flatMap(g=>g.rows) : (vis.rows||[]);   // v282: Excel sai só com o convênio escolhido const cols = res.grupos && res.cols.indexOf('Data')<0 && rows.length && rows[0].Data!==undefined ? ['Data'].concat(res.cols) : res.cols;
