@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v283">
+<meta name="rf-versao" content="v284">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v283',
+  versao : 'v284',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12375,7 +12375,7 @@ function rsmResHtml(res){
   return h+'</div>';
 }
 function rsmJanela(titulo, corpo){ const old = document.getElementById('rsm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'rsm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
-  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}.rsm-pag{break-after:page;page-break-after:always}.rsm-pag:last-child{break-after:auto;page-break-after:auto}.rsm-cab-prt{display:block!important;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px}body:has(.rsm-cab-prt) .rsm-cab-geral,body:has(.rsm-cab-prt) .rsm-tit{display:none}</style></head><body>'+
+  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 portrait;margin:52mm 14mm 38mm 14mm}body{margin:0;font-size:10px}th,td{padding:2px 4px}}.rsm-pag{break-after:page;page-break-after:always}.rsm-pag:last-child{break-after:auto;page-break-after:auto}.rsm-cab-prt{display:block!important;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px}body:has(.rsm-cab-prt) .rsm-cab-geral,body:has(.rsm-cab-prt) .rsm-tit{display:none}</style></head><body>'+
     '<div class="rsm-cab-geral" style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
 function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'').replace(/<div class="rsm-nopr"[\s\S]*?<\/select><\/div>/g,'')); }   // v277: o filtro não sai na impressão
