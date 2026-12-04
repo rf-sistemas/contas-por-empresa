@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v271">
+<meta name="rf-versao" content="v272">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v271',
+  versao : 'v272',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12376,7 +12376,7 @@ function cmDocHtml(a, tipo){
   const C = S.cm, p = cmProf()||{}, M = (C.modelos[p.numero]||{})[tipo]||[];
   if(C.txt[tipo]==null) C.txt[tipo] = cmPadrao(a, tipo);
   let h = '<div style="display:grid;grid-template-columns:1fr minmax(200px,280px);gap:10px" class="cm-doc"><div><textarea id="cm-txt" rows="20" style="width:100%;font-family:inherit;font-size:14px">'+esc(C.txt[tipo])+'</textarea>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="bt g" onclick="cmSalvar(\''+tipo+'\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\''+tipo+'\')">Salvar '+esc((CM_NOME[tipo]||tipo).toLowerCase())+'</button></div></div>';
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="bt g" onclick="cmSalvar(\''+tipo+'\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\''+tipo+'\')">Salvar '+esc((CM_NOME[tipo]||tipo).toLowerCase())+'</button></div>'+(tipo==='laudo'?'<div id="cm-imgs">'+cmImgsHtml(a)+'</div>':'')+'</div>';
   h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px;max-height:520px;overflow:auto">';
   if(tipo==='atestado') h += '<button class="bt g mini" style="width:100%;margin-bottom:8px" onclick="cmComparecimento()">🕘 Declaração de comparecimento (horário real)</button>';   // v270
   if(tipo==='receita'){ const F = C.favs||[];
@@ -12481,14 +12481,86 @@ function cmComparecimento(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); 
   const t = 'DECLARAÇÃO DE COMPARECIMENTO\n\nDeclaro, para os devidos fins, que o(a) Sr.(a) '+(a.paciente_nome||'')+' esteve neste serviço no dia '+dataBR(a.data)+', das '+ini+' às '+fim+', para '+(a.tipo==='exame'?'realização de exame':'consulta médica')+'.';
   const e = document.getElementById('cm-txt'); if(e && e.value.trim() && e.value.trim()!==cmPadrao(a,'atestado').trim() && !confirm('Trocar o texto atual pela declaração de comparecimento?')) return;
   C.txt.atestado = t; if(e) e.value = t; }
-function cmImprimirDoc(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(d) cmImprimir(d.texto, d.tipo, d.prof_crm); }
-function cmImprimir(texto, tipo, crm){
+/* ===== v272 (Renato 03/12/2026): IMAGENS DO EXAME NO LAUDO — igual ao Smart (IMG_RCL: 720x480 JPG capturadas da torre de vídeo
+   durante o exame, ~12 por laudo). Captura pela placa de vídeo (aparece como câmera), pedal/tecla, ou arquivos. Bucket laudo-img. ===== */
+function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
+  if(L===undefined){ cmImgsCarregar(a.id).then(()=>{ const e = document.getElementById('cm-imgs'); if(e) e.innerHTML = cmImgsHtml(a); }); }
+  const lista = (L||[]), sel = lista.filter(x=>x.imprimir).length;
+  return '<div style="border:1px solid var(--linha);border-radius:10px;padding:10px;margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>📷 Imagens do exame ('+lista.length+')'+(lista.length?' · '+sel+' no laudo impresso':'')+'</b>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bt mini" onclick="cmCapAbrir()">📷 Capturar da torre de vídeo</button><button class="bt g mini" onclick="document.getElementById(\'cm-img-f\').click()">📁 Anexar imagens</button><input type="file" id="cm-img-f" accept="image/*" multiple hidden onchange="cmImgArquivos(this.files);this.value=\'\'"></div></div>'+
+    (L===undefined ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Carregando…</div>' : !lista.length ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Nenhuma imagem. Capture durante o exame (Espaço ou pedal) ou anexe os arquivos.</div>' :
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">'+lista.map((x,i)=>'<div style="border:1px solid '+(x.imprimir?'#0a6cf0':'var(--linha)')+';border-radius:8px;padding:4px;background:'+(x.imprimir?'#eef6ff':'transparent')+'">'+
+        (x.url?'<img src="'+x.url+'" style="width:100%;border-radius:6px;display:block;aspect-ratio:3/2;object-fit:cover">':'<div style="aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--fraco)">enviando…</div>')+
+        '<div style="display:flex;align-items:center;gap:4px;margin-top:4px"><label style="margin:0;font-size:12px;display:flex;gap:3px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto" '+(x.imprimir?'checked':'')+' onchange="cmImgMarca(\''+x.id+'\',this.checked)"> '+(i+1)+'</label>'+
+        '<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="flex:1;min-width:0;font-size:12px;padding:3px 5px;margin:0"><button class="bt g mini" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div></div>').join('')+'</div>')+'</div>'; }
+async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{};
+  const r = await sb.from('idad_laudo_img').select('id,path,ordem,imprimir,legenda').eq('agenda_id', ag).eq('ativo', true).order('ordem');
+  const L = r.data||[]; if(L.length){ const u = await sb.storage.from('laudo-img').createSignedUrls(L.map(x=>x.path), 3600); (u.data||[]).forEach((d,i)=>{ if(L[i]) L[i].url = d.signedUrl; }); }
+  C.imgs[ag] = L; return L; }
+function cmImgsRedesenha(){ const a = S.cm.lista.find(x=>x.id===S.cm.sel), e = document.getElementById('cm-imgs'); if(a && e) e.innerHTML = cmImgsHtml(a); cmCapStrip(); }
+async function cmImgEnviar(blob){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a) return; C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[];
+  const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, url:URL.createObjectURL(blob), ordem:L.length+1 }; L.push(tmp); cmImgsRedesenha();
+  const path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';
+  const up = await sb.storage.from('laudo-img').upload(path, blob, { contentType: blob.type||'image/jpeg', upsert:false });
+  if(up.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return aviso('Imagem não enviada: '+up.error.message,'erro'); }
+  const r = await sb.from('idad_laudo_img').insert({ agenda_id:a.id, paciente_id:a.paciente_id||null, path, ordem:tmp.ordem, imprimir:true }).select('id,path,ordem,imprimir,legenda').maybeSingle();
+  if(r.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return aviso('Imagem não gravada: '+r.error.message,'erro'); }
+  Object.assign(tmp, r.data); cmImgsRedesenha(); }
+async function cmImgArquivos(fs){ for(const f of Array.from(fs||[])){ if(!/^image\//.test(f.type)) continue; await cmImgEnviar(await cmImgReduz(f)); } }
+function cmImgReduz(f){ return new Promise(ok=>{ const i = new Image(); i.onload = ()=>{ const k = Math.min(1, 1280/Math.max(i.width,i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width*k); c.height = Math.round(i.height*k); c.getContext('2d').drawImage(i,0,0,c.width,c.height); c.toBlob(b=>ok(b||f),'image/jpeg',.9); URL.revokeObjectURL(i.src); }; i.onerror = ()=>ok(f); i.src = URL.createObjectURL(f); }); }
+async function cmImgMarca(id, v){ const x = ((S.cm.imgs||{})[S.cm.sel]||[]).find(z=>z.id===id); if(!x) return; x.imprimir = v; await sb.from('idad_laudo_img').update({ imprimir:v }).eq('id', id); cmImgsRedesenha(); }
+async function cmImgLegenda(id, v){ const x = ((S.cm.imgs||{})[S.cm.sel]||[]).find(z=>z.id===id); if(!x) return; x.legenda = v; await sb.from('idad_laudo_img').update({ legenda:v||null }).eq('id', id); }
+async function cmImgTirar(id){ const L = (S.cm.imgs||{})[S.cm.sel]||[], x = L.find(z=>z.id===id); if(!x || !confirm('Tirar esta imagem do laudo?')) return;
+  const r = await sb.from('idad_laudo_img').update({ ativo:false }).eq('id', id); if(r.error) return aviso('Não tirou: '+r.error.message,'erro'); L.splice(L.indexOf(x),1); cmImgsRedesenha(); }
+var _cap = null;
+function cmCapTecla(){ try{ return localStorage.getItem('mr_pedal')||''; }catch(e){ return ''; } }
+async function cmCapAbrir(){ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return aviso('Este navegador não acessa câmera/placa de vídeo.','erro');
+  cmCapFechar(); const d = document.createElement('div'); d.id = 'cap-win';
+  d.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px;color:#fff';
+  d.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b>📷 Captura do exame</b><select id="cap-dev" style="margin:0;max-width:320px" onchange="try{localStorage.setItem(\'mr_cam_laudo\',this.value)}catch(e){};cmCapLigar()"></select>'+
+    '<button class="bt g mini" onclick="cmCapPedal()">⌨ Tecla do pedal: <span id="cap-tk">'+esc(cmCapTecla()||'Espaço')+'</span></button><button class="bt g mini" onclick="cmCapFechar()">✕ Fechar</button></div>'+
+    '<div style="position:relative;max-width:min(96vw,1100px);width:100%"><video id="cap-v" autoplay playsinline muted style="width:100%;max-height:68vh;background:#000;border-radius:10px;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;border-radius:10px;pointer-events:none;transition:opacity .25s"></div></div>'+
+    '<div style="display:flex;gap:10px;align-items:center"><button class="bt" style="font-size:18px;padding:12px 26px" onclick="cmCapFoto()">📸 Capturar</button><span id="cap-n" style="font-size:15px"></span></div>'+
+    '<div id="cap-strip" style="display:flex;gap:6px;overflow-x:auto;max-width:96vw"></div><div id="cap-msg" style="font-size:12.5px;opacity:.85;text-align:center">Escolha a placa de captura da torre de vídeo na lista. Capture com o botão, com a tecla Espaço ou com o pedal.</div>';
+  document.body.appendChild(d); _cap = { stream:null };
+  document.addEventListener('keydown', cmCapKey, true); await cmCapLigar(); }
+async function cmCapLigar(){ if(!_cap) return; if(_cap.stream){ _cap.stream.getTracks().forEach(t=>t.stop()); _cap.stream = null; }
+  const sel = document.getElementById('cap-dev'); let id = sel && sel.value; if(!id){ try{ id = localStorage.getItem('mr_cam_laudo')||''; }catch(e){} }
+  try{ _cap.stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ width:{ideal:1280}, height:{ideal:720} }, id ? { deviceId:{ exact:id } } : {}), audio:false }); }
+  catch(e){ try{ _cap.stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:false }); }catch(e2){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5">Não abriu a imagem: '+esc(e2.name==='NotAllowedError'?'permissão negada (cadeado do navegador → Câmera → Permitir)':e2.name==='NotReadableError'?'a placa está em uso por outro programa (feche o Smart/captura antiga)':(e2.message||e2.name))+'</b>'; return; } }
+  const v = document.getElementById('cap-v'); if(v) v.srcObject = _cap.stream;
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput'), atual = (_cap.stream.getVideoTracks()[0].getSettings()||{}).deviceId;
+  if(sel) sel.innerHTML = devs.map((x,i)=>'<option value="'+esc(x.deviceId)+'"'+(x.deviceId===atual?' selected':'')+'>'+esc(x.label||('Vídeo '+(i+1)))+'</option>').join('');
+  cmCapStrip(); }
+function cmCapKey(e){ if(!_cap) return; const t = cmCapTecla();
+  if(_cap.config){ e.preventDefault(); e.stopPropagation(); try{ localStorage.setItem('mr_pedal', e.code); }catch(x){} _cap.config = false; const k = document.getElementById('cap-tk'); if(k) k.textContent = e.code; aviso('Tecla do pedal: '+e.code); return; }
+  if(e.key==='Escape'){ e.preventDefault(); return cmCapFechar(); }
+  if((t ? e.code===t : (e.code==='Space' || e.code==='Enter' || e.code==='NumpadEnter')) && !/^(INPUT|SELECT|TEXTAREA)$/.test((e.target||{}).tagName||'')){ e.preventDefault(); e.stopPropagation(); cmCapFoto(); } }
+function cmCapPedal(){ if(!_cap) return; _cap.config = true; const k = document.getElementById('cap-tk'); if(k) k.textContent = 'pise o pedal / aperte a tecla…'; }
+function cmCapFoto(){ const v = document.getElementById('cap-v'); if(!v || !v.videoWidth) return aviso('Sem imagem da placa de vídeo.','erro');
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+  const f = document.getElementById('cap-flash'); if(f){ f.style.opacity = '.7'; setTimeout(()=>f.style.opacity='0', 120); }
+  c.toBlob(b=>{ if(b) cmImgEnviar(b); }, 'image/jpeg', .9); }
+function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
+  s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="height:64px;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('');
+  const n = document.getElementById('cap-n'); if(n) n.textContent = L.length+' imagem(ns)'; s.scrollLeft = s.scrollWidth; }
+function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d) d.remove(); cmImgsRedesenha(); }
+function cmImprimirDoc(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(d) cmImprimir(d.texto, d.tipo, d.prof_crm, d.agenda_id||null); }
+function cmImprimir(texto, tipo, crm, agId){
+  if(tipo==='laudo'){ const ag = agId || S.cm.sel; const L = ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url);
+    if(!agId || (S.cm.imgs||{})[ag]) return cmImprimirCore(texto, tipo, crm, L);
+    return cmImgsCarregar(ag).then(()=>cmImprimirCore(texto, tipo, crm, ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url))); }
+  return cmImprimirCore(texto, tipo, crm, []); }
+function cmImprimirCore(texto, tipo, crm, imgs){
   const p = (crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : cmProf()) || {}, a = S.cm.lista.find(x=>x.id===S.cm.sel)||{};
   const old = document.getElementById('cm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'cm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.ass{margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+
     '<div class="cab"><div><b style="font-size:16px">IDAD · Clínica Médica Nascimento Cruz</b><br><small>Feira de Santana · BA</small></div><div style="text-align:right;font-size:12px">'+esc(a.paciente_nome||'')+'<br>'+new Date().toLocaleDateString('pt-BR')+'</div></div>'+
-    '<div class="tx">'+esc(texto)+'</div><div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div></body></html>');
-  w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
+    '<div class="tx">'+esc(texto)+'</div>'+((imgs||[]).length ? '<div style="display:grid;grid-template-columns:repeat('+((imgs.length<=4)?2:3)+',1fr);gap:6px;margin-top:12px;page-break-inside:auto">'+imgs.map((x,i)=>'<div style="text-align:center;page-break-inside:avoid"><img src="'+x.url+'" style="width:100%;border:1px solid #ccc;border-radius:4px"><div style="font-size:10.5px;color:#333">'+(i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div>' : '')+
+    '<div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div></body></html>');
+  w.document.close();
+  const go = ()=>setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 300), im = Array.from(w.document.images||[]); let n = im.length;
+  if(!n) return go(); let feito = false; const um = ()=>{ if(--n<=0 && !feito){ feito = true; go(); } }; im.forEach(x=>{ if(x.complete) um(); else { x.onload = um; x.onerror = um; } }); setTimeout(()=>{ if(!feito){ feito = true; go(); } }, 8000); }
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
 function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
