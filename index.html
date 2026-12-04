@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v292">
+<meta name="rf-versao" content="v293">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v292',
+  versao : 'v293',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -493,10 +493,15 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'] };   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico','recepcao'], idadpainel:['recepcao','medico'], idadparam:['_admin'] };   // v293: recepção vê a fila do consultório   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
-function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; return !l || l.some(idadArea); }
+/* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
+   além da área (Recepção, Médico, Faturamento…), cada login pode ter o módulo LIBERADO ('idad+<tela>') ou BLOQUEADO ('idad-<tela>')
+   na tela ⚙ Parâmetros do IDAD. O login mestre vê tudo. Dado protegido (prontuário, TISS, financeiro) continua exigindo a área no banco. */
+function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; if(papel()==='mestre') return true; const ab = (S.perfil && S.perfil.abas) || [];
+  if(Array.isArray(ab) && ab.indexOf('idad')>=0){ if(ab.indexOf('idad-'+t)>=0) return false; if(ab.indexOf('idad+'+t)>=0) return true; }
+  return !l || l.some(idadArea); }
 const PERFIL_FIN_IDAD = ['idad','idad:financeiro','idad:faturamento','idad:recepcao'];
 function ehPerfilFinIdad(a){ return Array.isArray(a) && a.length===PERFIL_FIN_IDAD.length && PERFIL_FIN_IDAD.every(k=>a.indexOf(k)>=0); }
 function permReservada(k){ return k===ABA_PRIVADA || IDAD_RES.indexOf(k)>=0 || k.indexOf('idad:')===0 || (k.indexOf(':')>0 && SUB_RESERVADA.indexOf(k.split(':')[1])>=0); }
@@ -552,7 +557,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -650,6 +655,7 @@ function renderBase(){
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
   else if(S.tela==='idadrelsm') corpo = telaRelSm();   // v260
   else if(S.tela==='idadmed') corpo = telaMed();   // v267
+  else if(S.tela==='idadparam') corpo = telaIdadParam();   // v293
   else if(S.tela==='idadpainel') corpo = telaPainel();   // v270
   else if(S.tela==='idadrel')   corpo = telaIdadRel();   // v167
   else if(S.tela==='idadfin')   corpo = telaIdadFin();
@@ -4143,7 +4149,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4721,7 +4727,8 @@ function telaIdad(){
     (idadVeTela('idadconv')?'<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>':'')+
     (agPode() && idadVeTela('idadreceb') ? '<button type="button" class="bx" onclick="irPara(\'idadreceb\')"><div class="ic" style="font-size:30px">💰</div><div><b>Dinheiro a caminho <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+rcResumo()+'</small></div><span class="seta">›</span></button>' : '')+
     (idadVeTela('idadpainel') ? '<button type="button" class="bx" onclick="irPara(\'idadpainel\')"><div class="ic" style="font-size:30px">📺</div><div><b>Painel de chamada</b><small>abrir na TV da recepção · nome do paciente e consultório, com voz</small></div><span class="seta">›</span></button>' : '')+   // v270
-    (idadVeTela('idadmed') && idadArea('medico') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')+   // v267
+    (cmAdm() ? '<button type="button" class="bx" onclick="irPara(\'idadparam\')"><div class="ic" style="font-size:30px">⚙</div><div><b>Parâmetros do IDAD</b><small>quem vê cada módulo · liberar ou bloquear por login</small></div><span class="seta">›</span></button>' : '')+   // v293
+    (idadVeTela('idadmed') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')+   // v267
     (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')+   // v260
     (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
     (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
@@ -8053,6 +8060,42 @@ async function prevGravar(opId){ const v = id => (document.getElementById(id)||{
   const reg = { operadora_id:opId, base:v('pv-base'), dias:Math.max(0,Math.min(365,+v('pv-dias')||0)), contagem:v('pv-cont'), ajuste:v('pv-aj'), excecoes: meses.length ? [{ meses, mes_pag:+v('pv-mp')||12 }] : [], obs:(v('pv-obs')||'').trim()||null, atualizado_em:new Date().toISOString() };
   const q = await sb.from('idad_prev_regras').upsert(reg).select().single(); if(q.error) return aviso('Não gravou: '+q.error.message,'erro');
   S.prev.regras[opId] = q.data; fecharModal(); aviso('Regra de pagamento gravada.'); }
+/* ===== v293 (Renato 04/12/2026): ⚙ PARÂMETROS DO IDAD — quem vê cada módulo. Uma linha por login do IDAD, uma coluna por módulo.
+   ✓ = vê pela área dele · ✓+ = liberado aqui · ✕ = bloqueado aqui. Só o login mestre/dono mexe. Grava em perfis.abas ('idad+tela' / 'idad-tela'). */
+const IDAD_MODULOS = [['idadpac','Cadastro do paciente'],['idadagenda','Agenda do médico'],['idadexames','Agenda de exames'],['idadmed','Consultório do médico'],['idadpainel','Painel de chamada'],
+  ['idadreceb','Dinheiro a caminho'],['idadrdia','Relatório do dia'],['idadrelsm','Emissão de relatórios'],['idadrel','Relatórios e repasse'],['idadimport','Importar do Smart'],
+  ['idadtiss','Faturamento TISS','faturamento'],['idadconv','Convênios e procedimentos'],['idadfin','Financeiro do IDAD','financeiro'],['idadconc','Conciliação','financeiro'],['idadprev','Previsionamento de caixa','faturamento'],
+  ['idadobra','Obra do IDAD','financeiro'],['idadfixas','Despesas fixas','financeiro'],['idadfarm','Farmácia'],['idadalmox','Almoxarifado'],['idadcc','Centro cirúrgico']];
+var _ipar = { lista:null, carregando:false, busca:'' };
+function idadVeTelaAbas(ab, pap, t){ if(pap==='mestre') return true; ab = Array.isArray(ab) ? ab : [];
+  if(ab.indexOf('idad')>=0){ if(ab.indexOf('idad-'+t)>=0) return false; if(ab.indexOf('idad+'+t)>=0) return true; }
+  const l = IDAD_TELA_AREA[t]; return !l || l.some(a=>ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0); }
+function idadPadraoAbas(ab, t){ ab = Array.isArray(ab) ? ab : []; const l = IDAD_TELA_AREA[t]; return !l || l.some(a=>ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0); }
+async function iparCarregar(){ if(_ipar.carregando) return; _ipar.carregando = true;
+  const r = await sb.from('perfis').select('id,nome,email,papel,abas,ativo').order('nome'); _ipar.lista = r.error ? [] : (r.data||[]).filter(p=>Array.isArray(p.abas) && p.abas.indexOf('idad')>=0);
+  if(r.error) aviso('Parâmetros: '+r.error.message,'erro'); _ipar.carregando = false; render(); }
+async function iparTog(id, t){ const p = (_ipar.lista||[]).find(x=>x.id===id); if(!p) return; let ab = p.abas.filter(x=>x!=='idad+'+t && x!=='idad-'+t);
+  const agora = idadVeTelaAbas(p.abas, p.papel, t), padrao = idadPadraoAbas(ab, t);
+  if(agora && padrao) ab.push('idad-'+t); else if(!agora && !padrao) ab.push('idad+'+t);
+  const r = await sb.from('perfis').update({ abas: ab }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  p.abas = ab; aviso((idadVeTelaAbas(ab, p.papel, t)?'Liberado: ':'Bloqueado: ')+(IDAD_MODULOS.find(m=>m[0]===t)||[,t])[1]+' · '+(p.nome||p.email)); render(); }
+function telaIdadParam(){
+  let h = '<div class="secao"><b>⚙ PARÂMETROS DO IDAD</b><span>quem vê cada módulo · toque na célula para liberar ou bloquear</span></div>';
+  if(!cmAdm()) return h+'<div class="card">Só o login administrador mexe nos parâmetros.</div>';
+  if(_ipar.lista===null){ iparCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
+  const b = (_ipar.busca||'').toLowerCase(), L = _ipar.lista.filter(p=>!b || String((p.nome||'')+' '+(p.email||'')).toLowerCase().indexOf(b)>=0);
+  const areas = p => IDAD_AREAS.filter(a=>p.abas.indexOf('idad:'+a[0])>=0).map(a=>a[2].replace(' IDAD','')).join(', ')||'—';
+  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input placeholder="Procurar login…" value="'+esc(_ipar.busca||'')+'" oninput="_ipar.busca=this.value;render()" style="max-width:280px;margin:0">'+
+    '<span style="font-size:12.5px;color:var(--fraco)"><b style="color:#16a34a">✓</b> vê pela área · <b style="color:#0a6cf0">✓+</b> liberado aqui · <b style="color:#dc2626">✕</b> bloqueado aqui · <span title="o banco exige a área">🔒</span> dado protegido: precisa da área em Usuários</span></div>';
+  h += '<div class="card" style="padding:0;overflow:auto"><table class="tb" style="font-size:12px;min-width:1400px"><tr><th style="position:sticky;left:0;background:#fff;z-index:1">Login</th><th>Áreas</th>'+
+    IDAD_MODULOS.map(m=>'<th style="text-align:center;white-space:normal;min-width:70px">'+esc(m[1])+(m[2]?' <span title="Dado protegido: precisa da área '+m[2]+'">🔒</span>':'')+'</th>').join('')+'</tr>'+
+    L.map(p=>'<tr><td style="position:sticky;left:0;background:#fff;z-index:1"><b>'+esc(p.nome||'')+'</b>'+(p.ativo===false?' <small style="color:#dc2626">inativo</small>':'')+'<div style="color:var(--fraco);font-size:11px">'+esc(p.email||'')+'</div></td><td style="font-size:11px;min-width:210px">'+esc(areas(p))+'</td>'+
+      IDAD_MODULOS.map(m=>{ const t = m[0], v = idadVeTelaAbas(p.abas, p.papel, t), lib = p.abas.indexOf('idad+'+t)>=0, blq = p.abas.indexOf('idad-'+t)>=0;
+        const txt = blq ? '<b style="color:#dc2626">✕</b>' : lib ? '<b style="color:#0a6cf0">✓+</b>' : v ? '<b style="color:#16a34a">✓</b>' : '<span style="color:#cbd5e1">·</span>';
+        return '<td style="text-align:center;cursor:pointer;font-size:15px'+(blq?';background:#fef2f2':lib?';background:#eff6ff':'')+'" title="'+esc(m[1])+' · toque para '+(v?'bloquear':'liberar')+'" onclick="iparTog(\''+p.id+'\',\''+t+'\')">'+txt+'</td>'; }).join('')+'</tr>').join('')+
+    (L.length?'':'<tr><td colspan="'+(IDAD_MODULOS.length+2)+'" class="vazio">Nenhum login do IDAD.</td></tr>')+'</table></div>'+
+    '<div style="font-size:12px;color:var(--fraco)">Logins novos, senha e áreas continuam em Usuários. Aqui se decide só quais módulos do IDAD cada um vê. O login mestre vê tudo.</div>';
+  return h; }
 function telaIdadConc(){
   const e = idadEmpresa();
   let h = '<div class="secao"><b>CONCILIAÇÃO DO IDAD</b><span>documentos-fonte × lançamentos · cada diferença vira pendência</span></div>';
@@ -12690,7 +12733,7 @@ function cmFilaHtml(){ const C = S.cm, L = C.lista, agora = new Date().toISOStri
   const lin = (a, grupo) => { const p = P[a.paciente_id]||{}, sel = C.sel===a.id, chg = cmHoraISO(a.chegou_em), ini = cmHoraISO(a.atend_inicio);
     const tEsp = a.chegou_em ? cmMin(a.chegou_em, a.atend_inicio||(grupo==='esp'?agora:null)) : '', tAt = a.atend_inicio ? cmMin(a.atend_inicio, a.atend_fim||(grupo==='emat'?agora:null)) : '';
     const cor = grupo==='esp' ? '#d97706' : grupo==='emat' ? '#2563eb' : grupo==='conc' ? '#7c3aed' : grupo==='can' ? '#dc2626' : '#94a3b8';
-    return '<tr onclick="S.cm.sel=\''+a.id+'\';render()" ondblclick="cmDetalhe(\''+a.id+'\')" style="cursor:pointer;background:'+(sel?'#dbeafe':'transparent')+'">'+
+    return '<tr onclick="S.cm.sel=\''+a.id+'\';render()" '+(cmVePront()?'ondblclick="cmDetalhe(\''+a.id+'\')"':'')+' style="cursor:pointer;background:'+(sel?'#dbeafe':'transparent')+'">'+
       '<td style="border-left:5px solid '+cor+'">'+(chg||'—')+'</td><td'+(atras(a)?' style="text-decoration:line-through;color:#b91c1c" title="Chegou depois do horário marcado"':'')+'>'+agHM(a.hora)+'</td><td>'+tEsp+'</td><td>'+(ini||'')+'</td><td>'+tAt+'</td>'+
       '<td><b>'+esc(a.paciente_nome||'')+'</b>'+(p.vip?' <span title="VIP">⭐</span>':'')+'</td><td>'+esc(rsmConv(a))+'</td><td>'+esc(p.prontuario||'')+'</td><td>'+esc(String(p.sexo||'').slice(0,1))+'</td><td>'+(p.nascimento?parseInt(cmIdade(p.nascimento)):'')+'</td>'+
       '<td>'+esc(a.obs||'')+(a.fila_bip?' <small style="color:#0a6cf0">BIP '+esc(a.fila_bip)+'</small>':'')+'</td><td>'+esc(a.fila_anot||'')+'</td><td>'+esc(rsmProc(a))+'</td></tr>'; };
@@ -12698,7 +12741,7 @@ function cmFilaHtml(){ const C = S.cm, L = C.lista, agora = new Date().toISOStri
   const so = C.soEsp;
   let h = '<div class="card" style="padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
     '<button class="bt" onclick="cmChamarProximo()"'+(esp.length?'':' disabled')+'>📣 Chamar próximo</button><button class="bt g" onclick="cmChamarSel()"'+(C.sel?'':' disabled')+'>📣 Chamar selecionado</button>'+
-    '<button class="bt g" onclick="cmEncerrar()"'+(C.sel?'':' disabled')+'>✔ Encerrar atendimento</button><button class="bt g" onclick="cmDetalheAbrir(S.cm.sel)"'+(C.sel?'':' disabled')+'>📋 Detalhe</button><button class="bt g" onclick="cmDetalhe(S.cm.sel)"'+(C.sel?'':' disabled')+'>🩺 Prontuário</button>'+
+    '<button class="bt g" onclick="cmEncerrar()"'+(C.sel?'':' disabled')+'>✔ Encerrar atendimento</button><button class="bt g" onclick="cmDetalheAbrir(S.cm.sel)"'+(C.sel?'':' disabled')+'>📋 Detalhe</button>'+(cmVePront()?'<button class="bt g" onclick="cmDetalhe(S.cm.sel)"'+(C.sel?'':' disabled')+'>🩺 Prontuário</button>':'')+''+
     '<div style="flex:1"></div><label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none;font-size:13.5px;cursor:pointer"><input type="checkbox" style="width:auto"'+(so?'':' checked')+' onchange="S.cm.soEsp=!this.checked;render()"> Pacientes atendidos</label>'+
     '<button class="bt g mini" onclick="cmFilaImprimir()">🖨 Imprimir</button></div>';
   h += '<div class="card" style="padding:0;overflow:auto"><table class="tb" id="cm-fila" style="font-size:13px;min-width:1150px"><tr><th>Chegada</th><th>Marc.</th><th title="Minutos esperando">Tmp</th><th>Atd.</th><th title="Minutos em atendimento">Tmp</th><th>Nome</th><th>Conv.</th><th>Pront.</th><th>Sx</th><th>Id</th><th>Observação</th><th>Anotações</th><th>Procedimento</th></tr>'+
@@ -12741,10 +12784,11 @@ async function cmDetalheGravar(id, retornar){ const C = S.cm, a = C.lista.concat
   if(sit==='esp' && pos==='antes'){ const o = cmOrdemAntes(v('cd-antes'), a.id); if(o!=null) up.fila_ordem = o; }
   const r = await sb.from('agenda').update(up).eq('id', a.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   fecharModal(); C.carregado = false; aviso('Detalhe gravado.'); render(); }
-async function cmDetalhe(id){ if(!id) return; S.cm.modo = 'pront'; await cmAbrir(id); }
+function cmVePront(){ return papel()==='mestre' || cmAdm() || idadArea('medico'); }   // v293: prontuário (dado clínico) só para Médico — a recepção vê a fila, o Detalhe e chama
+async function cmDetalhe(id){ if(!id || !cmVePront()) return; S.cm.modo = 'pront'; await cmAbrir(id); }
 async function cmChamarSel(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a) return;
   if(!a.atend_inicio){ const now = new Date().toISOString(); const r = await sb.from('agenda').update({ atend_inicio: now }).eq('id', a.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); a.atend_inicio = now; }
-  chamarPainel(a, true); C.modo = 'pront'; await cmAbrir(a.id); }
+  chamarPainel(a, true); if(!cmVePront()){ C.carregado = false; return render(); } C.modo = 'pront'; await cmAbrir(a.id); }
 async function cmChamarProximo(){ const C = S.cm, esp = C.lista.filter(a=>a.status==='chegou' && !a.atend_inicio).sort((x,y)=>String(x.chegou_em||x.hora).localeCompare(String(y.chegou_em||y.hora)));
   if(!esp.length) return aviso('Ninguém esperando na fila.','erro'); esp.sort((x,y)=>filaKey(x)-filaKey(y)); C.sel = esp[0].id; return cmChamarSel(); }
 async function cmEncerrar(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a) return; if(a.status==='atendido') return aviso('Este atendimento já está encerrado.');
