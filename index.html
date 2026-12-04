@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v295">
+<meta name="rf-versao" content="v296">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v295',
+  versao : 'v296',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12687,7 +12687,7 @@ function rsmAtestado(i){ const r = S.rsm.res.rows[i], a = r._a, p = S.tiss.profs
    Iniciar/Finalizar, abas de documentos com os modelos que o próprio médico já usa (vindos do Smart) e o histórico do paciente.
    Tabela idad_prontuario (RLS: só acesso Médico, mestre e dono). */
 S.cm = { data:null, prof:'', lista:[], sel:null, aba:'ficha', pac:null, hist:null, modelos:{}, favs:null, txt:{}, ficha:{}, salvando:false, carregado:false, erro:null, abertos:{} };
-const CM_TIPOS = [['ficha','📝 Ficha clínica'],['laudo','🔬 Laudo'],['receita','💊 Receita'],['atestado','📄 Atestado'],['solicitacao','🧪 Solicitação de exames'],['relatorio','🗒️ Relatório / Orientação'],['hist','🕘 Histórico']];
+const CM_TIPOS = [['hist','🕘 Reg. Clínicos'],['ficha','📝 Ficha Clínica'],['receita','💊 Prescrição'],['solicitacao','🧪 Pedidos'],['textos','📄 Textos'],['laudo','🔬 Laudo']];   // v296: nomes e ordem das abas do Smart (Atestado e Relatório/Orientação ficam dentro de Textos)
 const CM_NOME = { ficha:'Ficha clínica', laudo:'Laudo', receita:'Receita médica', atestado:'Atestado', relatorio:'Relatório médico', orientacao:'Orientação', solicitacao:'Solicitação de exames', documento:'Documento' };
 function cmAdm(){ return ['mestre','dono'].indexOf(papel())>=0; }
 async function cmVincular(){ const p = cmProf(); if(!p) return; if(!confirm('Ligar este login ao médico '+agApelido(p)+' (CRM '+p.numero+')? Depois disso a fila abre sempre nele. Só o administrador desfaz.')) return;
@@ -12803,7 +12803,7 @@ function cmFilaImprimir(){ const t = document.getElementById('cm-fila'); if(!t) 
 async function cmAbrir(id){
   const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.pac = null; C.txt = {}; C.ficha = {}; C.abertos = {}; render();
   const a = C.lista.find(x=>x.id===id); if(!a) return;
-  if(a.paciente_id){ const r = await sb.from('idad_pacientes').select('id,prontuario,nome,nascimento,sexo,convenio,plano,carteirinha,cpf').eq('id', a.paciente_id).maybeSingle(); C.pac = r.data||null; }
+  if(a.paciente_id){ const r = await sb.from('idad_pacientes').select('id,prontuario,nome,nome_social,nascimento,sexo,convenio,plano,carteirinha,cpf,estado_civil,profissao,telefone,celular,peso,altura,obs').eq('id', a.paciente_id).maybeSingle(); C.pac = r.data||null; }
   cmHistCarregar(); cmModelosCarregar(); render();
 }
 async function cmHistCarregar(){
@@ -12814,12 +12814,50 @@ async function cmHistCarregar(){
 }
 async function cmModelosCarregar(){
   const C = S.cm, p = cmProf(); if(!p || C.modelos[p.numero]) return;
-  const r = await sb.from('idad_prontuario').select('tipo,titulo,texto,data,procedimento').eq('prof_crm', String(p.numero)).in('tipo',['laudo','relatorio','orientacao','atestado','receita','solicitacao']).order('data',{ascending:false}).limit(1500);
+  const r = await sb.from('idad_prontuario').select('tipo,titulo,texto,data,procedimento').eq('prof_crm', String(p.numero)).in('tipo',['laudo','relatorio','orientacao','atestado','receita','solicitacao','documento']).order('data',{ascending:false}).limit(1500);
   const M = {}; (r.data||[]).forEach(d=>{ const k = d.tipo==='orientacao' ? 'relatorio' : d.tipo; const t = (d.titulo||'').trim().toUpperCase(); (M[k] = M[k]||[]); if(M[k].length<40 && !M[k].some(x=>x.t===t)) M[k].push({ t, texto:d.texto, data:d.data }); });
   C.modelos[p.numero] = M;
   const f = await sb.from('idad_receita_fav').select('texto,usos').eq('prof_crm', String(p.numero)).order('usos',{ascending:false}).limit(400); C.favs = f.data||[];
   if(S.tela==='idadmed') cmAtRedesenha();
 }
+/* ===== v296 (Renato 04/12/2026, foto do Smart "Textos"): TEXTOS — igual à aba do Consultório Médico do Smart: "Atestado / Texto"
+   com a lista de modelos do médico (atestados, orientações, relatórios, fibras…), editor e "Textos anteriores" do paciente. */
+const CM_TXT_TIPOS = ['atestado','relatorio','documento'];
+function cmTxtModelos(){ const C = S.cm, p = cmProf()||{}, M = C.modelos[p.numero]||{}, l = [];
+  CM_TXT_TIPOS.forEach(t=>(M[t]||[]).forEach((m,i)=>l.push({ k:t+':'+i, tipo:t, t:m.t, texto:m.texto }))); return l.sort((a,b)=>String(a.t).localeCompare(String(b.t),'pt-BR')); }
+function cmTextosHtml(a){ const C = S.cm, L = cmTxtModelos();
+  if(C.txt.textos==null){ C.txt.textos = cmPadrao(a, 'atestado'); C.txtTipo = 'atestado'; }
+  const ant = (C.hist||[]).filter(d=>['atestado','relatorio','orientacao','documento'].indexOf(d.tipo)>=0);
+  let h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:14px">Atestado / Texto:</b>'+
+    '<select onchange="cmTxtEscolhe(this.value)" style="width:auto;min-width:280px;margin:0"><option value="">— escolha o modelo —</option><option value="_ates">Atestado médico (em branco)</option><option value="_comp">Declaração de comparecimento (horário real)</option>'+
+    L.map(m=>'<option value="'+m.k+'">'+esc(m.t||'(sem título)')+'</option>').join('')+'</select>'+
+    '<div style="flex:1"></div><button class="bt g mini" onclick="S.cm.txAnt=!S.cm.txAnt;cmAtRedesenha()">📂 Textos anteriores ('+ant.length+')</button></div>';
+  if(C.txAnt) h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:6px;max-height:220px;overflow:auto;margin-bottom:8px">'+(ant.length ? ant.map(d=>'<div onclick="cmTxtAnterior(\''+d.id+'\')" style="cursor:pointer;padding:5px 6px;border-bottom:1px solid var(--linha);font-size:12.5px"><b>'+esc(d.titulo||CM_NOME[d.tipo]||'')+'</b> <small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(d.prof_crm?('CRM '+d.prof_crm):'')+'</small><div style="color:var(--fraco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(String(d.texto||'').slice(0,160))+'</div></div>').join('') : '<div class="vazio" style="padding:8px">Nenhum texto anterior deste paciente.</div>')+'</div>';
+  h += '<textarea id="cm-txt" rows="20" style="width:100%;font-family:\'Times New Roman\',serif;font-size:15px">'+esc(C.txt.textos)+'</textarea>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px"><small style="color:var(--fraco);flex:1">Vai salvar como: <b>'+esc(CM_NOME[C.txtTipo||'atestado']||'')+'</b></small><button class="bt g" onclick="cmSalvar(\'textos\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'textos\')">Salvar texto</button></div>';
+  return h; }
+function cmTxtTrocar(x, tipo, nome){ const C = S.cm, t = document.getElementById('cm-txt'), atual = t ? t.value.trim() : '', pad = cmPadrao(C.lista.find(z=>z.id===C.sel)||{}, 'atestado').trim();
+  if(atual && atual!==pad && atual!==String(x||'').trim() && !confirm('Trocar o texto atual por "'+nome+'"?')) return false;
+  C.txt.textos = x; C.txtTipo = tipo; cmAtRedesenha(); return true; }
+function cmTxtEscolhe(v){ const C = S.cm, a = C.lista.find(z=>z.id===C.sel)||{}; if(!v) return;
+  if(v==='_ates') return cmTxtTrocar(cmPadrao(a,'atestado'), 'atestado', 'Atestado médico');
+  if(v==='_comp'){ const hm = x => x ? String(new Date(x).toTimeString()).slice(0,5) : ''; const ini = hm(a.chegou_em) || agHM(a.hora), fim = hm(a.atend_fim) || hm(new Date().toISOString());
+    return cmTxtTrocar('DECLARAÇÃO DE COMPARECIMENTO\n\nDeclaro, para os devidos fins, que o(a) Sr.(a) '+(a.paciente_nome||'')+' esteve neste serviço no dia '+dataBR(a.data)+', das '+ini+' às '+fim+', para '+(a.tipo==='exame'?'realização de exame':'consulta médica')+'.', 'atestado', 'Declaração de comparecimento'); }
+  const m = cmTxtModelos().find(x=>x.k===v); if(!m) return; let x = m.texto||''; if(a.paciente_nome) x = x.replace(/Sr\.\(a\)[^\n.]*/,'Sr.(a) '+a.paciente_nome);
+  cmTxtTrocar(x, m.tipo, m.t||'modelo'); }
+function cmTxtAnterior(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!d) return; cmTxtTrocar(d.texto||'', d.tipo==='orientacao'?'relatorio':d.tipo, d.titulo||'texto anterior'); S.cm.txAnt = false; cmAtRedesenha(); }
+/* v296: cabeçalho do paciente como no Smart — Reg., Pront., Nome, Nome social, Id, nascimento, estado civil, convênio, sexo, profissão,
+   telefone, Peso, Altura, IMC e SC (calculados) e Obs. Peso e altura gravam na ficha do paciente. */
+function cmImc(p){ const kg = +String(p.peso||'').replace(',','.'), m = +String(p.altura||'').replace(',','.'); const alt = m>3 ? m/100 : m; if(!(kg>0 && alt>0)) return ['','']; return [(kg/(alt*alt)).toFixed(1).replace('.',','), Math.sqrt(kg*alt*100/3600).toFixed(2).replace('.',',')]; }
+function cmCabPacHtml(a){ const P = S.cm.pac||{}, [imc, sc] = cmImc(P), f = (r, v, w) => '<div style="display:flex;gap:4px;align-items:center"><b style="font-size:12px;color:var(--fraco)">'+r+'</b><span style="border:1px solid var(--linha);border-radius:6px;padding:3px 7px;min-width:'+(w||40)+'px;font-size:13px;background:var(--fundo2,#f8fafc)">'+(v||'&nbsp;')+'</span></div>';
+  const inp = (k, r) => '<div style="display:flex;gap:4px;align-items:center"><b style="font-size:12px;color:var(--fraco)">'+r+'</b><input id="cm-p-'+k+'" value="'+esc(P[k]||'')+'" onchange="cmPacGravar(\''+k+'\',this.value)" inputmode="decimal" style="width:70px;margin:0;padding:3px 6px"></div>';
+  return '<div style="display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;border:1px solid var(--linha);border-radius:10px;padding:8px;margin:8px 0;font-size:13px">'+
+    f('Reg.', esc(P.prontuario||''), 60)+f('Nome', '<b>'+esc(a.paciente_nome||P.nome||'')+'</b>', 220)+(P.nome_social?f('Nome social', esc(P.nome_social), 120):'')+f('Id', P.nascimento?esc(cmIdade(P.nascimento))+' · '+dataBR(P.nascimento):'', 110)+
+    f('Est. civil', esc(P.estado_civil||''), 70)+f('Conv.', esc(rsmConv(a)), 120)+f('Sexo', esc(String(P.sexo||'').slice(0,1)), 20)+f('Prof.', esc(P.profissao||''), 80)+f('Tel.', esc(P.celular||P.telefone||''), 100)+
+    inp('peso','Peso (kg)')+inp('altura','Altura (m)')+f('IMC', imc, 40)+f('SC', sc, 40)+
+    (P.obs?'<div style="flex-basis:100%;font-size:12.5px"><b style="color:var(--fraco)">Obs.</b> '+esc(P.obs)+'</div>':'')+'</div>'; }
+async function cmPacGravar(k, v){ const P = S.cm.pac; if(!P || !P.id) return; v = String(v||'').trim().replace(',','.'); const up = {}; up[k] = v ? +v : null;
+  if(v && !(+v>0)) return aviso('Valor inválido.','erro'); const r = await sb.from('idad_pacientes').update(up).eq('id', P.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); P[k] = up[k]; cmAtRedesenha(); }
 function cmAtRedesenha(){ const e = document.getElementById('cm-at'); if(e) e.innerHTML = cmAtHtml(); }
 function cmIdade(n){ if(!n) return ''; const d = new Date(n+'T12:00:00'), h = new Date(); let i = h.getFullYear()-d.getFullYear(); if(h.getMonth()<d.getMonth() || (h.getMonth()===d.getMonth() && h.getDate()<d.getDate())) i--; return i+' anos'; }
 function cmAtHtml(){
@@ -12832,9 +12870,10 @@ function cmAtHtml(){
     (!a.atend_inicio && a.status!=='atendido' ? '<button class="bt mini" onclick="cmIniciar(true)">📣 Chamar e iniciar</button><button class="bt g mini" onclick="cmIniciar()" title="Inicia sem chamar no painel">▶ Iniciar</button>' : '')+
     (a.atend_inicio && a.status!=='atendido' ? '<button class="bt g mini" onclick="chamarPainel(S.cm.lista.find(x=>x.id===S.cm.sel),true)">📣 Chamar de novo</button>' : '')+
     (a.atend_inicio && a.status!=='atendido' ? '<button class="bt mini" onclick="cmFinalizar()">✓ Finalizar</button>' : '')+'</div></div>'+
-    '<div style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linha);margin:10px 0">'+CM_TIPOS.map(t=>'<button type="button" onclick="cmAba(\''+t[0]+'\')" style="background:none;border:0;border-bottom:3px solid '+(C.aba===t[0]?'#0a6cf0':'transparent')+';color:'+(C.aba===t[0]?'#0a6cf0':'var(--fraco)')+';font-weight:800;padding:7px 10px;cursor:pointer;font-size:13.5px">'+t[1]+(t[0]==='hist'&&C.hist?' ('+C.hist.length+')':'')+'</button>').join('')+'</div>';
+    cmCabPacHtml(a)+'<div style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linha);margin:10px 0">'+CM_TIPOS.map(t=>'<button type="button" onclick="cmAba(\''+t[0]+'\')" style="background:none;border:0;border-bottom:3px solid '+(C.aba===t[0]?'#0a6cf0':'transparent')+';color:'+(C.aba===t[0]?'#0a6cf0':'var(--fraco)')+';font-weight:800;padding:7px 10px;cursor:pointer;font-size:13.5px">'+t[1]+(t[0]==='hist'&&C.hist?' ('+C.hist.length+')':'')+'</button>').join('')+'</div>';
   if(C.aba==='hist') h += cmHistHtml();
   else if(C.aba==='ficha') h += cmFichaHtml(a);
+  else if(C.aba==='textos') h += cmTextosHtml(a);   // v296
   else h += cmDocHtml(a, C.aba);
   return h+'</div>';
 }
@@ -12887,7 +12926,8 @@ function cmHistHtml(){
 function cmReusar(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d) return; const t = d.tipo==='orientacao' ? 'relatorio' : d.tipo;
   if(t==='ficha'){ const g = k => { const m = (d.texto||'').match(new RegExp(k+'\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(Anamnese|Exame F[ií]sico|Diagn[oó]stico|Conduta)\\s*:|$)','i')); return m ? m[1].trim() : ''; };
     C.ficha = { an:g('Anamnese'), ex:g('Exame F[ií]sico'), dg:g('Diagn[oó]stico'), co:g('Conduta') }; C.aba = 'ficha'; }
-  else { C.txt[CM_TIPOS.some(x=>x[0]===t)?t:'relatorio'] = d.texto; C.aba = CM_TIPOS.some(x=>x[0]===t)?t:'relatorio'; }
+  else if(['atestado','relatorio','documento'].indexOf(t)>=0){ C.txt.textos = d.texto; C.txtTipo = t; C.aba = 'textos'; }   // v296: vão para a aba Textos
+  else { C.txt[CM_TIPOS.some(x=>x[0]===t)?t:'textos'] = d.texto; C.aba = CM_TIPOS.some(x=>x[0]===t)?t:'textos'; }
   cmAtRedesenha(); }
 async function cmIniciar(chamar){ const a = S.cm.lista.find(x=>x.id===S.cm.sel); if(!a) return; const now = new Date().toISOString();
   const r = await sb.from('agenda').update({ atend_inicio: now }).eq('id', a.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); a.atend_inicio = now; if(chamar) chamarPainel(a, true); render(); }
@@ -12898,6 +12938,7 @@ async function cmSalvar(tipo, imprimir){
   let texto = '', dados = {};
   if(tipo==='ficha'){ const F = C.ficha; if(!['an','ex','dg','co'].some(k=>String(F[k]||'').trim())) return aviso('Preencha a ficha clínica.','erro');
     texto = 'FICHA CLÍNICA\n\nAnamnese: '+(F.an||'')+'\n\nExame Físico: '+(F.ex||'')+'\n\nDiagnóstico: '+(F.dg||'')+(F.cid?' (CID '+F.cid+')':'')+'\n\nConduta: '+(F.co||''); dados = Object.assign({}, F); }
+  else if(tipo==='textos'){ texto = String(C.txt.textos||'').trim(); if(!texto || texto===cmPadrao(a,'atestado').trim()) return aviso('Escreva o texto antes de salvar.','erro'); tipo = C.txtTipo||'atestado'; }   // v296
   else { texto = String(C.txt[tipo]||'').trim(); if(!texto || texto===cmPadrao(a, tipo).trim()) return aviso('Escreva o documento antes de salvar.','erro'); }
   const titulo = texto.split('\n').map(x=>x.trim()).filter(Boolean)[0]||CM_NOME[tipo];
   const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo, titulo:titulo.slice(0,120), texto, dados, procedimento:rsmProc(a)||null, origem:'mr' };
