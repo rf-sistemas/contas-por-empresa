@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v289">
+<meta name="rf-versao" content="v290">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v289',
+  versao : 'v290',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -9794,14 +9794,15 @@ function telaIdadTiss(){
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'), lt = S.tiss.guias.filter(g=>g.status==='no_lote');
   h += '<div class="card"><div class="kpis">'+kpi('Guias abertas', String(ab.length))+kpi('A faturar', brl(ab.reduce((s,g)=>s+(+g.valor_total||0),0)))+
     kpi('Em lote', String(lt.length))+kpi('Lotes gerados', String(S.tiss.lotes.length))+kpi('Convênios ativos', String(S.tiss.ops.filter(o=>o.ativo).length))+'</div></div>';
-  const abas = [['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
+  const abas = [['fluxo','🔀 Fluxo por convênio'],['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
   // v181: passo a passo do faturamento (a Sandra não estava entendendo por onde sai o XML)
   const passos = [['guias','1','Guia','gerada na OS'],['prefat','2','Pré-Fatura','convênio + período'],['fatura','3','Fatura','junta as pré-faturas'],['exportar','4','Exportar XML','gera o arquivo para a operadora']];
   h += '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+passos.map((x,i)=>'<button onclick="S.tiss.aba=\''+x[0]+'\';render()" style="flex:1;min-width:150px;display:flex;gap:8px;align-items:center;text-align:left;cursor:pointer;border-radius:10px;padding:8px 10px;border:1px solid '+(S.tiss.aba===x[0]?'#0a6cf0':'var(--linha)')+';background:'+(S.tiss.aba===x[0]?'#e8f1ff':'transparent')+';color:var(--texto)">'+
     '<span style="flex:0 0 26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#16a34a,#0d9488,#2563eb);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">'+x[1]+'</span>'+
     '<span><b style="display:block;font-size:13.5px">'+x[2]+'</b><small style="color:var(--fraco)">'+x[3]+'</small></span></button>'+(i<passos.length-1?'<span style="align-self:center;color:var(--fraco);font-weight:800">›</span>':'')).join('')+'</div>';
   h += '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'+abas.map(a=>'<button class="bt'+(S.tiss.aba===a[0]?'':' g')+'" onclick="S.tiss.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+'</div>';
-  if(S.tiss.aba==='guias') h += tissTelaGuias();
+  if(S.tiss.aba==='fluxo') h += flTela();   // v290
+  else if(S.tiss.aba==='guias') h += tissTelaGuias();
   else if(S.tiss.aba==='prefat') h += pfTela();
   else if(S.tiss.aba==='fatura') h += ftTela();
   else if(S.tiss.aba==='exportar') h += exTela();
@@ -10196,6 +10197,70 @@ function pfSituacao(p){
   if(l.some(g=>g.status!=='aberta')) return ['Parte em lote','#7c3aed'];
   return ['Processada','#0a6cf0'];
 }
+/* ===== v290 (Renato 04/12/2026, para a Sandra Vasconcelos do faturamento): 🔀 FLUXO POR CONVÊNIO — uma caixa ao lado da Pré-Fatura.
+   Escolhe o convênio e vê o fluxo dele inteiro, como fizemos com a Unimed: ① atendimentos esperando guia → ② guias sem pré-fatura →
+   ③ pré-faturas sem fatura → ④ faturas para exportar/enviar → ⑤ enviadas aguardando pagamento (com a previsão do Previsionamento de caixa)
+   → ⑥ recebidas (glosa). Cada etapa leva direto para a tela que resolve. A OS do paciente continua como está. */
+var _fl = { marca:'', ag:null, sp:null, carregando:false, aberto:{} };
+function flMarcas(){ const g = {}; tissOpsAtivas().filter(o=>!o.teste).forEach(o=>{ const m = osMarca(o); if(m==='Particular') return; (g[m] = g[m]||[]).push(o); }); return g; }
+async function flCarregar(ids){ _fl.carregando = true; _fl.ag = null; _fl.sp = null;
+  try{ if(S.prev.regras===null){ const q = await sb.from('idad_prev_regras').select('*'); S.prev.regras = {}; (q.data||[]).forEach(x=>S.prev.regras[x.operadora_id] = x); }
+    const [ag, sp] = await Promise.all([
+      sb.from('agenda').select('id,data,hora,paciente_id,paciente_nome,operadora_id,status,os_numero,guia_id,profissional_id,pagamento').in('operadora_id', ids).in('status',['chegou','atendido']).is('guia_id', null).gte('data','2026-11-01').lte('data', hojeISO()).order('data'),
+      sb.from('idad_smart_pend').select('id,data,smart_num,paciente_nome,valor_total,operadora_id').eq('situacao','pendente').in('operadora_id', ids).order('data') ]);
+    _fl.ag = (ag.data||[]).filter(a=>a.pagamento!=='prepago' && a.pagamento!=='avista'); _fl.sp = sp.data||[]; }
+  catch(e){ _fl.ag = []; _fl.sp = []; aviso('Fluxo: '+(e.message||e),'erro'); }
+  _fl.carregando = false; render(); }
+function flEscolher(m){ _fl.marca = m; _fl.aberto = {}; const l = flMarcas()[m]||[]; flCarregar(l.map(o=>o.id)); render(); }
+function flTog(k){ _fl.aberto[k] = !_fl.aberto[k]; render(); }
+async function flAbrirOS(aid, pid){ try{ if(!S.idad.pac.find(x=>x.id===pid)){ const q = await sb.from('idad_pacientes').select('*').eq('id', pid).maybeSingle(); if(q.data) pacGuardar([q.data]); }
+    idadPacAbrir(pid); _pacTela = 'os'; await pacOsCarregar(pid); if(_pacOS.lista.find(x=>x.id===aid)) osAbrir(aid, pid); else pacDesenhar(pid); }
+  catch(e){ aviso('Não abriu a OS: '+(e.message||e),'erro'); } }
+function flIrPreFatura(op, de, ate){ _pf = Object.assign(_pf, { op, de, ate, tipo:'', prof:'', res:null, marc:{}, ver:null }); S.tiss.aba = 'prefat'; render(); pfProcessar(); }
+function flTela(){ const M = flMarcas(), marcas = Object.keys(M).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  let h = '<div class="card"><b style="font-size:15px">🔀 Fluxo por convênio</b><div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">Escolha o convênio e acompanhe cada atendimento até o dinheiro entrar.</div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+marcas.map(m=>'<button class="bt '+(_fl.marca===m?'':'g ')+'mini" onclick="flEscolher(\''+esc(m)+'\')">'+esc(m)+'</button>').join('')+'</div></div>';
+  if(!_fl.marca) return h+'<div class="vazio">Escolha um convênio acima.</div>';
+  const ops = M[_fl.marca]||[], ids = ops.map(o=>o.id), hoje = hojeISO();
+  if(_fl.carregando || _fl.ag===null) return h+'<div class="vazio">Carregando o fluxo de '+esc(_fl.marca)+'…</div>';
+  const nomeOp = id => ops.length>1 ? ' <small style="color:var(--fraco)">('+esc(tissOp(id).nome||'')+')</small>' : '';
+  const guiasAb = S.tiss.guias.filter(g=>ids.indexOf(g.operadora_id)>=0 && g.status==='aberta' && !pfAtiva(g.pre_fatura_id) && !g.teste);
+  const pfs = (S.tiss.prefats||[]).filter(p=>ids.indexOf(p.operadora_id)>=0 && !p.fatura_id && p.status!=='cancelada' && !p.teste);
+  const fts = (S.tiss.faturas||[]).filter(f=>ids.indexOf(f.operadora_id)>=0 && !f.teste && f.status!=='cancelada');
+  const ftAb = fts.filter(f=>f.status==='aberta'), ftEnv = fts.filter(f=>f.status==='enviada'), ftRec = fts.filter(f=>f.status==='recebida' && String(f.recebimento||'')>=prevSoma(hoje,-90));
+  const soma = (l, k) => l.reduce((a,x)=>a+(+x[k]||0),0);
+  const etapa = (k, n, tit, qtd, valor, cor, corpo, acao) => '<div class="card" style="border-left:5px solid '+cor+'"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer" onclick="flTog(\''+k+'\')">'+
+    '<span style="flex:0 0 28px;height:28px;border-radius:50%;background:'+cor+';color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">'+n+'</span>'+
+    '<b style="flex:1;font-size:14.5px">'+tit+'</b><b style="font-size:15px">'+qtd+'</b>'+(valor!=null?'<span style="min-width:110px;text-align:right;font-weight:700">'+brl(valor)+'</span>':'')+(acao||'')+
+    '<span style="color:var(--fraco)">'+(_fl.aberto[k]?'▴':'▾')+'</span></div>'+(_fl.aberto[k] && corpo ? '<div style="overflow:auto;margin-top:8px">'+corpo+'</div>' : '')+'</div>';
+  const tb = (cab, linhas) => linhas.length ? '<table class="tb"><tr>'+cab.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+linhas.join('')+'</table>' : '<div class="vazio" style="padding:8px">Nada nesta etapa.</div>';
+  const pare = e=>'event.stopPropagation();'+e;
+  // ① esperando guia
+  const e1 = _fl.ag.map(a=>'<tr><td>'+dataBR(a.data)+' '+esc(String(a.hora||'').slice(0,5))+'</td><td>'+esc(a.paciente_nome||'')+nomeOp(a.operadora_id)+'</td><td>'+esc(rsmMed(a.profissional_id))+'</td><td>'+(a.os_numero?'OS '+a.os_numero:'sem OS')+'</td><td>'+esc((AG_ST[a.status]||[a.status])[0])+'</td>'+
+    '<td><button class="bt g mini" onclick="flAbrirOS(\''+a.id+'\',\''+a.paciente_id+'\')">Abrir OS / guia</button></td></tr>')
+    .concat(_fl.sp.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente_nome||'')+nomeOp(x.operadora_id)+' <small style="color:#b45309">Smart OS '+esc(x.smart_num)+'</small></td><td></td><td>'+brl(x.valor_total)+'</td><td>pendência do Smart</td>'+
+    '<td><button class="bt g mini" onclick="S.tiss.aba=\'smart\';render()">Abrir em ⏳ Pendências</button></td></tr>'));
+  h += etapa('e1','1','Atendimentos esperando guia', _fl.ag.length+_fl.sp.length, null, '#f59e0b', tb(['Data','Paciente','Médico','OS / valor','Situação',''], e1));
+  // ② guias sem pré-fatura
+  const gd = guiasAb.map(g=>g.data_atendimento).filter(Boolean).sort();
+  const e2 = guiasAb.map(g=>'<tr><td>'+dataBR(g.data_atendimento)+'</td><td>'+esc(g.paciente_nome||'')+nomeOp(g.operadora_id)+'</td><td>'+esc(g.tipo||'')+'</td><td>'+esc(g.numero_guia_prestador||'')+'</td><td style="text-align:right">'+brl(g.valor_total)+'</td></tr>');
+  h += etapa('e2','2','Guias prontas sem pré-fatura', guiasAb.length, soma(guiasAb,'valor_total'), '#0ea5e9', tb(['Atendimento','Paciente','Tipo','Nº guia','Valor'], e2),
+    guiasAb.length ? ops.filter(o=>guiasAb.some(g=>g.operadora_id===o.id)).map(o=>{ const d = guiasAb.filter(g=>g.operadora_id===o.id).map(g=>g.data_atendimento).sort(); return '<button class="bt mini" onclick="'+pare('flIrPreFatura(\''+o.id+'\',\''+d[0]+'\',\''+d[d.length-1]+'\')')+'">Fazer pré-fatura'+(ops.length>1?' · '+esc(o.nome):'')+' ➜</button>'; }).join('') : '');
+  // ③ pré-faturas sem fatura
+  const e3 = pfs.map(p=>'<tr><td>Nº '+p.numero+nomeOp(p.operadora_id)+'</td><td>'+dataBR(p.atend_ini)+' a '+dataBR(p.atend_fim)+'</td><td>'+(p.qtd_guias||0)+' guia(s)</td><td style="text-align:right">'+brl(p.valor_total)+'</td></tr>');
+  h += etapa('e3','3','Pré-faturas sem fatura', pfs.length, soma(pfs,'valor_total'), '#6366f1', tb(['Pré-fatura','Período','Guias','Valor'], e3), pfs.length ? '<button class="bt mini" onclick="'+pare('S.tiss.aba=\'fatura\';render()')+'">Compor fatura ➜</button>' : '');
+  // ④ faturas para exportar/enviar
+  const e4 = ftAb.map(f=>'<tr><td>Nº '+f.numero+nomeOp(f.operadora_id)+'</td><td>'+(f.emissao?dataBR(f.emissao):'')+'</td><td>'+(f.vencimento?dataBR(f.vencimento):'')+'</td><td style="text-align:right">'+brl(f.valor_total)+'</td></tr>');
+  h += etapa('e4','4','Faturas para exportar o XML e enviar', ftAb.length, soma(ftAb,'valor_total'), '#8b5cf6', tb(['Fatura','Emissão','Vencimento','Valor'], e4), ftAb.length ? '<button class="bt mini" onclick="'+pare('S.tiss.aba=\'exportar\';render()')+'">Exportar XML ➜</button>' : '');
+  // ⑤ enviadas aguardando pagamento
+  let atras = 0;
+  const e5 = ftEnv.map(f=>{ const pv = prevData((S.prev.regras||{})[f.operadora_id], String(f.emissao||f.envio||'').slice(0,7), f.envio), d = pv && pv.data, at = d && d<hoje; if(at) atras++;
+    return '<tr><td>Nº '+f.numero+nomeOp(f.operadora_id)+'</td><td>'+(f.envio?dataBR(f.envio):'')+'</td><td style="text-align:right">'+brl(f.valor_total)+'</td><td><b>'+(d?dataBR(d):'<span style="color:#b45309">sem regra no Previsionamento</span>')+'</b></td><td>'+(at?'<b style="color:#b91c1c">⚠ atrasada</b>':d?'no prazo':'')+'</td></tr>'; });
+  h += etapa('e5','5','Enviadas, aguardando pagamento'+(atras?' <small style="color:#b91c1c">· '+atras+' atrasada(s)</small>':''), ftEnv.length, soma(ftEnv,'valor_total'), '#0d9488', tb(['Fatura','Envio','Valor','Previsão','Situação'], e5), ftEnv.length ? '<button class="bt mini" onclick="'+pare('S.tiss.aba=\'fatura\';render()')+'">Dar baixa ➜</button>' : '');
+  // ⑥ recebidas
+  const e6 = ftRec.map(f=>{ const gl = (+f.valor_total||0)-(+f.valor_recebido||0); return '<tr><td>Nº '+f.numero+nomeOp(f.operadora_id)+'</td><td>'+dataBR(f.recebimento)+'</td><td style="text-align:right">'+brl(f.valor_total)+'</td><td style="text-align:right">'+brl(f.valor_recebido)+'</td><td style="text-align:right;color:'+(gl>0.005?'#b91c1c':'inherit')+'">'+(gl>0.005?brl(gl):'—')+'</td></tr>'; });
+  h += etapa('e6','6','Recebidas (últimos 90 dias)', ftRec.length, soma(ftRec,'valor_recebido'), '#16a34a', tb(['Fatura','Recebida em','Faturado','Recebido','Glosa'], e6));
+  return h; }
 function osIrPreFatura(){
   const g = S.tiss.guias.find(x=>x.id===(_osEd||{}).guia_id); if(!g) return aviso('A guia desta OS não foi encontrada. Atualize a tela.','erro');
   if(pfAtiva(g.pre_fatura_id)){ const p = S.tiss.prefats.find(x=>x.id===g.pre_fatura_id); _pf.ver = p.id; }
