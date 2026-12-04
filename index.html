@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v278">
+<meta name="rf-versao" content="v279">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v278',
+  versao : 'v279',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -594,7 +594,16 @@ function render(){ // v152: guarda o que foi digitado na janela aberta e devolve
   // v194 (Renato 30/11/2026: "a tela do tablet fica subindo toda vez que desço para fazer alguma coisa"): cada redesenho
   // (sincronização automática, escolher médico, lançar item…) recriava a janela e ela voltava para o topo. Agora guarda e devolve a rolagem.
   const bg0 = document.querySelector('.modalbg'), tit0 = bg0 ? ((bg0.querySelector('h2')||{}).textContent||'') : null, top0 = bg0 ? bg0.scrollTop : 0, tela0 = S.tela, win0 = window.scrollY;
+  // v279 (Renato 04/12/2026: "rolamos para baixo e ela sobe de novo… conserta em todas as telas"): TODA caixa com rolagem própria
+  // (listas, tabelas largas, painéis dentro da janela) guarda a rolagem vertical e horizontal e volta para o mesmo ponto depois do redesenho.
+  // Identifica a caixa pelo id ou, sem id, pelo caminho dela na página. Só devolve na mesma tela (e, dentro de janela, na mesma janela).
+  const rolCam = e => { if(e.id) return '#'+e.id; const c = []; let x = e; while(x && x.id!=='app' && x.parentElement){ c.unshift([...x.parentElement.children].indexOf(x)); x = x.parentElement; } return c.join('.'); };
+  const rolInt = []; document.querySelectorAll('#app *').forEach(e=>{ if((e.scrollTop>0 || e.scrollLeft>0) && !e.classList.contains('modalbg')) rolInt.push([rolCam(e), e.scrollTop, e.scrollLeft, !!e.closest('.modal')]); });
+  const rolAcha = k => { if(k[0]==='#') return document.getElementById(k.slice(1)); let x = document.getElementById('app'); for(const i of k.split('.')){ if(!x) return null; x = x.children[+i]; } return x; };
   renderBase(); S._modalDesenhado = S.modal;
+  { const bgN = document.querySelector('.modalbg'), mesmaJan = bg0 && bgN && ((bgN.querySelector('h2')||{}).textContent||'')===tit0;   // v279
+    if(S.tela===S._telaRol) rolInt.forEach(([k,t,l,naJan])=>{ if(naJan && !mesmaJan) return; const e = rolAcha(k); if(!e || !!e.closest('.modal')!==naJan) return; if(t) e.scrollTop = t; if(l) e.scrollLeft = l; }); }
+  S._telaRol = S.tela;   // v279: tela que estava desenhada — ao trocar de tela, nada de rolagem herdada
   { const bg1 = document.querySelector('.modalbg');
     if(bg0 && bg1 && top0 && ((bg1.querySelector('h2')||{}).textContent||'')===tit0) bg1.scrollTop = top0;
     if(!bg0 && !bg1 && S.tela===tela0 && win0 && Math.abs(window.scrollY-win0)>2) window.scrollTo(0, win0); }
