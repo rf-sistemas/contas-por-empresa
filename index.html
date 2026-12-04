@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v267">
+<meta name="rf-versao" content="v269">
 <meta name="rf-data" content="2026-12-03">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v267',
+  versao : 'v269',
   data   : '03/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4802,6 +4802,10 @@ function telaIdadImport(){
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pend\').click()">Escolher o arquivo pendencias_smart_importar.txt.gz</button>'+
     '<input type="file" id="imp-pend" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
     '<div id="imp-pnd" style="margin-top:10px;font-size:13.5px">'+impFichaHtml('imp-pnd')+'</div></div>';   // v264
+  h += '<div class="card"><b>Agenda do Smart (atualização)</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>agenda_smart_importar.txt.gz</b> (enviado no chat). Traz os agendamentos novos do Smart e as desmarcações. <b>Não duplica e não mexe</b> no que a recepção já fez no MR (confirmou, chegou, atendeu, pagou, gerou guia ou cancelou) — esses ficam como estão e aparecem na lista de diferenças. Pode rodar de novo.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-agd-f\').click()">Escolher o arquivo agenda_smart_importar.txt.gz</button>'+
+    '<input type="file" id="imp-agd-f" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
+    '<div id="imp-agd" style="margin-top:10px;font-size:13.5px">'+impFichaHtml('imp-agd')+'</div></div>';   // v269
   h += '<div class="card"><b>Prontuário do médico do Smart (12 meses)</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>prontuario_smart_importar.txt.gz</b> (enviado no chat). Fichas clínicas, laudos, receitas, atestados e relatórios feitos no Smart de 12/2025 a 12/2026, mais os medicamentos que cada médico mais receita. Aparecem no Consultório do médico (histórico e modelos). Só quem tem acesso Médico vê. Pode rodar de novo: não duplica.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPF.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-prt-f\').click()">Escolher o arquivo prontuario_smart_importar.txt.gz</button>'+
     '<input type="file" id="imp-prt-f" accept=".gz,.txt" hidden onchange="impFicha(this.files[0])"></div>'+
@@ -4868,18 +4872,54 @@ const IMPM = { rodando:false, total:0, feitos:0, erro:'', fim:false };
 const IMPF = { rodando:false, total:0, feitos:0, gravados:0, erro:'', fim:false };
 function impFichaHtml(id){ if(!IMPF.total && !IMPF.erro) return ''; if(id && IMPF.alvo && IMPF.alvo!==id) return '';   // v265: a barra só no cartão do arquivo carregado
   const n = x => Number(x).toLocaleString('pt-BR'), pct = IMPF.total ? Math.round(IMPF.feitos/IMPF.total*100) : 0;
+  if(IMPF.ag) return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+impAgendaRel()+
+    (IMPF.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPF.erro)+'</div>':'');
   return '<div style="height:10px;background:#e8eef3;border-radius:6px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>'+
     (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… '+pct+'% · ':'')+'Linhas no arquivo: '+n(IMPF.total)+' · gravadas '+n(IMPF.gravados)+
     (IMPF.erro?'<div style="color:var(--vermelho);margin-top:4px">'+esc(IMPF.erro)+'</div>':''); }
-function impFichaAtu(){ ['imp-fst','imp-hst','imp-pnd','imp-prt'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(k); }); }
+function impFichaAtu(){ ['imp-fst','imp-hst','imp-pnd','imp-prt','imp-agd'].forEach(k=>{ const e = document.getElementById(k); if(e) e.innerHTML = impFichaHtml(k); }); }
+/* v269: atualização da agenda pelo Smart (até a virada). Chave = CRM|data hora|prontuário. Só mexe em agendamento que o MR não tocou. */
+function impAgendaRel(){ const g = IMPF.ag||{}, n = x => Number(x||0).toLocaleString('pt-BR'), br = k => { const p = String(k).split('|'), d = (p[1]||'').slice(0,10).split('-'); return d[2]+'/'+d[1]+' '+(p[1]||'').slice(11); };
+  let h = (IMPF.fim?'<b style="color:#0e9f6e">Concluído.</b> ':IMPF.rodando?'Gravando… ':'')+'Agendamentos no arquivo: '+n(IMPF.total)+' ('+esc(dataBR(g.ini||''))+' a '+esc(dataBR(g.fim||''))+')'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px">'+
+    [['Novos no MR',g.novos,'#0e9f6e'],['Atualizados',g.atualizados,'#0a6cf0'],['Desmarcados no Smart',(g.cancelados||0)+(g.sumiram||0),'#b45309'],['Iguais (nada a fazer)',g.iguais,'#64748b'],['Mexidos no MR (mantidos)',g.mexidos_no_mr,'#7c3aed']]
+      .map(x=>'<div style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px"><div style="font-size:12px;color:var(--fraco)">'+x[0]+'</div><b style="font-size:18px;color:'+x[2]+'">'+n(x[1])+'</b></div>').join('')+'</div>';
+  const dv = g.divergem||[], cf = g.conflitos||[], ft = g.faltas||[];
+  if(dv.length) h += '<div style="margin-top:8px"><b>Diferenças entre MR e Smart ('+dv.length+')</b> — o MR foi mantido; confira com a recepção:<div style="font-size:12.5px;max-height:160px;overflow:auto">'+dv.map(x=>esc(br(x.k))+' · '+esc(x.nome||'')+' — MR: <b>'+esc(x.mr)+'</b> · Smart: <b>'+esc(x.smart)+'</b>').join('<br>')+'</div></div>';
+  if(cf.length) h += '<div style="margin-top:8px"><b>Mesmo horário de um agendamento feito no MR ('+cf.length+')</b> — entrou como encaixe:<div style="font-size:12.5px;max-height:120px;overflow:auto">'+cf.map(x=>esc(br(x.k))+' · '+esc(x.nome||'')).join('<br>')+'</div></div>';
+  if(ft.length) h += '<div style="margin-top:8px;color:var(--vermelho)"><b>Não entraram ('+ft.length+')</b> — falta '+[...new Set(ft.map(x=>x.falta))].join(' / ')+' no MR (rode antes a carga de pacientes):<div style="font-size:12.5px;max-height:120px;overflow:auto">'+ft.map(x=>esc(br(x.k))+' · '+esc(x.nome||x.falta)).join('<br>')+'</div></div>';
+  return h; }
+async function impAgendaSmart(L, H){
+  IMPF.ag = { ini:H.ini, fim:H.fim, novos:0, atualizados:0, cancelados:0, iguais:0, mexidos_no_mr:0, sumiram:0, divergem:[], conflitos:[], faltas:[] };
+  IMPF.total = L.length; impFichaAtu();
+  try{
+    if(!L.length) throw new Error('O arquivo da agenda veio vazio.');
+    const LT = 200;
+    for(let i=0;i<L.length;i+=LT){
+      let q = null;
+      for(let t=0;t<3;t++){ try{ q = await sb.rpc('idad_carga_agenda', { p: L.slice(i,i+LT) }); }catch(e){ q = { error:e }; } if(!q.error) break; await new Promise(r=>setTimeout(r,2000)); }
+      if(q.error) throw new Error('Parou no lote '+(i/LT+1)+': '+(q.error.message||q.error)+'. Rode de novo: continua sem duplicar.');
+      const r = q.data||{}, g = IMPF.ag;
+      ['novos','atualizados','cancelados','iguais','mexidos_no_mr'].forEach(k=>g[k]+=r[k]||0);
+      g.divergem.push(...(r.divergem_do_smart||[])); g.conflitos.push(...(r.conflitos_horario||[])); g.faltas.push(...(r.faltas||[]));
+      IMPF.gravados = g.novos+g.atualizados+g.cancelados; IMPF.feitos = Math.min(L.length, i+LT); impFichaAtu();
+    }
+    const f = await sb.rpc('idad_carga_agenda_fim', { chaves: L.map(x=>x.k), ini: H.ini, fim: H.fim });
+    if(f.error) throw new Error('Gravou a agenda, mas não conferiu as desmarcações: '+f.error.message);
+    IMPF.ag.sumiram = f.data||0; IMPF.fim = true;
+  }catch(e){ IMPF.erro = e.message||String(e); }
+  IMPF.rodando = false; impFichaAtu(); render();
+}
 async function impFicha(file){
   if(!file || IMPF.rodando) return;
-  Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false, alvo: /prontuario/i.test(file.name) ? 'imp-prt' : /pendencia/i.test(file.name) ? 'imp-pnd' : /historico|\.gz$/i.test(file.name) ? 'imp-hst' : 'imp-fst' }); render();
+  Object.assign(IMPF, { rodando:true, total:0, feitos:0, gravados:0, erro:'', fim:false, ag:null, alvo: /agenda/i.test(file.name) ? 'imp-agd' : /prontuario/i.test(file.name) ? 'imp-prt' : /pendencia/i.test(file.name) ? 'imp-pnd' : /historico|\.gz$/i.test(file.name) ? 'imp-hst' : 'imp-fst' }); render();
   try{
     const L = [];
     let txt = '';   // v253: aceita o arquivo compactado (.gz) — o histórico do Smart tem 631 mil linhas
     if(/\.gz$/i.test(file.name) && window.DecompressionStream) txt = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text(); else txt = await file.text();
-    txt.split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && (o.p || o.h || o.sp || o.pr)) L.push(o); }catch(e){} });
+    let AGH = null;   // v269: agenda do Smart — 1ª linha {ag:1, ini, fim}
+    txt.split(/\r?\n/).forEach(l=>{ l = l.trim(); if(!l) return; try{ const o = JSON.parse(l); if(o && o.ag) AGH = o; else if(o && (o.p || o.h || o.sp || o.pr || (o.k && o.crm))) L.push(o); }catch(e){} });
+    if(AGH){ await impAgendaSmart(L, AGH); return; }
     if(!L.length) throw new Error('Este não é o arquivo ficha_smart_importar.txt.');
     const fn = L.some(o=>o.pr) ? 'idad_carga_pront' : L.some(o=>o.sp) ? 'idad_carga_pend' : L.some(o=>o.h) ? 'idad_carga_hist' : L.some(o=>o.a) ? 'idad_carga_acomp' : L.some(o=>o.ind) ? 'idad_carga_cpf' : 'idad_carga_ficha';   // v222: cpf_smart_importar.txt · v225: acompanhantes_smart_importar.txt
     IMPF.total = L.length; impFichaAtu();
@@ -12241,9 +12281,14 @@ function rsmAtestado(i){ const r = S.rsm.res.rows[i], a = r._a, p = S.tiss.profs
 S.cm = { data:null, prof:'', lista:[], sel:null, aba:'ficha', pac:null, hist:null, modelos:{}, favs:null, txt:{}, ficha:{}, salvando:false, carregado:false, erro:null, abertos:{} };
 const CM_TIPOS = [['ficha','📝 Ficha clínica'],['laudo','🔬 Laudo'],['receita','💊 Receita'],['atestado','📄 Atestado'],['relatorio','🗒️ Relatório / Orientação'],['hist','🕘 Histórico']];
 const CM_NOME = { ficha:'Ficha clínica', laudo:'Laudo', receita:'Receita médica', atestado:'Atestado', relatorio:'Relatório médico', orientacao:'Orientação', solicitacao:'Solicitação', documento:'Documento' };
+function cmAdm(){ return ['mestre','dono'].indexOf(papel())>=0; }
+async function cmVincular(){ const p = cmProf(); if(!p) return; if(!confirm('Ligar este login ao médico '+agApelido(p)+' (CRM '+p.numero+')? Depois disso a fila abre sempre nele. Só o administrador desfaz.')) return;
+  const r = await sb.from('idad_medico_login').insert({ profissional_id:p.id }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.cm.vinc = p.id; aviso('Login ligado a '+agApelido(p)+'.'); render(); }
 function cmProf(){ return S.tiss.profs.find(p=>p.id===S.cm.prof)||null; }
 async function cmCarregar(){
   const C = S.cm; C.erro = null; if(!C.data) C.data = hojeISO();
+  if(C.vinc===undefined){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', (S.perfil||{}).id||'').maybeSingle(); C.vinc = (v.data&&v.data.profissional_id)||null; }   // v268: login ligado ao médico
+  if(C.vinc && !cmAdm()) C.prof = C.vinc;
   if(!C.prof){ try{ C.prof = localStorage.getItem('cpe_cm_prof')||''; }catch(e){} }
   if(!C.prof){ C.lista = []; C.carregado = true; return render(); }
   const r = await sb.from('agenda').select('*').eq('data', C.data).eq('profissional_id', C.prof).neq('status','cancelado').order('hora');
@@ -12257,8 +12302,10 @@ function telaMed(){
   const C = S.cm; if(!C.carregado){ cmCarregar(); return '<div class="vazio">Carregando a fila…</div>'; }
   const profs = S.tiss.profs.filter(p=>/^\d+$/.test(String(p.numero||'')) && !/NAFS/i.test(p.nome||'')).sort((a,b)=>agApelido(a).localeCompare(agApelido(b)));
   let h = '<div class="secao"><b>CONSULTÓRIO DO MÉDICO</b><span>Hospital IDAD · fila do dia, documentos do atendimento e histórico</span></div>';
-  h += '<div class="card" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px"><label>Médico<select onchange="S.cm.prof=this.value;try{localStorage.setItem(\'cpe_cm_prof\',this.value)}catch(e){};S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;min-width:240px;display:block"><option value="">— escolha —</option>'+profs.map(p=>'<option value="'+p.id+'"'+(C.prof===p.id?' selected':'')+'>'+esc(agApelido(p))+' · CRM '+esc(p.numero)+'</option>').join('')+'</select></label>'+
-    '<label>Dia<input type="date" value="'+(C.data||hojeISO())+'" onchange="S.cm.data=this.value;S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;display:block"></label><button class="bt g mini" onclick="S.cm.carregado=false;render()">↻ Atualizar fila</button></div>';
+  const travado = C.vinc && !cmAdm();
+  h += '<div class="card" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px"><label>Médico<select '+(travado?'disabled ':'')+'onchange="S.cm.prof=this.value;try{localStorage.setItem(\'cpe_cm_prof\',this.value)}catch(e){};S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;min-width:240px;display:block"><option value="">— escolha —</option>'+profs.map(p=>'<option value="'+p.id+'"'+(C.prof===p.id?' selected':'')+'>'+esc(agApelido(p))+' · CRM '+esc(p.numero)+'</option>').join('')+'</select></label>'+
+    '<label>Dia<input type="date" value="'+(C.data||hojeISO())+'" onchange="S.cm.data=this.value;S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;display:block"></label><button class="bt g mini" onclick="S.cm.carregado=false;render()">↻ Atualizar fila</button>'+
+    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
   if(C.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.erro)+'</div>';
   if(!C.prof) return h+'<div class="vazio">Escolha o médico. O sistema lembra a escolha neste aparelho.</div>';
   const L = C.lista, ag = L.filter(a=>a.status==='chegou' && !a.atend_fim && !a.atend_inicio).length;
