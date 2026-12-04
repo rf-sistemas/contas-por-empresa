@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v290">
+<meta name="rf-versao" content="v291">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v290',
+  versao : 'v291',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12651,9 +12651,12 @@ async function cmCarregar(){
   if(C.vinc && !cmAdm()) C.prof = C.vinc;
   if(!C.prof){ try{ C.prof = localStorage.getItem('cpe_cm_prof')||''; }catch(e){} }
   if(!C.prof){ C.lista = []; C.carregado = true; return render(); }
-  const r = await sb.from('agenda').select('*').eq('data', C.data).eq('profissional_id', C.prof).neq('status','cancelado').order('hora');
+  const r = await sb.from('agenda').select('*').eq('data', C.data).eq('profissional_id', C.prof).order('hora');
   if(r.error){ C.erro = r.error.message; C.carregado = true; return render(); }
-  C.lista = r.data||[]; C.carregado = true; render();
+  const todos = r.data||[]; C.cancel = todos.filter(x=>x.status==='cancelado'); C.lista = todos.filter(x=>x.status!=='cancelado');   // v291: cancelados aparecem no fim, como no Smart
+  try{ const ids = [...new Set(todos.map(x=>x.paciente_id).filter(Boolean))]; C.pacs = {};
+    if(ids.length){ const q = await sb.from('idad_pacientes').select('id,prontuario,sexo,nascimento,vip').in('id', ids); (q.data||[]).forEach(x=>C.pacs[x.id] = x); } }catch(e){ C.pacs = {}; }
+  C.carregado = true; render();
 }
 function cmSt(a){ return a.status==='atendido' ? ['Atendido','#16a34a'] : a.atend_inicio ? ['Em atendimento','#2563eb'] : a.status==='chegou' ? ['Aguardando','#d97706'] : a.status==='faltou' ? ['Faltou','#dc2626'] : ['Agendado','#64748b']; }
 function telaMed(){
@@ -12669,14 +12672,50 @@ function telaMed(){
   if(C.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.erro)+'</div>';
   if(!C.prof) return h+'<div class="vazio">Escolha o médico. O sistema lembra a escolha neste aparelho.</div>';
   const L = C.lista, ag = L.filter(a=>a.status==='chegou' && !a.atend_fim && !a.atend_inicio).length;
-  h += '<div style="display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:12px;align-items:start" class="cm-grid">';
-  h += '<div class="card" style="padding:8px"><div style="font-weight:800;margin:2px 4px 8px">Fila do dia · '+L.length+' paciente(s) · <span style="color:#d97706">'+ag+' aguardando</span></div>'+
-    (L.length ? L.map(a=>{ const st = cmSt(a); return '<div onclick="cmAbrir(\''+a.id+'\')" style="cursor:pointer;border:1px solid '+(C.sel===a.id?'#0a6cf0':'var(--linha)')+';background:'+(C.sel===a.id?'#eef6ff':'transparent')+';border-radius:10px;padding:7px 9px;margin-bottom:6px">'+
-      '<div style="display:flex;justify-content:space-between;gap:6px"><b>'+agHM(a.hora)+' · '+esc(a.paciente_nome||'')+'</b><span style="font-size:11px;font-weight:800;color:'+st[1]+'">'+st[0]+'</span></div>'+
-      '<div style="font-size:12px;color:var(--fraco)">'+esc(rsmProc(a))+' · '+esc(rsmConv(a))+'</div></div>'; }).join('') : '<div class="vazio">Ninguém na agenda deste dia.</div>')+'</div>';
-  h += '<div id="cm-at">'+cmAtHtml()+'</div></div><style>@media(max-width:800px){.cm-grid{grid-template-columns:1fr!important}}</style>';
-  return h;
+  // v291 (Renato 04/12/2026, com as fotos do Smart): a fila abre na tela inteira, igual à "Fila de Espera" do Consultório Médico do Smart
+  // (Esperando · Em atendimento · Atendimento concluído · Cancelado, com Chamar próximo / Chamar selecionado / Encerrar atendimento / Detalhe).
+  // Ao abrir o paciente, vai para o prontuário; "‹ Fila" volta.
+  if(C.modo==='pront' && C.sel) return h+'<div style="margin-bottom:8px"><button class="bt g" onclick="S.cm.modo=\'fila\';render()">‹ Fila de espera</button></div><div id="cm-at">'+cmAtHtml()+'</div>';
+  return h+cmFilaHtml();
 }
+function cmMin(a, b){ if(!a || !b) return ''; const m = Math.round((new Date(b) - new Date(a))/60000); return m>=0 ? String(m) : ''; }
+function cmHoraISO(t){ if(!t) return ''; const d = new Date(t); return isNaN(d) ? '' : String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function cmFilaHtml(){ const C = S.cm, L = C.lista, agora = new Date().toISOString(), P = C.pacs||{};
+  const esp = L.filter(a=>a.status==='chegou' && !a.atend_inicio).sort((x,y)=>String(x.chegou_em||x.hora).localeCompare(String(y.chegou_em||y.hora)));
+  const emat = L.filter(a=>a.atend_inicio && !a.atend_fim && a.status!=='atendido');
+  const conc = L.filter(a=>a.status==='atendido' || a.atend_fim).sort((x,y)=>String(x.chegou_em||x.hora).localeCompare(String(y.chegou_em||y.hora)));
+  const agd = L.filter(a=>['agendado','confirmado'].indexOf(a.status)>=0 && !a.atend_inicio);
+  const fal = L.filter(a=>a.status==='faltou'), can = C.cancel||[];
+  const atras = a => a.chegou_em && a.hora && cmHoraISO(a.chegou_em) > String(a.hora).slice(0,5);
+  const lin = (a, grupo) => { const p = P[a.paciente_id]||{}, sel = C.sel===a.id, chg = cmHoraISO(a.chegou_em), ini = cmHoraISO(a.atend_inicio);
+    const tEsp = a.chegou_em ? cmMin(a.chegou_em, a.atend_inicio||(grupo==='esp'?agora:null)) : '', tAt = a.atend_inicio ? cmMin(a.atend_inicio, a.atend_fim||(grupo==='emat'?agora:null)) : '';
+    const cor = grupo==='esp' ? '#d97706' : grupo==='emat' ? '#2563eb' : grupo==='conc' ? '#7c3aed' : grupo==='can' ? '#dc2626' : '#94a3b8';
+    return '<tr onclick="S.cm.sel=\''+a.id+'\';render()" ondblclick="cmDetalhe(\''+a.id+'\')" style="cursor:pointer;background:'+(sel?'#dbeafe':'transparent')+'">'+
+      '<td style="border-left:5px solid '+cor+'">'+(chg||'—')+'</td><td'+(atras(a)?' style="text-decoration:line-through;color:#b91c1c" title="Chegou depois do horário marcado"':'')+'>'+agHM(a.hora)+'</td><td>'+tEsp+'</td><td>'+(ini||'')+'</td><td>'+tAt+'</td>'+
+      '<td><b>'+esc(a.paciente_nome||'')+'</b>'+(p.vip?' <span title="VIP">⭐</span>':'')+'</td><td>'+esc(rsmConv(a))+'</td><td>'+esc(p.prontuario||'')+'</td><td>'+esc(String(p.sexo||'').slice(0,1))+'</td><td>'+(p.nascimento?parseInt(cmIdade(p.nascimento)):'')+'</td>'+
+      '<td>'+esc(a.obs||'')+'</td><td>'+esc(rsmProc(a))+'</td></tr>'; };
+  const grp = (t, l, g, cor) => l.length ? '<tr><td colspan="12" style="background:#f1f5f9;font-weight:800;color:'+cor+';padding:6px 8px">'+t+' · '+l.length+' paciente(s)</td></tr>'+l.map(a=>lin(a,g)).join('') : '';
+  const so = C.soEsp;
+  let h = '<div class="card" style="padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+    '<button class="bt" onclick="cmChamarProximo()"'+(esp.length?'':' disabled')+'>📣 Chamar próximo</button><button class="bt g" onclick="cmChamarSel()"'+(C.sel?'':' disabled')+'>📣 Chamar selecionado</button>'+
+    '<button class="bt g" onclick="cmEncerrar()"'+(C.sel?'':' disabled')+'>✔ Encerrar atendimento</button><button class="bt g" onclick="cmDetalhe(S.cm.sel)"'+(C.sel?'':' disabled')+'>📋 Detalhe / prontuário</button>'+
+    '<div style="flex:1"></div><label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none;font-size:13.5px;cursor:pointer"><input type="checkbox" style="width:auto"'+(so?'':' checked')+' onchange="S.cm.soEsp=!this.checked;render()"> Pacientes atendidos</label>'+
+    '<button class="bt g mini" onclick="cmFilaImprimir()">🖨 Imprimir</button></div>';
+  h += '<div class="card" style="padding:0;overflow:auto"><table class="tb" id="cm-fila" style="font-size:13px;min-width:1050px"><tr><th>Chegada</th><th>Marc.</th><th title="Minutos esperando">Tmp</th><th>Atd.</th><th title="Minutos em atendimento">Tmp</th><th>Nome</th><th>Conv.</th><th>Pront.</th><th>Sx</th><th>Id</th><th>Observação</th><th>Procedimento</th></tr>'+
+    grp('Esperando…', esp, 'esp', '#d97706')+grp('Em atendimento', emat, 'emat', '#2563eb')+(so?'':grp('Atendimento concluído', conc, 'conc', '#7c3aed'))+grp('Agendado (ainda não chegou)', agd, 'agd', '#64748b')+(so?'':grp('Faltou', fal, 'fal', '#dc2626')+grp('Cancelado', can, 'can', '#dc2626'))+
+    (L.length+can.length ? '' : '<tr><td colspan="12" class="vazio">Ninguém na agenda deste dia.</td></tr>')+'</table></div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:4px">Cores: <b style="color:#d97706">■</b> esperando · <b style="color:#2563eb">■</b> em atendimento · <b style="color:#7c3aed">■</b> concluído · horário de marcação <s style="color:#b91c1c">riscado</s> = chegou atrasado · ⭐ VIP · toque duas vezes no paciente para abrir o prontuário.</div>';
+  return h; }
+async function cmDetalhe(id){ if(!id) return; S.cm.modo = 'pront'; await cmAbrir(id); }
+async function cmChamarSel(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a) return;
+  if(!a.atend_inicio){ const now = new Date().toISOString(); const r = await sb.from('agenda').update({ atend_inicio: now }).eq('id', a.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); a.atend_inicio = now; }
+  chamarPainel(a, true); C.modo = 'pront'; await cmAbrir(a.id); }
+async function cmChamarProximo(){ const C = S.cm, esp = C.lista.filter(a=>a.status==='chegou' && !a.atend_inicio).sort((x,y)=>String(x.chegou_em||x.hora).localeCompare(String(y.chegou_em||y.hora)));
+  if(!esp.length) return aviso('Ninguém esperando na fila.','erro'); C.sel = esp[0].id; return cmChamarSel(); }
+async function cmEncerrar(){ const C = S.cm, a = C.lista.find(x=>x.id===C.sel); if(!a) return; if(a.status==='atendido') return aviso('Este atendimento já está encerrado.');
+  if(!confirm('Encerrar o atendimento de '+(a.paciente_nome||'')+'?')) return; return cmFinalizar(); }
+function cmFilaImprimir(){ const t = document.getElementById('cm-fila'); if(!t) return; const p = cmProf();
+  rsmJanela('Fila de espera · '+(p?agApelido(p):''), '<b style="font-size:14px">Fila de espera · '+esc(p?agApelido(p):'')+' · '+dataBR(S.cm.data||hojeISO())+'</b>'+t.outerHTML.replace(/ on(click|dblclick)="[^"]*"/g,'')); }
 async function cmAbrir(id){
   const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.pac = null; C.txt = {}; C.ficha = {}; C.abertos = {}; render();
   const a = C.lista.find(x=>x.id===id); if(!a) return;
