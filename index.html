@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v280">
+<meta name="rf-versao" content="v281">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v280',
+  versao : 'v281',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12186,7 +12186,7 @@ async function rsmGerar(n, F){
     let qp = sb.from('idad_smart_pend').select('*').gte('data', F.de).lte('data', F.ate).order('data').limit(20000); if(F.med) qp = qp.eq('profissional_id', F.med);
     const rp = await qp; if(rp.error) throw rp.error;
     const SIT = { pendente:'Pendente (Smart)', cobrada_smart:'Cobrado no Smart', guia_gerada:'Guia gerada no MR' };
-    (rp.data||[]).filter(x=>opOk(x.operadora_id) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{ const its = x.itens||[];
+    (rp.data||[]).filter(x=>x.operadora_id && x.situacao!=='so_relatorio' && opOk(x.operadora_id) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{ const its = x.itens||[];   // v281: OS fora do TISS (particular etc.) não entram no relatório de guias
       rows.push({ _d:x.data, Data:dataBR(x.data), 'Convênio':tissOp(x.operadora_id).nome||'', Tipo: its.some(i=>/CONSULTA/i.test(i.desc||'')) ? 'Consulta' : 'SP/SADT', 'Guia prestador':'Smart '+x.smart_serie+'-'+x.smart_num, 'Guia operadora':x.goper||'', Senha:x.senha||'', Paciente:x.paciente_nome||('Reg. '+(x.paciente_reg||'')), Carteira:x.carteira||'', 'Médico': x.profissional_id ? rsmMed(x.profissional_id) : (x.prof_crm||''), Valor:+x.valor_total||0, Status: SIT[x.situacao]||x.situacao||'' }); });
     // atendidos no MR (convênio) que ainda não viraram guia
     const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id));
@@ -12213,9 +12213,9 @@ async function rsmGerar(n, F){
           'Responsável': o.resp || resp[a.criado_por] || '', 'Médico Marcação': rsmMed(a.profissional_id) }); }); });
     // Atendimentos de convênio feitos no Smart (até a virada) — mesma linha, Num = OS do Smart. As OS abertas no MR saem como "MR nº".
     try{ const rr = await sb.rpc('idad_rel_guias', { p_de:F.de, p_ate:F.ate }); 
-      ((rr.data||{}).pend||[]).filter(x=>(!F.conv || (F.conv!=='part' && x.operadora_id===F.conv)) && (!F.med || x.profissional_id===F.med)).forEach(x=>{
+      ((rr.data||{}).pend||[]).filter(x=>(!F.conv || (F.conv==='part' ? !x.operadora_id : x.operadora_id===F.conv)) && (!F.med || x.profissional_id===F.med)).forEach(x=>{
         const conv = 'Convênio: '+String(x.cnv_nome || tissOp(x.operadora_id).nome || 'Convênio não informado').toUpperCase();
-        (x.itens||[]).filter(i=>i.itemId && tissIt(i.itemId) ? tissIt(i.itemId).tipo!=='despesa' : i.tp==='S').forEach((i,k)=>{ const q = +i.qtd||1; rows.push({ 'Convênio':conv, _ord:x.data+' '+String(x.smart_num).padStart(8,'0')+' '+k, 'Dt. OS': k?'':dataBR(x.data), 'Série': k?'':(x.smart_serie||''), Num: k?'':x.smart_num, Paciente: k?'':(x.paciente_nome||''),
+        (x.itens||[]).filter(i=>i.itemId && tissIt(i.itemId) ? tissIt(i.itemId).tipo!=='despesa' : (i.tp==='S' && i.str!=='999')).forEach((i,k)=>{ const q = +i.qtd||1; rows.push({ 'Convênio':conv, _ord:x.data+' '+String(x.smart_num).padStart(8,'0')+' '+k, 'Dt. OS': k?'':dataBR(x.data), 'Série': k?'':(x.smart_serie||''), Num: k?'':x.smart_num, Paciente: k?'':(x.paciente_nome||''),
           'Descrição': i.desc||i.rot||((i.itemId&&tissIt(i.itemId))||{}).descricao||i.cod||'', Qtde:q, Valor: i.valor!=null ? tissN((+i.valor||0)*q) : 0, 'Médico Executante': x.profissional_id ? rsmMed(x.profissional_id) : '', 'Médico Auxiliar':'', 'Responsável':'', 'Médico Marcação':'' }); }); }); }catch(e){}
     rows.sort((a,b)=>a._ord.localeCompare(b._ord));
     return { grupos: rsmAgrupa(rows, 'Convênio'), cols:['Dt. OS','Série','Num','Paciente','Descrição','Qtde','Valor','Médico Executante','Médico Auxiliar','Responsável','Médico Marcação'], soma:['Qtde','Valor'] }; }
