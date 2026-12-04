@@ -1,0 +1,22 @@
+# v308 (Renato 04/12/2026): converte os modelos de preparo em Word (.doc/.docx) para PDF, para o paciente receber o PDF no WhatsApp.
+# Roda quando .github/preparos/rodar.txt muda. Sem segredo no repositório: autentica na função preparos-pdf com o token OIDC do GitHub.
+# Não imprime nomes nem conteúdo dos arquivos no log.
+name: preparos-pdf
+on:
+  push:
+    branches: [main]
+    paths: ['.github/preparos/rodar.txt']
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  converter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar LibreOffice
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libreoffice-writer fonts-liberation fonts-dejavu > /dev/null
+      - name: Converter
+        run: python3 .github/preparos/converter.py
