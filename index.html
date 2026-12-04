@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v276">
+<meta name="rf-versao" content="v277">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v276',
+  versao : 'v277',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12144,22 +12144,25 @@ async function rsmGerar(n, F){
     // colunas OS · Dt. OS · Paciente · Rótulo · Valor · Qtd · Cód. Conv. · Senha · Guia · Guia Oper. e "Total de atendimento" por convênio. Fontes: Smart (idad_smart_pend), guias do MR e atendidos no MR sem guia.
     const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
     const d2 = d => { const x = String(d||'').slice(0,10).split('-'); return x.length===3 ? x[2]+'/'+x[1]+'/'+x[0].slice(2) : ''; };
-    const L = [];   // { setor, conv, ord, linhas:[...] }
+    const L = [];   // { setor, conv, sub, ord, linhas:[...] }
+    const subDe = (opId, cart, nome) => { const nm = (tissOp(opId).nome||'').toUpperCase(); if(/UNIMED/.test(nm) && !/COOPASE/.test(nm)) return /^0865/.test(soDig(cart||'')) ? 'UNIMED-LOCAL CNU' : 'UNIMED INTERCÂMB CNU'; return nome || nm; };   // v277
     // v276: dados por RPC (idad_rel_guias) — a recepção também gera o relatório; sem valores para quem não é do faturamento; guias de teste ficam fora
     const rr = await sb.rpc('idad_rel_guias', { p_de:F.de, p_ate:F.ate }); if(rr.error) throw rr.error; const RD = rr.data||{};
     const gs = (RD.guias||[]).filter(g=>opOk(g.operadora_id) && (!F.med || g.profissional_id===F.med)), gIds = new Set(gs.map(g=>g.id)), agComGuia = new Set(gs.map(g=>g.agenda_id).filter(Boolean));
     (RD.pend||[]).filter(x=>opOk(x.operadora_id) && (!F.med || x.profissional_id===F.med) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{
       const its = (x.itens||[]).filter(i=>i.valor!=null ? (+i.valor||0)>0 : !!i.temValor);
-      L.push({ setor:x.setor||'RECEPÇÃO IDAD', conv:x.cnv_nome||(tissOp(x.operadora_id).nome||'').toUpperCase(), ord:x.data+' '+String(x.smart_num).padStart(8,'0'),
+      L.push({ setor:x.setor||'RECEPÇÃO IDAD', conv:x.cnv_nome||(tissOp(x.operadora_id).nome||'').toUpperCase(), sub: x.cnv_nome || subDe(x.operadora_id, x.carteira), ord:x.data+' '+String(x.smart_num).padStart(8,'0'),
         linhas: its.map((i,k)=>({ OS: k?'':x.smart_num, 'Dt. OS': k?'':d2(x.data), Paciente: k?'':(x.paciente_nome||('Reg. '+(x.paciente_reg||''))), 'Rótulo': i.rot||i.desc||i.cod||'',
           Valor: i.valor!=null ? +((+i.valor||0)*(+i.qtd||1)).toFixed(2) : null, Qtd: +i.qtd||1, 'Cód. Conv.': (i.itemId && (tissIt(i.itemId)||{}).codigo) || i.cod || '', Senha: x.senha||'', Guia: x.guia_smart||'', 'Guia Oper.': x.goper||'' })) }); });
-    gs.forEach(g=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(g.operadora_id).nome||'').toUpperCase(), ord:g.data_atendimento+' MR'+(g.numero_guia_prestador||''),
+    gs.forEach(g=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(g.operadora_id).nome||'').toUpperCase(), sub: subDe(g.operadora_id, g.carteira), ord:g.data_atendimento+' MR'+(g.numero_guia_prestador||''),
       linhas:[{ OS:'MR', 'Dt. OS':d2(g.data_atendimento), Paciente:g.paciente_nome||'', 'Rótulo': g.tipo==='consulta'?'CONSULTA':'SP/SADT', Valor:g.valor_total!=null?+g.valor_total:null, Qtd:1, 'Cód. Conv.':'', Senha:g.senha||'', Guia:g.numero_guia_prestador||'', 'Guia Oper.':g.goper||'' }] }));
     const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id));
-    ag.forEach(a=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(a.operadora_id).nome||'').toUpperCase(), ord:a.data+' MR'+(a.hora||''),
+    ag.forEach(a=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(a.operadora_id).nome||'').toUpperCase(), sub: subDe(a.operadora_id, a.carteira), ord:a.data+' MR'+(a.hora||''),
       linhas:[{ OS:'MR', 'Dt. OS':d2(a.data), Paciente:a.paciente_nome||'', 'Rótulo': rsmProc(a)||'', Valor:rsmVal(a), Qtd:1, 'Cód. Conv.':'', Senha:a.aut_senha||'', Guia:'', 'Guia Oper.':(a.os||{}).goper||a.aut_numero||'' }] }));
-    const grp = {}; L.sort((a,b)=>a.ord.localeCompare(b.ord)).forEach(o=>{ const k = o.setor+'|'+o.conv; (grp[k] = grp[k] || { titulo:'Setor Solicitante: '+o.setor+' · Convênio: '+o.conv, setor:o.setor, conv:o.conv, rows:[] }).rows.push(...o.linhas); });
-    return { smg:true, grupos: Object.keys(grp).sort().map(k=>grp[k]), cols:['OS','Dt. OS','Paciente','Rótulo','Valor','Qtd','Cód. Conv.','Senha','Guia','Guia Oper.'], soma:['Valor','Qtd'] }; }
+    // v277 (Vinicius/Sandra 04/12/2026): todas as Unimed juntas; no relatório um filtro escolhe uma só para imprimir separado
+    const subs = [...new Set(L.map(o=>o.sub))].sort();
+    const out = { smg:true, blocos:L, subs, sub:'', convTodos: n===12 ? 'UNIMED' : 'PLANSERV', cols:['OS','Dt. OS','Paciente','Rótulo','Valor','Qtd','Cód. Conv.','Senha','Guia','Guia Oper.'], soma:['Valor','Qtd'] };
+    rsmSmgAgrupa(out); return out; }
   if(n===27){   // v274 (Sandra/Renato 04/12/2026): "filtrei e não saiu nada" — além das guias do MR, traz os atendimentos do Smart (pendentes e já cobrados) e os atendidos no MR ainda sem guia
     const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
     let q = sb.from('tiss_guias').select('*').gte('data_atendimento', F.de).lte('data_atendimento', F.ate).order('data_atendimento').limit(20000); if(F.med) q = q.eq('profissional_id', F.med);
@@ -12216,7 +12219,19 @@ function rsmTabela(cols, rows, soma){
   return h+'</table>';
 }
 /* v275: relatórios 11/12 no desenho do Smart ("Relatório Guias UNIMED CNU"): Setor Solicitante › Convênio › uma linha por procedimento › Total de atendimento. */
+function rsmSmgAgrupa(res){   // v277: junta tudo (sub vazio) ou só o convênio escolhido no filtro
+  const sel = res.sub||'', grp = {};
+  (res.blocos||[]).filter(b=>!sel || b.sub===sel).slice().sort((a,b)=>a.ord.localeCompare(b.ord)).forEach(o=>{ const conv = sel || (res.subs.length>1 ? res.convTodos : (o.sub||o.conv)), k = o.setor+'|'+conv;
+    (grp[k] = grp[k] || { titulo:'Setor Solicitante: '+o.setor+' · Convênio: '+conv, setor:o.setor, conv, rows:[] }).rows.push(...o.linhas.map(r=>Object.assign({}, r))); });
+  res.grupos = Object.keys(grp).sort().map(k=>grp[k]);
+  if(!rsmVeValor()) res.grupos.forEach(g=>g.rows.forEach(r=>{ delete r.Valor; }));
+  return res; }
+function rsmSmgFiltro(v){ const r = S.rsm.res; if(!r) return; r.sub = v; rsmSmgAgrupa(r); rsmMostrar(r); }
 function rsmSmgHtml(res){
+  const filtro = (res.subs||[]).length>1 ? '<div class="rsm-nopr" style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><b style="font-size:13px">Mostrar:</b><select onchange="rsmSmgFiltro(this.value)" style="margin:0;min-width:260px">'+
+    '<option value=""'+(res.sub?'':' selected')+'>Todas juntas ('+esc(res.convTodos)+')</option>'+res.subs.map(x=>'<option value="'+esc(x)+'"'+(res.sub===x?' selected':'')+'>Só '+esc(x)+'</option>').join('')+'</select></div>' : '';
+  return filtro + rsmSmgTab(res); }
+function rsmSmgTab(res){
   if(!(res.grupos||[]).length) return '<div class="vazio">Nada encontrado no período.</div>';
   const cols = res.cols, nc = cols.length, temV = cols.indexOf('Valor')>=0, num = c => c==='Valor'||c==='Qtd';
   const td = (c,v) => '<td style="padding:3px 6px;'+(num(c)?'text-align:right;':'')+'white-space:nowrap">'+esc(v==null?'':(c==='Valor'?(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):String(v)))+'</td>';
@@ -12316,7 +12331,7 @@ function rsmJanela(titulo, corpo){ const old = document.getElementById('rsm-prt'
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 landscape;margin:10mm}}</style></head><body>'+
     '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
-function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'')); }
+function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'').replace(/<div class="rsm-nopr"[\s\S]*?<\/select><\/div>/g,'')); }   // v277: o filtro não sai na impressão
 function rsmCsv(){ const res = S.rsm.res; if(!res) return; const rows = res.grupos ? res.grupos.flatMap(g=>g.rows) : (res.rows||[]); const cols = res.grupos && res.cols.indexOf('Data')<0 && rows.length && rows[0].Data!==undefined ? ['Data'].concat(res.cols) : res.cols;
   const csv = '﻿'+[cols.join(';')].concat(rows.map(r=>cols.map(c=>{ let v = r[c]; if(typeof v==='number') v = String(v.toFixed ? (Math.round(v*100)/100) : v).replace('.',','); return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }).join(';'))).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download = String(res.n).padStart(2,'0')+'_'+res.nome.replace(/[^A-Za-z0-9]+/g,'_').slice(0,50)+'_'+res.F.de+'_'+res.F.ate+'.csv'; a.click(); }
