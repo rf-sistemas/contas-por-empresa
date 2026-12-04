@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v294">
+<meta name="rf-versao" content="v295">
 <meta name="rf-data" content="2026-12-04">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v294',
+  versao : 'v295',
   data   : '04/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -493,7 +493,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico','recepcao'], idadpainel:['recepcao','medico'], idadparam:['_admin'] };   // v293: recepção vê a fila do consultório   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
@@ -6074,9 +6074,14 @@ function filaBotaoGlobal(){
 }
 function filaToggle(){ if(_fila.aberta) return filaFechar(); filaAbrir(); }
 function filaFechar(){ _fila.aberta = false; const e = document.getElementById('fila-win'); if(e) e.remove(); }
+/* v295 (Renato 04/12/2026: "cada médico é individual, tem que ficar o nome dele parametrizado"): login ligado a um médico
+   (idad_medico_login) abre a Fila de espera já no nome dele, sem poder trocar. Administrador e recepção continuam escolhendo. */
+async function filaTravaCarregar(){ try{ if(S.cm && S.cm.vinc===undefined){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', (S.perfil||{}).id||'').maybeSingle(); S.cm.vinc = (v.data&&v.data.profissional_id)||null; } }catch(e){}
+  _fila.trava = (S.cm && S.cm.vinc && !cmAdm()) ? S.cm.vinc : null; if(_fila.trava) _fila.med = _fila.trava; }
 async function filaAbrir(){
   if(!filaPode()) return aviso('Este login não tem acesso à agenda do IDAD.','erro');
   _fila.aberta = true; _fila.carregando = true; _fila.erro = null; filaDesenhar();
+  await filaTravaCarregar();   // v295: login de médico vê só a fila dele
   if(!S.tiss || !Array.isArray(S.tiss.ops) || !S.tiss.ops.length){ try{ const q = await sb.from('tiss_operadoras').select('*').order('nome'); if(!q.error){ S.tiss = S.tiss||{}; S.tiss.ops = q.data||[]; } }catch(e){} }   // v228
   if(!S.tiss || !Array.isArray(S.tiss.profs) || !S.tiss.profs.length){ try{ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error){ S.tiss = S.tiss||{}; S.tiss.profs = q.data||[]; } }catch(e){} }   // v227: médico aparecia "—"
   const r = await sb.from('agenda').select('*').eq('data', hojeISO()).neq('status','cancelado').order('hora');
@@ -6111,7 +6116,7 @@ function filaDesenhar(){
     '<div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1400px,98vw);max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
     '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;flex:1;color:#0a5bb5">Pacientes do dia · '+dataBR(hojeISO())+'</b>'+
       '<button class="bt g mini" onclick="filaAbrir()" title="Atualizar">↻ Atualizar</button><button class="bt g mini" onclick="filaFechar()" title="Fechar (Esc)">✕</button></div>'+
-    '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b><select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select></label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
+    '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b>'+(_fila.trava ? '<select disabled style="margin:0;padding:5px 8px"><option>'+esc(agNome(_fila.trava))+'</option></select> <small title="Login ligado a este médico">🔒</small>' : '<select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select>')+'</label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
       '<button class="bt mini '+(_fila.aba===k?'':'g')+'" onclick="_fila.aba=\''+k+'\';_fila.sel=null;filaDesenhar()">'+r+' ('+n(k)+')</button>').join('')+'</div>'+
     '<div style="display:flex;gap:12px;padding:10px 16px;min-height:0;flex:1">'+
       '<div style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:300px">'+
