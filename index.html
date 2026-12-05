@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v313">
+<meta name="rf-versao" content="v314">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v313',
+  versao : 'v314',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14340,6 +14340,18 @@ async function rcReceberAgenda(id){
   agReceber(id, a.status==='agendado' || a.status==='confirmado');
 }
 
+/* v314 (Renato 05/12/2026: "botão para visualizar a senha, hoje não dá para ver se foi escrita direito"): todo campo de senha do MR
+   ganha um olho 👁 à direita — toca para mostrar, toca de novo para esconder. Vale para o login, os logins do navegador e o certificado. */
+function senhaOlhos(raiz){ (raiz||document).querySelectorAll('input[type=password]:not([data-olho])').forEach(inp=>{ inp.setAttribute('data-olho','1');
+  const w = document.createElement('span'); w.className = 'senha-olho-w'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'senha-olho'; b.title = 'Mostrar a senha'; b.setAttribute('aria-label','Mostrar a senha'); b.textContent = '👁';
+  b.onclick = ev => { ev.preventDefault(); const ver = inp.type === 'password'; inp.type = ver ? 'text' : 'password'; b.textContent = ver ? '🙈' : '👁'; b.title = ver ? 'Esconder a senha' : 'Mostrar a senha'; b.setAttribute('aria-label', b.title); inp.focus(); };
+  w.appendChild(b); }); }
+(function(){ const st = document.createElement('style');
+  st.textContent = '.senha-olho-w{position:relative;display:block;width:100%}.senha-olho-w>input{width:100%;padding-right:46px!important;box-sizing:border-box}'+
+    '.senha-olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:20px;line-height:1;padding:6px 8px;cursor:pointer;opacity:.75}.senha-olho:hover{opacity:1}';
+  document.head.appendChild(st);
+  const go = () => senhaOlhos(document); new MutationObserver(go).observe(document.body, { childList:true, subtree:true }); go(); })();
 </script>
 </body>
 </html>
