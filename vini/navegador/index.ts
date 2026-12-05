@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
       if (acao === "app_passos") {
         if (uid !== RENATO) return json({ ok: false, erro: "só o Renato ajusta o roteiro" }, 403);
         if (!Array.isArray(b.passos) || b.passos.length > 30) return json({ ok: false, erro: "roteiro inválido" }, 400);
-        const ok = b.passos.every((p: any) => p && typeof p === "object" && Object.keys(p).length === 1 && ["login_auto", "ir", "preencher", "clicar", "clicar_texto", "esperar", "esperar_texto"].includes(Object.keys(p)[0]));
+        const ok = b.passos.every((p: any) => p && typeof p === "object" && Object.keys(p).length === 1 && ["login_auto", "ir", "preencher", "clicar", "clicar_texto", "clicar_forcado", "esperar", "esperar_texto"].includes(Object.keys(p)[0]));
         if (!ok) return json({ ok: false, erro: "passo desconhecido no roteiro" }, 400);
         const { error } = await sb.from("robo_sistemas").update({ passos: b.passos }).eq("chave", String(b.chave || ""));
         return json({ ok: !error, erro: error?.message });

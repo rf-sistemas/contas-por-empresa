@@ -1,5 +1,5 @@
 // fonte do serviço mr-navegador da VPS (cópia literal de navegador.mjs)
-export const NAV_VERSAO = "mr-navegador v1 (20/11/2026)";
+export const NAV_VERSAO = "mr-navegador v2 (05/12/2026)";
 export const NAV_PKG = '{"name":"mr-navegador","version":"1.0.0","private":true,"type":"module","dependencies":{"playwright":"1.49.1"}}\n';
 export const NAV_JS = String.raw`// Sistema MR - NAVEGADOR DOS ROBOS (Vini) - mr-navegador v1 20/11/2026 (base: rf-navegador v3 do RF, instancia separada por LGPD)
 // Chrome sem tela (Playwright). Nao abre porta: pergunta a fila na Edge mr-navegador a cada 10 s,
@@ -7,7 +7,7 @@ export const NAV_JS = String.raw`// Sistema MR - NAVEGADOR DOS ROBOS (Vini) - mr
 // SO LEITURA: nao clica em aceitar, lancar, assinar nem prescrever nada.
 import { chromium } from "playwright";
 import fs from "node:fs";
-const VERSAO = "mr-navegador v1 (20/11/2026)";
+const VERSAO = "mr-navegador v2 (05/12/2026)";
 const BASE = "/opt/mr-navegador";
 const ENV = {};
 for (const l of fs.readFileSync(BASE + "/.env", "utf8").split("\n")) { const i = l.indexOf("="); if (i > 0) ENV[l.slice(0, i).trim()] = l.slice(i + 1).trim(); }
@@ -116,6 +116,7 @@ async function rodar(job) {
         else if (p.ir) { await abrir(page, sub(p.ir, c)); log.push("ir"); }
         else if (p.preencher) { await page.locator(p.preencher[0]).first().fill(sub(p.preencher[1], c)); log.push("preencher " + p.preencher[0]); }
         else if (p.clicar) { await page.locator(p.clicar).first().click({ timeout: 20000 }); log.push("clicar " + p.clicar); }
+        else if (p.clicar_forcado) { const l = page.locator(p.clicar_forcado).first(); await l.waitFor({ state: "attached", timeout: 20000 }); await l.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" })).catch(() => {}); await espera(400); await l.dispatchEvent("click"); log.push("clicar_forcado " + p.clicar_forcado); }
         else if (p.clicar_texto) { await page.getByText(p.clicar_texto, { exact: false }).first().click({ timeout: 20000 }); log.push("clicar_texto " + p.clicar_texto); }
         else if (p.esperar) await espera(Math.min(Number(p.esperar) || 0, 30000));
         else if (p.esperar_texto) await page.getByText(p.esperar_texto).first().waitFor({ timeout: 30000 });
