@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v318">
+<meta name="rf-versao" content="v319">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v318',
+  versao : 'v319',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4750,28 +4750,31 @@ function telaIdad(){
   const tm = totais(movs.filter(m=>String(m.data_movimento||'').slice(0,7)===mes)), tg = totais(movs);
   const pl = S.idad.plantoes, plMes = pl.filter(x=>String(x.data).slice(0,7)===mes);
   let h = '';   // v95: quadro de resumo do topo retirado a pedido do Renato
-  h += '<div class="bxs">'+
-    (idadVeTela('idadfin')?'<button type="button" class="bx" onclick="irPara(\'idadfin\')"><div class="ic">'+icoFinIdad()+'</div><div><b>Financeiro do IDAD</b><small>'+ifinResumo()+'</small></div><span class="seta">›</span></button>':'')+
-    (idadVeTela('idadconc')?'<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>':'')+
-    (agPode() && idadVeTela('idadagenda')?'<button type="button" class="bx" onclick="S.ag.vista=\'medico\';irPara(\'idadagenda\')"><div class="ic">'+icoAgenda()+'</div><div><b>Agenda do Médico</b><small>Consultas e exames por médico · igual ao Smart</small></div><span class="seta">›</span></button>':'')+   // v251
-    (agPode() && idadVeTela('idadexames')?'<button type="button" class="bx" onclick="irPara(\'idadexames\')"><div class="ic">'+icoExames()+'</div><div><b>Agenda de exames</b><small>'+exResumo()+'</small></div><span class="seta">›</span></button>':'')+
-    (idadVeTela('idadpac')?'<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>':'')+
-    (idadVeTela('idadfarm')?'<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>':'')+
-    (!idadVeTela('idadfarm') && idadVeTela('idadcc')?'<button type="button" class="bx" onclick="irPara(\'idadcc\')"><div class="ic">'+icoCC()+'</div><div><b>Centro cirúrgico</b><small>'+ccResumo()+'</small></div><span class="seta">›</span></button>':'')+
-    (idadVeTela('idadalmox')?'<button type="button" class="bx" onclick="irPara(\'idadalmox\')"><div class="ic">'+icoAlmox()+'</div><div><b>Almoxarifado</b><small>'+estResumo('almox')+'</small></div><span class="seta">›</span></button>':'')+
-    (idadVeTela('idadobra')?'<button type="button" class="bx" onclick="irPara(\'idadobra\')"><div class="ic">'+icoObra()+'</div><div><b>Obra do IDAD</b><small>'+obraResumo()+'</small></div><span class="seta">›</span></button>':'')+
-    (idadVeTela('idadconv')?'<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>':'')+
-    (agPode() && idadVeTela('idadreceb') ? '<button type="button" class="bx" onclick="irPara(\'idadreceb\')"><div class="ic" style="font-size:30px">💰</div><div><b>Dinheiro a caminho <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+rcResumo()+'</small></div><span class="seta">›</span></button>' : '')+
-    (idadVeTela('idadpainel') ? '<button type="button" class="bx" onclick="irPara(\'idadpainel\')"><div class="ic" style="font-size:30px">📺</div><div><b>Painel de chamada</b><small>abrir na TV da recepção · nome do paciente e consultório, com voz</small></div><span class="seta">›</span></button>' : '')+   // v270
-    (cmAdm() ? '<button type="button" class="bx" onclick="irPara(\'idadparam\')"><div class="ic" style="font-size:30px">⚙</div><div><b>Parâmetros do IDAD</b><small>quem vê cada módulo · liberar ou bloquear por login</small></div><span class="seta">›</span></button>' : '')+   // v293
-    (idadVeTela('idadmed') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')+   // v267
-    (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')+   // v260
-    (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
-    (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadfecha\')"><div class="ic" style="font-size:30px">🧮</div><div><b>Fechamento do mês</b><small>caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa</small></div><span class="seta">›</span></button>' : '')+   // v316
-    (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadgestao\')"><div class="ic" style="font-size:30px">📊</div><div><b>Gestão do IDAD</b><small>desempenho da equipe · onde está o lucro · mais usados da farmácia</small></div><span class="seta">›</span></button>' : '')+   // v312
-    (idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')) ? '<button type="button" class="bx" onclick="irPara(\'idadnfse\')"><div class="ic" style="font-size:30px">🧾</div><div><b>Notas fiscais (NFS-e) <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">homologação</span></b><small>emissão própria na prefeitura · particulares recebidos sem nota</small></div><span class="seta">›</span></button>' : '')+   // v310
-    (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
-  '</div>';
+  // v319 (Renato 05/12/2026: "no IDAD também quero a divisão por setor, assim teremos mais controle, até nos parâmetros"): caixas agrupadas por setor
+  const BX = [
+    ['financeiro', (idadVeTela('idadfin')?'<button type="button" class="bx" onclick="irPara(\'idadfin\')"><div class="ic">'+icoFinIdad()+'</div><div><b>Financeiro do IDAD</b><small>'+ifinResumo()+'</small></div><span class="seta">›</span></button>':'')],
+    ['financeiro', (idadVeTela('idadconc')?'<button type="button" class="bx" onclick="irPara(\'idadconc\')"><div class="ic">'+icoConc()+'</div><div><b>Conciliação do IDAD</b><small>'+iconcResumo()+'</small></div><span class="seta">›</span></button>':'')],
+    ['recepcao', (agPode() && idadVeTela('idadagenda')?'<button type="button" class="bx" onclick="S.ag.vista=\'medico\';irPara(\'idadagenda\')"><div class="ic">'+icoAgenda()+'</div><div><b>Agenda do Médico</b><small>Consultas e exames por médico · igual ao Smart</small></div><span class="seta">›</span></button>':'')],
+    ['recepcao', (agPode() && idadVeTela('idadexames')?'<button type="button" class="bx" onclick="irPara(\'idadexames\')"><div class="ic">'+icoExames()+'</div><div><b>Agenda de exames</b><small>'+exResumo()+'</small></div><span class="seta">›</span></button>':'')],
+    ['recepcao', (idadVeTela('idadpac')?'<button type="button" class="bx" onclick="irPara(\'idadpac\')"><div class="ic">'+icoPaciente()+'</div><div><b>Cadastro do paciente</b><small>'+(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato</small></div><span class="seta">›</span></button>':'')],
+    ['farmacia', (idadVeTela('idadfarm')?'<button type="button" class="bx" onclick="irPara(\'idadfarm\')"><div class="ic">'+icoFarmacia()+'</div><div><b>Farmácia</b><small>'+estResumo('farmacia')+'</small></div><span class="seta">›</span></button>':'')],
+    ['farmacia', (!idadVeTela('idadfarm') && idadVeTela('idadcc')?'<button type="button" class="bx" onclick="irPara(\'idadcc\')"><div class="ic">'+icoCC()+'</div><div><b>Centro cirúrgico</b><small>'+ccResumo()+'</small></div><span class="seta">›</span></button>':'')],
+    ['farmacia', (idadVeTela('idadalmox')?'<button type="button" class="bx" onclick="irPara(\'idadalmox\')"><div class="ic">'+icoAlmox()+'</div><div><b>Almoxarifado</b><small>'+estResumo('almox')+'</small></div><span class="seta">›</span></button>':'')],
+    ['financeiro', (idadVeTela('idadobra')?'<button type="button" class="bx" onclick="irPara(\'idadobra\')"><div class="ic">'+icoObra()+'</div><div><b>Obra do IDAD</b><small>'+obraResumo()+'</small></div><span class="seta">›</span></button>':'')],
+    ['faturamento', (idadVeTela('idadconv')?'<button type="button" class="bx" onclick="irPara(\'idadconv\')"><div class="ic">'+icoConvenio()+'</div><div><b>Convênios e procedimentos</b><small>'+convResumo()+'</small></div><span class="seta">›</span></button>':'')],
+    ['recepcao', (agPode() && idadVeTela('idadreceb') ? '<button type="button" class="bx" onclick="irPara(\'idadreceb\')"><div class="ic" style="font-size:30px">💰</div><div><b>Dinheiro a caminho <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+rcResumo()+'</small></div><span class="seta">›</span></button>' : '')],
+    ['recepcao', (idadVeTela('idadpainel') ? '<button type="button" class="bx" onclick="irPara(\'idadpainel\')"><div class="ic" style="font-size:30px">📺</div><div><b>Painel de chamada</b><small>abrir na TV da recepção · nome do paciente e consultório, com voz</small></div><span class="seta">›</span></button>' : '')],
+    ['gestao', (cmAdm() ? '<button type="button" class="bx" onclick="irPara(\'idadparam\')"><div class="ic" style="font-size:30px">⚙</div><div><b>Parâmetros do IDAD</b><small>quem vê cada módulo · liberar ou bloquear por login</small></div><span class="seta">›</span></button>' : '')],
+    ['consultorio', (idadVeTela('idadmed') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')],
+    ['gestao', (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')],
+    ['gestao', (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')],
+    ['gestao', (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadfecha\')"><div class="ic" style="font-size:30px">🧮</div><div><b>Fechamento do mês</b><small>caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa</small></div><span class="seta">›</span></button>' : '')],
+    ['gestao', (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadgestao\')"><div class="ic" style="font-size:30px">📊</div><div><b>Gestão do IDAD</b><small>desempenho da equipe · onde está o lucro · mais usados da farmácia</small></div><span class="seta">›</span></button>' : '')],
+    ['faturamento', (idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')) ? '<button type="button" class="bx" onclick="irPara(\'idadnfse\')"><div class="ic" style="font-size:30px">🧾</div><div><b>Notas fiscais (NFS-e) <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">homologação</span></b><small>emissão própria na prefeitura · particulares recebidos sem nota</small></div><span class="seta">›</span></button>' : '')],
+    ['faturamento', (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')],
+    ['financeiro', (idadVeTela('idadfixop')?'<button type="button" class="bx" onclick="irPara(\'idadfixop\')"><div class="ic" style="font-size:30px">📌</div><div><b>Dívidas fixas</b><small>folha, aluguel, condomínio, empréstimos · marcar pago e anexar boleto</small></div><span class="seta">›</span></button>':'')]
+  ];
+  h += IDAD_SETORES.map(st=>{ const c = BX.filter(x=>x[0]===st[0]).map(x=>x[1]).filter(Boolean).join(''); return c ? '<div class="secao" style="margin-top:18px"><b>'+st[1].toUpperCase()+'</b><span>'+st[2]+'</span></div><div class="bxs">'+c+'</div>' : ''; }).join('');
   h += '<div class="card" style="border-style:dashed"><div style="font-weight:800;margin-bottom:6px">Em construção</div>'+
     '<div style="color:var(--fraco);font-size:13.5px;line-height:1.5">Este é o espaço do Hospital IDAD dentro do Sistema MR. As próximas funções serão definidas com a Vicacius e entram aqui como novas caixas.</div></div>';
   return h;
@@ -8639,10 +8642,16 @@ async function prevGravar(opId){ const v = id => (document.getElementById(id)||{
   S.prev.regras[opId] = q.data; fecharModal(); aviso('Regra de pagamento gravada.'); }
 /* ===== v293 (Renato 04/12/2026): ⚙ PARÂMETROS DO IDAD — quem vê cada módulo. Uma linha por login do IDAD, uma coluna por módulo.
    ✓ = vê pela área dele · ✓+ = liberado aqui · ✕ = bloqueado aqui. Só o login mestre/dono mexe. Grava em perfis.abas ('idad+tela' / 'idad-tela'). */
+/* v319: setores do IDAD — a tela inicial e os Parâmetros agrupam os módulos por setor */
+const IDAD_SETORES = [['gestao','Gestão','resultado, fechamento, desempenho e relatórios'],['recepcao','Recepção','paciente, agendas, chamada e caixa'],['consultorio','Consultório','atendimento do médico'],
+  ['faturamento','Faturamento','convênios, guias TISS e notas fiscais'],['financeiro','Financeiro','entradas e saídas, conciliação, dívidas fixas e obra'],['farmacia','Farmácia e estoque','farmácia, centro cirúrgico e almoxarifado']];
+const IDAD_MOD_SETOR = { idadpac:'recepcao', idadagenda:'recepcao', idadexames:'recepcao', idadpainel:'recepcao', idadreceb:'recepcao', idadrdia:'recepcao', idadimport:'recepcao',
+  idadmed:'consultorio', idadrelsm:'gestao', idadrel:'gestao', idadtiss:'faturamento', idadnfse:'faturamento', idadconv:'faturamento',
+  idadfin:'financeiro', idadconc:'financeiro', idadprev:'financeiro', idadfixop:'financeiro', idadobra:'financeiro', idadfixas:'financeiro', idadfarm:'farmacia', idadalmox:'farmacia', idadcc:'farmacia' };
 const IDAD_MODULOS = [['idadpac','Cadastro do paciente'],['idadagenda','Agenda do médico'],['idadexames','Agenda de exames'],['idadmed','Consultório do médico'],['idadpainel','Painel de chamada'],
   ['idadreceb','Dinheiro a caminho'],['idadrdia','Relatório do dia'],['idadrelsm','Emissão de relatórios'],['idadrel','Relatórios e repasse'],['idadimport','Importar do Smart'],
   ['idadtiss','Faturamento TISS','faturamento'],['idadnfse','Notas fiscais (NFS-e)'],['idadconv','Convênios e procedimentos'],['idadfin','Financeiro do IDAD','financeiro'],['idadconc','Conciliação','financeiro'],['idadprev','Previsionamento de caixa','faturamento'],
-  ['idadobra','Obra do IDAD','financeiro'],['idadfixas','Despesas fixas','financeiro'],['idadfarm','Farmácia'],['idadalmox','Almoxarifado'],['idadcc','Centro cirúrgico']];
+  ['idadfixop','Dívidas fixas','financeiro'],['idadobra','Obra do IDAD','financeiro'],['idadfixas','Despesas fixas da obra','financeiro'],['idadfarm','Farmácia'],['idadalmox','Almoxarifado'],['idadcc','Centro cirúrgico']];
 var _ipar = { lista:null, carregando:false, busca:'' };
 function idadVeTelaAbas(ab, pap, t){ if(pap==='mestre') return true; ab = Array.isArray(ab) ? ab : [];
   if(ab.indexOf('idad')>=0){ if(ab.indexOf('idad-'+t)>=0) return false; if(ab.indexOf('idad+'+t)>=0) return true; }
@@ -8651,6 +8660,12 @@ function idadPadraoAbas(ab, t){ ab = Array.isArray(ab) ? ab : []; const l = IDAD
 async function iparCarregar(){ if(_ipar.carregando) return; _ipar.carregando = true;
   const r = await sb.from('perfis').select('id,nome,email,papel,abas,ativo').order('nome'); _ipar.lista = r.error ? [] : (r.data||[]).filter(p=>Array.isArray(p.abas) && p.abas.indexOf('idad')>=0);
   if(r.error) aviso('Parâmetros: '+r.error.message,'erro'); _ipar.carregando = false; render(); }
+async function iparTogSetor(id, st){ const p = (_ipar.lista||[]).find(x=>x.id===id); if(!p) return;   // v319
+  const mods = IDAD_MODULOS.filter(m=>(IDAD_MOD_SETOR[m[0]]||'gestao')===st).map(m=>m[0]), tudo = mods.every(t=>idadVeTelaAbas(p.abas, p.papel, t));
+  let ab = p.abas.filter(x=>!mods.some(t=>x==='idad+'+t || x==='idad-'+t));
+  mods.forEach(t=>{ const padrao = idadPadraoAbas(ab, t); if(tudo && padrao) ab.push('idad-'+t); else if(!tudo && !padrao) ab.push('idad+'+t); });
+  const r = await sb.from('perfis').update({ abas: ab }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  p.abas = ab; aviso((tudo?'Bloqueado':'Liberado')+' o setor '+((IDAD_SETORES.find(x=>x[0]===st)||[,st])[1])+' · '+(p.nome||p.email)); render(); }
 async function iparTog(id, t){ const p = (_ipar.lista||[]).find(x=>x.id===id); if(!p) return; let ab = p.abas.filter(x=>x!=='idad+'+t && x!=='idad-'+t);
   const agora = idadVeTelaAbas(p.abas, p.papel, t), padrao = idadPadraoAbas(ab, t);
   if(agora && padrao) ab.push('idad-'+t); else if(!agora && !padrao) ab.push('idad+'+t);
@@ -8664,13 +8679,22 @@ function telaIdadParam(){
   const areas = p => IDAD_AREAS.filter(a=>p.abas.indexOf('idad:'+a[0])>=0).map(a=>a[2].replace(' IDAD','')).join(', ')||'—';
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input placeholder="Procurar login…" value="'+esc(_ipar.busca||'')+'" oninput="_ipar.busca=this.value;render()" style="max-width:280px;margin:0">'+
     '<span style="font-size:12.5px;color:var(--fraco)"><b style="color:#16a34a">✓</b> vê pela área · <b style="color:#0a6cf0">✓+</b> liberado aqui · <b style="color:#dc2626">✕</b> bloqueado aqui · <span title="o banco exige a área">🔒</span> dado protegido: precisa da área em Usuários</span></div>';
-  h += '<div class="card" style="padding:0;overflow:auto"><table class="tb" style="font-size:12px;min-width:1400px"><tr><th style="position:sticky;left:0;background:#fff;z-index:1">Login</th><th>Áreas</th>'+
-    IDAD_MODULOS.map(m=>'<th style="text-align:center;white-space:normal;min-width:70px">'+esc(m[1])+(m[2]?' <span title="Dado protegido: precisa da área '+m[2]+'">🔒</span>':'')+'</th>').join('')+'</tr>'+
+  // v319: módulos agrupados por setor; a coluna "setor" de cada login libera ou bloqueia o setor inteiro de uma vez
+  const GR = IDAD_SETORES.map(st=>[st, IDAD_MODULOS.filter(m=>(IDAD_MOD_SETOR[m[0]]||'gestao')===st[0])]).filter(g=>g[1].length);
+  const corS = i => ['#f0fdf4','#eff6ff','#fefce8','#fdf2f8','#f0f9ff','#f5f3ff'][i%6];
+  const cel = (p, m, bg) => { const t = m[0], v = idadVeTelaAbas(p.abas, p.papel, t), lib = p.abas.indexOf('idad+'+t)>=0, blq = p.abas.indexOf('idad-'+t)>=0;
+    const txt = blq ? '<b style="color:#dc2626">✕</b>' : lib ? '<b style="color:#0a6cf0">✓+</b>' : v ? '<b style="color:#16a34a">✓</b>' : '<span style="color:#cbd5e1">·</span>';
+    return '<td style="text-align:center;cursor:pointer;font-size:15px;background:'+(blq?'#fef2f2':lib?'#eff6ff':bg)+'" title="'+esc(m[1])+' · toque para '+(v?'bloquear':'liberar')+'" onclick="iparTog(\''+p.id+'\',\''+t+'\')">'+txt+'</td>'; };
+  const celSetor = (p, st, mods, bg) => { const n = mods.filter(m=>idadVeTelaAbas(p.abas, p.papel, m[0])).length, tudo = n===mods.length;
+    return '<td style="text-align:center;background:'+bg+';border-left:2px solid #cbd5e1"><button class="bt g mini" style="font-size:11px;padding:3px 8px" title="'+(tudo?'Bloquear':'Liberar')+' o setor '+esc(st[1])+' inteiro para este login" onclick="iparTogSetor(\''+p.id+'\',\''+st[0]+'\')">'+(tudo?'todos ✓':n?n+'/'+mods.length:'nenhum')+'</button></td>'; };
+  h += '<div class="card" style="padding:0;overflow:auto"><table class="tb" style="font-size:12px;min-width:1500px">'+
+    '<tr><th rowspan="2" style="position:sticky;left:0;background:#fff;z-index:1">Login</th><th rowspan="2">Áreas</th>'+
+      GR.map((g,i)=>'<th colspan="'+(g[1].length+1)+'" style="text-align:center;background:'+corS(i)+';border-left:2px solid #cbd5e1;font-size:12.5px">'+esc(g[0][1].toUpperCase())+'</th>').join('')+'</tr>'+
+    '<tr>'+GR.map((g,i)=>'<th style="text-align:center;background:'+corS(i)+';border-left:2px solid #cbd5e1;min-width:70px">setor inteiro</th>'+
+      g[1].map(m=>'<th style="text-align:center;white-space:normal;min-width:70px;background:'+corS(i)+'">'+esc(m[1])+(m[2]?' <span title="Dado protegido: precisa da área '+m[2]+'">🔒</span>':'')+'</th>').join('')).join('')+'</tr>'+
     L.map(p=>'<tr><td style="position:sticky;left:0;background:#fff;z-index:1"><b>'+esc(p.nome||'')+'</b>'+(p.ativo===false?' <small style="color:#dc2626">inativo</small>':'')+'<div style="color:var(--fraco);font-size:11px">'+esc(p.email||'')+'</div></td><td style="font-size:11px;min-width:210px">'+esc(areas(p))+'</td>'+
-      IDAD_MODULOS.map(m=>{ const t = m[0], v = idadVeTelaAbas(p.abas, p.papel, t), lib = p.abas.indexOf('idad+'+t)>=0, blq = p.abas.indexOf('idad-'+t)>=0;
-        const txt = blq ? '<b style="color:#dc2626">✕</b>' : lib ? '<b style="color:#0a6cf0">✓+</b>' : v ? '<b style="color:#16a34a">✓</b>' : '<span style="color:#cbd5e1">·</span>';
-        return '<td style="text-align:center;cursor:pointer;font-size:15px'+(blq?';background:#fef2f2':lib?';background:#eff6ff':'')+'" title="'+esc(m[1])+' · toque para '+(v?'bloquear':'liberar')+'" onclick="iparTog(\''+p.id+'\',\''+t+'\')">'+txt+'</td>'; }).join('')+'</tr>').join('')+
-    (L.length?'':'<tr><td colspan="'+(IDAD_MODULOS.length+2)+'" class="vazio">Nenhum login do IDAD.</td></tr>')+'</table></div>'+
+      GR.map((g,i)=>celSetor(p, g[0], g[1], corS(i))+g[1].map(m=>cel(p, m, corS(i))).join('')).join('')+'</tr>').join('')+
+    (L.length?'':'<tr><td colspan="'+(IDAD_MODULOS.length+GR.length+2)+'" class="vazio">Nenhum login do IDAD.</td></tr>')+'</table></div>'+
     '<div style="font-size:12px;color:var(--fraco)">Logins novos, senha e áreas continuam em Usuários. Aqui se decide só quais módulos do IDAD cada um vê. O login mestre vê tudo.</div>';
   return h; }
 function telaIdadConc(){
