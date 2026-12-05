@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v320">
+<meta name="rf-versao" content="v322">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v320',
+  versao : 'v322',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11504,10 +11504,14 @@ async function ppCarregar(){
   }catch(e){ PP.erro = e.message||String(e); }
   PP.carregando = false; if(S.tela==='idadtiss') render();
 }
-function ppPerc(op, itemId, profId){ const L = (PP.div||[]).filter(r=>r.operadora_id===op);
+/* v322: regra de repasse — a mais específica vale: procedimento+médico › procedimento › tipo(consulta/proced.)+médico › tipo › geral+médico › geral.
+   op null = Particular (à vista, cartão, Pix). */
+function repPerc(div, op, itemId, profId, cons){ const L = (div||[]).filter(r=>(r.operadora_id||null)===(op||null)), tp = cons==null ? null : (cons?'consulta':'proced');
   const r = L.find(r=>r.item_id===itemId && r.profissional_id===profId) || L.find(r=>r.item_id===itemId && !r.profissional_id)
-         || L.find(r=>!r.item_id && r.profissional_id===profId) || L.find(r=>!r.item_id && !r.profissional_id);
+         || (tp && L.find(r=>!r.item_id && r.tipo===tp && r.profissional_id===profId)) || (tp && L.find(r=>!r.item_id && r.tipo===tp && !r.profissional_id))
+         || L.find(r=>!r.item_id && !r.tipo && r.profissional_id===profId) || L.find(r=>!r.item_id && !r.tipo && !r.profissional_id);
   return r ? +r.perc_medico : null; }
+function ppPerc(op, itemId, profId){ return repPerc(PP.div, op, itemId, profId, rxEhConsulta(tissIt(itemId))); }
 function ppLinhas(){ const out = [];
   (PP.ag||[]).forEach(a=>{ const o = a.os||{}, its = (o.itens||[]).filter(x=>x.itemId);
     const base = { aid:a.id, data:a.data, guia:o.goper||'', cart:a.carteira||'', benef:a.paciente_nome||'', fech:a.pp_fechamento_id||null };
@@ -11613,7 +11617,7 @@ async function ppReceberSalvar(){ const r = _ppRec, f = (PP.fech||[]).find(x=>x.
     S.modal = null; aviso('✔ Recebido '+brl(r.valor)+' · '+(op.nome||'')+' '+ppMesBR(f.competencia)+' · lançado no Financeiro do IDAD.'); ppCarregar();
   }catch(e){ aviso('Não registrou: '+(e.message||e),'erro'); } }
 let _ppDiv = null;
-function ppDivisao(){ const op = PP.op; if(!op) return;
+function ppDivisao(){ const op = PP.op; if(!op) return; if(repPodeEditar() || tissPode()){ RG.op = op; RG.ed = null; RX.aba = 'reg'; irPara('idadrel'); return; }
   _ppDiv = (PP.div||[]).filter(r=>r.operadora_id===op).map(r=>({ item_id:r.item_id||'', profissional_id:r.profissional_id||'', perc_medico:r.perc_medico }));
   if(!_ppDiv.length) _ppDiv.push({ item_id:'', profissional_id:'', perc_medico:'' }); ppDivModal(); }
 function ppDivModal(){ const op = PP.op, ro = podeEditar() ? '' : ' disabled';
@@ -11674,16 +11678,15 @@ function rxProcs(lista){ const out = [];
                          : (a.item_id ? [{ itemId:a.item_id, qtd:1, unit: a.valor!=null ? +a.valor : (tissPreco(a.operadora_id, a.item_id, a.data)||0), prof:a.profissional_id }] : []);
     L.forEach(x=>{ const it = tissIt(x.itemId)||{}; out.push({ a, it, itemId:x.itemId, qtd:x.qtd, unit:x.unit, vl: tissN(x.unit*x.qtd), prof:x.prof }); }); });
   return out; }
-function rxPerc(div, op, itemId, profId){ const L = div.filter(r=>r.operadora_id===op);
-  const r = L.find(r=>r.item_id===itemId && r.profissional_id===profId) || L.find(r=>r.item_id===itemId && !r.profissional_id)
-         || L.find(r=>!r.item_id && r.profissional_id===profId) || L.find(r=>!r.item_id && !r.profissional_id);
-  return r ? +r.perc_medico : null; }
+function rxOpRegra(a){ return (a.pagamento==='convenio' || a.pagamento==='prepago' || (!a.pagamento && a.operadora_id)) ? (a.operadora_id||null) : null; }
+function rxPerc(div, op, itemId, profId, cons){ return repPerc(div, op, itemId, profId, cons); }
 
 /* ---------- tela ---------- */
 function telaIdadRel(){
   if(!tissPode()) return '<div class="card">Você não tem acesso aos Relatórios.</div>';
   let h = '<div class="secao"><b>RELATÓRIOS E REPASSE</b><span>Exportação para auditoria · recibo de repasse médico</span></div>';
-  h += '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'+[['exp','📊 Exportação / auditoria'],['rec','🧾 Recibo de repasse médico']].map(a=>'<button class="bt'+(RX.aba===a[0]?'':' g')+'" onclick="RX.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+'</div>';
+  h += '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'+[['exp','📊 Exportação / auditoria'],['rec','🧾 Recibo de repasse médico'],['reg','⚖ Regras de repasse']].map(a=>'<button class="bt'+(RX.aba===a[0]?'':' g')+'" onclick="RX.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+'</div>';
+  if(RX.aba==='reg') return h + telaRegras();
   const op = (v,t,sel)=>'<option value="'+v+'"'+(sel?' selected':'')+'>'+esc(t)+'</option>';
   h += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+
     '<label style="min-width:130px">Período<select onchange="RX.per=this.value;render()">'+op('dia','Um dia',RX.per==='dia')+op('mes','Mês',RX.per==='mes')+op('int','Intervalo',RX.per==='int')+'</select></label>'+
@@ -11751,12 +11754,99 @@ async function rxExportar(){
     D.pac.length+' cadastro(s) · '+ag.length+' atendimento(s) · '+pr.length+' procedimento(s)'); }catch(e){ aviso('Não gerou: '+e.message,'erro'); }
 }
 
+/* ===== v322: REGRAS DE REPASSE (Renato 05/12/2026: "repasse dos médicos por convênio") =====
+   % do médico em cada convênio (Particular, TISS e pré-pagos): regra geral do convênio e por médico, separando consulta e procedimento,
+   mais exceções por procedimento. Grava em prepago_divisao (operadora_id nulo = Particular) pela RPC rep_regras_salvar (troca tudo do convênio de uma vez).
+   Só mestre, dono ou área Financeiro do IDAD edita (cpe_edita_repasse). O "medido no caixa" vem do relatório Repasse de Caixa do Pixeon (idad_conc_linhas). */
+const RG_PART = '__part';
+const RG = { op:RG_PART, div:null, med:null, car:false, erro:null, ed:null, inat:false, copiar:'' };
+function repPodeEditar(){ return ['mestre','dono'].indexOf(papel())>=0 || idadArea('financeiro'); }
+function rgOpId(k){ return k===RG_PART ? null : k; }
+function rgOpNome(k){ return k===RG_PART ? 'Particular' : ((tissOp(k)||{}).nome||'?'); }
+async function rgCarregar(){ if(RG.car) return; RG.car = true; RG.erro = null;
+  try{ const [d, m] = await Promise.all([ sb.from('prepago_divisao').select('*'), sb.rpc('idad_repasse_medido') ]);
+    if(d.error) throw d.error; RG.div = d.data||[]; RG.med = m.error ? [] : (m.data||[]); }catch(e){ RG.erro = e.message||String(e); }
+  RG.car = false; if(S.tela==='idadrel') render(); }
+function rgNorm(t){ return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+function rgMesmoConv(a, b){ if(a===b) return true; const x = a.split(' '), y = b.split(' ');
+  return x.length>1 && y.length>1 ? x[0]===y[0] && x[1]===y[1] : x[0]===y[0] && x[0].length>=5; }
+function rgMedido(k, profNome){ if(!RG.med || !RG.med.length) return null; const cn = rgNorm(k===RG_PART ? 'PARTICULAR' : rgOpNome(k)), pn = profNome ? rgNorm(profNome) : null;
+  const L = RG.med.filter(r=>rgMesmoConv(rgNorm(r.convenio), cn) && (!pn || rgNorm(r.profissional)===pn)); if(!L.length) return null;
+  const m = L.reduce((t,r)=>t+(+r.medico||0),0), i = L.reduce((t,r)=>t+(+r.idad||0),0), n = L.reduce((t,r)=>t+(+r.n||0),0);
+  return m+i>0 ? { pc: Math.round(1000*m/(m+i))/10, n } : null; }
+function rgOps(){ const ops = (S.tiss.ops||[]).filter(o=>o.ativo!==false);
+  return [RG_PART].concat(ops.filter(o=>!o.prepago).sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>o.id), ops.filter(o=>o.prepago).sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>o.id)); }
+function rgTem(k){ return (RG.div||[]).some(r=>(r.operadora_id||null)===rgOpId(k)); }
+function rgProfs(){ return (S.tiss.profs||[]).filter(p=>RG.inat || p.ativo!==false).slice().sort((a,b)=>a.nome.localeCompare(b.nome)); }
+function rgMontar(k, origem){ const op = rgOpId(origem||k), L = (RG.div||[]).filter(r=>(r.operadora_id||null)===op), ed = { op:k, geral:{c:'',p:''}, meds:{}, exc:[], sujo:!!origem };
+  const cel = pid => pid ? (ed.meds[pid] = ed.meds[pid] || {c:'',p:''}) : ed.geral;
+  L.forEach(r=>{ const v = String(+r.perc_medico);
+    if(r.item_id) ed.exc.push({ item_id:r.item_id, profissional_id:r.profissional_id||'', perc:v });
+    else { const c = cel(r.profissional_id); if(r.tipo==='consulta') c.c = v; else if(r.tipo==='proced') c.p = v; else { if(c.c==='') c.c = v; if(c.p==='') c.p = v; } } });
+  return ed; }
+function rgEscolher(k){ if(RG.ed && RG.ed.sujo && !confirm('Há mudanças não salvas em '+rgOpNome(RG.op)+'. Descartar?')) return; RG.op = k; RG.ed = null; RG.copiar = ''; render(); }
+function rgSet(pid, campo, v){ const e = RG.ed; if(!e) return; const c = pid ? (e.meds[pid] = e.meds[pid] || {c:'',p:''}) : e.geral; v = String(v).replace(',','.').trim();
+  if(v!=='' && (isNaN(+v) || +v<0 || +v>100)){ aviso('Use um número de 0 a 100.','erro'); render(); return; } c[campo] = v===''?'':String(+v); e.sujo = true; render(); }
+function rgExc(i, campo, v){ const e = RG.ed; if(!e) return; if(campo==='perc'){ v = String(v).replace(',','.').trim(); if(v!=='' && (isNaN(+v) || +v<0 || +v>100)){ aviso('Use um número de 0 a 100.','erro'); render(); return; } }
+  e.exc[i][campo] = v; e.sujo = true; render(); }
+function rgCopiar(){ if(!RG.copiar) return; if(!confirm('Trocar as regras de '+rgOpNome(RG.op)+' pelas de '+rgOpNome(RG.copiar)+'? (só grava quando você clicar em Salvar)')) return;
+  RG.ed = rgMontar(RG.op, RG.copiar); RG.copiar = ''; render(); }
+async function rgSalvar(){ const e = RG.ed; if(!e || !repPodeEditar()) return; const out = [];
+  const par = (pid, c) => { if(c.c!=='' && c.p!=='' && c.c===c.p) out.push({ profissional_id:pid||'', tipo:'', perc:c.c });
+    else { if(c.c!=='') out.push({ profissional_id:pid||'', tipo:'consulta', perc:c.c }); if(c.p!=='') out.push({ profissional_id:pid||'', tipo:'proced', perc:c.p }); } };
+  par('', e.geral); Object.keys(e.meds).forEach(pid=>par(pid, e.meds[pid]));
+  for(const x of e.exc){ if(!x.item_id && x.perc!=='') return aviso('Escolha o procedimento da exceção.','erro'); if(x.item_id && x.perc!=='') out.push({ item_id:x.item_id, profissional_id:x.profissional_id||'', tipo:'', perc:x.perc }); }
+  const r = await sb.rpc('rep_regras_salvar', { p_op: rgOpId(e.op), p_regras: out }); if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
+  aviso('✔ Regras de '+rgOpNome(e.op)+' salvas ('+r.data+').'); RG.ed = null; RX.dados = null; RX.chave = ''; await rgCarregar(); }
+function telaRegras(){
+  if(!S.tiss.carregado){ if(!S.tiss.carregando) tissCarregar().then(()=>{ if(S.tela==='idadrel') render(); }); return '<div class="vazio">Carregando…</div>'; }
+  if(RG.div==null && !RG.car && !RG.erro) setTimeout(rgCarregar,0);
+  if(RG.erro) return '<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(RG.erro)+'</b> <button class="bt g mini" onclick="RG.erro=null;rgCarregar()">Tentar de novo</button></div>';
+  if(RG.div==null) return '<div class="vazio">Carregando as regras…</div>';
+  const ed = repPodeEditar(), ro = ed ? '' : ' disabled', ops = rgOps(), feitos = ops.filter(rgTem).length;
+  if(!RG.ed || RG.ed.op!==RG.op) RG.ed = rgMontar(RG.op);
+  const E = RG.ed, profs = rgProfs(), fmt = v => v===''||v==null ? '' : v;
+  let h = '<div class="card"><div class="kpis">'+kpi('Convênios com regra', feitos+' de '+ops.length)+kpi('Faltam', String(ops.length-feitos))+'</div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">O <b>% do médico</b> é o quanto do valor do atendimento vai para ele; o resto fica com o IDAD. A regra mais específica vale: <b>exceção do procedimento</b> › <b>médico</b> › <b>regra geral do convênio</b>. '+
+    'Campo em branco no médico = usa a regra geral. É daqui que saem o <b>Recibo de repasse médico</b> e o fechamento dos pré-pagos.'+(ed?'':' <b>Só o Financeiro altera.</b>')+'</div></div>';
+  const chip = k => '<button class="bt mini'+(RG.op===k?'':' g')+'" style="margin:2px" onclick="rgEscolher(\''+k+'\')">'+(rgTem(k)?'✓ ':'<span style="color:#dc2626">●</span> ')+esc(rgOpNome(k))+'</button>';
+  const tiss = ops.filter(k=>k!==RG_PART && !(tissOp(k)||{}).prepago), pre = ops.filter(k=>k!==RG_PART && (tissOp(k)||{}).prepago);
+  h += '<div class="card"><div style="font-size:12px;color:var(--fraco);margin-bottom:2px">PARTICULAR</div>'+chip(RG_PART)+
+    '<div style="font-size:12px;color:var(--fraco);margin:8px 0 2px">CONVÊNIOS (TISS)</div>'+tiss.map(chip).join('')+
+    '<div style="font-size:12px;color:var(--fraco);margin:8px 0 2px">PRÉ-PAGOS E OUTROS</div>'+pre.map(chip).join('')+'</div>';
+  const mg = rgMedido(RG.op, null);
+  h += '<div class="card"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b style="font-size:16px">⚖ '+esc(rgOpNome(RG.op))+'</b>'+
+    (RG.op===RG_PART?'<div style="font-size:12.5px;color:var(--fraco)">à vista, cartão e Pix</div>':'')+(E.sujo?'<div style="font-size:12.5px;color:#b45309"><b>Mudanças não salvas</b></div>':'')+'</div>'+
+    (ed ? '<label style="min-width:200px">Copiar regras de<select onchange="RG.copiar=this.value"><option value="">— escolha —</option>'+ops.filter(k=>k!==RG.op && rgTem(k)).map(k=>'<option value="'+k+'"'+(RG.copiar===k?' selected':'')+'>'+esc(rgOpNome(k))+'</option>').join('')+'</select></label><button class="bt g" onclick="rgCopiar()">Copiar</button>' : '')+
+    '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox"'+(RG.inat?' checked':'')+' onchange="RG.inat=this.checked;render()"> médicos inativos</label></div>';
+  const inp = (pid, campo, v, ph) => '<input type="number" min="0" max="100" step="0.5" style="width:90px" value="'+fmt(v)+'" placeholder="'+esc(ph||'')+'" onchange="rgSet(\''+(pid||'')+'\',\''+campo+'\',this.value)"'+ro+'>';
+  const hosp = v => v===''||v==null ? '—' : (Math.round((100-Number(v))*10)/10)+'%';
+  const med = m => m ? '<span title="'+m.n+' atendimento(s) no caixa do Pixeon">'+m.pc+'% <small style="color:var(--fraco)">('+m.n+')</small></span>' : '<span style="color:var(--fraco)">—</span>';
+  h += '<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Médico</th><th>% médico · consultas</th><th>% médico · procedimentos</th><th>IDAD fica (proc.)</th><th>Medido no caixa (Smart)</th></tr></thead><tbody>'+
+    '<tr style="background:var(--suave,#f1f5f9)"><td><b>Regra geral do convênio</b><div style="font-size:12px;color:var(--fraco)">vale para todos os médicos sem regra própria</div></td><td>'+inp('', 'c', E.geral.c)+'</td><td>'+inp('', 'p', E.geral.p)+'</td><td>'+hosp(E.geral.p)+'</td><td>'+med(mg)+'</td></tr>'+
+    profs.map(p=>{ const c = E.meds[p.id]||{c:'',p:''}, ef = c.p!=='' ? c.p : E.geral.p;
+      return '<tr><td>'+esc(p.nome)+(p.ativo===false?' <small style="color:var(--fraco)">(inativo)</small>':'')+'</td><td>'+inp(p.id,'c',c.c, E.geral.c!==''?'geral '+E.geral.c:'')+'</td><td>'+inp(p.id,'p',c.p, E.geral.p!==''?'geral '+E.geral.p:'')+'</td><td>'+hosp(ef)+'</td><td>'+med(rgMedido(RG.op, p.nome))+'</td></tr>'; }).join('')+
+    '</tbody></table></div></div>';
+  const its = (S.tiss.itens||[]).filter(i=>i.tipo!=='despesa');
+  h += '<div class="card"><b>Exceções por procedimento</b> <span style="font-size:12.5px;color:var(--fraco)">— quando um procedimento tem % diferente (ex.: colonoscopia com biópsia)</span>'+
+    '<div style="overflow-x:auto"><table style="margin-top:6px"><thead><tr><th>Procedimento</th><th>Médico</th><th>% médico</th><th>IDAD fica</th><th></th></tr></thead><tbody>'+
+    (E.exc.length ? E.exc.map((x,i)=>'<tr><td><select style="min-width:220px;max-width:340px" onchange="rgExc('+i+',\'item_id\',this.value)"'+ro+'><option value="">— escolha —</option>'+its.map(t=>'<option value="'+t.id+'"'+(x.item_id===t.id?' selected':'')+'>'+esc(t.codigo+' · '+(t.descricao||''))+'</option>').join('')+'</select></td>'+
+      '<td><select onchange="rgExc('+i+',\'profissional_id\',this.value)"'+ro+'><option value="">Todos os médicos</option>'+profs.map(p=>'<option value="'+p.id+'"'+(x.profissional_id===p.id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></td>'+
+      '<td><input type="number" min="0" max="100" step="0.5" style="width:90px" value="'+fmt(x.perc)+'" onchange="rgExc('+i+',\'perc\',this.value)"'+ro+'></td><td>'+hosp(x.perc)+'</td>'+
+      '<td>'+(ed?'<button class="bt g mini" onclick="RG.ed.exc.splice('+i+',1);RG.ed.sujo=true;render()">✕</button>':'')+'</td></tr>').join('')
+      : '<tr><td colspan="5" style="color:var(--fraco)">Nenhuma exceção.</td></tr>')+'</tbody></table></div>'+
+    (ed?'<button class="bt g mini" style="margin-top:6px" onclick="RG.ed.exc.push({item_id:\'\',profissional_id:\'\',perc:\'\'});RG.ed.sujo=true;render()">+ exceção</button>':'')+'</div>';
+  if(ed) h += '<div class="card" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+(E.sujo?'<button class="bt g" onclick="RG.ed=null;render()">Desfazer</button>':'')+
+    '<button class="bt" onclick="rgSalvar()"'+(E.sujo?'':' disabled')+'>💾 Salvar regras de '+esc(rgOpNome(RG.op))+'</button></div>';
+  return h;
+}
+
 /* ---------- recibo de repasse médico ---------- */
 function rxRecLinhas(){
   const D = RX.dados; if(!RX.med) return [];
   const ag = D.ag.filter(a=>a.status==='atendido' && (!RX.op || a.operadora_id===RX.op));
   return rxProcs(ag).filter(x=>x.prof===RX.med && x.it.tipo!=='despesa' && (!RX.item || x.itemId===RX.item)).map(x=>{
-    const cons = rxEhConsulta(x.it), regra = rxPerc(D.div, x.a.operadora_id, x.itemId, x.prof), pad = cons ? RX.pcC : RX.pcP;
+    const cons = rxEhConsulta(x.it), regra = rxPerc(D.div, rxOpRegra(x.a), x.itemId, x.prof, cons), pad = cons ? RX.pcC : RX.pcP;
     const pc = regra!=null ? regra : (pad==null || pad==='' ? null : +pad);
     return Object.assign(x, { cons, pc, regra: regra!=null, liq: pc==null ? null : tissN(x.vl*pc/100) }); }); }
 function rxRecTot(L){ const c = L.filter(x=>x.cons), p = L.filter(x=>!x.cons), s = (l,k)=>tissN(l.reduce((t,x)=>t+(+x[k]||0),0));
