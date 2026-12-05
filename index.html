@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v319">
+<meta name="rf-versao" content="v320">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v319',
+  versao : 'v320',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -493,7 +493,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadfixop:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'], idadjoana:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
@@ -557,7 +557,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadjoana' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -654,6 +654,7 @@ function renderBase(){
   else if(S.tela==='idadgestao') corpo = telaIdadGestao();   // v312
   else if(S.tela==='idadfecha') corpo = telaIdadFecha();   // v316
   else if(S.tela==='idadfixop') corpo = telaIdadFixOp();   // v318
+  else if(S.tela==='idadjoana') corpo = telaIdadJoana();   // v320
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
@@ -4153,7 +4154,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4769,6 +4770,7 @@ function telaIdad(){
     ['gestao', (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')],
     ['gestao', (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')],
     ['gestao', (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadfecha\')"><div class="ic" style="font-size:30px">🧮</div><div><b>Fechamento do mês</b><small>caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa</small></div><span class="seta">›</span></button>' : '')],
+    ['gestao', (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadjoana\')"><div class="ic" style="font-size:30px">🤖</div><div><b>Joana (IA)</b><small>'+jnaResumo()+'</small></div><span class="seta">›</span></button>' : '')],
     ['gestao', (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadgestao\')"><div class="ic" style="font-size:30px">📊</div><div><b>Gestão do IDAD</b><small>desempenho da equipe · onde está o lucro · mais usados da farmácia</small></div><span class="seta">›</span></button>' : '')],
     ['faturamento', (idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')) ? '<button type="button" class="bx" onclick="irPara(\'idadnfse\')"><div class="ic" style="font-size:30px">🧾</div><div><b>Notas fiscais (NFS-e) <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">homologação</span></b><small>emissão própria na prefeitura · particulares recebidos sem nota</small></div><span class="seta">›</span></button>' : '')],
     ['faturamento', (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')],
@@ -6694,6 +6696,52 @@ async function fxoLancar(comp){ if(!confirm('Lançar as dívidas de '+fxoMesNome
   const r = await sb.rpc('idad_fixas_lancar', { p_comp: comp }); if(r.error) return aviso('Não lançou: '+r.error.message,'erro');
   aviso(r.data.lancadas+' lançada(s)'+(r.data.ja_existiam?' · '+r.data.ja_existiam+' já estavam lançadas à mão (só liguei)':'')+'.','ok');
   S.fxo.lista = null; render(); }
+
+/* ===== v320 (Renato 05/12/2026: "antes de qualquer novidade vamos colocar a Joana, uma MCP — ela vai ajudar bastante, Joana é uma IA"):
+   JOANA (ChatGPT) no MR pelo servidor MCP próprio (Edge "mcp-mr"), no modelo RF Sistemas: login OAuth do Supabase (consentimento em
+   oauth-consent.html), só quem está ativo em mcp_acessos, 60 chamadas/hora, tudo em mcp_log, ferramentas pequenas (nunca SQL livre),
+   leitura sem dado de paciente e escrita como PROPOSTA (mcp_pendentes) que só vale depois de o Renato aprovar aqui (mcp_decidir). */
+S.jna = { pend:null, log:[], ac:[], aba:'pend', carregando:false };
+const JNA_URL = 'https://btbxqbozmrbbhjjpajbv.supabase.co/functions/v1/mcp-mr';
+function jnaResumo(){ const n = (S.jna.pend||[]).filter(p=>p.status==='pendente').length; return n ? n+' proposta(s) esperando você aprovar' : 'IA do ChatGPT ligada ao MR · aprovar o que ela propõe'; }
+async function jnaCarregar(){ if(S.jna.carregando) return; S.jna.carregando = true;
+  const [a,b,c] = await Promise.all([ sb.from('mcp_pendentes').select('*').order('criado_em',{ascending:false}).limit(200),
+    sb.from('mcp_log').select('*').order('quando',{ascending:false}).limit(100), sb.from('mcp_acessos').select('*') ]);
+  if(a.error) aviso('Joana: '+a.error.message,'erro');
+  S.jna.pend = a.data||[]; S.jna.log = b.data||[]; S.jna.ac = c.data||[]; S.jna.carregando = false; if(S.tela==='idadjoana' || S.tela==='idad') render(); }
+function telaIdadJoana(){
+  let h = '<div class="secao"><b>🤖 JOANA (IA)</b><span>o ChatGPT ligado ao MR · ela lê os números e propõe; só vale o que você aprovar</span></div>';
+  if(!gstPode()) return h+'<div class="vazio">Só a gestão vê esta tela.</div>';
+  if(!S.jna.pend){ jnaCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
+  const P = S.jna.pend, pend = P.filter(p=>p.status==='pendente'), hj = new Date(Date.now()-3600e3).toISOString(), nh = S.jna.log.filter(l=>l.quando>=hj).length, ativo = S.jna.ac.some(a=>a.ativo);
+  h += '<div class="card"><div class="kpis">'+kpi('Esperando sua aprovação', '<span style="color:'+(pend.length?'#d97706':'var(--verde)')+'">'+pend.length+'</span>')+kpi('Chamadas na última hora', nh+' de 60')+
+    kpi('Acesso da Joana', ativo ? '<span style="color:var(--verde)">ligado</span>' : '<span style="color:var(--vermelho)">desligado</span>')+kpi('Aprovadas', P.filter(p=>p.status==='aprovado').length)+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+['pend','hist','log','como'].map(k=>'<button class="bt '+(S.jna.aba===k?'':'g ')+'mini" onclick="S.jna.aba=\''+k+'\';render()">'+({pend:'⏳ Para aprovar',hist:'📜 Histórico',log:'🛡 Registro de chamadas',como:'🔌 Como conectar'})[k]+'</button>').join('')+
+    '<span style="flex:1"></span>'+S.jna.ac.map(a=>'<button class="bt g mini" style="color:'+(a.ativo?'var(--vermelho)':'var(--verde)')+'" onclick="jnaLigar(\''+a.user_id+'\','+(!a.ativo)+')">'+(a.ativo?'⏻ Desligar a Joana':'⏻ Ligar a Joana')+'</button>').join('')+
+    '<button class="bt g mini" onclick="S.jna.pend=null;render()">⟳</button></div></div>';
+  const lin = (p, botoes) => '<tr><td>'+new Date(p.criado_em).toLocaleString('pt-BR').slice(0,17)+'</td><td><b>'+esc(p.resumo)+'</b>'+
+    (p.dados && p.dados.detalhe ? '<br><small style="color:var(--fraco)">'+esc(p.dados.detalhe)+'</small>' : '')+(p.dados && p.dados.fornecedor ? '<br><small style="color:var(--fraco)">fornecedor: '+esc(p.dados.fornecedor)+'</small>' : '')+'</td>'+
+    '<td>'+({propor_conta_a_pagar:'Conta a pagar',propor_divida_fixa:'Dívida fixa',propor_baixa_pagamento:'Baixa de pagamento',propor_pendencia:'Pendência'})[p.ferramenta]+'</td>'+
+    (botoes ? '<td style="white-space:nowrap"><button class="bt mini" onclick="jnaDecidir(\''+p.id+'\',true)">✓ Aprovar</button> <button class="bt g mini" style="color:var(--vermelho)" onclick="jnaDecidir(\''+p.id+'\',false)">Rejeitar</button></td>'
+      : '<td><b style="color:'+(p.status==='aprovado'?'var(--verde)':p.status==='erro'?'var(--vermelho)':'var(--fraco)')+'">'+p.status+'</b>'+(p.resultado?'<br><small>'+esc(p.resultado)+'</small>':'')+'</td>')+'</tr>';
+  if(S.jna.aba==='pend') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>O que a Joana propõe</th><th>Tipo</th><th></th></tr></thead><tbody>'+
+    (pend.map(p=>lin(p,true)).join('') || '<tr><td colspan="4" class="vazio">Nenhuma proposta esperando. Quando a Joana propuser uma conta, dívida, baixa ou pendência, aparece aqui.</td></tr>')+'</tbody></table></div>';
+  else if(S.jna.aba==='hist') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>Proposta</th><th>Tipo</th><th>Decisão</th></tr></thead><tbody>'+
+    (P.filter(p=>p.status!=='pendente').map(p=>lin(p,false)).join('') || '<tr><td colspan="4" class="vazio">Nada decidido ainda.</td></tr>')+'</tbody></table></div>';
+  else if(S.jna.aba==='log') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>Ferramenta</th><th>Pedido</th><th>Resultado</th><th>Tempo</th></tr></thead><tbody>'+
+    (S.jna.log.map(l=>'<tr><td>'+new Date(l.quando).toLocaleString('pt-BR').slice(0,19)+'</td><td><b>'+esc(l.ferramenta)+'</b></td><td><small>'+esc(JSON.stringify(l.args||{})).slice(0,140)+'</small></td><td>'+(l.ok?'<span style="color:var(--verde)">ok</span>':'<span style="color:var(--vermelho)">'+esc(l.erro||'erro')+'</span>')+'</td><td>'+(l.ms||0)+' ms</td></tr>').join('') || '<tr><td colspan="5" class="vazio">A Joana ainda não chamou o MR.</td></tr>')+'</tbody></table></div>';
+  else h += '<div class="card" style="line-height:1.6;font-size:14px"><b>Conectar a Joana (ChatGPT)</b><ol style="margin:6px 0 0 18px;padding:0">'+
+    '<li>No ChatGPT pelo navegador: <b>Configurações › Aplicativos e conectores (ou Plugins) › Adicionar › servidor MCP personalizado</b>.</li>'+
+    '<li>Nome: <b>Sistema MR</b> (diferente do "Estúdio Oficial" da RF). URL: <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">'+JNA_URL+'</code> <button class="bt g mini" onclick="navigator.clipboard.writeText(JNA_URL);aviso(\'Endereço copiado.\',\'ok\')">copiar</button></li>'+
+    '<li>Autenticação: <b>OAuth</b>. Ao conectar, abre a tela do MR: entre com o <b>login master</b> e toque em <b>Autorizar</b>.</li></ol>'+
+    '<div style="margin-top:10px"><b>O que ela pode:</b> ler resultado do mês, caixa por dia, convênios, cancelamentos, dívidas fixas, contas a pagar, pendências dos fiscais, agenda em números, desempenho e lucro por serviço; '+
+    'e <b>propor</b> conta a pagar, dívida fixa, baixa de pagamento e pendência — só vale depois de você aprovar aqui. Nome, CPF e ficha de paciente <b>nunca</b> saem pelo MCP. Limite de 60 chamadas por hora.</div></div>';
+  return h; }
+async function jnaDecidir(id, ok){ if(!ok && !confirm('Rejeitar esta proposta da Joana?')) return;
+  const r = await sb.rpc('mcp_decidir', { p_id:id, p_aprovar:ok }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  aviso(ok ? 'Aprovado: '+r.data : 'Rejeitado.', /^erro/.test(r.data||'') ? 'erro' : 'ok'); S.jna.pend = null; render(); }
+async function jnaLigar(uid, on){ if(!confirm((on?'Ligar':'Desligar')+' o acesso da Joana ao MR?')) return;
+  const r = await sb.rpc('mcp_acesso_ligar', { p_user:uid, p_ativo:on }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.jna.pend = null; render(); }
 
 /* ===== v310 (Renato 04/12/2026): NFS-e PRÓPRIA do Sistema MR — "não vamos usar a Focus, precisamos ter lucro e não aumentar custos;
    essa emissão será para 90% dos clientes futuros". Emite direto no provedor da prefeitura (Feira de Santana = WebISS, ABRASF 2.02)

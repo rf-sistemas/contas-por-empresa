@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sistema MR · Autorizar acesso</title>
+<!-- CPE v320 (05/12/2026): tela de consentimento do login OAuth da Joana (ChatGPT) no servidor MCP do MR (Edge "mcp-mr").
+     O Supabase manda para cá com ?authorization_id=...; quem estiver logado no MR aprova ou recusa. Nenhum dado é mostrado aqui. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{ --g1:#13b981; --g2:#00b8d9; --g3:#0a6cf0; --txt:#0f172a; --fraco:#64748b; --linha:#e2e8f0; }
+  *{ box-sizing:border-box } body{ margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:#f1f5f9; color:var(--txt); }
+  .caixa{ max-width:460px; margin:48px auto; background:#fff; border:1px solid var(--linha); border-radius:18px; padding:28px; box-shadow:0 10px 30px rgba(15,23,42,.06) }
+  .logo{ font-weight:900; font-size:34px; background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3)); -webkit-background-clip:text; background-clip:text; color:transparent; letter-spacing:-1px }
+  h1{ font-size:19px; margin:10px 0 4px } p{ color:var(--fraco); font-size:14px; line-height:1.5 }
+  .cli{ background:#f8fafc; border:1px solid var(--linha); border-radius:12px; padding:12px 14px; margin:14px 0; font-size:14px }
+  ul{ margin:8px 0 0 18px; padding:0; font-size:13.5px; color:#334155; line-height:1.6 }
+  label{ display:block; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--fraco); margin:12px 0 4px }
+  input{ width:100%; padding:11px 12px; border:1px solid var(--linha); border-radius:10px; font-size:15px }
+  .bt{ border:0; border-radius:10px; padding:12px 18px; font-size:15px; font-weight:700; cursor:pointer; color:#fff; background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3)) }
+  .bt.g{ background:#eef2f7; color:#334155 } .lin{ display:flex; gap:10px; margin-top:18px } .lin .bt{ flex:1 }
+  .erro{ color:#dc2626; font-size:14px; margin-top:10px } .olho{ position:relative } .olho button{ position:absolute; right:6px; top:6px; border:0; background:none; font-size:18px; cursor:pointer }
+</style>
+</head>
+<body>
+<div class="caixa">
+  <div class="logo">MR</div>
+  <div id="app"><p>Carregando…</p></div>
+</div>
+<script>
+const URL_SB = 'https://btbxqbozmrbbhjjpajbv.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0YnhxYm96bXJiYmhqanBhamJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5NjA5NDksImV4cCI6MjEwNDUzNjk0OX0.SGX5jvB_xoxbv2nqRaEhbk1QDHsnEIVqTau5xyekVVo';
+const sb = window.supabase.createClient(URL_SB, ANON, { auth:{ persistSession:true, autoRefreshToken:true } });
+const aid = new URLSearchParams(location.search).get('authorization_id');
+const app = document.getElementById('app');
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function erro(m){ app.innerHTML = '<h1>Não deu certo</h1><p class="erro">'+esc(m)+'</p><p>Feche esta janela e tente conectar de novo.</p>'; }
+
+async function iniciar(){
+  if(!aid) return erro('Pedido de autorização sem identificação (authorization_id).');
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session) return telaLogin();
+  if(!sb.auth.oauth) return erro('A biblioteca do Supabase desta página não tem o login OAuth. Atualize a página.');
+  const r = await sb.auth.oauth.getAuthorizationDetails(aid);
+  if(r.error) return erro(r.error.message);
+  const d = r.data || {};
+  if(d.redirect_url && !d.authorization_id){ location.href = d.redirect_url; return; }   // já autorizado antes
+  const cli = d.client || {}, esc2 = (d.scope||d.scopes||'');
+  app.innerHTML = '<h1>Autorizar acesso ao Sistema MR</h1>'+
+    '<p>Logado como <b>'+esc(session.user.email)+'</b>.</p>'+
+    '<div class="cli"><b>'+esc(cli.client_name || cli.name || 'Aplicativo')+'</b> (ex.: Joana / ChatGPT) quer acessar o Sistema MR em seu nome.'+
+      (cli.redirect_uri || d.redirect_uri ? '<div style="color:#64748b;font-size:12px;margin-top:6px">Volta para: '+esc(cli.redirect_uri || d.redirect_uri)+'</div>' : '')+'</div>'+
+    '<p style="margin:0">O que ela vai poder fazer:</p><ul>'+
+      '<li>Ler o resultado do mês, caixa, convênios, dívidas e contas a pagar do IDAD</li>'+
+      '<li>Ler as pendências dos fiscais e a agenda em números</li>'+
+      '<li>Propor lançamentos — <b>nada vale sem a sua aprovação no MR</b></li>'+
+      '<li><b>Nunca</b> vê nome, CPF ou ficha de paciente</li></ul>'+
+    (esc2 ? '<p style="font-size:12px">Escopo: '+esc(Array.isArray(esc2)?esc2.join(' '):esc2)+'</p>' : '')+
+    '<div class="lin"><button class="bt g" id="nao">Recusar</button><button class="bt" id="sim">Autorizar</button></div><div id="msg"></div>';
+  document.getElementById('sim').onclick = ()=>decidir(true);
+  document.getElementById('nao').onclick = ()=>decidir(false);
+}
+async function decidir(ok){
+  document.getElementById('msg').innerHTML = '<p>Enviando…</p>';
+  const r = ok ? await sb.auth.oauth.approveAuthorization(aid) : await sb.auth.oauth.denyAuthorization(aid);
+  if(r.error) return document.getElementById('msg').innerHTML = '<p class="erro">'+esc(r.error.message)+'</p>';
+  const url = (r.data && (r.data.redirect_url || r.data.redirect_to)) || null;
+  if(url) location.href = url; else app.innerHTML = '<h1>'+(ok?'Autorizado':'Recusado')+'</h1><p>Pode fechar esta janela.</p>';
+}
+function telaLogin(){
+  app.innerHTML = '<h1>Entre no Sistema MR</h1><p>Para autorizar a Joana, entre com o seu login do MR.</p>'+
+    '<label>E-mail</label><input id="em" type="email" autocomplete="username">'+
+    '<label>Senha</label><div class="olho"><input id="se" type="password" autocomplete="current-password"><button type="button" id="ver" title="Mostrar a senha">👁</button></div>'+
+    '<div class="lin"><button class="bt" id="ent">Entrar</button></div><div id="msg"></div>';
+  document.getElementById('ver').onclick = ()=>{ const i = document.getElementById('se'); i.type = i.type==='password' ? 'text' : 'password'; };
+  const entrar = async ()=>{ const r = await sb.auth.signInWithPassword({ email:document.getElementById('em').value.trim(), password:document.getElementById('se').value });
+    if(r.error) return document.getElementById('msg').innerHTML = '<p class="erro">Login ou senha não conferem.</p>'; iniciar(); };
+  document.getElementById('ent').onclick = entrar;
+  document.getElementById('se').onkeydown = e=>{ if(e.key==='Enter') entrar(); };
+}
+iniciar().catch(e=>erro(e.message||String(e)));
+</script>
+</body>
+</html>
