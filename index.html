@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v312">
+<meta name="rf-versao" content="v313">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v312',
+  versao : 'v313',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4841,6 +4841,10 @@ function telaIdadImport(){
     '<input type="file" id="imp-arq" accept=".rpt,.txt,.tsv,.csv" hidden onchange="impPacientes(this.files[0])">'+
     '<span style="color:var(--fraco);font-size:13px">Hoje na base: <b>'+pacTotalTxt()+'</b></span></div>'+
     '<div id="imp-st" style="margin-top:12px">'+impStatusHtml()+'</div></div>';
+  h += '<div class="card" style="border:2px solid #00b8d9"><b>💰 Financeiro completo do Smart (fechamento do mês)</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Pasta <b>Documentos › IDAD_importar › financeiro_smart</b> (30 arquivos .json.gz, extraídos do Smart em 05/12/2026). Caixa e recibos, formas de pagamento, conta corrente, faturas, notas, recebimentos e glosas dos convênios, contas a pagar, preços e cadastros. Selecione <b>todos os arquivos da pasta de uma vez</b> (Ctrl+A). Leva de 30 a 60 minutos; se cair, escolha de novo que ele continua de onde parou e não duplica. Só o login mestre carrega; só gestão e faturamento veem.</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(SFIN.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-sfin-f\').click()">Escolher os arquivos do financeiro</button>'+
+    '<input type="file" id="imp-sfin-f" accept=".gz" multiple hidden onchange="sfinCarregar(this.files)"></div>'+
+    '<div id="imp-sfin" style="margin-top:10px;font-size:13.5px">'+sfinHtml()+'</div></div>';   // v313
   h += '<div class="card"><b>Completar o Plano dos pacientes</b><div style="font-size:13px;color:var(--fraco);margin:4px 0 10px">Arquivo <b>planos_smart.txt</b> (na pasta Documentos). Preenche só o Plano que está vazio — o que a recepção já digitou não é trocado.</div>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" '+(IMPP.rodando?'disabled':'')+' onclick="document.getElementById(\'imp-pln\').click()">Escolher o arquivo planos_smart.txt</button>'+
     '<input type="file" id="imp-pln" accept=".txt" hidden onchange="impPlanos(this.files[0])"></div>'+
@@ -4875,6 +4879,65 @@ function telaIdadImport(){
     '<div id="imp-cst" style="margin-top:10px;font-size:13.5px">'+impCidsHtml()+'</div></div>';
   return h;
 }
+/* v313 (Renato 05/12/2026: "dessa vez tem que colocar todos, segunda não podemos deixar dados de fora"): base financeira inteira do
+   Smart → tabelas smart_<tabela> (texto fiel ao original). Arquivo .json.gz: 1ª linha {tabela,colunas,linhas[,parte,partes,inicio,linhas_parte]},
+   depois uma linha JSON por registro. Lê em fluxo (não segura o arquivo na memória), grava em lotes pela smart_carga_lote (só mestre),
+   _n = nº da linha → rodar de novo não duplica; retoma pelo smart_carga_status. */
+const SFIN = { rodando:false, arqs:[], atual:-1, erro:'', fim:false, base:null };
+const SFIN_NOMES = { fcx:'Caixas (abertura e fechamento)', mte:'Recibos do caixa', rdi:'Formas de pagamento dos recibos', mcc:'Conta corrente (movimentos)',
+  fat:'Faturas dos convênios', nfs:'Notas / faturamento', nfs_lote:'Lotes das notas', ext:'Recebimento item a item dos convênios', glf:'Glosas',
+  mns:'Recebimentos dos convênios', pag:'Pagamentos a profissionais', ccr:'Contas (caixas e bancos)', cnv:'Convênios', psv:'Profissionais',
+  str:'Setores', pre:'Tabela de preços', smk:'Procedimentos e materiais', osm:'Atendimentos 2026 (OS)', smm:'Itens das OS 2026', cfo:'Plano de contas',
+  cpg:'Contas a pagar', cre:'Cartões (bandeiras e taxas)', adq:'Adquirentes', mog:'Motivos de glosa', sgo:'Situações de glosa', tca:'Tipos de caixa', ban:'Bancos' };
+function sfinHtml(){ const n = x => Number(x||0).toLocaleString('pt-BR');
+  const barra = p => '<div style="height:8px;background:#e8eef3;border-radius:6px;overflow:hidden;margin:3px 0 6px"><div style="height:100%;width:'+p+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></div></div>';
+  let h = '';
+  if(SFIN.arqs.length){ const tot = SFIN.arqs.reduce((a,x)=>a+(x.total||0),0), ok = SFIN.arqs.reduce((a,x)=>a+Math.min(x.ok||0,x.total||0),0), pg = tot?Math.floor(ok/tot*100):0;
+    h += (SFIN.fim?'<b style="color:#0e9f6e">Concluído — '+n(ok)+' registros no MR.</b>':SFIN.rodando?'<b>Gravando… '+pg+'%</b> ('+n(ok)+' de '+n(tot)+')':'')+barra(SFIN.fim?100:pg);
+    h += '<table class="tab" style="font-size:12.5px"><tr><th>Arquivo</th><th>O que é</th><th style="text-align:right">Registros</th><th style="text-align:right">No MR</th><th>Situação</th></tr>'+
+      SFIN.arqs.map((x,i)=>'<tr'+(i===SFIN.atual&&SFIN.rodando?' style="background:#eefbf7"':'')+'><td>'+esc(x.nome)+'</td><td>'+esc(SFIN_NOMES[x.tabela]||x.tabela||'')+(x.partes>1?' · parte '+x.parte+'/'+x.partes:'')+'</td><td style="text-align:right">'+n(x.total)+'</td><td style="text-align:right">'+n(Math.min(x.ok||0,x.total||0))+'</td><td>'+
+        (x.erro?'<span style="color:var(--vermelho)">'+esc(x.erro)+'</span>':x.st==='ok'?'<span style="color:#0e9f6e">✓ completo</span>':x.st==='grav'?'gravando '+(x.total?Math.floor(x.ok/x.total*100):0)+'%':'na fila')+'</td></tr>').join('')+'</table>';
+  }
+  if(SFIN.erro) h += '<div style="color:var(--vermelho);margin-top:6px">'+esc(SFIN.erro)+'</div>';
+  if(!SFIN.arqs.length){ if(SFIN.base===null){ SFIN.base = []; sfinBase(); }
+    h += SFIN.base.length ? 'Já no MR: '+SFIN.base.map(b=>esc(SFIN_NOMES[b.tabela]||b.tabela)+' <b>'+n(b.ok)+'</b>'+(b.falta?' <span style="color:var(--vermelho)">(faltam '+n(b.falta)+')</span>':'')).join(' · ')
+                          : '<span style="color:var(--fraco)">Nada carregado ainda.</span>'; }
+  return h; }
+async function sfinBase(){ const r = await sb.from('smart_carga_status').select('tabela,parte,linhas_total,linhas_ok'); if(r.error) return;
+  const m = {}; (r.data||[]).forEach(x=>{ const o = m[x.tabela] = m[x.tabela]||{ tabela:x.tabela, ok:0, falta:0 }; o.ok += +x.linhas_ok||0; o.falta += Math.max(0,(+x.linhas_total||0)-(+x.linhas_ok||0)); });
+  SFIN.base = Object.values(m).sort((a,b)=>a.tabela<b.tabela?-1:1); sfinDesenha(); }
+function sfinDesenha(){ const e = document.getElementById('imp-sfin'); if(e) e.innerHTML = sfinHtml(); }
+async function sfinRpc(fn, args){ let q; for(let t=0;t<4;t++){ try{ q = await sb.rpc(fn, args); }catch(e){ q = { error:e }; } if(!q.error) return q; await new Promise(r=>setTimeout(r,1500*(t+1))); } throw new Error(q.error.message||String(q.error)); }
+async function* sfinLinhas(file){ const rd = file.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(new TextDecoderStream()).getReader(); let buf = '';
+  for(;;){ const { value, done } = await rd.read(); if(done) break; buf += value; let i; while((i = buf.indexOf('\n'))>=0){ const l = buf.slice(0,i); buf = buf.slice(i+1); if(l.trim()) yield l; } }
+  if(buf.trim()) yield buf; }
+async function sfinCabecalho(file){ for await (const l of sfinLinhas(file)) return JSON.parse(l); }
+async function sfinCarregar(files){ if(SFIN.rodando || !files || !files.length) return;
+  if(!window.DecompressionStream || !window.TextDecoderStream){ SFIN.erro = 'Este navegador não abre .gz — use o Chrome ou o Edge atualizado.'; return sfinDesenha(); }
+  Object.assign(SFIN, { rodando:true, arqs:[], atual:-1, erro:'', fim:false });
+  const fs = Array.from(files).filter(f=>/\.json\.gz$/i.test(f.name)).sort((a,b)=>a.size-b.size);
+  if(!fs.length){ SFIN.rodando = false; SFIN.erro = 'Nenhum arquivo .json.gz escolhido — abra a pasta financeiro_smart e selecione todos.'; return sfinDesenha(); }
+  try{
+    for(const f of fs){ const c = await sfinCabecalho(f); SFIN.arqs.push({ f, nome:f.name, tabela:c.tabela, colunas:c.colunas, parte:c.parte||1, partes:c.partes||1, inicio:c.inicio||0, total:c.linhas_parte||c.linhas, ok:0, st:'' }); }
+    sfinDesenha();
+    for(let k=0;k<SFIN.arqs.length;k++){ const x = SFIN.arqs[k]; SFIN.atual = k; x.st = 'grav';
+      try{
+        const q = await sfinRpc('smart_carga_inicio', { p_tabela:x.tabela, p_parte:x.parte, p_total:x.total, p_zerar:false }); x.ok = Number(q.data)||0; sfinDesenha();
+        if(x.ok >= x.total){ x.st = 'ok'; continue; }
+        const B = x.colunas.length>60 ? 800 : 2000, PAR = 3; let i = -1, lote = [], loteIni = 0, grupo = [];
+        const despacha = async () => { const base = x.ok; await Promise.all(grupo.map(g=>sfinRpc('smart_carga_lote', { p_tabela:x.tabela, p_parte:x.parte, p_colunas:x.colunas, p_inicio:x.inicio+g.ini+1, p_ok:base, p_linhas:g.l })));
+          x.ok = grupo[grupo.length-1].ini + grupo[grupo.length-1].l.length; grupo = []; sfinDesenha(); };
+        for await (const l of sfinLinhas(x.f)){ if(i < 0){ i = 0; continue; } const r = i++; if(r < x.ok) continue;
+          if(!lote.length) loteIni = r; lote.push(JSON.parse(l));
+          if(lote.length >= B){ grupo.push({ ini:loteIni, l:lote }); lote = []; if(grupo.length >= PAR) await despacha(); } }
+        if(lote.length) grupo.push({ ini:loteIni, l:lote }); if(grupo.length) await despacha();
+        await sfinRpc('smart_carga_lote', { p_tabela:x.tabela, p_parte:x.parte, p_colunas:x.colunas, p_inicio:x.inicio+x.total+1, p_ok:x.ok, p_linhas:[] });
+        x.st = x.ok >= x.total ? 'ok' : ''; if(x.ok < x.total) x.erro = 'o arquivo terminou antes ('+x.ok+' de '+x.total+')';
+      }catch(e){ x.erro = e.message||String(e); }
+      sfinDesenha(); }
+    SFIN.fim = SFIN.arqs.every(x=>x.st==='ok'); if(!SFIN.fim) SFIN.erro = 'Alguns arquivos não terminaram — escolha os arquivos de novo que ele continua de onde parou.';
+  }catch(e){ SFIN.erro = e.message||String(e); }
+  SFIN.rodando = false; SFIN.base = null; sfinDesenha(); }
 /* v200 (Renato 30/11/2026: "traz tudo"): CID do Smart (osm_cid_cod de 630 mil atendimentos) + CID-10 oficial do DATASUS.
    O arquivo tem duas partes: "#CID10" (codigo;descricao) e "#HIST" (prontuario;cid;primeira;ultima;vezes). Prontuário = Reg. do Smart. */
 const IMPC = { rodando:false, arq:'', cid:0, cidOk:0, hist:0, histOk:0, total:0, erros:0, fim:false, msg:'' };
