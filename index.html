@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v311">
+<meta name="rf-versao" content="v312">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v311',
+  versao : 'v312',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -493,7 +493,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
@@ -557,7 +557,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -651,6 +651,7 @@ function renderBase(){
   else if(S.tela==='idadconv')  corpo = telaIdadConv();
   else if(S.tela==='idadtiss')  corpo = telaIdadTiss();   // v140
   else if(S.tela==='idadnfse')  corpo = telaIdadNfse();   // v310
+  else if(S.tela==='idadgestao') corpo = telaIdadGestao();   // v312
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
@@ -4150,7 +4151,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4764,6 +4765,7 @@ function telaIdad(){
     (idadVeTela('idadmed') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')+   // v267
     (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')+   // v260
     (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
+    (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadgestao\')"><div class="ic" style="font-size:30px">📊</div><div><b>Gestão do IDAD</b><small>desempenho da equipe · onde está o lucro · mais usados da farmácia</small></div><span class="seta">›</span></button>' : '')+   // v312
     (idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')) ? '<button type="button" class="bx" onclick="irPara(\'idadnfse\')"><div class="ic" style="font-size:30px">🧾</div><div><b>Notas fiscais (NFS-e) <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">homologação</span></b><small>emissão própria na prefeitura · particulares recebidos sem nota</small></div><span class="seta">›</span></button>' : '')+   // v310
     (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
   '</div>';
@@ -6308,6 +6310,83 @@ document.addEventListener('keydown', e=>{
   if(_fila.aberta && !_fila.novo && e.key==='Enter' && _fila.sel && e.target && e.target.id!=='fila-busca'){ e.preventDefault(); filaFicha(); }
 });
 
+
+/* ===== v312 (Renato 05/12/2026): GESTÃO DO IDAD — "a recepção é a chave do Hospital IDAD; vamos medir para saber quantas recepcionistas
+   precisa e quem de fato trabalha" · "precisamos de um local onde vamos saber qual consulta, qual exame e quais medicamentos geram lucro".
+   Só gestão (mestre e dono). Dados: idad_desempenho (rastro de cada ação na auditoria), idad_equipe_hora (demanda × equipe por hora)
+   e idad_lucro (receita por serviço da base Smart + repasse do médico medido no caixa da recepção + custo de compra do estoque). */
+S.gst = { aba:'equipe', ini:'2026-08-01', fim:'', eq:null, hr:null, lu:null, carregando:false, erro:'' };
+function gstPode(){ return papel()==='mestre' || papel()==='dono' || (typeof viniDono==='function' && viniDono()); }
+async function gstCarregar(){
+  if(S.gst.carregando) return; S.gst.carregando = true; S.gst.erro = '';
+  if(!S.gst.fim) S.gst.fim = hojeISO();
+  const p = { p_ini:S.gst.ini, p_fim:S.gst.fim };
+  const [a,b,c] = await Promise.all([ sb.rpc('idad_desempenho', p), sb.rpc('idad_equipe_hora', p), sb.rpc('idad_lucro', p) ]);
+  if(a.error||b.error||c.error) S.gst.erro = (a.error||b.error||c.error).message;
+  S.gst.eq = a.data||[]; S.gst.hr = b.data||[]; S.gst.lu = c.data||[]; S.gst.carregando = false; if(S.tela==='idadgestao') render();
+}
+function gstMin(m){ m = +m||0; return m>=60 ? Math.floor(m/60)+'h'+String(m%60).padStart(2,'0') : m+' min'; }
+function telaIdadGestao(){
+  let h = '<div class="secao"><b>GESTÃO DO IDAD</b><span>desempenho da equipe · onde está o lucro · mais usados da farmácia</span></div>';
+  if(!gstPode()) return h+'<div class="vazio">Só a gestão (mestre e dono) vê esta tela.</div>';
+  if(!S.gst.eq){ gstCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
+  const G = S.gst, ABAS = [['equipe','👥 Desempenho da equipe'],['lucro','💰 Onde está o lucro'],['farm','💊 Mais usados (farmácia)']];
+  h += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+ABAS.map(a=>'<button class="bt '+(G.aba===a[0]?'':'g ')+'" onclick="S.gst.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+
+    '<div style="margin-left:auto;display:flex;gap:8px;align-items:flex-end"><div><label>De</label><input type="date" id="gst-ini" value="'+G.ini+'" style="width:150px"></div>'+
+    '<div><label>Até</label><input type="date" id="gst-fim" value="'+G.fim+'" style="width:150px"></div><button class="bt g" onclick="S.gst.ini=val(\'gst-ini\');S.gst.fim=val(\'gst-fim\');S.gst.eq=null;render()">Atualizar</button></div></div>';
+  if(G.erro) h += '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(G.erro)+'</div>';
+  if(G.aba==='equipe') h += gstEquipe(); else if(G.aba==='lucro') h += gstLucro(); else h += gstFarm();
+  return h;
+}
+function gstEquipe(){
+  const L = S.gst.eq, hr = S.gst.hr||[];
+  const tot = L.reduce((s,x)=>s+(+x.acoes||0),0), oc = L.length ? Math.round(L.reduce((s,x)=>s+(+x.ociosidade||0),0)/L.length) : 0;
+  let h = '<div class="card"><div class="kpis">'+kpi('Pessoas com ação no sistema', L.length)+kpi('Ações registradas', tot.toLocaleString('pt-BR'))+
+    kpi('Ociosidade média', '<span style="color:'+(oc>40?'var(--vermelho)':oc>25?'#d97706':'var(--verde)')+'">'+oc+'%</span>')+
+    kpi('Pacientes que chegaram', L.reduce((s,x)=>s+(+x.chegadas||0),0))+kpi('Recebimentos lançados', L.reduce((s,x)=>s+(+x.recebimentos||0),0))+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Medido pelo rastro de cada ação no sistema (auditoria). Tempo ativo = blocos de 10 min com alguma ação; ociosidade = parte do turno (1ª à última ação do dia) sem nenhuma ação. Quem trabalha fora do sistema aparece ociosa: tudo tem que passar pelo MR.</div></div>';
+  h += '<div class="card" style="overflow-x:auto"><b style="font-size:14px">Por pessoa</b><table class="tab" style="margin-top:8px;min-width:980px"><thead><tr><th>Pessoa</th><th>Dias</th><th>Cadastros</th><th>Agendou</th><th>Chegadas</th><th>Atendidos</th><th>Recebeu</th><th>Guias</th><th>Estoque</th><th>Ativo</th><th>Turno</th><th>Ociosidade</th><th>Maior pausa</th><th>Horário</th></tr></thead><tbody>'+
+    (L.length ? L.map(x=>{ const o = +x.ociosidade||0, cor = o>40?'var(--vermelho)':o>25?'#d97706':'var(--verde)';
+      return '<tr><td><b>'+esc(String(x.nome).replace('.',' '))+'</b></td><td>'+x.dias+'</td><td>'+x.pacientes+'</td><td>'+x.agendamentos+'</td><td>'+x.chegadas+'</td><td>'+x.atendidos+'</td>'+
+        '<td>'+x.recebimentos+(+x.valor_recebido?'<br><small>'+brl(+x.valor_recebido)+'</small>':'')+'</td><td>'+x.guias+'</td><td>'+x.estoque+'</td><td>'+gstMin(x.min_ativos)+'</td><td>'+gstMin(x.min_turno)+'</td>'+
+        '<td><div style="display:flex;align-items:center;gap:6px"><div style="width:70px;height:8px;background:#e5e7eb;border-radius:4px"><div style="width:'+Math.min(o,100)+'%;height:8px;background:'+cor+';border-radius:4px"></div></div><b style="color:'+cor+'">'+o+'%</b></div></td>'+
+        '<td>'+gstMin(x.maior_pausa)+'</td><td>'+esc(x.primeira||'')+'–'+esc(x.ultima||'')+'</td></tr>'; }).join('') : '<tr><td colspan="14" class="vazio">Ninguém lançou nada no período.</td></tr>')+'</tbody></table></div>';
+  const mx = Math.max(1, ...hr.map(x=>Math.max(+x.chegadas||0, +x.pessoas||0)));
+  h += '<div class="card"><b style="font-size:14px">Quantas recepcionistas precisa — demanda × equipe por hora</b><div style="font-size:12px;color:var(--fraco);margin:2px 0 10px">Média por dia no período ('+((hr[0]&&hr[0].dias)||0)+' dia(s) com chegadas). Barra verde = pacientes que chegam na hora; barra azul = recepcionistas com ação no sistema naquela hora.</div>'+
+    '<div style="display:flex;gap:6px;align-items:flex-end;height:150px;border-bottom:1px solid #ddd;padding-bottom:4px">'+hr.map(x=>
+      '<div style="flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;height:100%" title="'+x.hora+'h: '+x.chegadas+' chegada(s) · '+x.pessoas+' pessoa(s)">'+
+      '<div style="width:40%;height:'+Math.round(100*(+x.chegadas||0)/mx)+'%;background:#13b981;border-radius:3px 3px 0 0"></div><div style="width:40%;height:'+Math.round(100*(+x.pessoas||0)/mx)+'%;background:#0a6cf0;border-radius:3px 3px 0 0"></div></div>').join('')+'</div>'+
+    '<div style="display:flex;gap:6px">'+hr.map(x=>'<div style="flex:1;text-align:center;font-size:11px;color:var(--fraco)">'+x.hora+'h</div>').join('')+'</div></div>';
+  return h;
+}
+function gstLucro(){
+  const L = S.gst.lu||[], grupos = ['Consultas','Exames e procedimentos','Materiais e medicamentos','Taxas'];
+  const soma = (l,k)=>l.reduce((s,x)=>s+(+x[k]||0),0);
+  const semRep = L.filter(x=>x.repasse==null && x.grupo!=='Taxas' && x.grupo!=='Materiais e medicamentos');
+  let h = '<div class="card"><div class="kpis">'+kpi('Receita', brl(soma(L,'receita')))+kpi('Repasse aos médicos (medido)', brl(soma(L,'repasse')))+kpi('Custo de material', brl(soma(L,'custo')))+
+    kpi('Lucro estimado do IDAD', '<span style="color:var(--verde)">'+brl(soma(L,'lucro'))+'</span>')+
+    kpi('Receita com repasse a definir', '<span style="color:#d97706">'+brl(soma(semRep,'receita'))+'</span>')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Receita: base do Smart (OS faturadas, pendentes e particulares) e, a partir de 07/12, o MR. Repasse do médico: medido no caixa da recepção por convênio (ex.: particular 67% para o médico); onde ainda não foi medido aparece "a definir". Custo: preço de compra das entradas do estoque — fica completo quando a farmácia lançar as notas de compra.</div></div>';
+  grupos.forEach(g=>{
+    const l = L.filter(x=>x.grupo===g); if(!l.length) return;
+    h += '<div class="card" style="overflow-x:auto"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><b style="font-size:15px;flex:1">'+g+'</b><span style="font-size:13px">receita <b>'+brl(soma(l,'receita'))+'</b> · lucro <b style="color:var(--verde)">'+brl(soma(l,'lucro'))+'</b></span></div>'+
+      '<table class="tab" style="min-width:860px"><thead><tr><th>Serviço</th><th>Qtd</th><th>Receita</th><th>Ticket médio</th><th>Repasse médico</th><th>Custo</th><th>Lucro</th><th>Margem</th></tr></thead><tbody>'+
+      l.slice(0,15).map(x=>{ const m = +x.receita ? Math.round(100*(+x.lucro)/(+x.receita)) : 0;
+        return '<tr><td>'+esc(x.descricao)+'</td><td>'+(+x.qtd).toLocaleString('pt-BR')+'</td><td>'+brl(+x.receita)+'</td><td>'+brl((+x.receita)/((+x.qtd)||1))+'</td>'+
+          '<td>'+(x.repasse!=null?brl(+x.repasse):(g==='Taxas'||g==='Materiais e medicamentos')?'<small style="color:var(--fraco)">não tem</small>':'<small style="color:#d97706">a definir</small>')+'</td><td>'+(x.custo!=null?brl(+x.custo):'<small style="color:var(--fraco)">sem custo lançado</small>')+'</td>'+
+          '<td><b style="color:var(--verde)">'+brl(+x.lucro)+'</b></td><td>'+m+'%</td></tr>'; }).join('')+
+      (l.length>15?'<tr><td colspan="8" style="color:var(--fraco)">… e mais '+(l.length-15)+' serviço(s)</td></tr>':'')+'</tbody></table></div>';
+  });
+  return h || '<div class="vazio">Sem dados no período.</div>';
+}
+function gstFarm(){
+  const l = (S.gst.lu||[]).filter(x=>x.grupo==='Materiais e medicamentos').slice().sort((a,b)=>(+b.qtd)-(+a.qtd));
+  const meses = Math.max(1, (new Date(S.gst.fim) - new Date(S.gst.ini)) / (30*864e5));
+  return '<div class="card"><div style="font-size:13px">Consumo no período pela base do Smart (materiais e medicamentos cobrados nas OS). Com a média do mês dá para cadastrar o <b>estoque mínimo</b> de cada item e o Fiscal da Farmácia passa a avisar antes de faltar.</div></div>'+
+    '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>#</th><th>Item</th><th>Usado no período</th><th>Média por mês</th><th>Mínimo sugerido (15 dias + margem)</th><th>Receita</th></tr></thead><tbody>'+
+    (l.length ? l.map((x,i)=>{ const mm = (+x.qtd)/meses; return '<tr><td>'+(i+1)+'</td><td><b>'+esc(x.descricao)+'</b></td><td>'+(+x.qtd).toLocaleString('pt-BR')+'</td><td>'+mm.toFixed(1)+'</td><td><b>'+Math.ceil(mm*0.5*1.2)+'</b></td><td>'+brl(+x.receita)+'</td></tr>'; }).join('')
+      : '<tr><td colspan="6" class="vazio">Sem consumo no período.</td></tr>')+'</tbody></table></div>';
+}
 
 /* ===== v310 (Renato 04/12/2026): NFS-e PRÓPRIA do Sistema MR — "não vamos usar a Focus, precisamos ter lucro e não aumentar custos;
    essa emissão será para 90% dos clientes futuros". Emite direto no provedor da prefeitura (Feira de Santana = WebISS, ABRASF 2.02)
