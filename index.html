@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v315">
+<meta name="rf-versao" content="v316">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v315',
+  versao : 'v316',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -493,7 +493,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
@@ -557,7 +557,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -652,6 +652,7 @@ function renderBase(){
   else if(S.tela==='idadtiss')  corpo = telaIdadTiss();   // v140
   else if(S.tela==='idadnfse')  corpo = telaIdadNfse();   // v310
   else if(S.tela==='idadgestao') corpo = telaIdadGestao();   // v312
+  else if(S.tela==='idadfecha') corpo = telaIdadFecha();   // v316
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
@@ -4151,7 +4152,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4765,6 +4766,7 @@ function telaIdad(){
     (idadVeTela('idadmed') ? '<button type="button" class="bx" onclick="irPara(\'idadmed\')"><div class="ic" style="font-size:30px">🩺</div><div><b>Consultório do médico</b><small>fila do dia · ficha clínica · laudo · receita · atestado · histórico</small></div><span class="seta">›</span></button>' : '')+   // v267
     (agPode() ? '<button type="button" class="bx" onclick="irPara(\'idadrelsm\')"><div class="ic" style="font-size:30px">🖨️</div><div><b>Emissão de relatórios</b><small>os relatórios do Smart · agenda, atendimentos, guias e produção</small></div><span class="seta">›</span></button>' : '')+   // v260
     (tissPode() && idadVeTela('idadrel') ? '<button type="button" class="bx" onclick="irPara(\'idadrel\')"><div class="ic" style="font-size:30px">📊</div><div><b>Relatórios e repasse</b><small>exportação para auditoria · recibo de repasse médico</small></div><span class="seta">›</span></button>' : '')+
+    (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadfecha\')"><div class="ic" style="font-size:30px">🧮</div><div><b>Fechamento do mês</b><small>caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa</small></div><span class="seta">›</span></button>' : '')+   // v316
     (gstPode() ? '<button type="button" class="bx" onclick="irPara(\'idadgestao\')"><div class="ic" style="font-size:30px">📊</div><div><b>Gestão do IDAD</b><small>desempenho da equipe · onde está o lucro · mais usados da farmácia</small></div><span class="seta">›</span></button>' : '')+   // v312
     (idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')) ? '<button type="button" class="bx" onclick="irPara(\'idadnfse\')"><div class="ic" style="font-size:30px">🧾</div><div><b>Notas fiscais (NFS-e) <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">homologação</span></b><small>emissão própria na prefeitura · particulares recebidos sem nota</small></div><span class="seta">›</span></button>' : '')+   // v310
     (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
@@ -6450,6 +6452,73 @@ function gstFarm(){
     (l.length ? l.map((x,i)=>{ const mm = (+x.qtd)/meses; return '<tr><td>'+(i+1)+'</td><td><b>'+esc(x.descricao)+'</b></td><td>'+(+x.qtd).toLocaleString('pt-BR')+'</td><td>'+mm.toFixed(1)+'</td><td><b>'+Math.ceil(mm*0.5*1.2)+'</b></td><td>'+brl(+x.receita)+'</td></tr>'; }).join('')
       : '<tr><td colspan="6" class="vazio">Sem consumo no período.</td></tr>')+'</tbody></table></div>';
 }
+
+/* ===== v316 (Renato 05/12/2026: "o fechamento do mês será no MR, todos os dados financeiros têm que ir para o MR"): FECHAMENTO DO MÊS.
+   Base financeira inteira do Smart (smart_fin_recibo / smart_fin_forma / smart_fin_item, montadas das tabelas smart_*) até 06/12
+   + o caixa do próprio MR (idad_receb) desde 07/12. Função idad_fechamento(ini, fim). Só gestão (mestre e dono). */
+S.fch = { mes:'', ini:'', fim:'', aba:'caixa', d:null, carregando:false, erro:'' };
+function fchPeriodo(m){ const [y,mm] = m.split('-').map(Number); const ult = new Date(y, mm, 0).getDate(); return [m+'-01', m+'-'+String(ult).padStart(2,'0')]; }
+async function fchCarregar(){ if(S.fch.carregando) return; S.fch.carregando = true; S.fch.erro = '';
+  if(!S.fch.mes){ S.fch.mes = hojeISO().slice(0,7); [S.fch.ini, S.fch.fim] = fchPeriodo(S.fch.mes); }
+  const r = await sb.rpc('idad_fechamento', { p_ini:S.fch.ini, p_fim:S.fch.fim });
+  if(r.error) S.fch.erro = r.error.message; S.fch.d = r.data||{}; S.fch.carregando = false; if(S.tela==='idadfecha') render(); }
+function fchMes(m){ if(!m) return; S.fch.mes = m; [S.fch.ini, S.fch.fim] = fchPeriodo(m); S.fch.d = null; render(); }
+function fchAno(){ S.fch.mes = 'ano'; S.fch.ini = hojeISO().slice(0,4)+'-01-01'; S.fch.fim = hojeISO(); S.fch.d = null; render(); }
+function telaIdadFecha(){
+  let h = '<div class="secao"><b>FECHAMENTO DO MÊS</b><span>caixa · cancelamentos · convênios — base do Smart até 06/12 + MR desde 07/12</span></div>';
+  if(!gstPode()) return h+'<div class="vazio">Só a gestão (mestre e dono) vê esta tela.</div>';
+  const F = S.fch; if(!F.d){ fchCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
+  const d = F.d, ABAS = [['caixa','💵 Caixa da recepção'],['canc','🚫 Cancelamentos'],['conv','🏥 Convênios']];
+  const meses = []; for(let i=0;i<12;i++){ const x = new Date(); x.setDate(1); x.setMonth(x.getMonth()-i); meses.push(x.toISOString().slice(0,7)); }
+  const nomeMes = m => { const [y,mm] = m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+y; };
+  h += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+ABAS.map(a=>'<button class="bt '+(F.aba===a[0]?'':'g ')+'" onclick="S.fch.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+
+    '<div style="margin-left:auto;display:flex;gap:8px;align-items:flex-end"><div><label>Mês</label><select onchange="fchMes(this.value)" style="width:140px">'+meses.map(m=>'<option value="'+m+'"'+(F.mes===m?' selected':'')+'>'+nomeMes(m)+'</option>').join('')+(F.mes==='ano'?'<option selected>ano todo</option>':'')+'</select></div>'+
+    '<button class="bt g" onclick="fchAno()">Ano todo</button></div></div>';
+  if(F.erro) h += '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(F.erro)+'</div>';
+  const cx = (+d.caixa_smart||0)+(+d.caixa_mr||0), ct = d.conv_tot||{}, cc = d.cancelados||{};
+  h += '<div class="card"><div class="kpis">'+kpi('Caixa da recepção', brl(cx)+'<br><small style="font-weight:400;color:var(--fraco)">'+(+d.recibos||0)+' recibos no Smart'+(+d.caixa_mr?' · '+brl(+d.caixa_mr)+' no MR':'')+'</small>')+
+    kpi('Convênios faturados', brl(+ct.fat||0)+'<br><small style="font-weight:400;color:var(--fraco)">'+(+ct.itens||0).toLocaleString('pt-BR')+' itens</small>')+
+    kpi('Recebido dos convênios', brl(+ct.rec||0))+kpi('Pago a menos', '<span style="color:var(--vermelho)">'+brl(+ct.menos||0)+'</span>')+
+    kpi('Cancelados sem recibo novo', '<span style="color:'+(+cc.sem_novo?'var(--vermelho)':'var(--verde)')+'">'+(+cc.sem_novo||0)+' · '+brl(+cc.valor_sem_novo||0)+'</span>')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Período '+F.ini.split('-').reverse().join('/')+' a '+F.fim.split('-').reverse().join('/')+'. Caixa: recibos válidos do Smart (até 06/12) + recebimentos lançados no MR (desde 07/12). Convênios: itens faturados no Smart, com o que cada convênio pagou e glosou item a item.</div></div>';
+  if(F.aba==='caixa') h += fchCaixa(d); else if(F.aba==='canc') h += fchCanc(d); else h += fchConv(d);
+  return h;
+}
+function fchCaixa(d){
+  const dias = d.por_dia||[], mx = Math.max(1, ...dias.map(x=>(+x.smart||0)+(+x.mr||0)));
+  let h = '<div class="card"><b style="font-size:14px">Por dia</b><div style="display:flex;gap:2px;align-items:flex-end;height:150px;border-bottom:1px solid #ddd;margin-top:10px">'+
+    dias.map(x=>{ const t = (+x.smart||0)+(+x.mr||0); return '<div title="'+x.dia.split('-').reverse().join('/')+': '+brl(t)+'" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%">'+
+      (+x.mr?'<div style="height:'+(100*(+x.mr)/mx)+'%;background:#0a6cf0"></div>':'')+'<div style="height:'+(100*(+x.smart||0)/mx)+'%;background:#13b981;border-radius:2px 2px 0 0"></div></div>'; }).join('')+'</div>'+
+    '<div style="font-size:11px;color:var(--fraco);margin-top:4px">Verde = Smart · azul = MR. Passe o dedo/mouse na barra para ver o dia.</div>'+
+    '<table class="tab" style="margin-top:10px"><thead><tr><th>Dia</th><th style="text-align:right">Smart</th><th style="text-align:right">MR</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    (dias.length ? dias.slice().reverse().map(x=>'<tr><td>'+x.dia.split('-').reverse().join('/')+'</td><td style="text-align:right">'+brl(+x.smart)+'</td><td style="text-align:right">'+brl(+x.mr)+'</td><td style="text-align:right"><b>'+brl((+x.smart||0)+(+x.mr||0))+'</b></td></tr>').join('') : '<tr><td colspan="4" class="vazio">Nada recebido no período.</td></tr>')+'</tbody></table></div>';
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">'+
+    '<div class="card"><b style="font-size:14px">Por forma de pagamento</b><table class="tab" style="margin-top:8px"><thead><tr><th>Forma</th><th>Qtd</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    (d.por_forma||[]).map(x=>'<tr><td>'+esc(x.forma)+'</td><td>'+x.n+'</td><td style="text-align:right"><b>'+brl(+x.total)+'</b></td></tr>').join('')+'</tbody></table>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:6px">No Smart, "espécie" junta dinheiro e Pix. No MR cada forma vem separada.</div></div>'+
+    '<div class="card"><b style="font-size:14px">Por quem recebeu</b><table class="tab" style="margin-top:8px"><thead><tr><th>Login</th><th>Recibos</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    (d.por_usuario||[]).map(x=>'<tr><td>'+esc(x.usr)+'</td><td>'+x.n+'</td><td style="text-align:right"><b>'+brl(+x.total)+'</b></td></tr>').join('')+'</tbody></table></div></div>';
+  return h;
+}
+function fchCanc(d){ const c = d.cancelados||{}, L = d.cancelados_lista||[];
+  let h = '<div class="card"><div class="kpis">'+kpi('Recibos cancelados', +c.total||0)+kpi('Refeitos (correção normal)', +c.refeitos||0)+
+    kpi('Sem recibo novo', '<span style="color:var(--vermelho)">'+(+c.sem_novo||0)+'</span>')+kpi('Valor sem recibo novo', '<span style="color:var(--vermelho)">'+brl(+c.valor_sem_novo||0)+'</span>')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">"Refeito" = o mesmo atendimento ganhou outro recibo válido. "Sem recibo novo" = o dinheiro saiu do caixa e o atendimento ficou sem pagamento: precisa de explicação de quem cancelou.</div></div>';
+  h += '<div class="card"><b style="font-size:14px">Quem cancelou sem refazer</b><table class="tab" style="margin-top:8px"><thead><tr><th>Login</th><th>Qtd</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
+    ((d.cancel_por_usuario||[]).map(x=>'<tr><td><b>'+esc(x.usr)+'</b></td><td>'+x.n+'</td><td style="text-align:right">'+brl(+x.total)+'</td></tr>').join('')||'<tr><td colspan="3" class="vazio">Nenhum.</td></tr>')+'</tbody></table></div>';
+  h += '<div class="card" style="overflow-x:auto"><b style="font-size:14px">Lista para conferir</b><table class="tab" style="margin-top:8px;min-width:820px"><thead><tr><th>Dia</th><th>Recibo</th><th>Paciente / responsável</th><th style="text-align:right">Valor</th><th>Lançou</th><th>Cancelou</th><th>Quando</th><th>Motivo</th></tr></thead><tbody>'+
+    (L.map(x=>'<tr><td>'+String(x.dia).split('-').reverse().join('/')+'</td><td>'+esc(x.recibo)+'</td><td>'+esc(x.nome||'—')+'</td><td style="text-align:right"><b>'+brl(+x.vlr)+'</b></td><td>'+esc(x.usr||'—')+'</td><td>'+esc(x.cancelou)+'</td><td>'+esc(String(x.quando||'').replace('T',' ').split(' ')[0].split('-').reverse().join('/'))+'</td><td>'+esc(x.motivo)+'</td></tr>').join('')||'<tr><td colspan="8" class="vazio">Nenhum cancelamento sem recibo novo no período.</td></tr>')+'</tbody></table></div>';
+  return h; }
+function fchConv(d){ const L = d.convenios||[], t = d.conv_tot||{};
+  let h = '<div class="card"><div class="kpis">'+kpi('Faturado', brl(+t.fat||0))+kpi('Recebido', brl(+t.rec||0))+kpi('Glosa registrada', brl(+t.glo||0))+
+    kpi('Pago a menos', '<span style="color:var(--vermelho)">'+brl(+t.menos||0)+'</span>')+kpi('Ainda sem pagamento', brl(+t.aberto||0))+
+    kpi('Sem pagamento há mais de 60 dias', '<span style="color:var(--vermelho)">'+brl(+t.atrasado||0)+'</span>')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Item a item: o que foi faturado × o que o convênio pagou. "Pago a menos" soma a diferença dos itens que já tiveram baixa (inclui glosa não registrada no Smart). "Sem pagamento" são itens sem nenhuma baixa — até 60 dias é prazo normal.</div></div>';
+  h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:900px"><thead><tr><th>Convênio</th><th>Itens</th><th style="text-align:right">Faturado</th><th style="text-align:right">Recebido</th><th style="text-align:right">Glosa</th><th style="text-align:right">Pago a menos</th><th style="text-align:right">Sem pagamento</th><th style="text-align:right">+60 dias</th></tr></thead><tbody>'+
+    (L.map(x=>{ const p = +x.fat ? Math.round(100*(+x.menos)/(+x.fat)) : 0;
+      return '<tr><td><b>'+esc(x.nome)+'</b></td><td>'+x.itens+'</td><td style="text-align:right">'+brl(+x.fat)+'</td><td style="text-align:right">'+brl(+x.rec)+'</td><td style="text-align:right">'+brl(+x.glo)+'</td>'+
+        '<td style="text-align:right;color:'+(p>=10?'var(--vermelho)':'inherit')+'"><b>'+brl(+x.menos)+'</b>'+(p?' <small>('+p+'%)</small>':'')+'</td><td style="text-align:right">'+brl(+x.aberto)+'</td><td style="text-align:right;color:'+(+x.atrasado?'var(--vermelho)':'inherit')+'">'+brl(+x.atrasado)+'</td></tr>'; }).join('')||'<tr><td colspan="8" class="vazio">Nenhum item de convênio no período.</td></tr>')+'</tbody></table></div>';
+  return h; }
 
 /* ===== v310 (Renato 04/12/2026): NFS-e PRÓPRIA do Sistema MR — "não vamos usar a Focus, precisamos ter lucro e não aumentar custos;
    essa emissão será para 90% dos clientes futuros". Emite direto no provedor da prefeitura (Feira de Santana = WebISS, ABRASF 2.02)
