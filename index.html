@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v314">
+<meta name="rf-versao" content="v315">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v314',
+  versao : 'v315',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4928,7 +4928,7 @@ async function sfinCarregar(files){ if(SFIN.rodando || !files || !files.length) 
         const despacha = async () => { const base = x.ok; await Promise.all(grupo.map(g=>sfinRpc('smart_carga_lote', { p_tabela:x.tabela, p_parte:x.parte, p_colunas:x.colunas, p_inicio:x.inicio+g.ini+1, p_ok:base, p_linhas:g.l })));
           x.ok = grupo[grupo.length-1].ini + grupo[grupo.length-1].l.length; grupo = []; sfinDesenha(); };
         for await (const l of sfinLinhas(x.f)){ if(i < 0){ i = 0; continue; } const r = i++; if(r < x.ok) continue;
-          if(!lote.length) loteIni = r; lote.push(JSON.parse(l));
+          if(!lote.length) loteIni = r; lote.push(JSON.parse(l.indexOf('\\u0000')>=0 ? l.replace(/\\u0000/g,'') : l));   // v315: o banco não aceita o caractere nulo que vem em campos do Smart
           if(lote.length >= B){ grupo.push({ ini:loteIni, l:lote }); lote = []; if(grupo.length >= PAR) await despacha(); } }
         if(lote.length) grupo.push({ ini:loteIni, l:lote }); if(grupo.length) await despacha();
         await sfinRpc('smart_carga_lote', { p_tabela:x.tabela, p_parte:x.parte, p_colunas:x.colunas, p_inicio:x.inicio+x.total+1, p_ok:x.ok, p_linhas:[] });
