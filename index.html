@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v317">
+<meta name="rf-versao" content="v318">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v317',
+  versao : 'v318',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -492,7 +492,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia'],
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
-  idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadrel:['financeiro','faturamento'],
+  idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadfixop:['financeiro'], idadrel:['financeiro','faturamento'],
   idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
@@ -557,7 +557,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -653,6 +653,7 @@ function renderBase(){
   else if(S.tela==='idadnfse')  corpo = telaIdadNfse();   // v310
   else if(S.tela==='idadgestao') corpo = telaIdadGestao();   // v312
   else if(S.tela==='idadfecha') corpo = telaIdadFecha();   // v316
+  else if(S.tela==='idadfixop') corpo = telaIdadFixOp();   // v318
   else if(S.tela==='idadagenda') corpo = telaIdadAgenda(); // v141
   else if(S.tela==='idadreceb') corpo = telaIdadReceb(); // v144
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
@@ -4152,7 +4153,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -6496,6 +6497,7 @@ function fchRes(r){
     kpi('Resultado', '<span style="color:'+(res>=0?'var(--verde)':'var(--vermelho)')+'">'+brl(res)+'</span>')+
     kpi('Despesas fixas', brl(fixo))+kpi('Compras e fornecedores', brl(compras))+
     kpi('Lançadas e ainda não pagas', '<span style="color:'+(abertas?'#d97706':'var(--verde)')+'">'+brl(abertas)+'</span>')+'</div>'+
+    '<div style="margin-top:10px"><button class="bt g" onclick="irPara(\'idadfixop\')">📌 Dívidas fixas do IDAD</button></div>'+
     '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Entradas: caixa da recepção (Smart até 06/12 + MR) + o que os convênios pagaram no mês. Despesas: tudo que foi lançado no MR para o CNPJ do IDAD com data no mês (sem transferências entre caixa e banco e sem despesa pessoal). Despesa que não está no MR não entra na conta — lance tudo aqui para o resultado ficar real.</div></div>';
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px">'+
     '<div class="card"><b style="font-size:14px">Entradas</b><table class="tab" style="margin-top:8px"><tbody>'+
@@ -6545,6 +6547,150 @@ function fchConv(d){ const L = d.convenios||[], t = d.conv_tot||{};
       return '<tr><td><b>'+esc(x.nome)+'</b></td><td>'+x.itens+'</td><td style="text-align:right">'+brl(+x.fat)+'</td><td style="text-align:right">'+brl(+x.rec)+'</td><td style="text-align:right">'+brl(+x.glo)+'</td>'+
         '<td style="text-align:right;color:'+(p>=10?'var(--vermelho)':'inherit')+'"><b>'+brl(+x.menos)+'</b>'+(p?' <small>('+p+'%)</small>':'')+'</td><td style="text-align:right">'+brl(+x.aberto)+'</td><td style="text-align:right;color:'+(+x.atrasado?'var(--vermelho)':'inherit')+'">'+brl(+x.atrasado)+'</td></tr>'; }).join('')||'<tr><td colspan="8" class="vazio">Nenhum item de convênio no período.</td></tr>')+'</tbody></table></div>';
   return h; }
+
+/* ===== v318 (Renato 05/12/2026: "onde preenchemos as despesas fixas?" → "faz desta forma, o próprio financeiro coloca ou anexa as dívidas"):
+   DÍVIDAS FIXAS DO IDAD no modelo das Dívidas Fixas do sistema RF (só a ideia; código e banco são do MR). Tabela editável na própria linha:
+   descrição, categoria, valor/mês (com vigências — mudança de valor a partir de um mês), dia do vencimento, total de parcelas (vazio = fixa que
+   repete todo mês), mês da 1ª parcela, situação no mês (Parcela k/n) e o boleto do mês (marcar pago + anexar boleto/comprovante).
+   Embaixo, as compras (contas a pagar) com vencimento no mês. Cada dívida do mês vira conta a pagar do CNPJ IDAD (idad_fixa_pagar /
+   idad_fixas_lancar) e entra no Financeiro e no Resultado do mês. */
+const FIXOP_CATS = ['Fixo – Folha','Fixo – Encargos (INSS/FGTS)','Fixo – Aluguel','Variável – Condomínio','Fixo – Energia','Fixo – Água','Fixo – Internet','Fixo – Telefone','Fixo – Contabilidade','Fixo – Sistemas','Fixo – Limpeza','Fixo – Segurança','Fixo – Manutenção','Fixo – Empréstimo','Fixo – Impostos','Fixo – Outros'];
+S.fxo = { lista:null, lanc:[], cfg:{ avisar_dias:5 }, mes:'', carregando:false, verEnc:false, verDep:false };
+const MESES_PT = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function fxoMesNome(c){ return c ? MESES_PT[+c.slice(5)-1]+' de '+c.slice(0,4) : ''; }
+async function fxoCarregar(){ if(S.fxo.carregando) return; S.fxo.carregando = true;
+  const [a,b,c] = await Promise.all([ sb.from('idad_fixas').select('*').order('criado_em'), sb.from('idad_fixas_lanc').select('*'), sb.from('idad_fixas_cfg').select('*').maybeSingle() ]);
+  if(a.error) aviso('Não carregou as dívidas fixas: '+a.error.message,'erro');
+  S.fxo.lista = a.data||[]; S.fxo.lanc = b.data||[]; if(c.data) S.fxo.cfg = c.data; S.fxo.carregando = false;
+  const ids = S.fxo.lanc.map(l=>l.movimento_id).filter(id=>id && !(S.movimentos||[]).some(m=>m.id===id));
+  if(ids.length){ const m = await sb.from('movimentos').select('*').in('id', ids.slice(0,500)); (m.data||[]).forEach(x=>S.movimentos.push(x)); }
+  if(S.tela==='idadfixop') render(); }
+function fxoMeses(a, b){ return (+b.slice(0,4) - +a.slice(0,4))*12 + (+b.slice(5) - +a.slice(5)); }
+function fxoValor(x, comp){ const v = (x.vigencias||[]).filter(e=>e.desde<=comp).sort((p,q)=>p.desde<q.desde?1:-1)[0]; return v ? +v.valor : (+x.valor||0); }
+// situação da dívida no mês: { st:'fixa'|'parcela'|'antes'|'depois'|'inativa', k, n }
+function fxoSit(x, comp){ if(!x.ativo) return { st:'inativa' };
+  if(!x.total_parcelas || !x.primeira) return { st:'fixa' };
+  const k = fxoMeses(x.primeira, comp) + 1;
+  return k < 1 ? { st:'depois', k, n:x.total_parcelas } : k > x.total_parcelas ? { st:'antes', k, n:x.total_parcelas } : { st:'parcela', k, n:x.total_parcelas }; }
+function fxoMov(x, comp){ const l = S.fxo.lanc.find(y=>y.fixa_id===x.id && y.competencia===comp); return l ? (S.movimentos||[]).find(m=>m.id===l.movimento_id) || { id:l.movimento_id } : null; }
+function telaIdadFixOp(){
+  let h = '<div class="secao"><b>DÍVIDAS FIXAS DO IDAD</b><span>o que se paga todo mês · o financeiro lança, marca pago e anexa o boleto · entra no Resultado do mês</span></div>';
+  if(!S.fxo.lista){ fxoCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
+  const comp = S.fxo.mes || hojeISO().slice(0,7), ed = podeEditar(), ro = ed ? '' : ' disabled';
+  const L = S.fxo.lista.map(x=>Object.assign({ _s:fxoSit(x, comp), _v:fxoValor(x, comp) }, x));
+  const vis = L.filter(x=>x._s.st==='fixa' || x._s.st==='parcela'), enc = L.filter(x=>x._s.st==='antes'), dep = L.filter(x=>x._s.st==='depois'), ina = L.filter(x=>x._s.st==='inativa');
+  const tot = vis.reduce((s2,x)=>s2+x._v,0), pagas = vis.filter(x=>{ const m = fxoMov(x, comp); return m && m.pago; });
+  const tPago = pagas.reduce((s2,x)=>s2+x._v,0), falta = vis.filter(x=>!S.fxo.lanc.some(l=>l.fixa_id===x.id && l.competencia===comp));
+  h += '<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'+
+    '<div style="font-size:16px">Total fixo mensal: <b style="color:var(--vermelho);font-size:22px">'+brl(tot)+'</b><br><small style="color:var(--fraco)">pago no mês '+brl(tPago)+' · falta '+brl(tot-tPago)+'</small></div>'+
+    '<label style="margin:0;display:flex;gap:8px;align-items:center">Mês <input type="month" value="'+comp+'" style="width:170px;margin:0" onchange="S.fxo.mes=this.value;render()"></label>'+
+    '<span style="flex:1"></span>'+
+    '<label style="margin:0;display:flex;gap:6px;align-items:center;text-transform:none;font-size:14px;border:1px solid var(--linha);border-radius:10px;padding:6px 10px">🔔 Avisar com <input type="number" min="0" max="30" value="'+(S.fxo.cfg.avisar_dias||5)+'" style="width:56px;margin:0"'+ro+' onchange="fxoCfg(this.value)"> dias de antecedência</label>'+
+    (ed && falta.length ? '<button class="bt g" onclick="fxoLancar(\''+comp+'\')" title="Cria as contas a pagar do mês no Financeiro do IDAD">Lançar o mês no Financeiro ('+falta.length+')</button>' : '')+
+    (ed ? '<button class="bt" onclick="fxoNova()">+ Adicionar dívida</button>' : '')+'</div>';
+  const cats = x => '<select'+ro+' onchange="fxoCampo(\''+x.id+'\',\'categoria\',this.value)" style="margin:0;min-width:170px">'+FIXOP_CATS.concat(FIXOP_CATS.indexOf(x.categoria)<0&&x.categoria?[x.categoria]:[]).map(c=>'<option'+(c===x.categoria?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select>';
+  const meses1 = x => { const o = []; for(let k=-24;k<=12;k++){ const d = new Date(+comp.slice(0,4), +comp.slice(5)-1+k, 1); o.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); }
+    if(x.primeira && o.indexOf(x.primeira)<0) o.unshift(x.primeira);
+    return '<select'+ro+' onchange="fxoCampo(\''+x.id+'\',\'primeira\',this.value||null)" style="margin:0;min-width:150px"><option value="">—</option>'+o.map(m=>'<option value="'+m+'"'+(m===x.primeira?' selected':'')+'>'+fxoMesNome(m)+'</option>').join('')+'</select>'; };
+  const linha = x => { const st = x._s, m = fxoMov(x, comp), vg = (x.vigencias||[]).length;
+    const sit = st.st==='fixa' ? '<b style="color:#b7791f">FIXA — repete todo mês</b>' : st.st==='parcela' ? '<b style="color:var(--verde)">Parcela '+st.k+'/'+st.n+'</b>' : st.st==='antes' ? '<span style="color:var(--fraco)">encerrada</span>' : st.st==='depois' ? '<span style="color:var(--fraco)">começa em '+fxoMesNome(x.primeira)+'</span>' : '<span style="color:var(--fraco)">inativa</span>';
+    const bol = !(st.st==='fixa'||st.st==='parcela') ? '<span style="color:var(--fraco)">—</span>' : !x.dia_venc ? '<span style="color:var(--fraco)">defina o dia</span>' :
+      (m && m.pago ? '<button class="bt mini" style="background:#0a6cf0" '+(ed?'onclick="fxoPagar(\''+x.id+'\',false)" title="Toque para desfazer"':'')+'>PAGO ✓'+(m.data_pagamento?' '+dataBR(m.data_pagamento).slice(0,5):'')+'</button>'
+                   : (ed ? '<button class="bt g mini" onclick="fxoPagar(\''+x.id+'\',true)">marcar pago</button>' : '<span style="color:#d97706">a pagar</span>'))+
+      ' '+(m && m.anexo_path ? '<button class="bt g mini" onclick="verAnexo(\''+esc(m.anexo_path)+'\')" title="Ver boleto/comprovante">📎</button>' : '')+
+      (ed ? '<button class="bt g mini" title="Anexar boleto ou comprovante" onclick="S.fxo.anx=\''+x.id+'\';document.getElementById(\'fxo-anx\').click()">⬆</button>' : '');
+    return '<tr'+(x.ativo?'':' style="opacity:.55"')+'><td><input'+ro+' value="'+esc(x.descricao||'')+'" style="margin:0;min-width:180px" onchange="fxoCampo(\''+x.id+'\',\'descricao\',this.value)"></td>'+
+      '<td>'+cats(x)+'</td>'+
+      '<td><input'+ro+' type="number" step="0.01" inputmode="decimal" value="'+(x._v||'')+'" style="margin:0;width:120px" onchange="fxoValorNovo(\''+x.id+'\',this.value)">'+(vg?'<div style="font-size:11px;color:#b7791f;cursor:pointer" onclick="fxoVig(\''+x.id+'\')">✎ '+vg+' vigência(s)</div>':'')+'</td>'+
+      '<td><input'+ro+' type="number" min="1" max="31" value="'+(x.dia_venc||'')+'" placeholder="—" style="margin:0;width:70px" onchange="fxoCampo(\''+x.id+'\',\'dia_venc\',this.value?+this.value:null)"></td>'+
+      '<td><input'+ro+' type="number" min="1" max="600" value="'+(x.total_parcelas||'')+'" placeholder="—" title="Vazio = fixa que repete todo mês" style="margin:0;width:80px" onchange="fxoCampo(\''+x.id+'\',\'total_parcelas\',this.value?+this.value:null)"></td>'+
+      '<td>'+meses1(x)+'</td><td>'+sit+'</td><td style="white-space:nowrap">'+bol+'</td>'+
+      '<td><button class="bt g mini" onclick="fxoAbrir(\''+x.id+'\')" title="Mais dados: fornecedor, forma de pagamento, observações, ativa">⋯</button></td></tr>'; };
+  const cab = '<thead><tr><th>Descrição</th><th>Categoria</th><th>Valor/mês</th><th>Venc. (dia)</th><th>Total parcelas</th><th>1ª parcela</th><th>Status ('+fxoMesNome(comp)+')</th><th>Boleto ('+fxoMesNome(comp)+')</th><th></th></tr></thead>';
+  h += '<input type="file" id="fxo-anx" accept="image/*,application/pdf" hidden onchange="fxoAnexar(this.files[0]);this.value=\'\'">';
+  h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:1150px">'+cab+'<tbody>'+
+    (vis.length ? vis.map(linha).join('') : '<tr><td colspan="9" class="vazio">Nenhuma dívida neste mês. Toque em <b>+ Adicionar dívida</b>: salários, encargos, aluguel, condomínio, energia, água, internet, contabilidade, empréstimos, parcelamentos…</td></tr>')+'</tbody></table>'+
+    (enc.length ? '<div style="margin-top:10px;cursor:pointer;color:var(--vermelho);font-weight:700" onclick="S.fxo.verEnc=!S.fxo.verEnc;render()">'+(S.fxo.verEnc?'−':'+')+' '+enc.length+' dívida(s) já encerrada(s) antes de '+fxoMesNome(comp)+' <small style="color:var(--fraco);font-weight:400">não entram no total nem geram boleto</small></div>'+(S.fxo.verEnc?'<table class="tab" style="min-width:1150px">'+cab+'<tbody>'+enc.map(linha).join('')+'</tbody></table>':'') : '')+
+    (dep.length ? '<div style="margin-top:10px;cursor:pointer;color:#b7791f;font-weight:700" onclick="S.fxo.verDep=!S.fxo.verDep;render()">'+(S.fxo.verDep?'−':'+')+' '+dep.length+' dívida(s) que só começam depois</div>'+(S.fxo.verDep?'<table class="tab" style="min-width:1150px">'+cab+'<tbody>'+dep.map(linha).join('')+'</tbody></table>':'') : '')+
+    (ina.length ? '<div style="margin-top:10px;color:var(--fraco)">'+ina.length+' dívida(s) inativa(s) — abra pelo ⋯ para reativar.</div>'+'<table class="tab" style="min-width:1150px;opacity:.7">'+cab+'<tbody>'+ina.map(linha).join('')+'</tbody></table>' : '')+'</div>';
+  h += fxoCompras(comp);
+  return h;
+}
+// compras e demais contas a pagar do IDAD com vencimento no mês (fora as dívidas fixas)
+function fxoCompras(comp){
+  const e = typeof idadEmpresa==='function' ? idadEmpresa() : null; if(!e) return '';
+  const fixIds = new Set(S.fxo.lanc.map(l=>l.movimento_id)), hoje = hojeISO();
+  const L = (S.movimentos||[]).filter(m=>m.empresa_id===e.id && m.tipo==='saida' && !m.pessoal && !fixIds.has(m.id) && String(m.vencimento||m.data_movimento||'').slice(0,7)===comp && !/^Transfer/i.test(m.categoria||''))
+    .sort((a,b)=>String(a.vencimento||a.data_movimento).localeCompare(String(b.vencimento||b.data_movimento)));
+  const t = L.reduce((s2,m)=>s2+(+m.valor||0),0), p = L.filter(m=>m.pago).reduce((s2,m)=>s2+(+m.valor||0),0);
+  return '<div class="card" style="overflow-x:auto"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:15px">🛒 Compras com vencimento em '+fxoMesNome(comp)+'</b>'+
+    '<span style="font-size:13.5px">total '+brl(t)+' · <b style="color:#0a6cf0">pago '+brl(p)+'</b> · falta '+brl(t-p)+'</span><span style="flex:1"></span>'+
+    (podeEditar()?'<button class="bt g mini" onclick="ifinAbrir(null,\'saida\')">+ Lançar compra</button>':'')+'</div>'+
+    '<table class="tab" style="min-width:900px"><thead><tr><th>Compra</th><th>Fornecedor</th><th>Categoria</th><th>Vencimento</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>'+
+    (L.map(m=>{ const v = m.vencimento||m.data_movimento, venc = !m.pago && v < hoje;
+      return '<tr style="cursor:pointer'+(m.pago?';background:rgba(10,108,240,.05)':'')+'" onclick="ifinAbrir(\''+m.id+'\')"><td><b>'+esc(m.descricao||'—')+'</b>'+(m.anexo_path?' 📎':'')+'</td><td>'+esc(m.fornecedor||'—')+'</td><td>'+esc(m.categoria||'—')+'</td><td>'+dataBR(v)+'</td>'+
+        '<td style="text-align:right"><b>'+brl(+m.valor)+'</b></td><td>'+(m.pago ? '<span style="background:#0a6cf0;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700">PAGO ✓'+(m.conferido_em?' · conferido':'')+'</span>' :
+          venc ? '<b style="color:var(--vermelho)">VENCIDA</b>' : '<span style="color:#d97706">a vencer</span>')+'</td></tr>'; }).join('') || '<tr><td colspan="6" class="vazio">Nenhuma compra com vencimento neste mês.</td></tr>')+'</tbody></table></div>';
+}
+async function fxoCampo(id, campo, v){ const x = S.fxo.lista.find(o=>o.id===id); if(!x) return;
+  if(campo==='descricao' && !String(v||'').trim()) return aviso('A descrição não pode ficar vazia.','erro');
+  const r = await sb.from('idad_fixas').update({ [campo]: v }).eq('id', id).select().maybeSingle();
+  if(r.error){ aviso('Não gravou: '+r.error.message,'erro'); return render(); }
+  Object.assign(x, r.data); render(); }
+async function fxoValorNovo(id, v){ const x = S.fxo.lista.find(o=>o.id===id); v = Number(v); if(!(v>=0)) return render();
+  const comp = S.fxo.mes || hojeISO().slice(0,7), usada = S.fxo.lanc.some(l=>l.fixa_id===id && l.competencia<comp);
+  if(!usada && !(x.vigencias||[]).length) return fxoCampo(id, 'valor', v);
+  const desde = prompt('O valor novo ('+brl(v)+') vale a partir de qual mês? (AAAA-MM)\nOs meses anteriores ficam com o valor antigo.', comp);
+  if(!desde || !/^\d{4}-\d{2}$/.test(desde)) return render();
+  const vg = (x.vigencias||[]).filter(e=>e.desde!==desde).concat([{ desde, valor:v }]).sort((a,b)=>a.desde<b.desde?-1:1);
+  return fxoCampo(id, 'vigencias', vg); }
+function fxoVig(id){ const x = S.fxo.lista.find(o=>o.id===id), vg = x.vigencias||[];
+  abrirModal('<h2>Vigências · '+esc(x.descricao)+'</h2><div style="font-size:13px;color:var(--fraco);margin-bottom:8px">Valor inicial: <b>'+brl(+x.valor||0)+'</b>. Cada linha muda o valor a partir do mês indicado.</div>'+
+    '<table class="tab"><thead><tr><th>A partir de</th><th style="text-align:right">Valor/mês</th><th></th></tr></thead><tbody>'+vg.map(e=>'<tr><td>'+fxoMesNome(e.desde)+'</td><td style="text-align:right"><b>'+brl(+e.valor)+'</b></td><td>'+
+      (podeEditar()?'<button class="bt g mini" style="color:var(--vermelho)" onclick="fxoVigTirar(\''+id+'\',\''+e.desde+'\')">tirar</button>':'')+'</td></tr>').join('')+'</tbody></table>'+
+    '<div style="margin-top:14px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+async function fxoVigTirar(id, desde){ const x = S.fxo.lista.find(o=>o.id===id); S.modal = null; await fxoCampo(id, 'vigencias', (x.vigencias||[]).filter(e=>e.desde!==desde)); }
+async function fxoNova(){ const comp = S.fxo.mes || hojeISO().slice(0,7);
+  const r = await sb.from('idad_fixas').insert({ descricao:'Nova dívida', valor:null, categoria:'Fixo – Outros', ativo:true, primeira:null }).select().maybeSingle();
+  if(r.error) return aviso('Não criou: '+r.error.message,'erro');
+  S.fxo.lista.push(r.data); render(); aviso('Linha criada: preencha descrição, categoria, valor e o dia do vencimento. Parcelada? Informe o total de parcelas e o mês da 1ª.','ok'); }
+async function fxoCfg(v){ v = Math.max(0, Math.min(30, +v||0)); const r = await sb.from('idad_fixas_cfg').update({ avisar_dias:v }).eq('id',1);
+  if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.fxo.cfg.avisar_dias = v; aviso('A Vica vai avisar '+v+' dia(s) antes do vencimento.','ok'); }
+async function fxoAtuMov(mid){ if(!mid) return; const m = await sb.from('movimentos').select('*').eq('id', mid).maybeSingle(); if(!m.data) return;
+  const i = (S.movimentos||[]).findIndex(x=>x.id===mid); if(i>=0) S.movimentos[i] = m.data; else S.movimentos.push(m.data); }
+async function fxoPagar(id, pago){ const comp = S.fxo.mes || hojeISO().slice(0,7), x = S.fxo.lista.find(o=>o.id===id);
+  if(!pago && !confirm('Desfazer o pagamento de '+x.descricao+' em '+fxoMesNome(comp)+'?')) return;
+  const r = await sb.rpc('idad_fixa_pagar', { p_fixa:id, p_comp:comp, p_pago:pago, p_data: pago ? hojeISO() : null });
+  if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  if(!S.fxo.lanc.some(l=>l.fixa_id===id && l.competencia===comp)) S.fxo.lanc.push({ fixa_id:id, competencia:comp, movimento_id:r.data });
+  await fxoAtuMov(r.data); render(); aviso(pago ? 'Marcado como pago. Anexe o comprovante no ⬆.' : 'Pagamento desfeito.','ok'); }
+async function fxoAnexar(f){ const id = S.fxo.anx; if(!f || !id) return; const comp = S.fxo.mes || hojeISO().slice(0,7);
+  const up = await subirAnexo(f); if(!up) return;
+  const r = await sb.rpc('idad_fixa_pagar', { p_fixa:id, p_comp:comp, p_pago:null, p_anexo_path:up.path, p_anexo_nome:up.nome });
+  if(r.error) return aviso('Não anexou: '+r.error.message,'erro');
+  if(!S.fxo.lanc.some(l=>l.fixa_id===id && l.competencia===comp)) S.fxo.lanc.push({ fixa_id:id, competencia:comp, movimento_id:r.data });
+  await fxoAtuMov(r.data); render(); aviso('Anexado.','ok'); }
+function fxoAbrir(id){
+  const x = S.fxo.lista.find(o=>o.id===id), ro = podeEditar() ? '' : ' disabled';
+  const dl = (i, ops) => '<datalist id="'+i+'">'+ops.map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist>';
+  abrirModal('<h2>'+esc(x.descricao)+'</h2><input type="hidden" id="fo-id" value="'+id+'">'+
+    '<div class="lin"><div><label>Fornecedor / a quem paga</label><input id="fo-forn"'+ro+' value="'+esc(x.fornecedor||'')+'"></div>'+
+      '<div><label>Forma de pagamento</label><input id="fo-forma" list="fo-formas"'+ro+' value="'+esc(x.forma_pag||'')+'">'+dl('fo-formas',['Pix','Boleto','Transferência','Débito automático','Dinheiro','Cartão de crédito'])+'</div></div>'+
+    '<label>Observações</label><textarea id="fo-obs"'+ro+' rows="3">'+esc(x.obs||'')+'</textarea>'+
+    '<label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;cursor:pointer;margin-top:10px"><input type="checkbox" id="fo-ativo" style="width:auto"'+ro+(x.ativo?' checked':'')+'> Ativa (desmarque para parar de cobrar)</label>'+
+    '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">'+(podeEditar()?'<button class="bt" onclick="fxoSalvar()">Salvar</button><button class="bt g" style="color:var(--vermelho)" onclick="fxoExcluir(\''+id+'\')">Excluir</button>':'')+
+      '<button class="bt g" onclick="fecharModal()">'+(podeEditar()?'Cancelar':'Fechar')+'</button></div>'); }
+async function fxoSalvar(){ const id = val('fo-id'), g = k => val(k).trim()||null;
+  const r = await sb.from('idad_fixas').update({ fornecedor:g('fo-forn'), forma_pag:g('fo-forma'), obs:g('fo-obs'), ativo:document.getElementById('fo-ativo').checked }).eq('id',id).select().maybeSingle();
+  if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  Object.assign(S.fxo.lista.find(o=>o.id===id), r.data); S.modal = null; aviso('Salvo.','ok'); render(); }
+async function fxoExcluir(id){ if(!confirm('Excluir esta dívida? O que já foi lançado e pago nos meses continua no Financeiro.')) return;
+  const r = await sb.from('idad_fixas').delete().eq('id',id); if(r.error) return aviso('Não excluiu: '+r.error.message,'erro');
+  S.fxo.lista = S.fxo.lista.filter(o=>o.id!==id); S.modal = null; aviso('Dívida excluída.','ok'); render(); }
+async function fxoLancar(comp){ if(!confirm('Lançar as dívidas de '+fxoMesNome(comp)+' como contas a pagar no Financeiro do IDAD?')) return;
+  const r = await sb.rpc('idad_fixas_lancar', { p_comp: comp }); if(r.error) return aviso('Não lançou: '+r.error.message,'erro');
+  aviso(r.data.lancadas+' lançada(s)'+(r.data.ja_existiam?' · '+r.data.ja_existiam+' já estavam lançadas à mão (só liguei)':'')+'.','ok');
+  S.fxo.lista = null; render(); }
 
 /* ===== v310 (Renato 04/12/2026): NFS-e PRÓPRIA do Sistema MR — "não vamos usar a Focus, precisamos ter lucro e não aumentar custos;
    essa emissão será para 90% dos clientes futuros". Emite direto no provedor da prefeitura (Feira de Santana = WebISS, ABRASF 2.02)
@@ -8231,6 +8377,7 @@ function telaIdadFin(){
     '<label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none;font-size:14px;cursor:pointer"><input type="checkbox" style="width:auto" '+(S.ifin.tudo?'checked':'')+' onchange="S.ifin.tudo=this.checked;render()"> Todos os meses</label>'+
     '<div style="flex:1"></div>'+
     '<button class="bt g" onclick="irPara(\'idadprev\')">📅 Previsionamento de caixa</button>'+   // v289
+    '<button class="bt g" onclick="irPara(\'idadfixop\')">📌 Dívidas fixas</button>'+   // v318
     (podeEditar()?'<button class="bt" onclick="ifinAbrir(null,\'entrada\')">+ Entrada</button><button class="bt" onclick="ifinAbrir(null,\'saida\')">+ Saída</button>':'')+
     '<button class="bt g" onclick="irPara(\'idadconc\')">⚖ Conciliação</button><button class="bt g" onclick="ifinAuditoria()">🛡 Auditoria</button></div>';
   h += '<div class="card"><div class="kpis">'+
