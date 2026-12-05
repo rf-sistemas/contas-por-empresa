@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v316">
+<meta name="rf-versao" content="v317">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v316',
+  versao : 'v317',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6456,19 +6456,19 @@ function gstFarm(){
 /* ===== v316 (Renato 05/12/2026: "o fechamento do mês será no MR, todos os dados financeiros têm que ir para o MR"): FECHAMENTO DO MÊS.
    Base financeira inteira do Smart (smart_fin_recibo / smart_fin_forma / smart_fin_item, montadas das tabelas smart_*) até 06/12
    + o caixa do próprio MR (idad_receb) desde 07/12. Função idad_fechamento(ini, fim). Só gestão (mestre e dono). */
-S.fch = { mes:'', ini:'', fim:'', aba:'caixa', d:null, carregando:false, erro:'' };
+S.fch = { mes:'', ini:'', fim:'', aba:'res', res:null, d:null, carregando:false, erro:'' };
 function fchPeriodo(m){ const [y,mm] = m.split('-').map(Number); const ult = new Date(y, mm, 0).getDate(); return [m+'-01', m+'-'+String(ult).padStart(2,'0')]; }
 async function fchCarregar(){ if(S.fch.carregando) return; S.fch.carregando = true; S.fch.erro = '';
   if(!S.fch.mes){ S.fch.mes = hojeISO().slice(0,7); [S.fch.ini, S.fch.fim] = fchPeriodo(S.fch.mes); }
-  const r = await sb.rpc('idad_fechamento', { p_ini:S.fch.ini, p_fim:S.fch.fim });
-  if(r.error) S.fch.erro = r.error.message; S.fch.d = r.data||{}; S.fch.carregando = false; if(S.tela==='idadfecha') render(); }
+  const p = { p_ini:S.fch.ini, p_fim:S.fch.fim }, [r, q] = await Promise.all([ sb.rpc('idad_fechamento', p), sb.rpc('idad_resultado', p) ]);   // v317: + consolidação
+  if(r.error||q.error) S.fch.erro = (r.error||q.error).message; S.fch.d = r.data||{}; S.fch.res = q.data||{}; S.fch.carregando = false; if(S.tela==='idadfecha') render(); }
 function fchMes(m){ if(!m) return; S.fch.mes = m; [S.fch.ini, S.fch.fim] = fchPeriodo(m); S.fch.d = null; render(); }
 function fchAno(){ S.fch.mes = 'ano'; S.fch.ini = hojeISO().slice(0,4)+'-01-01'; S.fch.fim = hojeISO(); S.fch.d = null; render(); }
 function telaIdadFecha(){
   let h = '<div class="secao"><b>FECHAMENTO DO MÊS</b><span>caixa · cancelamentos · convênios — base do Smart até 06/12 + MR desde 07/12</span></div>';
   if(!gstPode()) return h+'<div class="vazio">Só a gestão (mestre e dono) vê esta tela.</div>';
   const F = S.fch; if(!F.d){ fchCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
-  const d = F.d, ABAS = [['caixa','💵 Caixa da recepção'],['canc','🚫 Cancelamentos'],['conv','🏥 Convênios']];
+  const d = F.d, ABAS = [['res','📒 Resultado do mês'],['caixa','💵 Caixa da recepção'],['canc','🚫 Cancelamentos'],['conv','🏥 Convênios']];
   const meses = []; for(let i=0;i<12;i++){ const x = new Date(); x.setDate(1); x.setMonth(x.getMonth()-i); meses.push(x.toISOString().slice(0,7)); }
   const nomeMes = m => { const [y,mm] = m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+y; };
   h += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+ABAS.map(a=>'<button class="bt '+(F.aba===a[0]?'':'g ')+'" onclick="S.fch.aba=\''+a[0]+'\';render()">'+a[1]+'</button>').join('')+
@@ -6481,9 +6481,35 @@ function telaIdadFecha(){
     kpi('Recebido dos convênios', brl(+ct.rec||0))+kpi('Pago a menos', '<span style="color:var(--vermelho)">'+brl(+ct.menos||0)+'</span>')+
     kpi('Cancelados sem recibo novo', '<span style="color:'+(+cc.sem_novo?'var(--vermelho)':'var(--verde)')+'">'+(+cc.sem_novo||0)+' · '+brl(+cc.valor_sem_novo||0)+'</span>')+'</div>'+
     '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Período '+F.ini.split('-').reverse().join('/')+' a '+F.fim.split('-').reverse().join('/')+'. Caixa: recibos válidos do Smart (até 06/12) + recebimentos lançados no MR (desde 07/12). Convênios: itens faturados no Smart, com o que cada convênio pagou e glosou item a item.</div></div>';
-  if(F.aba==='caixa') h += fchCaixa(d); else if(F.aba==='canc') h += fchCanc(d); else h += fchConv(d);
+  if(F.aba==='res') h += fchRes(F.res||{}); else if(F.aba==='caixa') h += fchCaixa(d); else if(F.aba==='canc') h += fchCanc(d); else h += fchConv(d);
   return h;
 }
+/* v317 (Renato 05/12/2026: "compras, dívidas fixas, consolidação — dá continuidade"): RESULTADO DO MÊS. Receitas = caixa da recepção
+   (Smart + MR) + o que os convênios pagaram no mês (baixas do Smart; depois da virada, a conciliação do MR). Despesas = o que foi lançado
+   no MR para o CNPJ do IDAD (folha, fixas, fornecedores/compras, condomínio, obra…), sem transferências e sem despesa pessoal. */
+function fchRes(r){
+  const desp = r.despesas||[], L = r.despesas_lista||[], outras = r.outras_entradas||[];
+  const tDesp = desp.reduce((s,x)=>s+(+x.total||0),0), tOut = outras.reduce((s,x)=>s+(+x.total||0),0);
+  const rec = (+r.caixa||0)+(+r.conv_recebido||0)+tOut, res = rec - tDesp, abertas = desp.reduce((s,x)=>s+(+x.aberto||0),0);
+  const fixo = desp.filter(x=>/^Fixo/i.test(x.cat)).reduce((s,x)=>s+(+x.total||0),0), compras = desp.filter(x=>/Fornecedor|Compra|Material|Medicament/i.test(x.cat)).reduce((s,x)=>s+(+x.total||0),0);
+  let h = '<div class="card"><div class="kpis">'+kpi('Entrou no mês', brl(rec))+kpi('Despesas do mês', brl(tDesp))+
+    kpi('Resultado', '<span style="color:'+(res>=0?'var(--verde)':'var(--vermelho)')+'">'+brl(res)+'</span>')+
+    kpi('Despesas fixas', brl(fixo))+kpi('Compras e fornecedores', brl(compras))+
+    kpi('Lançadas e ainda não pagas', '<span style="color:'+(abertas?'#d97706':'var(--verde)')+'">'+brl(abertas)+'</span>')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Entradas: caixa da recepção (Smart até 06/12 + MR) + o que os convênios pagaram no mês. Despesas: tudo que foi lançado no MR para o CNPJ do IDAD com data no mês (sem transferências entre caixa e banco e sem despesa pessoal). Despesa que não está no MR não entra na conta — lance tudo aqui para o resultado ficar real.</div></div>';
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px">'+
+    '<div class="card"><b style="font-size:14px">Entradas</b><table class="tab" style="margin-top:8px"><tbody>'+
+      '<tr><td>Caixa da recepção (particular)</td><td style="text-align:right"><b>'+brl(+r.caixa||0)+'</b></td></tr>'+
+      '<tr><td>Convênios — pago no mês</td><td style="text-align:right"><b>'+brl(+r.conv_recebido||0)+'</b>'+(+r.conv_glosa?'<br><small style="color:var(--vermelho)">glosa registrada '+brl(+r.conv_glosa)+'</small>':'')+'</td></tr>'+
+      outras.map(x=>'<tr><td>'+esc(x.cat)+'</td><td style="text-align:right"><b>'+brl(+x.total)+'</b></td></tr>').join('')+
+      '<tr><th>Total</th><th style="text-align:right">'+brl(rec)+'</th></tr></tbody></table></div>'+
+    '<div class="card"><b style="font-size:14px">Despesas por categoria</b><table class="tab" style="margin-top:8px"><thead><tr><th>Categoria</th><th>Qtd</th><th style="text-align:right">Total</th><th style="text-align:right">Não paga</th></tr></thead><tbody>'+
+      (desp.map(x=>'<tr><td>'+esc(x.cat)+'</td><td>'+x.n+'</td><td style="text-align:right"><b>'+brl(+x.total)+'</b></td><td style="text-align:right;color:'+(+x.aberto?'#d97706':'inherit')+'">'+brl(+x.aberto||0)+'</td></tr>').join('')||'<tr><td colspan="4" class="vazio">Nenhuma despesa lançada no mês.</td></tr>')+
+      '<tr><th>Total</th><th></th><th style="text-align:right">'+brl(tDesp)+'</th><th style="text-align:right">'+brl(abertas)+'</th></tr></tbody></table></div></div>';
+  h += '<div class="card" style="overflow-x:auto"><b style="font-size:14px">Despesas lançadas no mês</b><table class="tab" style="margin-top:8px;min-width:820px"><thead><tr><th>Data</th><th>Descrição</th><th>Fornecedor</th><th>Categoria</th><th style="text-align:right">Valor</th><th>Situação</th><th>Nota</th></tr></thead><tbody>'+
+    (L.map(x=>'<tr><td>'+String(x.data_movimento).split('-').reverse().join('/')+'</td><td>'+esc(x.descricao||'')+'</td><td>'+esc(x.fornecedor||'—')+'</td><td>'+esc(x.cat)+'</td><td style="text-align:right"><b>'+brl(+x.valor)+'</b></td>'+
+      '<td>'+(x.pago?'<span style="color:var(--verde)">paga</span>':'<span style="color:#d97706">a pagar'+(x.vencimento?' · vence '+String(x.vencimento).split('-').reverse().join('/'):'')+'</span>')+'</td><td>'+(x.com_nota?'📎':'<small style="color:var(--fraco)">sem anexo</small>')+'</td></tr>').join('')||'<tr><td colspan="7" class="vazio">Nada lançado.</td></tr>')+'</tbody></table></div>';
+  return h; }
 function fchCaixa(d){
   const dias = d.por_dia||[], mx = Math.max(1, ...dias.map(x=>(+x.smart||0)+(+x.mr||0)));
   let h = '<div class="card"><b style="font-size:14px">Por dia</b><div style="display:flex;gap:2px;align-items:flex-end;height:150px;border-bottom:1px solid #ddd;margin-top:10px">'+
