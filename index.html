@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v310">
-<meta name="rf-data" content="2026-12-04">
+<meta name="rf-versao" content="v311">
+<meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -285,8 +285,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v310',
-  data   : '04/12/2026',
+  versao : 'v311',
+  data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -506,7 +506,7 @@ const PERFIL_FIN_IDAD = ['idad','idad:financeiro','idad:faturamento','idad:recep
 function ehPerfilFinIdad(a){ return Array.isArray(a) && a.length===PERFIL_FIN_IDAD.length && PERFIL_FIN_IDAD.every(k=>a.indexOf(k)>=0); }
 function permReservada(k){ return k===ABA_PRIVADA || IDAD_RES.indexOf(k)>=0 || k.indexOf('idad:')===0 || (k.indexOf(':')>0 && SUB_RESERVADA.indexOf(k.split(':')[1])>=0); }
 function permNorm(t){ return String(t||'').trim().toLowerCase(); }
-/* v72 (Renato, 09/11/2026): DESPESAS PESSOAIS do Vinicius — aba privada. Mestre e dono veem sempre; os demais logins
+/* v72 (Renato, 09/11/2026): DESPESAS PESSOAIS da Vicacius — aba privada. Mestre e dono veem sempre; os demais logins
    só se a aba estiver marcada EXPLICITAMENTE nas permissões (abas = null NÃO libera). O banco trava igual (cpe_ve_pessoais). */
 const ABA_PRIVADA = 'pessoais';
 /* v96 (Renato, 17/11/2026): Despesas pessoais vira ECOSSISTEMA — cada médico tem a SUA área (pessoais_area).
@@ -921,7 +921,7 @@ function tabelaMovimentos(movs){
          '<th style="text-align:right">Valor</th><th></th></tr></thead><tbody>'+linhas+'</tbody></table>';
 }
 
-/* ---------- v72 (Renato, 09/11/2026): DESPESAS PESSOAIS do Vinicius ----------
+/* ---------- v72 (Renato, 09/11/2026): DESPESAS PESSOAIS da Vicacius ----------
    Ficam na mesma tabela "movimentos" com pessoal = true e sem CNPJ: não entram no resumo dos CNPJs nem na fila.
    Chegam de dois jeitos: da fila "Apontar depois" (opção 👤 Despesa pessoal) ou lançadas à mão aqui. */
 const PES_CATS = ['Casa','Alimentação','Saúde','Educação','Transporte / carro','Lazer','Viagem','Vestuário','Contas e serviços','Impostos e taxas','Família','Empréstimo','Outros'];
@@ -960,7 +960,7 @@ function telaPessoais(){
       (tEnt? kpi('Entradas / estornos', brl(tEnt)) : '')+
     '</div></div>';
 
-  // v162 (igual ao esboço do Vinicius): nome no topo e as 4 caixas uma embaixo da outra, antes de tudo; o resto da área fica abaixo
+  // v162 (igual ao esboço da Vicacius): nome no topo e as 4 caixas uma embaixo da outra, antes de tudo; o resto da área fica abaixo
   if(finPesVini(area)) h = '<div class="secao"><b>'+esc(pesPrimeiro(area.nome)).toUpperCase()+'</b><span>Financeiro da área pessoal</span></div>'+
     '<div class="bxs" style="grid-template-columns:1fr;max-width:560px">'+
     cpeCaixa('finhub','↕️','Entrada<br>Saída', finResumoHub())+cpeCaixa('findeb','🔻','Débitos', finResumoAb('saida'))+
@@ -1944,7 +1944,7 @@ function abrirExtrato(pessoa, obra){
   abrirModal('<h2>'+(oObra ? 'Importar fatura — '+esc(obraCartaoNome(oObra)) : 'Importar extrato ou fatura'+(_exPessoa?' — '+esc(pesNome(_exPessoa)):''))+'</h2>'+
     '<div class="aviso">Anexe o PDF '+(oObra?'da fatura deste cartão':'do extrato do banco ou da fatura do cartão')+'. O sistema lê os lançamentos direto do arquivo, '+
     'sem custo de IA. '+(oObra ? 'As compras entram neste cartão <b>sem destino</b>; depois você marca cada uma e direciona (obra, pessoal ou CNPJ). Parcela que já está no sistema não entra de novo.' : _exPessoa ? 'Tudo entra direto nas Despesas pessoais de <b>'+esc(pesNome(_exPessoa))+'</b> — nada vai para os CNPJs nem para a fila.' : 'As saídas entram sem empresa e ficam na fila "Apontar depois".')+
-    (oObra ? '<br>Se o banco não for lido aqui, mande o PDF para o Vini no WhatsApp: ele lê com IA e cai neste mesmo cartão.' : '')+'</div>'+
+    (oObra ? '<br>Se o banco não for lido aqui, mande o PDF para a Vica no WhatsApp: ela lê com IA e cai neste mesmo cartão.' : '')+'</div>'+
     '<input type="file" id="ex-arq" accept="application/pdf" onchange="lerExtrato()">'+
     '<div id="ex-status" style="font-size:12.5px;color:var(--fraco);margin-top:10px"></div>'+
     '<div id="ex-corpo"></div>'+
@@ -2805,7 +2805,7 @@ Object.assign(window, {
 iniciar();
 /* ===================== ESCALA DE ANESTESIA (v30 · 20/10/2026) =====================
    Pedido do Renato: o hospital manda a ESCALA CIRÚRGICA do mês (dia, unidade, cirurgião e especialidade)
-   e a equipe do Vinicius escala UM anestesista por dia em cada unidade. Cada dia tem um valor (padrão do
+   e a equipe da Vicacius escala UM anestesista por dia em cada unidade. Cada dia tem um valor (padrão do
    anestesista ou da unidade) e o CNPJ que paga; o sistema soma por anestesista e por CNPJ, marca o que já
    foi pago e lança os pagamentos do mês no Painel como saídas.
    Tabelas: esc_locais (unidades), esc_anestesistas, esc_dias (único por data+unidade).
@@ -4115,7 +4115,7 @@ function syncDesligar(){ if(_syncCanal){ try{ sb.removeChannel(_syncCanal); }cat
 setInterval(()=>{ if(_renderPend && !cpeOcupado()){ _renderPend = false; render(); } }, 1200);
 setInterval(()=>{ if(S.user && !S.anesTok && !_syncCanal) syncLigar(); }, 10000);
 async function atualizarAgora(){ aviso('Atualizando…','ok'); await checarVersao(); await atualizarSilencioso(true); aviso('Atualizado.','ok'); }
-setInterval(()=>{ if(document.visibilityState==='visible' && S.tela==='vini' && viniDono() && !S.modal) viniCarregar(); }, 8000);   // v119: QR e conversas do Vini ao vivo
+setInterval(()=>{ if(document.visibilityState==='visible' && S.tela==='vini' && viniDono() && !S.modal) viniCarregar(); }, 8000);   // v119: QR e conversas da Vica ao vivo
 setInterval(()=>{ if(document.visibilityState!=='visible') return; checarVersao(); if(Date.now()-_atuUlt > 120000) atualizarSilencioso(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ checarVersao(); if(Date.now()-_atuUlt > 20000) atualizarSilencioso(); } });
 window.addEventListener('focus', ()=>{ checarVersao(); });
@@ -4148,7 +4148,7 @@ window.addEventListener('load', ()=>{ if(cpeEhIOS() && !cpeJaInstalado()) cpeBot
 const CPE_TELAS = {
   painel:{t:'CNPJs', pai:'inicio'}, fila:{t:'Apontar depois', pai:'inicio'}, nomes:{t:'Nomes', pai:'inicio'}, origens:{t:'Cartões e contas', pai:'inicio'},
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
-  empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Robô Vini', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos do Vini', pai:'inicio'},
+  empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
   producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
@@ -4197,7 +4197,7 @@ function cpeCaixa(id, ic, titulo, desc, bad){
     '<div><b>'+titulo+'</b>'+(desc?'<small>'+desc+'</small>':'')+'</div><span class="seta">›</span></button>';
 }
 
-/* ===== v160 (Vinicius/Renato, 26/11/2026): FINANCEIRO REAGRUPADO — esboço do Vinicius.
+/* ===== v160 (Vinicius/Renato, 26/11/2026): FINANCEIRO REAGRUPADO — esboço da Vicacius.
    Início › Financeiro: Entrada e Saída (abre Entrada e Saída), Débitos, Créditos, Obrigatoriedade.
    As caixas antigas (CNPJs, Apontar depois, Cartões e contas, Nomes, Despesas pessoais) continuam logo abaixo.
    Débitos = saídas ainda não pagas · Créditos = entradas ainda não recebidas · Obrigatoriedade = contas que se
@@ -4351,14 +4351,14 @@ function telaInicio(){
     (podeUsuarios()? cpeCaixa('usuarios','👥','Usuários','Quem acessa, o que cada um pode fazer e as permissões de cada login') : '');
   if(cad) h += '<div class="secao"><b>CADASTROS</b><span>Empresas e quem usa o sistema</span></div><div class="bxs">'+cad+'</div>';
   if(viniDono()){ if(!S.vini.st && !S.vini.carregando) viniCarregar();
-    h += '<div class="secao"><b>ROBÔ VINI</b><span>Assistente no WhatsApp e os robôs que fiscalizam o sistema</span></div><div class="bxs">'+cpeCaixa('vini', icoVini(), 'Vini', viniResumo())+cpeCaixa('robos', icoRobos(), 'Funcionários Cibernéticos', robResumo())+cpeCaixa('acessos', icoNav(), 'Acessos do Vini', navResumo())+'</div>'; if(!S.rob.robos && !S.rob.carregando) robCarregar(); if(!S.nav.dados && !S.nav.carregando) navCarregar(); }
+    h += '<div class="secao"><b>VICA</b><span>Assistente no WhatsApp e os robôs que fiscalizam o sistema</span></div><div class="bxs">'+cpeCaixa('vini', icoVini(), 'Vica', viniResumo())+cpeCaixa('robos', icoRobos(), 'Funcionários Cibernéticos', robResumo())+cpeCaixa('acessos', icoNav(), 'Acessos da Vica', navResumo())+'</div>'; if(!S.rob.robos && !S.rob.carregando) robCarregar(); if(!S.nav.dados && !S.nav.carregando) navCarregar(); }
   if(!h) h = '<div class="card"><div class="vazio">Nenhuma aba liberada para o seu login. Peça ao administrador.</div></div>';
   return h;
 }
 
-/* ===== v122 (Renato, 20/11/2026): ACESSOS DO VINI — o Vini entra com login em sistemas de terceiros (sistemas dos médicos).
+/* ===== v122 (Renato, 20/11/2026): ACESSOS DA VICA — a Vica entra com login em sistemas de terceiros (sistemas dos médicos).
    Edge mr-navegador (instância própria do MR, separada da RF por LGPD). Só o Renato vê esta tela (v123).
-   Senha vai para o cofre criptografado (Vault) e nunca volta para a tela. Só leitura: o Vini não aceita, lança, assina nem prescreve. */
+   Senha vai para o cofre criptografado (Vault) e nunca volta para a tela. Só leitura: a Vica não aceita, lança, assina nem prescreve. */
 const NAV_PODE = ['2b001670-3aae-4655-9278-5f35bff4cee5'];   // v123: só o Renato (decisão 20/11)
 S.nav = { dados:null, carregando:false, novo:false, edit:null, roteiro:null };
 function navDH(t){ if(!t) return '—'; const d = new Date(t); return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
@@ -4377,14 +4377,14 @@ async function navCarregar(){
   if(!r.ok){ S.nav.dados = { erro: r.erro||'falhou', sistemas:[], acessos:[] }; } else S.nav.dados = r;
   render();
 }
-function navResumo(){ const d = S.nav.dados; if(!d || d.erro) return 'O Vini entra nos sistemas dos médicos com login e responde no WhatsApp';
+function navResumo(){ const d = S.nav.dados; if(!d || d.erro) return 'A Vica entra nos sistemas dos médicos com login e responde no WhatsApp';
   const at = d.sistemas.filter(s=>s.ativo).length; return d.sistemas.length ? at+' sistema(s) ativo(s) · '+d.acessos.length+' acesso(s) recente(s)' : 'Nenhum sistema cadastrado ainda'; }
 function navVps(){ const v = (S.nav.dados||{}).vps||''; const t = v.slice(0,24), m = t ? Math.round((Date.now()-new Date(t).getTime())/60000) : null;
   if(m==null || isNaN(m)) return { ok:false, txt:'Navegador ainda não instalado na VPS' };
   return m<=2 ? { ok:true, txt:'Navegador no ar · '+esc(v.slice(25)) } : { ok:false, txt:'Navegador sem sinal há '+(m<60?m+' min':Math.round(m/60)+' h') }; }
 const NAV_ST = { pendente:['Na fila','parc'], rodando:['Entrando…','parc'], aguardando_codigo:['Esperando código','parc'], ok:['Respondido','ok'], erro:['Não conseguiu','falta'] };
 function telaAcessos(){
-  let h = '<div class="secao"><b>ACESSOS DO VINI</b><span>o Vini entra com login nos sistemas dos médicos e responde no WhatsApp</span></div>';
+  let h = '<div class="secao"><b>ACESSOS DA VICA</b><span>a Vica entra com login nos sistemas dos médicos e responde no WhatsApp</span></div>';
   if(!navPode()) return h+'<div class="vazio">Você não tem acesso a esta aba.</div>';
   const d = S.nav.dados; if(!d){ navCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
   if(d.erro) return h+'<div class="card"><div class="vazio">Não carregou: '+esc(d.erro)+' <button class="bt g mini" onclick="S.nav.dados=null;render()">Tentar de novo</button></div></div>';
@@ -4394,11 +4394,11 @@ function telaAcessos(){
     '<div style="font-size:12px;color:var(--fraco);margin-top:3px">Chrome sem tela na VPS, isolado do sistema da RF. Pergunta a fila a cada 10 s.</div></div>'+
     '<button class="bt" onclick="S.nav.novo=!S.nav.novo;S.nav.edit=null;render()">'+(S.nav.novo?'Fechar':'+ Cadastrar sistema')+'</button></div>'+
     '<div class="nav-regras"><b>Regras</b>'+
-    '<span>🔒 A senha vai para o cofre criptografado. Depois de salva, ninguém vê — nem você, nem o Vini.</span>'+
-    '<span>👁️ Só leitura: o Vini não aceita, lança, assina nem prescreve nada.</span>'+
+    '<span>🔒 A senha vai para o cofre criptografado. Depois de salva, ninguém vê — nem você, nem a Vica.</span>'+
+    '<span>👁️ Só leitura: a Vica não aceita, lança, assina nem prescreve nada.</span>'+
     '<span>✍️ Cadastre o login de um médico só com a autorização dele por escrito.</span>'+
     '<span>🗑️ O print de cada acesso é apagado sozinho depois de 7 dias. Fica só a resposta.</span>'+
-    '<span>🔑 Se o site pedir código por SMS ou e-mail, o Vini pergunta no WhatsApp. Captcha ("não sou um robô") ele não passa.</span></div></div>';
+    '<span>🔑 Se o site pedir código por SMS ou e-mail, a Vica pergunta no WhatsApp. Captcha ("não sou um robô") ele não passa.</span></div></div>';
   if(S.nav.novo || S.nav.edit) h += navForm();
   // sistemas
   h += '<div class="cc-fontes" style="margin-bottom:14px">'+(d.sistemas.length ? d.sistemas.map(s=>{
@@ -4421,7 +4421,7 @@ function telaAcessos(){
         '<button class="bt g mini" style="margin-top:6px" onclick="navSalvarRoteiro(\''+s.chave+'\')">Salvar roteiro</button></div>' : '')+
       '</div>'; }).join('') : '<div class="card"><div class="vazio">Nenhum sistema cadastrado. Comece por "+ Cadastrar sistema".</div></div>')+'</div>';
   // histórico
-  h += '<div class="card"><b style="font-size:14px">Histórico de acessos</b><div style="font-size:12px;color:var(--fraco);margin:2px 0 8px">Quem pediu, o que perguntou e o que o Vini respondeu. O texto da tela não é guardado.</div>';
+  h += '<div class="card"><b style="font-size:14px">Histórico de acessos</b><div style="font-size:12px;color:var(--fraco);margin:2px 0 8px">Quem pediu, o que perguntou e o que a Vica respondeu. O texto da tela não é guardado.</div>';
   if(!d.acessos.length) h += '<div class="vazio">Nenhum acesso ainda.</div>';
   else h += '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Quando</th><th>Sistema</th><th>Quem pediu</th><th>Pergunta</th><th>Situação</th><th>Resposta</th><th>Print</th></tr></thead><tbody>'+
     d.acessos.map(a=>{ const s = d.sistemas.find(x=>x.chave===a.sistema), st = NAV_ST[a.status]||[a.status,'parc'];
@@ -4453,17 +4453,17 @@ async function navSalvar(){
 async function navTestar(chave){ const r = await navChamar('app_testar', { chave }); if(!r.ok) return aviso(r.erro||'Não pediu.','erro');
   aviso('Pedido na fila. Em cerca de 1 minuto a resposta e o print aparecem no histórico.','ok'); S.nav.dados = null; render(); setTimeout(()=>{ if(S.tela==='acessos'){ S.nav.dados=null; render(); } }, 45000); }
 async function navPausar(chave, ativo){ const r = await navChamar('app_pausar', { chave, ativo }); if(!r.ok) return aviso(r.erro||'Não gravou.','erro');
-  aviso(ativo?'Sistema retomado.':'Sistema pausado: o Vini não entra mais nele até você retomar.','ok'); S.nav.dados = null; render(); }
+  aviso(ativo?'Sistema retomado.':'Sistema pausado: a Vica não entra mais nele até você retomar.','ok'); S.nav.dados = null; render(); }
 async function navSalvarRoteiro(chave){ let passos; try{ passos = document.getElementById('navRot').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>JSON.parse(l)); }catch(_){ return aviso('Roteiro com erro: cada linha precisa ser um passo, ex.: {"esperar":5000}','erro'); }
   const r = await navChamar('app_passos', { chave, passos }); if(!r.ok) return aviso(r.erro||'Não gravou.','erro'); aviso('Roteiro salvo.','ok'); S.nav.roteiro = null; S.nav.dados = null; render(); }
 async function navPrint(id){ const r = await navChamar('app_print', { id }); if(!r.ok || !r.url) return aviso(r.erro||'Sem print.','erro'); window.open(r.url, '_blank', 'noopener'); }
 
-/* ===== v119 (Renato, 20/11/2026): ROBÔ VINI — assistente do Sistema MR no WhatsApp.
+/* ===== v119 (Renato, 20/11/2026): VICA — assistente do Sistema MR no WhatsApp.
    O motor (Baileys) roda na VPS isolado do Ravi e só fala com a função vini-ponte do Supabase do MR.
    Esta tela é SÓ do Renato (v120 — nenhum outro mestre/dono): ver se está ligado, ler o QR, pausar, quem pode falar com ele, conversas e lançamentos feitos por ele.
    Tabelas: vini_status, vini_contatos, vini_mensagens, vini_saida, vini_acoes (RLS: só mestre). */
 S.vini = { st:null, ct:[], msg:[], ac:[], carregando:false, chat:null };
-const VINI_DONO = '2b001670-3aae-4655-9278-5f35bff4cee5';   // v120: aba Vini é SÓ do Renato (login rflogisticadistribuicao@gmail.com) — o banco trava igual (função vini_dono)
+const VINI_DONO = '2b001670-3aae-4655-9278-5f35bff4cee5';   // v120: aba Vica é SÓ do Renato (login rflogisticadistribuicao@gmail.com) — o banco trava igual (função vini_dono)
 function viniDono(){ return !!(S.user && S.user.id===VINI_DONO && papel()==='mestre'); }
 function icoVini(){ return '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">'+icoGrad('gVin')+
   '<path d="M24 6a17 17 0 0 0-14.7 25.5L7 41l9.8-2.3A17 17 0 1 0 24 6z" fill="url(#gVin)" opacity=".3"/>'+
@@ -4485,7 +4485,7 @@ function viniFoneBR(t){ const d = soDig(t).replace(/^55/,''); return d.length>=1
 function viniHora(t){ const d = new Date(t); return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
 function viniResumo(){ const s = S.vini.st; if(!s) return 'assistente do Sistema MR no WhatsApp'; return (s.conectado && viniVivo() ? 'ligado' : 'desligado')+(s.numero?' · '+viniFoneBR(s.numero):'')+' · fotos do mapa cirúrgico e perguntas'; }
 function telaVini(){
-  let h = '<div class="secao"><b>ROBÔ VINI</b><span>assistente do Sistema MR no WhatsApp</span></div>';
+  let h = '<div class="secao"><b>VICA</b><span>assistente do Sistema MR no WhatsApp</span></div>';
   if(!viniDono()) return h+'<div class="vazio">Você não tem acesso a esta aba.</div>';
   if(!S.vini.st){ viniCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
   const s = S.vini.st, vivo = viniVivo(), lig = s.conectado && vivo;
@@ -4493,7 +4493,7 @@ function telaVini(){
   const est = !vivo ? 'Motor desligado' : s.pausado ? 'Pausado' : s.conectado ? 'Ligado' : s.qr ? 'Esperando leitura do QR' : 'Conectando…';
   h += '<div class="card"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+
     '<div style="width:64px;height:64px">'+icoVini().replace(/46/g,'64')+'</div>'+
-    '<div style="flex:1;min-width:220px"><div style="font-size:20px;font-weight:800">Vini <span style="font-size:13px;font-weight:700;color:'+cor+'">● '+est+'</span></div>'+
+    '<div style="flex:1;min-width:220px"><div style="font-size:20px;font-weight:800">Vica <span style="font-size:13px;font-weight:700;color:'+cor+'">● '+est+'</span></div>'+
     '<div style="font-size:13px;color:var(--fraco);margin-top:2px">'+(s.numero?'WhatsApp '+esc(viniFoneBR(s.numero))+(s.nome?' · '+esc(s.nome):''):'Número ainda não conectado')+'</div>'+
     '<div style="font-size:12px;color:var(--fraco)">'+(s.visto_em?'Motor visto '+viniHora(s.visto_em):'Motor ainda não falou com o sistema')+(s.motor_versao?' · '+esc(s.motor_versao):'')+'</div>'+
     (s.erro?'<div style="font-size:12.5px;color:var(--vermelho);margin-top:3px">'+esc(s.erro)+'</div>':'')+'</div>'+
@@ -4503,18 +4503,18 @@ function telaVini(){
       '<button class="bt g" onclick="viniPedido(\'desconectar\')" style="color:var(--vermelho)">Desconectar número</button></div></div>'+
     (!s.conectado && s.qr && vivo ? '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--linha)">'+
       '<img src="'+s.qr+'" alt="QR" style="width:220px;height:220px;border-radius:12px;background:#fff;padding:6px">'+
-      '<div style="font-size:13.5px;line-height:1.6"><b>Ligar o número do Vini</b><br>1. No celular do Vini, abra o <b>WhatsApp Business</b>.<br>2. Toque em ⋮ › <b>Dispositivos conectados</b> › <b>Conectar dispositivo</b>.<br>3. Aponte a câmera para este QR.<br><small style="color:var(--fraco)">O QR muda a cada ~20 segundos; a tela atualiza sozinha.</small></div></div>' : '')+
+      '<div style="font-size:13.5px;line-height:1.6"><b>Ligar o número da Vica</b><br>1. No celular da Vica, abra o <b>WhatsApp Business</b>.<br>2. Toque em ⋮ › <b>Dispositivos conectados</b> › <b>Conectar dispositivo</b>.<br>3. Aponte a câmera para este QR.<br><small style="color:var(--fraco)">O QR muda a cada ~20 segundos; a tela atualiza sozinha.</small></div></div>' : '')+
     '</div>';
   // contatos
-  h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px;flex:1">Quem pode falar com o Vini</b><button class="bt mini" onclick="viniContato()">+ Contato</button></div>'+
-    '<div style="font-size:12px;color:var(--fraco);margin-bottom:6px">Número fora desta lista recebe só uma apresentação. Em grupo, o Vini só responde quando chamado pelo nome ou marcado.</div>'+
+  h += '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px;flex:1">Quem pode falar com a Vica</b><button class="bt mini" onclick="viniContato()">+ Contato</button></div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-bottom:6px">Número fora desta lista recebe só uma apresentação. Em grupo, a Vica só responde quando chamada pelo nome ou marcado.</div>'+
     (S.vini.ct.length ? '<table><thead><tr><th>Nome</th><th>WhatsApp</th><th>Pode confirmar lançamentos</th><th></th></tr></thead><tbody>'+S.vini.ct.map(c=>
       '<tr style="'+(c.ativo?'':'opacity:.5')+'"><td><b>'+esc(c.nome)+'</b></td><td>'+esc(viniFoneBR(c.telefone))+'</td><td>'+(c.pode_lancar?'<span style="color:var(--verde);font-weight:700">Sim</span>':'Não')+'</td>'+
       '<td style="text-align:right;white-space:nowrap"><button class="bt g mini" onclick="viniContato(\''+c.id+'\')">Editar</button> <button class="bt g mini" onclick="viniMandar(\''+c.telefone+'\')">Mandar mensagem</button></td></tr>').join('')+'</tbody></table>'
       : '<div class="vazio">Nenhum contato.</div>')+'</div>';
   // lançamentos feitos/pedidos pelo robô
   const NOME = { aguardando:['Aguardando SIM','#d97706'], confirmada:['Lançado','var(--verde)'], cancelada:['Cancelado','var(--fraco)'], expirada:['Expirou','var(--fraco)'], erro:['Erro','var(--vermelho)'] };
-  h += '<div class="card"><b style="font-size:14px">Lançamentos pelo WhatsApp</b><div style="font-size:12px;color:var(--fraco);margin:2px 0 6px">Foto do mapa cirúrgico → o Vini lê, acha o plantão na escala e só grava depois do SIM. A foto fica como prova no plantão.</div>'+
+  h += '<div class="card"><b style="font-size:14px">Lançamentos pelo WhatsApp</b><div style="font-size:12px;color:var(--fraco);margin:2px 0 6px">Foto do mapa cirúrgico → a Vica lê, acha o plantão na escala e só grava depois do SIM. A foto fica como prova no plantão.</div>'+
     (S.vini.ac.length ? S.vini.ac.slice(0,10).map(a=>{ const d = a.dados||{}, n = NOME[a.status]||[a.status,'']; const c = (d.candidatos||[]).find(x=>x.id===d.dia_id);
       return '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--linha);font-size:13px;flex-wrap:wrap"><span style="color:var(--fraco);white-space:nowrap">'+viniHora(a.criado_em)+'</span>'+
         '<span style="flex:1;min-width:200px">'+(d.itens||[]).length+' procedimento(s)'+(c?' · '+esc(c.rot):d.data?' · lista de '+dataBR(d.data):'')+(a.resultado?'<br><small style="color:var(--fraco)">'+esc(a.resultado)+'</small>':'')+'</span>'+
@@ -4531,18 +4531,18 @@ function telaVini(){
       (m.direcao==='entrada'&&m.grupo?'<b style="font-size:11.5px;color:#0a6cf0">'+esc(m.autor_nome||viniFoneBR(m.autor))+'</b><br>':'')+esc(m.texto||'')+'<div style="font-size:10.5px;color:#667;text-align:right">'+viniHora(m.em)+'</div></div></div>').join('')+'</div></div>'
     : '<div class="vazio">Nenhuma conversa ainda.</div>')+'</div>';
   viniRolar();
-  if((s.grupos||[]).length) h += '<div class="card"><b style="font-size:14px">Grupos em que o Vini está ('+s.grupos.length+')</b><div style="font-size:13px;margin-top:6px">'+s.grupos.map(g=>esc(g.nome)+' <small style="color:var(--fraco)">('+g.membros+')</small>').join(' · ')+'</div></div>';
+  if((s.grupos||[]).length) h += '<div class="card"><b style="font-size:14px">Grupos em que a Vica está ('+s.grupos.length+')</b><div style="font-size:13px;margin-top:6px">'+s.grupos.map(g=>esc(g.nome)+' <small style="color:var(--fraco)">('+g.membros+')</small>').join(' · ')+'</div></div>';
   return h;
 }
-async function viniPausar(p){ const r = await sb.from('vini_status').update({ pausado:p }).eq('id',1); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.vini.st.pausado = p; aviso(p?'Vini pausado — não responde nem envia até retomar.':'Vini retomado.','ok'); }
+async function viniPausar(p){ const r = await sb.from('vini_status').update({ pausado:p }).eq('id',1); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.vini.st.pausado = p; aviso(p?'Vica pausada — não responde nem envia até retomar.':'Vica retomada.','ok'); }
 async function viniPedido(p){
-  if(p==='desconectar' && !confirm('Desconectar o número do Vini? Vai precisar ler o QR de novo no celular.')) return;
+  if(p==='desconectar' && !confirm('Desconectar o número da Vica? Vai precisar ler o QR de novo no celular.')) return;
   const r = await sb.from('vini_status').update({ pedido:p, pedido_em:new Date().toISOString() }).eq('id',1); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   aviso('Pedido enviado ao motor — em até 30 segundos.','ok');
 }
 function viniContato(id){
   const c = S.vini.ct.find(x=>x.id===id) || { nome:'', telefone:'', pode_lancar:false, ativo:true };
-  abrirModal('<h2>'+(id?'Editar contato':'Novo contato do Vini')+'</h2><label>Nome</label><input id="vc-nome" value="'+esc(c.nome)+'">'+
+  abrirModal('<h2>'+(id?'Editar contato':'Novo contato da Vica')+'</h2><label>Nome</label><input id="vc-nome" value="'+esc(c.nome)+'">'+
     '<label>WhatsApp (com DDD)</label><input id="vc-fone" inputmode="tel" value="'+esc(c.telefone?viniFoneBR(c.telefone):'')+'" placeholder="(75) 99999-9999">'+
     '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="vc-lanca" style="width:auto"'+(c.pode_lancar?' checked':'')+'> Pode confirmar lançamentos (responder SIM)</label>'+
     '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vc-ativo" style="width:auto"'+(c.ativo?' checked':'')+'> Ativo</label>'+
@@ -4556,20 +4556,20 @@ async function viniSalvarContato(id){
   S.modal = null; aviso('Contato salvo.','ok'); viniCarregar();
 }
 function viniMandar(fone){
-  abrirModal('<h2>Mensagem pelo Vini</h2><div style="font-size:13px;color:var(--fraco)">Para '+esc(viniFoneBR(fone))+'. Sai assinada "Vini · Sistema MR".</div><textarea id="vm-txt" rows="4"></textarea>'+
+  abrirModal('<h2>Mensagem pela Vica</h2><div style="font-size:13px;color:var(--fraco)">Para '+esc(viniFoneBR(fone))+'. Sai assinada "Vica · Sistema MR".</div><textarea id="vm-txt" rows="4"></textarea>'+
     '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" onclick="viniEnviar(\''+fone+'\')">Enviar</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>');
 }
 async function viniEnviar(fone){
   const t = val('vm-txt').trim(); if(!t) return;
   const r = await sb.from('vini_saida').insert({ chat: fone+'@s.whatsapp.net', texto:t }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
-  S.modal = null; aviso('Na fila — o Vini envia em até 10 segundos.','ok');
+  S.modal = null; aviso('Na fila — a Vica envia em até 10 segundos.','ok');
 }
 
 /* ===== v121 (Renato, 20/11/2026): FUNCIONÁRIOS CIBERNÉTICOS — robôs internos do MR (modelo do RF Sistema).
    Os robôs rodam sozinhos no banco (pg_cron): fiscais de cada área a cada 15 min e o Vigia a cada 5 min (função robos_rodar).
    Cada divergência vira EXCEÇÃO; quando o problema some do sistema, ela fecha sozinha. Só o Renato vê (vini_dono()).
    Tabelas: robos, robos_pulso, excecoes, robos_config, cobrancas, chamados, uso_ia. */
-S.rob = { robos:null, pulso:[], exc:[], cfg:null, ia:[], f:'abertas', robo:'', carregando:false };
+S.rob = { robos:null, pulso:[], exc:[], cfg:null, ia:[], un:[], ud:[], ct:[], f:'abertas', robo:'', unid:'', carregando:false };
 function icoRobos(){ return '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">'+icoGrad('gRob')+
   '<rect x="6" y="16" width="16" height="14" rx="4" fill="url(#gRob)" opacity=".55"/><rect x="26" y="16" width="16" height="14" rx="4" fill="url(#gRob)" opacity=".55"/>'+
   '<rect x="14" y="9" width="20" height="18" rx="5" fill="url(#gRob)"/><circle cx="20" cy="18" r="2.4" fill="#fff"/><circle cx="28" cy="18" r="2.4" fill="#fff"/>'+
@@ -4583,6 +4583,8 @@ async function robCarregar(){
     sb.from('excecoes').select('*').or('status.neq.resolvida,resolvida_em.gte.'+d7).order('aberta_em',{ascending:false}).limit(2000),
     sb.from('robos_config').select('*').eq('id',1).maybeSingle(),
     sb.from('uso_ia').select('robo,tokens_in,tokens_out').gte('em', m1.toISOString()).limit(20000) ]);
+  const [un, ud, ct] = await Promise.all([ sb.from('mr_unidades').select('*').order('ordem'), sb.from('mr_unidade_destinos').select('*'), sb.from('vini_contatos').select('id,nome,ativo').order('nome') ]);
+  S.rob.un = un.data||[]; S.rob.ud = ud.data||[]; S.rob.ct = ct.data||[];
   S.rob.robos = r.data||[]; S.rob.pulso = p.data||[]; S.rob.exc = e.data||[]; S.rob.cfg = c.data||{}; S.rob.ia = ia.data||[]; S.rob.carregando = false; render();
 }
 function robResumo(){ const ab = (S.rob.exc||[]).filter(x=>x.status==='aberta'); return S.rob.robos ? ab.length+' exceção(ões) aberta(s) · robôs fiscais e vigia' : 'robôs fiscais de cada área, exceções e vigia'; }
@@ -4591,7 +4593,7 @@ function robQuando(t){ const m = robMinutos(t); if(m==null) return 'nunca'; if(m
 function robCustoMes(robo){ const c = S.rob.cfg||{}, l = S.rob.ia.filter(x=>!robo || x.robo===robo);
   const usd = l.reduce((a,x)=>a+(+x.tokens_in||0)*(+c.preco_in_1m||0)/1e6+(+x.tokens_out||0)*(+c.preco_out_1m||0)/1e6,0); return { chamadas:l.length, brl: usd*(+c.dolar||0) }; }
 function telaRobos(){
-  let h = '<div class="secao"><b>FUNCIONÁRIOS CIBERNÉTICOS</b><span>robôs que fiscalizam o sistema sozinhos · só exceções</span></div>';
+  let h = '<div class="secao"><b>FUNCIONÁRIOS CIBERNÉTICOS</b><span>agentes de cada sistema do ecossistema MR · cada unidade com os seus · só exceções</span></div>';
   if(!viniDono()) return h+'<div class="vazio">Você não tem acesso a esta aba.</div>';
   if(!S.rob.robos){ robCarregar(); return h+'<div class="vazio">Carregando…</div>'; }
   const ex = S.rob.exc, ab = ex.filter(x=>x.status==='aberta'), tr = ex.filter(x=>x.status==='tratamento'), cr = ab.filter(x=>x.critico);
@@ -4601,10 +4603,10 @@ function telaRobos(){
   h += '<div class="card"><div class="kpis">'+kpi('Exceções abertas', '<span style="color:'+(ab.length?'#d97706':'var(--verde)')+'">'+ab.length+'</span>')+
     kpi('Prioridade (≥ '+brl(+S.rob.cfg.limite_dono||1000)+' ou crítico)', '<span style="color:'+(cr.length?'var(--vermelho)':'var(--verde)')+'">'+cr.length+'</span>')+
     kpi('Em tratamento', tr.length)+kpi('Resolvidas hoje', '<span style="color:var(--verde)">'+resH+'</span>')+
-    kpi('Robôs rodando', ok+' de '+fiscais.length)+kpi('Custo de IA no mês', cm.chamadas?brl(cm.brl)+' <small style="font-size:11px;color:var(--fraco)">estimado</small>':'<span style="font-size:13px;color:var(--fraco)">medição na próxima versão do Vini</span>')+'</div>'+
-    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Fluxo: dado → robô da área → divergência vira exceção → (cobrança, quando os números da equipe entrarem) → quando o problema some, a exceção fecha sozinha. O Vini recebe só as exceções.</div></div>';
-  // cartões dos robôs
-  h += '<div class="cc-fontes" style="margin-bottom:14px">'+S.rob.robos.map(r=>{
+    kpi('Robôs rodando', ok+' de '+fiscais.length)+kpi('Custo de IA no mês', cm.chamadas?brl(cm.brl)+' <small style="font-size:11px;color:var(--fraco)">estimado</small>':'<span style="font-size:13px;color:var(--fraco)">medição na próxima versão da Vica</span>')+'</div>'+
+    '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Fluxo: dado → robô da área → divergência vira exceção → (cobrança, quando os números da equipe entrarem) → quando o problema some, a exceção fecha sozinha. A Vica recebe só as exceções.</div></div>';
+  // v311: o MR é o ecossistema; cada unidade (IDAD, NAFS, MR) tem os seus agentes, quem recebe e regras próprias
+  const robCard = r=>{
     const ps = S.rob.pulso.filter(p=>p.robo===r.id), u = ps[0], exr = ex.filter(x=>x.robo===r.id), abr = exr.filter(x=>x.status==='aberta').length, res7 = exr.filter(x=>x.status==='resolvida').length;
     let st, cor;
     if(r.id==='vini'){ const v = S.vini.st||{}; const vivo = v.visto_em && robMinutos(v.visto_em)<=2; st = vivo&&v.conectado ? (v.pausado?'Pausado':'Ligado') : 'Desligado'; cor = vivo&&v.conectado&&!v.pausado ? 'ok' : 'falta'; }
@@ -4617,16 +4619,19 @@ function telaRobos(){
         : '<div style="font-size:12.5px">Última rodada '+robQuando(u&&u.em)+(u?' · '+u.processados+' registros vistos · '+u.divergencias+' divergência(s)':'')+'</div>'+
           '<div style="font-size:12.5px"><b style="color:'+(abr?'#d97706':'var(--verde)')+'">'+abr+' aberta(s)</b> · '+res7+' resolvida(s) em 7 dias · '+ps.length+' rodadas em 7 dias</div>'+
           '<div><button class="bt g mini" onclick="robPausar(\''+r.id+'\','+(!r.ativo)+')">'+(r.ativo?'⏸ Pausar':'▶ Retomar')+'</button> <button class="bt g mini" onclick="S.rob.robo=\''+r.id+'\';S.rob.f=\'abertas\';render()">Ver exceções</button></div>')+
-      '</div>'; }).join('')+'</div>';
+      '</div>'; };
+  const uns = (S.rob.un||[]).length ? S.rob.un : [{id:'mr', nome:'Sistema MR', agente:'Vica'}];
+  h += uns.map(u=>robUnidadeHtml(u, S.rob.robos.filter(r=>(r.unidade||'mr')===u.id), robCard, ex)).join('');
   // exceções
   const F = [['abertas','Abertas ('+ab.length+')'],['criticas','Prioridade ('+cr.length+')'],['tratamento','Em tratamento ('+tr.length+')'],['resolvidas','Resolvidas 7 dias']];
   let l = S.rob.f==='abertas' ? ab : S.rob.f==='criticas' ? cr : S.rob.f==='tratamento' ? tr : ex.filter(x=>x.status==='resolvida');
   if(S.rob.robo) l = l.filter(x=>x.robo===S.rob.robo);
+  if(S.rob.unid){ const rs = S.rob.robos.filter(r=>(r.unidade||'mr')===S.rob.unid).map(r=>r.id); l = l.filter(x=>rs.includes(x.robo)); }
   l = l.slice().sort((a,b)=>(b.critico-a.critico) || (Math.abs(+b.valor||0)-Math.abs(+a.valor||0)));
   const nomeR = id => ((S.rob.robos.find(r=>r.id===id)||{}).nome||id);
   h += '<div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b style="font-size:14px;margin-right:6px">Exceções</b>'+
     F.map(f=>'<button class="bt '+(S.rob.f===f[0]?'':'g ')+'mini" onclick="S.rob.f=\''+f[0]+'\';render()">'+f[1]+'</button>').join('')+
-    '<select onchange="S.rob.robo=this.value;render()" style="width:auto;margin:0 0 0 auto"><option value="">Todos os robôs</option>'+S.rob.robos.filter(r=>r.id!=='vini').map(r=>'<option value="'+r.id+'"'+(S.rob.robo===r.id?' selected':'')+'>'+esc(r.nome)+'</option>').join('')+'</select></div>'+
+    (S.rob.unid?'<button class="bt mini" onclick="S.rob.unid=\'\';render()">'+esc(((S.rob.un||[]).find(u=>u.id===S.rob.unid)||{}).nome||S.rob.unid)+' ✕</button>':'')+'<select onchange="S.rob.robo=this.value;render()" style="width:auto;margin:0 0 0 auto"><option value="">Todos os robôs</option>'+S.rob.robos.filter(r=>r.id!=='vini').map(r=>'<option value="'+r.id+'"'+(S.rob.robo===r.id?' selected':'')+'>'+esc(r.nome)+'</option>').join('')+'</select></div>'+
     (l.length ? l.slice(0,200).map(x=>'<div class="cc-pend" style="align-items:flex-start"><div style="flex:1;min-width:220px">'+
       '<div>'+(x.critico?'<b style="color:var(--vermelho)">● </b>':'')+'<b>'+esc(x.titulo)+'</b></div>'+
       '<div style="font-size:12.5px;color:var(--fraco);margin-top:2px">'+esc(x.detalhe||'')+'</div>'+
@@ -4641,10 +4646,37 @@ function telaRobos(){
   h += '<div class="card"><b style="font-size:14px">Regras</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">'+
     '<div><label>Valor que vai direto para você</label><input id="rc-lim" type="number" step="100" value="'+(+c.limite_dono||1000)+'" style="width:140px"></div>'+
     '<div><label>Horário de mensagens</label><div style="display:flex;gap:6px;align-items:center"><input id="rc-hi" type="number" min="0" max="23" value="'+c.hora_ini+'" style="width:70px"> às <input id="rc-hf" type="number" min="0" max="23" value="'+c.hora_fim+'" style="width:70px"> h</div></div>'+
-    '<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="rc-rel" style="width:auto"'+(c.relatorio_ativo?' checked':'')+'> Relatório das 7h e 19h pelo Vini (só para você)</label>'+
+    '<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="rc-rel" style="width:auto"'+(c.relatorio_ativo?' checked':'')+'> Relatório das 7h e 19h pela Vica (só para você)</label>'+
     '<button class="bt" onclick="robSalvarCfg()" style="margin-bottom:8px">Salvar</button></div></div>';
   return h;
 }
+const ROB_UN_ICO = { mr:'🏢', idad:'🏥', nafs:'💉' };
+function robUnidadeHtml(u, robs, robCard, ex){
+  const ids = robs.map(r=>r.id), ab = ex.filter(x=>x.status==='aberta' && ids.includes(x.robo)), cr = ab.filter(x=>x.critico);
+  const dest = (S.rob.ud||[]).filter(d=>d.unidade===u.id).map(d=>({ d, c:(S.rob.ct||[]).find(c=>c.id===d.contato_id) })).filter(x=>x.c);
+  return '<div class="card" style="border-left:4px solid var(--verde);margin-bottom:14px">'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span style="font-size:26px">'+(ROB_UN_ICO[u.id]||'🧩')+'</span>'+
+      '<div style="flex:1;min-width:200px"><div style="font-size:16px;font-weight:800">'+esc(u.nome)+' <span style="font-size:12px;font-weight:700;color:var(--fraco)">· agente '+esc(u.agente||'Vica')+'</span></div>'+
+      '<div style="font-size:12px;color:var(--fraco)">'+esc(u.descricao||'')+'</div></div>'+
+      '<div style="text-align:right;font-size:12.5px"><b style="color:'+(ab.length?'#d97706':'var(--verde)')+'">'+ab.length+' exceção(ões) aberta(s)</b>'+(cr.length?' · <b style="color:var(--vermelho)">'+cr.length+' prioridade</b>':'')+
+      '<br><button class="bt g mini" style="margin-top:4px" onclick="S.rob.unid=\''+u.id+'\';S.rob.robo=\'\';S.rob.f=\'abertas\';render()">Ver exceções</button></div></div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;margin-bottom:10px;padding:8px 10px;background:var(--fundo2,#f4f7f9);border-radius:10px">'+
+      '<b>Recebe exceções e relatório:</b>'+(dest.length ? dest.map(x=>'<span class="chip" style="display:inline-flex;gap:4px;align-items:center;padding:3px 9px;border-radius:14px;background:#fff;border:1px solid var(--linha,#dde)">'+esc(x.c.nome)+
+        ' <a href="javascript:void 0" title="Tirar" onclick="robDestTirar(\''+u.id+'\',\''+x.c.id+'\')" style="color:var(--vermelho);text-decoration:none">✕</a></span>').join('') : '<span style="color:var(--vermelho)">ninguém ainda (vai para o Renato)</span>')+
+      ' <button class="bt g mini" onclick="robDestNovo(\''+u.id+'\')">+ Pessoa</button>'+
+      '<label style="display:flex;gap:6px;align-items:center;margin:0 0 0 auto"><input type="checkbox" style="width:auto" '+(u.relatorio_ativo?'checked ':'')+'onchange="robUnRel(\''+u.id+'\',this.checked)"> Relatório 7h e 19h</label></div>'+
+    '<div class="cc-fontes">'+(robs.length ? robs.map(robCard).join('') : '<div class="vazio">Nenhum agente nesta unidade.</div>')+'</div></div>';
+}
+function robDestNovo(un){
+  const ja = (S.rob.ud||[]).filter(d=>d.unidade===un).map(d=>d.contato_id), op = (S.rob.ct||[]).filter(c=>c.ativo && !ja.includes(c.id));
+  const u = (S.rob.un||[]).find(x=>x.id===un)||{};
+  abrirModal('<h2>Quem recebe — '+esc(u.nome||un)+'</h2><div style="font-size:13px;color:var(--fraco);margin-bottom:8px">Recebe pelo WhatsApp da Vica as exceções e o relatório desta unidade. Só aparecem os contatos cadastrados na Vica; para alguém novo, cadastre primeiro em Vica › Quem pode falar com a Vica.</div>'+
+    (op.length ? '<select id="rd-ct">'+op.map(c=>'<option value="'+c.id+'">'+esc(c.nome)+'</option>').join('')+'</select>' : '<div class="vazio">Todos os contatos já recebem.</div>')+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+(op.length?'<button class="bt" onclick="robDestGravar(\''+un+'\')">Gravar</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+}
+async function robDestGravar(un){ const r = await sb.from('mr_unidade_destinos').insert({ unidade:un, contato_id:val('rd-ct') }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.modal = null; aviso('Gravado.','ok'); robCarregar(); }
+async function robDestTirar(un, ct){ if(!confirm('Tirar esta pessoa da lista de quem recebe?')) return; const r = await sb.from('mr_unidade_destinos').delete().eq('unidade',un).eq('contato_id',ct); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); robCarregar(); }
+async function robUnRel(un, v){ const r = await sb.from('mr_unidades').update({ relatorio_ativo:v, atualizado_em:new Date().toISOString() }).eq('id',un); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); aviso(v?'Relatório ligado para esta unidade.':'Relatório desligado.','ok'); robCarregar(); }
 async function robPausar(id, ativo){ const r = await sb.from('robos').update({ ativo }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); aviso(ativo?'Robô retomado.':'Robô pausado — ele para de rodar até você retomar.','ok'); robCarregar(); }
 function robTratar(id, st){
   if(st==='aberta') return robSalvarTrat(id, st, null);
@@ -4736,7 +4768,7 @@ function telaIdad(){
     (tissPode() && idadVeTela('idadtiss') ? '<button type="button" class="bx" onclick="irPara(\'idadtiss\')"><div class="ic">'+icoTiss()+'</div><div><b>Faturamento TISS <span style="font-size:11px;background:#FFF4CC;color:#7a5a00;border-radius:6px;padding:1px 6px">teste</span></b><small>'+tissResumo()+'</small></div><span class="seta">›</span></button>' : '')+
   '</div>';
   h += '<div class="card" style="border-style:dashed"><div style="font-weight:800;margin-bottom:6px">Em construção</div>'+
-    '<div style="color:var(--fraco);font-size:13.5px;line-height:1.5">Este é o espaço do Hospital IDAD dentro do Sistema MR. As próximas funções serão definidas com o Vinicius e entram aqui como novas caixas.</div></div>';
+    '<div style="color:var(--fraco);font-size:13.5px;line-height:1.5">Este é o espaço do Hospital IDAD dentro do Sistema MR. As próximas funções serão definidas com a Vicacius e entram aqui como novas caixas.</div></div>';
   return h;
 }
 
@@ -7480,7 +7512,7 @@ async function obraExcluir(id){ if(!confirm('Excluir este gasto da obra?')) retu
    "São extratos de cartões diferentes; cada extrato vai para o seu cartão. Lá dentro, cada compra tem uma caixinha
    para selecionar e direcionar para quem vai aquela compra."
    - Cartões da obra = origens.obra (incluir/tirar pelo "+ Cartão"). Ordem: origens.obra_ordem.
-   - Fatura importada pela aba (ou pelo Vini) cai no cartão certo; cabeçalho em cartao_faturas (total impresso, vencimento).
+   - Fatura importada pela aba (ou pela Vica) cai no cartão certo; cabeçalho em cartao_faturas (total impresso, vencimento).
    - Destino de cada compra (sempre no próprio movimento, auditado):
        Obra do IDAD → movimento no CNPJ do IDAD, categoria "Obra do IDAD" + linha em idad_obra (movimento_id);
        Pessoal → Despesas pessoais da pessoa escolhida; CNPJ → movimento vai para o CNPJ; Tirar destino → volta para o "Apontar depois". */
@@ -7541,7 +7573,7 @@ function obraCartaoTela(o){
     (cartoesEdita() ? '<button class="bt g" onclick="cartaoAnexarNota()">🧾 Anexar nota</button> ' : '')+(cartoesEdita() ? '<button class="bt" onclick="obraImportarFatura(\''+o.id+'\')">⬆ Importar fatura</button>' : '')+
     '</div>';
   if(!cartoesEdita()) h += '<div class="aviso" style="margin-bottom:10px">👁️ <b>Só visualização</b> — você pode ver os cartões e as compras, mas não pode alterar nada.</div>';
-  if(!todas.length) return h+'<div class="vazio">Nenhuma compra deste cartão ainda. Toque em <b>Importar fatura</b> (PDF do banco) ou mande o PDF para o Vini no WhatsApp.</div>';
+  if(!todas.length) return h+'<div class="vazio">Nenhuma compra deste cartão ainda. Toque em <b>Importar fatura</b> (PDF do banco) ou mande o PDF para a Vica no WhatsApp.</div>';
   const fil = S.idad.obraFil || 'sem', cont = k => daFat.filter(m=>obraDestino(m).k===k).length;
   const lista = daFat.filter(m=>fil==='dir' ? obraDestino(m).k!=='sem' : obraDestino(m).k==='sem')   // v127: compra direcionada sai do cartão e vai para o destino.sort((a,b)=>String(a.data_movimento).localeCompare(String(b.data_movimento)));
   const sel = S.idad.obraSel || (S.idad.obraSel = {}), nSel = Object.keys(sel).filter(id=>sel[id] && lista.some(m=>m.id===id));
@@ -7558,7 +7590,7 @@ function obraCartaoTela(o){
         '<select id="ob-gas"'+dis+'><option value="">escolha…</option><option value="obra:">🏗️ Obra do IDAD</option>'+
         S.empresas.map(e=>'<option value="cnpj:'+e.id+'">🏢 '+esc(e.apelido||e.razao_social)+'</option>').join('')+
         '<optgroup label="Pessoal">'+areas.map(a=>'<option value="pes:'+a.dono_id+'">👤 '+(dono&&a.dono_id===dono.dono_id?'⭐ ':'')+esc(a.nome)+'</option>').join('')+'</optgroup></select></div></div>'+
-      '<div class="ob-2d">Exemplo: o Vinicius pagou no cartão dele, mas o dinheiro é da <b>NAFS</b> (passo 1) e a dívida é do <b>IDAD</b> (passo 2). Se o dinheiro é do próprio dono do cartão, deixe o passo 1 como está.</div>'+
+      '<div class="ob-2d">Exemplo: a Vicacius pagou no cartão dele, mas o dinheiro é da <b>NAFS</b> (passo 1) e a dívida é do <b>IDAD</b> (passo 2). Se o dinheiro é do próprio dono do cartão, deixe o passo 1 como está.</div>'+
       '<div class="ob-2b">'+(S.idad.obraDesfazer && S.idad.obraDesfazer.ate > Date.now() ? '<button class="bt g" onclick="obraDesfazer()" title="Volta as compras para onde estavam antes da última ação">⟲ Desfazer última ('+S.idad.obraDesfazer.n+' compra(s), '+S.idad.obraDesfazer.hora+')</button>' : '')+'<button class="bt"'+dis+' onclick="obraAplicar()">✔ Aplicar</button><button class="bt g"'+dis+' onclick="obraConfirmar(\'tirar\')">↩ Tirar destino</button></div></div>';
   }
   const todosMarc = lista.length && lista.every(m=>sel[m.id]);
@@ -7605,7 +7637,7 @@ function obraAplicar(){   // v126: 1) de quem é o dinheiro  2) para quem foi o 
    - Ação em lote (mais de 5 compras ou mais de R$ 5.000) pede CONFIRMAÇÃO mostrando o que vai acontecer;
      tirar destino de compras que JÁ tinham destino pede para digitar o número de compras.
    - Toda ação guarda o "antes" e mostra ⟲ Desfazer última por 30 min.
-   - O robô Vigia das Ações (banco) registra ação em massa como exceção e avisa o Renato pelo Vini. */
+   - O robô Vigia das Ações (banco) registra ação em massa como exceção e avisa o Renato pela Vica. */
 function obraIdsMarcados(){ return Object.keys(S.idad.obraSel||{}).filter(k=>S.idad.obraSel[k]); }
 function obraConfirmar(dest, alvo, dinheiro){
   const ids = obraIdsMarcados(); if(!ids.length) return aviso('Marque as compras primeiro.','erro');
@@ -7712,7 +7744,7 @@ async function obraCartoesSalvar(){
 }
 
 /* ===== v130 (Renato, 21/11/2026): CONSOLIDAÇÃO — "anexar nota e o sistema lê e casa com a dívida do cartão".
-   - Botão 🧾 Anexar nota em Cartões e contas (e o Vini pelo WhatsApp): lê a nota (ler-nota) e procura a compra em TODOS os cartões.
+   - Botão 🧾 Anexar nota em Cartões e contas (e a Vica pelo WhatsApp): lê a nota (ler-nota) e procura a compra em TODOS os cartões.
    - Casa quando: mesmo valor (à vista) ou parcela × nº de parcelas = valor da nota (tolerância de centavos de arredondamento),
      data da compra até 5 dias da emissão, e o nome do fornecedor parecido (ajuda a desempatar).
    - Casou → todas as parcelas daquela compra ficam VERDES "Consolidada · NF nº" (movimentos.nota_id → cartao_notas).
@@ -8534,7 +8566,7 @@ function telaIdadConv(){
   vig.forEach(x=>datas[x.vigencia_inicio]=1);
   h += '<div class="card"><div class="kpis">'+kpi('Convênios', String(convNomes().length))+kpi('Valores na tabela', String(vig.length))+
     kpi('A definir', '<span style="color:'+(ad.length?'#d97706':'inherit')+'">'+ad.length+'</span>')+kpi('Tabela de', Object.keys(datas).sort().map(dataBR).join(', ')||'—')+'</div>'+
-    (ad.length ? '<div style="margin-top:10px;font-size:13px;color:#7a5a00;background:#FFF4CC;border-radius:8px;padding:8px 11px">A definir com o Vinicius: '+
+    (ad.length ? '<div style="margin-top:10px;font-size:13px;color:#7a5a00;background:#FFF4CC;border-radius:8px;padding:8px 11px">A definir com a Vicacius: '+
       esc(ad.map(x=>x.convenio+' · '+convProcRot(x.procedimento,x.especialidade)).join(' | '))+'</div>' : '')+'</div>';
   if(veFich) h += convProducaoHtml();
   const f = permNorm(S.conv.busca);
@@ -8909,7 +8941,7 @@ function telaEscalaHub(){
 }
 
 /* ===== v63 (21/10/2026): caixa "💰 Financeiro" dentro de NAFS / ANESTESIA — PRODUÇÃO DOS ANESTESISTAS =====
-   Pedido do Renato: o Vinicius precisa ver o que cada anestesista produziu no mês. Só leitura, a partir dos
+   Pedido do Renato: a Vicacius precisa ver o que cada anestesista produziu no mês. Só leitura, a partir dos
    atendimentos já lançados (esc_dias do grupo aberto): quantos atendimentos, quantos o anestesista validou,
    quanto isso vale (só o validado conta, regra da v53/v59), quanto já foi pago e quanto falta pagar.
    Só mestre e dono enxergam esta caixa (os anestesistas e a equipe operacional não). */
@@ -11630,7 +11662,7 @@ async function prepEnviar(agId, pid){ const a = S.ag.lista.find(x=>x.id===agId),
    Esquerda: calendário do mês + prestadores. Direita: contadores (Horários, Disponíveis, Marcações, Extras/Máx. 6) e uma linha por horário
    (serviço, paciente, convênio, presença = fila de espera, Obs.). Em cada exame, as PENDÊNCIAS da marcação — muitas são feitas por telefone/WhatsApp:
    solicitação médica (falta trazer → recebida), carteirinha (falta → conferida) e autorização (não pedida → pedida → autorizada/negada, nº, senha, validade).
-   O AGENTE de pendências (robo 'exames', função robo_exames_rodar a cada 15 min) cobra a recepção pelas exceções do Vini e, se ligado
+   O AGENTE de pendências (robo 'exames', função robo_exames_rodar a cada 15 min) cobra a recepção pelas exceções da Vica e, se ligado
    (robos_config.exame_cobra_paciente), cobra o paciente pelo WhatsApp 2x ao dia (cpe_cobrar_pacientes_exame) — no máximo 1 mensagem por dia e 3 no total. */
 const EX_MAX_EXTRAS = 6;
 const EX_SOLI = { falta:['Falta trazer','#dc2626'], recebida:['Recebida','#0e9f6e'], nao_precisa:['Não precisa','#6b7280'] };
@@ -11673,14 +11705,14 @@ function exPendCard(){ const h0 = hojeISO(), l = S.ag.lista.filter(a=>a.tipo==='
     (l.length?'<button class="bt g mini" onclick="S.ex.verPend=!S.ex.verPend;render()">'+(S.ex.verPend?'Esconder':'Ver a lista')+'</button>':'')+
     '<span style="font-size:12.5px">Cobrar o paciente no WhatsApp: <b style="color:'+(S.ex.cobra?'#0e9f6e':'#6b7280')+'">'+(S.ex.cobra?'LIGADO':'DESLIGADO')+'</b></span>'+
     (mestre?'<button class="bt'+(S.ex.cobra?' g':'')+' mini" onclick="exCobraTroca()">'+(S.ex.cobra?'Desligar':'Ligar')+'</button>':'')+'</div>'+
-    '<div style="font-size:12.5px;color:var(--fraco);margin-top:4px">A recepção é cobrada pelo Vini (exceções de 15 em 15 minutos). '+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:4px">A recepção é cobrada pela Vica (exceções de 15 em 15 minutos). '+
       (S.ex.cobra?'O paciente recebe no WhatsApp o pedido da solicitação/carteirinha às 9h e às 16h (1 por dia, até 3 vezes).':'Com a cobrança ligada, o paciente recebe no WhatsApp o pedido da solicitação e da carteirinha (às 9h e às 16h, 1 por dia, até 3 vezes).')+'</div>';
   if(S.ex.verPend && l.length) h += '<table class="tb" style="margin-top:8px"><thead><tr><th>Dia</th><th>Paciente</th><th>Médico</th><th>Falta</th><th></th></tr></thead><tbody>'+l.map(a=>
     '<tr><td><b>'+dataBR(a.data).slice(0,5)+'</b> '+agHM(a.hora)+'</td><td>'+esc(a.paciente_nome)+'<br><small style="color:var(--fraco)">'+esc(a.telefone?mascaraTel(soDig(a.telefone)):'sem telefone')+'</small></td><td style="font-size:12.5px">'+esc(agNome(a.profissional_id))+'</td>'+
     '<td>'+exChips(a)+'<br><small style="color:#dc2626">'+esc(exPend(a).join(', '))+'</small></td><td><button class="bt mini" onclick="exPendAbrir(\''+a.id+'\')">Resolver</button></td></tr>').join('')+'</tbody></table>';
   return h+'</div>'; }
 async function exCobraTroca(){ const v = !S.ex.cobra;
-  if(v && !confirm('Ligar a cobrança automática? O Vini vai mandar mensagem no WhatsApp dos pacientes com exame marcado que ainda não entregaram a solicitação ou a carteirinha.')) return;
+  if(v && !confirm('Ligar a cobrança automática? A Vica vai mandar mensagem no WhatsApp dos pacientes com exame marcado que ainda não entregaram a solicitação ou a carteirinha.')) return;
   const r = await sb.from('robos_config').update({ exame_cobra_paciente:v }).eq('id',1).select().maybeSingle();
   if(r.error || !r.data) return aviso('Não mudou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   S.ex.cobra = v; aviso(v?'Cobrança do paciente LIGADA.':'Cobrança do paciente desligada.','ok'); }
