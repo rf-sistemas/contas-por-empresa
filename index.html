@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v325">
+<meta name="rf-versao" content="v326">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v325',
+  versao : 'v326',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -499,14 +499,16 @@ function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil &&
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
    além da área (Recepção, Médico, Faturamento…), cada login pode ter o módulo LIBERADO ('idad+<tela>') ou BLOQUEADO ('idad-<tela>')
    na tela ⚙ Parâmetros do IDAD. O login mestre vê tudo. Dado protegido (prontuário, TISS, financeiro) continua exigindo a área no banco. */
-function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; if(papel()==='mestre') return true; const ab = (S.perfil && S.perfil.abas) || [];
+/* v326 (LGPD, Renato 06/12/2026): login de médico (só idad + idad:medico) vê só o Consultório — o banco já entrega só os pacientes dele */
+function ehMedicoRestrito(){ const p = S.perfil||{}, ab = p.abas; return ['mestre','dono'].indexOf(p.papel)<0 && Array.isArray(ab) && ab.indexOf('idad:medico')>=0 && ab.every(a=>a==='idad'||a==='idad:medico'); }
+function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; if(papel()==='mestre') return true; if(ehMedicoRestrito()) return t==='idadmed'; const ab = (S.perfil && S.perfil.abas) || [];
   if(Array.isArray(ab) && ab.indexOf('idad')>=0){ if(ab.indexOf('idad-'+t)>=0) return false; if(ab.indexOf('idad+'+t)>=0) return true; }
   return !l || l.some(idadArea); }
 const PERFIL_FIN_IDAD = ['idad','idad:financeiro','idad:faturamento','idad:recepcao'];
 function ehPerfilFinIdad(a){ return Array.isArray(a) && a.length===PERFIL_FIN_IDAD.length && PERFIL_FIN_IDAD.every(k=>a.indexOf(k)>=0); }
 function permReservada(k){ return k===ABA_PRIVADA || IDAD_RES.indexOf(k)>=0 || k.indexOf('idad:')===0 || (k.indexOf(':')>0 && SUB_RESERVADA.indexOf(k.split(':')[1])>=0); }
 function permNorm(t){ return String(t||'').trim().toLowerCase(); }
-/* v72 (Renato, 09/11/2026): DESPESAS PESSOAIS da Vicacius — aba privada. Mestre e dono veem sempre; os demais logins
+/* v72 (Renato, 09/11/2026): DESPESAS PESSOAIS da Vinicius — aba privada. Mestre e dono veem sempre; os demais logins
    só se a aba estiver marcada EXPLICITAMENTE nas permissões (abas = null NÃO libera). O banco trava igual (cpe_ve_pessoais). */
 const ABA_PRIVADA = 'pessoais';
 /* v96 (Renato, 17/11/2026): Despesas pessoais vira ECOSSISTEMA — cada médico tem a SUA área (pessoais_area).
@@ -925,7 +927,7 @@ function tabelaMovimentos(movs){
          '<th style="text-align:right">Valor</th><th></th></tr></thead><tbody>'+linhas+'</tbody></table>';
 }
 
-/* ---------- v72 (Renato, 09/11/2026): DESPESAS PESSOAIS da Vicacius ----------
+/* ---------- v72 (Renato, 09/11/2026): DESPESAS PESSOAIS da Vinicius ----------
    Ficam na mesma tabela "movimentos" com pessoal = true e sem CNPJ: não entram no resumo dos CNPJs nem na fila.
    Chegam de dois jeitos: da fila "Apontar depois" (opção 👤 Despesa pessoal) ou lançadas à mão aqui. */
 const PES_CATS = ['Casa','Alimentação','Saúde','Educação','Transporte / carro','Lazer','Viagem','Vestuário','Contas e serviços','Impostos e taxas','Família','Empréstimo','Outros'];
@@ -964,7 +966,7 @@ function telaPessoais(){
       (tEnt? kpi('Entradas / estornos', brl(tEnt)) : '')+
     '</div></div>';
 
-  // v162 (igual ao esboço da Vicacius): nome no topo e as 4 caixas uma embaixo da outra, antes de tudo; o resto da área fica abaixo
+  // v162 (igual ao esboço da Vinicius): nome no topo e as 4 caixas uma embaixo da outra, antes de tudo; o resto da área fica abaixo
   if(finPesVini(area)) h = '<div class="secao"><b>'+esc(pesPrimeiro(area.nome)).toUpperCase()+'</b><span>Financeiro da área pessoal</span></div>'+
     '<div class="bxs" style="grid-template-columns:1fr;max-width:560px">'+
     cpeCaixa('finhub','↕️','Entrada<br>Saída', finResumoHub())+cpeCaixa('findeb','🔻','Débitos', finResumoAb('saida'))+
@@ -2848,7 +2850,7 @@ Object.assign(window, {
 iniciar();
 /* ===================== ESCALA DE ANESTESIA (v30 · 20/10/2026) =====================
    Pedido do Renato: o hospital manda a ESCALA CIRÚRGICA do mês (dia, unidade, cirurgião e especialidade)
-   e a equipe da Vicacius escala UM anestesista por dia em cada unidade. Cada dia tem um valor (padrão do
+   e a equipe da Vinicius escala UM anestesista por dia em cada unidade. Cada dia tem um valor (padrão do
    anestesista ou da unidade) e o CNPJ que paga; o sistema soma por anestesista e por CNPJ, marca o que já
    foi pago e lança os pagamentos do mês no Painel como saídas.
    Tabelas: esc_locais (unidades), esc_anestesistas, esc_dias (único por data+unidade).
@@ -4240,7 +4242,7 @@ function cpeCaixa(id, ic, titulo, desc, bad){
     '<div><b>'+titulo+'</b>'+(desc?'<small>'+desc+'</small>':'')+'</div><span class="seta">›</span></button>';
 }
 
-/* ===== v160 (Vinicius/Renato, 26/11/2026): FINANCEIRO REAGRUPADO — esboço da Vicacius.
+/* ===== v160 (Vinicius/Renato, 26/11/2026): FINANCEIRO REAGRUPADO — esboço da Vinicius.
    Início › Financeiro: Entrada e Saída (abre Entrada e Saída), Débitos, Créditos, Obrigatoriedade.
    As caixas antigas (CNPJs, Apontar depois, Cartões e contas, Nomes, Despesas pessoais) continuam logo abaixo.
    Débitos = saídas ainda não pagas · Créditos = entradas ainda não recebidas · Obrigatoriedade = contas que se
@@ -4816,8 +4818,6 @@ function telaIdad(){
     ['financeiro', (idadVeTela('idadfixop')?'<button type="button" class="bx" onclick="irPara(\'idadfixop\')"><div class="ic" style="font-size:30px">📌</div><div><b>Dívidas fixas</b><small>folha, aluguel, condomínio, empréstimos · marcar pago e anexar boleto</small></div><span class="seta">›</span></button>':'')]
   ];
   h += IDAD_SETORES.map(st=>{ const c = BX.filter(x=>x[0]===st[0]).map(x=>x[1]).filter(Boolean).join(''); return c ? '<div class="secao" style="margin-top:18px"><b>'+st[1].toUpperCase()+'</b><span>'+st[2]+'</span></div><div class="bxs">'+c+'</div>' : ''; }).join('');
-  h += '<div class="card" style="border-style:dashed"><div style="font-weight:800;margin-bottom:6px">Em construção</div>'+
-    '<div style="color:var(--fraco);font-size:13.5px;line-height:1.5">Este é o espaço do Hospital IDAD dentro do Sistema MR. As próximas funções serão definidas com a Vicacius e entram aqui como novas caixas.</div></div>';
   return h;
 }
 
@@ -6206,7 +6206,7 @@ function filaBotaoGlobal(){
      navegando — sempre vai ter alguém para colocar na fila". Agora aparece também com a ficha/OS aberta (antes sumia — v232).
      Com janela aberta fica compacto, no meio da borda direita, para não cobrir os botões da janela (Salvar/Receber/Fechar).
      Continua só dentro do Hospital IDAD (o IDAD é individual dentro do MR). */
-  const base = !!S.user && !S.mfa && !S.anesTok && filaIdadTela() && !(S.tela==='idadmed' && !S.modal), compacto = !!S.modal;   // v294: no Consultório a Fila de espera fica na barra da fila, e o Histórico sai (o médico usa o do prontuário)
+  const base = !!S.user && !S.mfa && !S.anesTok && filaIdadTela() && !(S.tela==='idadmed' && !S.modal) && !(ehMedicoRestrito() && S.tela!=='idadmed'), compacto = !!S.modal;   // v294: no Consultório a Fila de espera fica na barra da fila, e o Histórico sai (o médico usa o do prontuário)
   const estilo = (el, ordem, grande, cor) => { el.style.cssText = compacto
       ? 'position:fixed;right:0;top:calc(50% '+(ordem?'+ 8px':'- 58px')+');z-index:9000;border:0;border-radius:12px 0 0 12px;padding:10px 10px 10px 12px;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:-3px 4px 14px rgba(10,108,240,.35);'+cor
       : 'position:fixed;right:18px;bottom:'+(ordem?'46':'104')+'px;z-index:9000;border-radius:999px;font-weight:800;cursor:pointer;'+grande+cor; };
@@ -8063,7 +8063,7 @@ function obraCartaoTela(o){
         '<select id="ob-gas"'+dis+'><option value="">escolha…</option><option value="obra:">🏗️ Obra do IDAD</option>'+
         S.empresas.map(e=>'<option value="cnpj:'+e.id+'">🏢 '+esc(e.apelido||e.razao_social)+'</option>').join('')+
         '<optgroup label="Pessoal">'+areas.map(a=>'<option value="pes:'+a.dono_id+'">👤 '+(dono&&a.dono_id===dono.dono_id?'⭐ ':'')+esc(a.nome)+'</option>').join('')+'</optgroup></select></div></div>'+
-      '<div class="ob-2d">Exemplo: a Vicacius pagou no cartão dele, mas o dinheiro é da <b>NAFS</b> (passo 1) e a dívida é do <b>IDAD</b> (passo 2). Se o dinheiro é do próprio dono do cartão, deixe o passo 1 como está.</div>'+
+      '<div class="ob-2d">Exemplo: a Vinicius pagou no cartão dele, mas o dinheiro é da <b>NAFS</b> (passo 1) e a dívida é do <b>IDAD</b> (passo 2). Se o dinheiro é do próprio dono do cartão, deixe o passo 1 como está.</div>'+
       '<div class="ob-2b">'+(S.idad.obraDesfazer && S.idad.obraDesfazer.ate > Date.now() ? '<button class="bt g" onclick="obraDesfazer()" title="Volta as compras para onde estavam antes da última ação">⟲ Desfazer última ('+S.idad.obraDesfazer.n+' compra(s), '+S.idad.obraDesfazer.hora+')</button>' : '')+'<button class="bt"'+dis+' onclick="obraAplicar()">✔ Aplicar</button><button class="bt g"'+dis+' onclick="obraConfirmar(\'tirar\')">↩ Tirar destino</button></div></div>';
   }
   const todosMarc = lista.length && lista.every(m=>sel[m.id]);
@@ -9061,7 +9061,7 @@ function telaIdadConv(){
   vig.forEach(x=>datas[x.vigencia_inicio]=1);
   h += '<div class="card"><div class="kpis">'+kpi('Convênios', String(convNomes().length))+kpi('Valores na tabela', String(vig.length))+
     kpi('A definir', '<span style="color:'+(ad.length?'#d97706':'inherit')+'">'+ad.length+'</span>')+kpi('Tabela de', Object.keys(datas).sort().map(dataBR).join(', ')||'—')+'</div>'+
-    (ad.length ? '<div style="margin-top:10px;font-size:13px;color:#7a5a00;background:#FFF4CC;border-radius:8px;padding:8px 11px">A definir com a Vicacius: '+
+    (ad.length ? '<div style="margin-top:10px;font-size:13px;color:#7a5a00;background:#FFF4CC;border-radius:8px;padding:8px 11px">A definir com a Vinicius: '+
       esc(ad.map(x=>x.convenio+' · '+convProcRot(x.procedimento,x.especialidade)).join(' | '))+'</div>' : '')+'</div>';
   if(veFich) h += convProducaoHtml();
   const f = permNorm(S.conv.busca);
@@ -9436,7 +9436,7 @@ function telaEscalaHub(){
 }
 
 /* ===== v63 (21/10/2026): caixa "💰 Financeiro" dentro de NAFS / ANESTESIA — PRODUÇÃO DOS ANESTESISTAS =====
-   Pedido do Renato: a Vicacius precisa ver o que cada anestesista produziu no mês. Só leitura, a partir dos
+   Pedido do Renato: a Vinicius precisa ver o que cada anestesista produziu no mês. Só leitura, a partir dos
    atendimentos já lançados (esc_dias do grupo aberto): quantos atendimentos, quantos o anestesista validou,
    quanto isso vale (só o validado conta, regra da v53/v59), quanto já foi pago e quanto falta pagar.
    Só mestre e dono enxergam esta caixa (os anestesistas e a equipe operacional não). */
@@ -12473,7 +12473,7 @@ async function exPendSalvar(){ const a = S.ag.lista.find(x=>x.id===_exp.id); if(
    e ATENDIMENTO EM UMA TELA: do horário marcado abre a guia já preenchida; "Finalizar atendimento" grava a guia no Faturamento TISS
    e marca o horário como atendido. Tabelas agenda e agenda_medicos (RLS cpe_ve_agenda: Renato e quem tiver a aba 'agenda' ou 'tiss'). */
 S.ag = { carregado:false, carregando:false, dia:null, vista:'medico', medico:'', lista:[], grade:[], gdia:[], pacs:[], erro:null, busca:'', conv:'' };
-function agPode(){ const p = S.perfil||{}; return tissPode() || (Array.isArray(p.abas) && (p.abas.indexOf('agenda')>=0 || (p.abas.indexOf('idad')>=0 && (p.abas.indexOf('idad:recepcao')>=0 || p.abas.indexOf('idad:medico')>=0 || p.abas.indexOf('idad:exames')>=0)))); }
+function agPode(){ const p = S.perfil||{}; if(ehMedicoRestrito()) return false; return tissPode() || (Array.isArray(p.abas) && (p.abas.indexOf('agenda')>=0 || (p.abas.indexOf('idad')>=0 && (p.abas.indexOf('idad:recepcao')>=0 || p.abas.indexOf('idad:medico')>=0 || p.abas.indexOf('idad:exames')>=0)))); }
 const AG_ST = { agendado:['Agendado','#0a6cf0','#e8f1ff'], confirmado:['Confirmado','#0e9f6e','#e6f8f1'], chegou:['Chegou','#7c3aed','#f1eafe'],
   atendido:['Atendido','#047857','#d9f7ea'], faltou:['Faltou','#dc2626','#fdecea'], cancelado:['Cancelado','#6b7280','#f1f2f4'] };
 const AG_TIPO = { consulta:'Consulta', exame:'Exame', cirurgia:'Cirurgia' };
