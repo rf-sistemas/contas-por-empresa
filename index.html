@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v332">
+<meta name="rf-versao" content="v333">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v332',
+  versao : 'v333',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -13754,7 +13754,7 @@ function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
     return '<button class="bt'+(sel?'':' g')+'" style="min-width:64px;padding:10px 0'+(fut?';opacity:.35':'')+'"'+(fut?' disabled':'')+' onclick="cmProdSet(\''+v+'\')">'+MES[i-1]+'</button>'; };
   let h = '<div class="card"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><button class="bt g" onclick="cmProdSet(\''+(ano-1)+(mesSel?'-'+String(mesSel).padStart(2,'0'):'')+'\')">‹</button>'+
       '<b style="font-size:20px;min-width:70px;text-align:center">'+ano+'</b><button class="bt g"'+(ano>=Number(hj.slice(0,4))?' disabled':'')+' onclick="cmProdSet(\''+(ano+1)+(mesSel?'-'+String(mesSel).padStart(2,'0'):'')+'\')">›</button>'+
-      '<span style="flex:1"></span><button class="bt'+(mesSel?' g':'')+'" onclick="cmProdSet(\''+ano+'\')">📅 Ano todo</button></div>'+
+      '<span style="flex:1"></span><button class="bt'+(mesSel?' g':'')+'" onclick="cmProdSet(\''+ano+'\')">📅 Ano todo</button><button class="bt g" onclick="cmProdExport(\'xlsx\')" title="Baixar em Excel">⬇ Excel</button><button class="bt g" onclick="cmProdExport(\'pdf\')" title="Baixar em PDF">⬇ PDF</button></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(mb).join('')+'</div>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px"><b>'+(mesSel?ppMesBR(m):'Ano '+ano)+'</b> · tudo o que você fez (Smart e MR). "Você recebe" é a estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.</div></div>';
   if(C.prod==null) return h+'<div class="vazio">Carregando a sua produção…</div>';
@@ -13766,6 +13766,46 @@ function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
   h += '<div class="card" style="overflow-x:auto;max-height:48vh"><b>Item a item</b><table class="tab" style="margin-top:6px;font-size:12.5px"><thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Procedimento</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Você recebe</th><th>Situação</th></tr></thead><tbody>'+
     (L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente||'')+'</td><td>'+esc(x.convenio||'')+'</td><td>'+esc(x.procedimento||'')+'</td><td style="text-align:right">'+brl(+x.valor)+'</td><td>'+(x.perc==null?'—':(+x.perc)+'%')+'</td><td style="text-align:right">'+(x.recebe==null?'<span style="color:#b45309">a definir</span>':brl(+x.recebe))+'</td><td><small>'+esc(x.situacao||'')+'</small></td></tr>').join('') || '<tr><td colspan="8" class="vazio">Nada neste mês.</td></tr>')+'</tbody></table></div>';
   return h; }
+/* v333 (Renato 06/12: "falta um botão para o médico extrair do sistema os dados dos valores, em Excel e PDF") */
+async function cmProdExport(tipo){ const C = S.cm, L = C.prod||[]; if(C.prod==null) return aviso('Aguarde carregar a produção.','erro'); if(!L.length) return aviso('Nada neste período para baixar.','erro');
+  const m = C.prodMes || hojeISO().slice(0,7), per = m.length>4 ? ppMesBR(m) : 'Ano '+m, med = ((S.tiss.profs||[]).find(p=>p.id===C.vinc)||{}).nome || (S.perfil||{}).nome || 'Médico';
+  const tot = L.reduce((t,x)=>t+(+x.valor||0),0), rec = L.reduce((t,x)=>t+(+x.recebe||0),0), sem = L.filter(x=>x.perc==null).length;
+  const g = {}; L.forEach(x=>{ const k = x.convenio||'—'; g[k] = g[k] || { n:0, v:0, r:0, s:0 }; g[k].n++; g[k].v += +x.valor||0; if(x.perc==null) g[k].s++; else g[k].r += +x.recebe||0; });
+  const ks = Object.keys(g).sort((a,b)=>g[b].v-g[a].v), nome = 'Producao - '+cmCurto(med)+' - '+per.replace(/\//g,'-');
+  const nota = '"Você recebe" é estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.';
+  aviso('Preparando o '+(tipo==='pdf'?'PDF':'Excel')+'…','ok'); let blob;
+  try{
+    if(tipo==='xlsx'){ await fichXlsxLib(); const dt = d=>{ const q = String(d||'').slice(0,10).split('-').map(Number); return q.length===3 ? (Date.UTC(q[0],q[1]-1,q[2]) - Date.UTC(1899,11,30))/86400000 : ''; };
+      const ri = [['Data','Paciente','Convênio','Procedimento','Valor (R$)','% repasse','Você recebe (R$)','Situação']].concat(L.map(x=>[dt(x.data), x.paciente||'', x.convenio||'', x.procedimento||'', +x.valor||0, x.perc==null?'':+x.perc, x.recebe==null?'a definir':+x.recebe, x.situacao||'']));
+      ri.push(['TOTAL','','','',tot,'',rec,'']);
+      const w1 = XLSX.utils.aoa_to_sheet(ri); for(let r=1; r<ri.length; r++){ const a = w1['A'+(r+1)]; if(a && a.t==='n') a.z = 'dd/mm/yyyy'; ['E','G'].forEach(c=>{ const x = w1[c+(r+1)]; if(x && x.t==='n') x.z = '"R$" #,##0.00'; }); }
+      w1['!cols'] = [11,34,26,48,13,10,16,14].map(w=>({ wch:w })); w1['!autofilter'] = { ref:'A1:H'+(ri.length-1) };
+      const rc = [['Médico', med],['Período', per],[],['Convênio','Itens','Produção (R$)','Você recebe (R$)','Itens a definir']].concat(ks.map(k=>[k, g[k].n, g[k].v, g[k].r, g[k].s])).concat([['TOTAL', L.length, tot, rec, sem],[],[nota]]);
+      const w2 = XLSX.utils.aoa_to_sheet(rc); for(let r=5; r<=rc.length; r++) ['C','D'].forEach(c=>{ const x = w2[c+r]; if(x && x.t==='n') x.z = '"R$" #,##0.00'; }); w2['!cols'] = [30,8,16,18,14].map(w=>({ wch:w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, w2, 'Por convênio'); XLSX.utils.book_append_sheet(wb, w1, 'Item a item');
+      blob = new Blob([XLSX.write(wb,{ bookType:'xlsx', type:'array' })], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+    else { await relPdfLib(); const doc = new window.jspdf.jsPDF({ orientation:'landscape', unit:'mm', format:'a4' }), W = doc.internal.pageSize.getWidth(), n = v => 'R$ '+(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+      doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(20,30,45); doc.text('MINHA PRODUÇÃO', W/2, 14, { align:'center' });
+      doc.setFontSize(10.5); doc.setFont('helvetica','normal'); doc.text(med+'   ·   '+per+'   ·   emitido em '+new Date().toLocaleString('pt-BR').slice(0,17), W/2, 20, { align:'center' });
+      doc.setFont('helvetica','bold'); doc.text('Itens: '+L.length+'     Produção: '+n(tot)+'     Você recebe (estimado): '+n(rec)+(sem?'     A definir: '+sem+' item(ns)':''), 14, 29);
+      const hs = { fillColor:[10,108,240], textColor:255, fontStyle:'bold' };
+      doc.autoTable({ startY:33, theme:'grid', styles:{ fontSize:9, cellPadding:1.6 }, headStyles:hs, head:[['Convênio','Itens','Produção','Você recebe']],
+        body: ks.map(k=>[k, String(g[k].n), n(g[k].v), g[k].s===g[k].n ? 'a definir' : n(g[k].r)+(g[k].s?' (+'+g[k].s+' a definir)':'')]).concat([['TOTAL', String(L.length), n(tot), n(rec)]]),
+        columnStyles:{ 1:{ halign:'center' }, 2:{ halign:'right' }, 3:{ halign:'right' } }, didParseCell:d=>{ if(d.section==='body' && d.row.index===ks.length) d.cell.styles.fontStyle='bold'; } });
+      doc.autoTable({ startY:doc.lastAutoTable.finalY+6, theme:'striped', styles:{ fontSize:8, cellPadding:1.3 }, headStyles:hs, head:[['Data','Paciente','Convênio','Procedimento','Valor','%','Você recebe','Situação']],
+        body: L.map(x=>[dataBR(x.data), x.paciente||'', x.convenio||'', x.procedimento||'', n(x.valor), x.perc==null?'—':(+x.perc)+'%', x.recebe==null?'a definir':n(x.recebe), x.situacao||'']),
+        columnStyles:{ 0:{ cellWidth:19 }, 4:{ halign:'right' }, 5:{ halign:'center' }, 6:{ halign:'right' } } });
+      const pg = doc.internal.getNumberOfPages(); for(let i=1; i<=pg; i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.text(nota, 14, 203); doc.text('Sistema MR · página '+i+'/'+pg, W-14, 203, { align:'right' }); }
+      blob = doc.output('blob'); }
+    const limpo = nome.normalize('NFD').replace(/[̀-ͯ]/g,''), path = 'medprod/'+S.user.id+'/'+Date.now()+'-'+limpo.replace(/[^\w.\- ]/g,'').replace(/\s+/g,'_')+'.'+tipo;
+    const up = await sb.storage.from('notas').upload(path, blob, { upsert:false }); if(up.error) throw new Error(up.error.message);
+    const r = await sb.storage.from('notas').createSignedUrl(path, 3600, { download: limpo+'.'+tipo }); if(r.error || !r.data) throw new Error(r.error ? r.error.message : 'sem link');
+    _relLink = r.data.signedUrl; S.msg = null;
+    S.modal = '<div class="modalbg"><div class="modal" style="max-width:520px"><h2 style="margin:0 0 6px">⬇ '+(tipo==='pdf'?'PDF':'Excel')+' pronto</h2><div style="color:var(--fraco);font-size:13.5px;margin-bottom:12px">'+esc(limpo)+'.'+tipo+' · '+L.length+' item(ns) · '+brl(tot)+'</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt" onclick="cmProdBaixar()">⬇ Baixar o '+(tipo==='pdf'?'PDF':'Excel')+'</button><button class="bt g" onclick="cmRecAbrir()">‹ Voltar à produção</button></div>'+
+      '<div style="font-size:12px;color:var(--fraco);margin-top:10px">O arquivo vai para a pasta Downloads do aparelho. O link vale por 1 hora.</div></div></div>'; render();
+  }catch(e){ aviso('Não gerou: '+e.message,'erro'); } }
+function cmProdBaixar(){ const u = _relLink; if(!u) return; const w = window.open(u,'_blank'); if(!w) location.href = u; setTimeout(cmRecAbrir, 500); }
 function cmRecFechar(){ S.cm.recAberto = false; S.modal = null; render(); }
 function cmRecHtml(){ const C = S.cm; if(!C.vinc) return '<div class="card">Os recibos aparecem só para o login do médico.</div>';
   if(C.rec==null){ setTimeout(cmRecCarregar,0); return '<div class="vazio">Carregando os seus recibos…</div>'; }
