@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v322">
+<meta name="rf-versao" content="v323">
 <meta name="rf-data" content="2026-12-05">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v322',
+  versao : 'v323',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6541,7 +6541,7 @@ function fchCanc(d){ const c = d.cancelados||{}, L = d.cancelados_lista||[];
     ((d.cancel_por_usuario||[]).map(x=>'<tr><td><b>'+esc(x.usr)+'</b></td><td>'+x.n+'</td><td style="text-align:right">'+brl(+x.total)+'</td></tr>').join('')||'<tr><td colspan="3" class="vazio">Nenhum.</td></tr>')+'</tbody></table></div>';
   h += '<div class="card" style="overflow-x:auto"><b style="font-size:14px">Lista para conferir</b><table class="tab" style="margin-top:8px;min-width:820px"><thead><tr><th>Dia</th><th>Recibo</th><th>Paciente / responsável</th><th style="text-align:right">Valor</th><th>Lançou</th><th>Cancelou</th><th>Quando</th><th>Motivo</th></tr></thead><tbody>'+
     (L.map(x=>'<tr><td>'+String(x.dia).split('-').reverse().join('/')+'</td><td>'+esc(x.recibo)+'</td><td>'+esc(x.nome||'—')+'</td><td style="text-align:right"><b>'+brl(+x.vlr)+'</b></td><td>'+esc(x.usr||'—')+'</td><td>'+esc(x.cancelou)+'</td><td>'+esc(String(x.quando||'').replace('T',' ').split(' ')[0].split('-').reverse().join('/'))+'</td><td>'+esc(x.motivo)+'</td></tr>').join('')||'<tr><td colspan="8" class="vazio">Nenhum cancelamento sem recibo novo no período.</td></tr>')+'</tbody></table></div>';
-  return h; }
+  return h + fchCnMR(); }
 function fchConv(d){ const L = d.convenios||[], t = d.conv_tot||{};
   let h = '<div class="card"><div class="kpis">'+kpi('Faturado', brl(+t.fat||0))+kpi('Recebido', brl(+t.rec||0))+kpi('Glosa registrada', brl(+t.glo||0))+
     kpi('Pago a menos', '<span style="color:var(--vermelho)">'+brl(+t.menos||0)+'</span>')+kpi('Ainda sem pagamento', brl(+t.aberto||0))+
@@ -11956,8 +11956,11 @@ function rxRecPagar(id){ _rxPag = { id, data: hojeISO(), forma:'PIX' };
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bt g" onclick="fecharModal()">Cancelar</button><button class="bt" onclick="rxRecPagarSalvar()">Gravar</button></div>'); }
 async function rxRecPagarSalvar(){ const p = _rxPag; const r = await sb.from('repasses_medicos').update({ status:'pago', pago_em:p.data, forma:p.forma }).eq('id',p.id).select().maybeSingle();
   if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); const i = RX.reps.findIndex(x=>x.id===p.id); if(i>=0) RX.reps[i] = r.data; fecharModal(); aviso('✔ Repasse marcado como pago.'); render(); }
-async function rxRecCancelar(id){ if(!confirm('Cancelar este recibo? Ele continua na lista como cancelado.')) return;
-  const r = await sb.from('repasses_medicos').update({ status:'cancelado' }).eq('id',id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+async function rxRecCancelar(id){   // v323: cancelamento só com justificativa
+  const j = prompt('Por que este recibo de repasse está sendo cancelado? (obrigatório — aparece no fechamento)'); if(j==null) return;
+  if(String(j).trim().length<10) return aviso('Escreva a justificativa (pelo menos 10 letras). O recibo não foi cancelado.','erro');
+  const ant = (RX.reps||[]).find(x=>x.id===id)||{};
+  const r = await sb.from('repasses_medicos').update({ status:'cancelado', obs: ((ant.obs?ant.obs+' ':'')+'[Cancelado em '+new Date().toLocaleString('pt-BR').slice(0,17)+' por '+rcQuem()+': '+String(j).trim()+']') }).eq('id',id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   const i = RX.reps.findIndex(x=>x.id===id); if(i>=0) RX.reps[i] = r.data; render(); }
 
 /* ---------- convênios e preços ---------- */
@@ -12501,7 +12504,7 @@ function telaIdadAgenda(){
   if(fp.length) h += '<div class="card" style="background:var(--er-bg);border-color:var(--er-bd);color:var(--er-tx)"><b>⚠ '+fp.length+' atendimento'+(fp.length>1?'s':'')+' a cobrar na recepção (particular e pré-pago) · '+brl(fp.reduce((s,a)=>s+(+a.valor||0),0))+'</b>'+
     fp.slice(0,8).map(a=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span style="flex:1;min-width:180px">'+esc(a.paciente_nome)+' · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+(AG_PAG[a.pagamento]||'')+(a.valor!=null?' · '+brl(+a.valor):'')+'</span>'+
       '<button class="bt mini" onclick="agReceber(\''+a.id+'\', '+(a.status==='agendado'||a.status==='confirmado'?'true':'false')+')">💰 Receber</button>'+
-      '<button class="bt g mini" onclick="agStatus(\''+a.id+'\',\'cancelado\')">Cancelar</button></div>').join('')+
+      '<button class="bt g mini" onclick="agCancelar(\''+a.id+'\')">Cancelar</button></div>').join('')+
     (fp.length>8?'<div style="margin-top:6px">e mais '+(fp.length-8)+'…</div>':'')+'</div>';
   h += '<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
     '<button class="bt g mini" onclick="agIrDia(agSomaDias(S.ag.dia,-1))">‹</button>'+
@@ -12737,7 +12740,7 @@ function agConfirmarHtml(){
     else h += '<table style="margin-top:4px">'+l.map(a=>{ const tel = soDig(a.telefone||''); const link = tel ? 'https://wa.me/55'+tel.replace(/^55(?=\d{10,11}$)/,'')+'?text='+encodeURIComponent(agTextoConfirma(a)) : '';
       return '<tr><td style="width:56px"><b>'+agHM(a.hora)+'</b></td><td><b>'+esc(a.paciente_nome)+'</b><br><small style="color:var(--fraco)">'+esc(agNome(a.profissional_id))+' · '+AG_TIPO[a.tipo]+' · '+(tel?esc(mascaraTel(tel)):'<span style="color:#d97706">sem telefone</span>')+'</small></td>'+
         '<td style="white-space:nowrap">'+(link?'<a class="bt mini" style="text-decoration:none" target="_blank" href="'+link+'">Enviar no WhatsApp</a> ':'')+
-        '<button class="bt g mini" onclick="agStatus(\''+a.id+'\',\'confirmado\')">Confirmou</button> <button class="bt g mini" onclick="agStatus(\''+a.id+'\',\'cancelado\')">Cancelou</button></td></tr>'; }).join('')+'</table>';
+        '<button class="bt g mini" onclick="agStatus(\''+a.id+'\',\'confirmado\')">Confirmou</button> <button class="bt g mini" onclick="agCancelar(\''+a.id+'\')">Cancelou</button></td></tr>'; }).join('')+'</table>';
     h += '</div>';
   });
   return h+'<div class="card" style="font-size:12.5px;color:var(--fraco)">Por enquanto o botão abre o WhatsApp com a mensagem pronta e a recepção envia. O envio automático pelo robô entra quando for decidido o canal (WhatsApp oficial ou servidor próprio).</div>';
@@ -12811,7 +12814,7 @@ function agModal(){
   h += '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>';
   if(a.id) h += '<div style="font-size:13px;margin-bottom:8px">Situação: <b style="color:'+(AG_ST[a.status]||[])[1]+'">'+(AG_ST[a.status]||[''])[0]+'</b></div>';
   h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+
-    (a.id && !ro ? '<button class="bt g" style="color:#dc2626" onclick="agStatus(\''+a.id+'\',\'cancelado\');fecharModal()">Cancelar agendamento</button>' : '')+
+    (a.id && !ro ? '<button class="bt g" style="color:#dc2626" onclick="agCancelar(\''+a.id+'\')">Cancelar agendamento</button>' : '')+
     '<button class="bt g" onclick="fecharModal()">Fechar</button>'+
     (ro ? '' : agPagaNaHora(a) ? '<button class="bt" onclick="agSalvar(\'receber\')">💰 Agendar e receber agora</button>' : '<button class="bt" onclick="agSalvar()">Salvar</button>')+
     (a.id && !ro && !agPagaNaHora(a) ? '<button class="bt" onclick="agSalvar(true)">Salvar e atender</button>' : '')+'</div>';
@@ -12874,6 +12877,102 @@ async function agStatus(id, st){
   if(r.error) return aviso('Não mudou: '+r.error.message,'erro');
   const i = S.ag.lista.findIndex(x=>x.id===id); if(i>=0) S.ag.lista[i] = r.data; render();
 }
+/* ===== v323: CANCELAMENTO COM RECIBO DE JUSTIFICATIVA (Renato 05/12/2026) =====
+   "Para cada cancelamento no IDAD tem que ter um recibo e uma justificativa para preencher, assim no final do mês saberão o que houve;
+   então só cancela com recibo de justificativa."
+   - Cancelar abre o formulário: motivo + justificativa (mín. 10 letras). Se o atendimento já foi pago, diz o que houve com o dinheiro:
+     devolvido ao paciente (forma e valor → lança a saída "Devolução a paciente" no Financeiro do IDAD) ou fica de crédito.
+   - Grava idad_cancelamentos (número sequencial, quem, quando) — imutável: sem alterar e sem apagar. Marca a agenda e os recebimentos.
+   - O banco recusa cancelar agendamento do MR sem o recibo (gatilho agenda_cancel_exige_recibo); reabrir só a gestão.
+   - Sai o Recibo de cancelamento (PDF) para o paciente e o responsável assinarem; tudo aparece no Fechamento do mês › Cancelamentos. */
+const CN_MOTIVOS = ['Paciente desistiu','Paciente remarcou','Paciente não pôde comparecer','Médico não pôde atender','Convênio não autorizou','Erro de cadastro ou de lançamento','Agendado em duplicidade','Outro'];
+const CN_DEST = { sem_pagamento:'Não havia pagamento', devolvido:'Devolvido ao paciente', credito:'Ficou de crédito para o próximo atendimento' };
+let _cn = null;
+function agCancelar(id){ const a = (S.ag.lista||[]).find(x=>x.id===id); if(!a) return;
+  if(a.status==='cancelado') return aviso('Este atendimento já está cancelado.','erro');
+  _cn = { id, motivo:'', just:'', destino: a.pago ? '' : 'sem_pagamento', devForma: a.forma_pag==='Dinheiro' ? 'Dinheiro' : '', devValor: a.pago ? String(+a.valor_pago||0) : '' };
+  cnModal(); }
+function cnModal(){ const r = _cn, a = (S.ag.lista||[]).find(x=>x.id===r.id); if(!a) return;
+  const conv = a.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(a.operadora_id).nome||'') : (a.pagamento && a.pagamento!=='convenio' ? (AG_PAG[a.pagamento]||'Particular') : (tissOp(a.operadora_id).nome||'Convênio'));
+  const rad = (v,t) => '<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="cn-dest" style="width:auto;margin:0"'+(r.destino===v?' checked':'')+' onchange="_cn.destino=\''+v+'\';cnModal()"> '+t+'</label>';
+  abrirModal('<h2 style="margin:0 0 4px">Cancelar atendimento</h2>'+
+    '<div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome||'')+'</b> · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+esc(agNome(a.profissional_id))+' · '+(AG_TIPO[a.tipo]||a.tipo||'')+' · '+esc(conv)+'</div>'+
+    '<label>Motivo<select onchange="_cn.motivo=this.value"><option value="">— escolha —</option>'+CN_MOTIVOS.map(m=>'<option'+(r.motivo===m?' selected':'')+'>'+m+'</option>').join('')+'</select></label>'+
+    '<label style="display:block;margin-top:8px">Justificativa (o que aconteceu)<textarea rows="3" style="width:100%" oninput="_cn.just=this.value" placeholder="Ex.: paciente ligou às 9h dizendo que não conseguiu a liberação do trabalho; vai remarcar para a próxima semana.">'+esc(r.just)+'</textarea></label>'+
+    (a.pago ? '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px;margin-top:10px"><b>Este atendimento já foi pago: '+brl(+a.valor_pago||0)+' · '+esc(a.forma_pag||'')+'</b><div style="font-size:13px;margin:4px 0">O que foi feito com o dinheiro?</div>'+
+        rad('devolvido','Devolvido ao paciente')+
+        (r.destino==='devolvido' ? '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 6px 26px"><label style="min-width:170px">Devolvido em<select onchange="_cn.devForma=this.value"><option value="">— escolha —</option>'+['Dinheiro','Pix','Estorno no cartão','Transferência'].map(f=>'<option'+(r.devForma===f?' selected':'')+'>'+f+'</option>').join('')+'</select></label>'+
+          '<label style="width:140px">Valor devolvido<input type="number" step="0.01" value="'+esc(r.devValor)+'" oninput="_cn.devValor=this.value"></label></div>' : '')+
+        rad('credito','Ficou de crédito para o próximo atendimento')+'</div>' : '')+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:10px">Ao confirmar, sai o <b>Recibo de cancelamento</b> numerado para o paciente e você assinarem. Ele não pode ser apagado e aparece no <b>Fechamento do mês</b>.</div>'+
+    '<div id="cn-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin:6px 0"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="fecharModal()">Voltar</button><button class="bt" style="background:#dc2626" onclick="cnSalvar()">Confirmar cancelamento</button></div>');
+}
+async function cnSalvar(){
+  const r = _cn, a = (S.ag.lista||[]).find(x=>x.id===r.id); if(!a || r._salvando) return;
+  const erro = t => { const e = document.getElementById('cn-erro'); if(e) e.textContent = '⚠ '+t; };
+  const just = String(r.just||'').trim(), dv = Math.round(Number(String(r.devValor||'').replace(',','.'))*100)/100;
+  if(!r.motivo) return erro('Escolha o motivo.');
+  if(just.length<10) return erro('Escreva a justificativa (o que aconteceu).');
+  if(a.pago && !r.destino) return erro('Diga o que foi feito com o dinheiro pago.');
+  if(r.destino==='devolvido'){ if(!r.devForma) return erro('Diga como foi devolvido.'); if(!(dv>0)) return erro('Informe o valor devolvido.'); if(dv > (+a.valor_pago||0)+0.001) return erro('O valor devolvido é maior que o pago.'); }
+  r._salvando = true; let movId = null;
+  try{
+    const quem = rcQuem(), hoje = hojeISO();
+    if(r.destino==='devolvido'){
+      const emp = idadEmpresa(); if(!emp) throw new Error('CNPJ do IDAD não está cadastrado em Empresas.');
+      const cx = (S.origens||[]).find(o=>/caixa recep/i.test(o.nome||''));
+      const m = await sb.from('movimentos').insert({ tipo:'saida', empresa_id: emp.id, origem_id: r.devForma==='Dinheiro' && cx ? cx.id : null,
+        descricao: 'Devolução ao paciente · '+a.paciente_nome+' · cancelamento do atendimento de '+dataBR(a.data), fornecedor: a.paciente_nome, categoria: 'Devolução a paciente',
+        valor: dv, data_movimento: hoje, vencimento: hoje, pago: true, data_pagamento: hoje,
+        observacao: '[Cancelamento MR] '+r.motivo+' — '+just+' · devolvido em '+r.devForma+' por '+quem }).select('id').maybeSingle();
+      if(m.error) throw m.error; movId = m.data && m.data.id;
+    }
+    const reg = { agenda_id: a.id, paciente_nome: a.paciente_nome, data_atend: a.data, hora: agHM(a.hora), tipo: a.tipo, profissional_id: a.profissional_id||null, operadora_id: a.operadora_id||null, pagamento: a.pagamento||null,
+      motivo: r.motivo, justificativa: just, valor_pago: a.pago ? (+a.valor_pago||0) : 0, forma_pag: a.pago ? (a.forma_pag||null) : null, destino: r.destino||'sem_pagamento',
+      devolucao_forma: r.destino==='devolvido' ? r.devForma : null, devolucao_valor: r.destino==='devolvido' ? dv : null, devolucao_mov_id: movId, cancelado_por: quem, cancelado_uid: S.user && S.user.id };
+    const c = await sb.from('idad_cancelamentos').insert(reg).select().maybeSingle();
+    if(c.error){ if(movId) await sb.from('movimentos').delete().eq('id', movId); throw c.error; }
+    if(a.pago){ const u = await sb.from('idad_receb').update({ cancel_id: c.data.id }).eq('agenda_id', a.id); if(u.error) console.warn(u.error); }
+    const up = await sb.from('agenda').update({ status:'cancelado', cancel_id: c.data.id, atualizado_em: new Date().toISOString() }).eq('id', a.id).select().maybeSingle();
+    if(up.error) throw up.error;
+    const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = up.data;
+    S.modal = null; render(); aviso('✔ Cancelado · recibo nº '+c.data.numero+'. Peça a assinatura do paciente.');
+    cnPdf(c.data);
+  }catch(e){ r._salvando = false; erro('Não cancelou: '+(e.message||e)); }
+}
+async function cnPdf(c){
+  try{ await relPdfLib(); }catch(e){ return aviso('Não carregou o gerador de PDF.','erro'); }
+  const doc = new window.jspdf.jsPDF({ unit:'mm', format:'a4' }), W = doc.internal.pageSize.getWidth(); let y = 18;
+  const n = v => (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(20,30,45); doc.text(RX_INST, W/2, y, { align:'center' }); y += 9;
+  doc.setFontSize(15); doc.text('RECIBO DE CANCELAMENTO', W/2, y, { align:'center' }); y += 7;
+  doc.setFontSize(10.5); doc.text('Nº '+c.numero+'   ·   '+new Date(c.criado_em).toLocaleString('pt-BR').slice(0,17), W/2, y, { align:'center' }); y += 11;
+  const lin = (k, v) => { doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.text(k, 16, y); doc.setFont('helvetica','normal');
+    const t = doc.splitTextToSize(String(v||'—'), W-70); doc.text(t, 62, y); y += 6*t.length; };
+  const conv = c.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(c.operadora_id).nome||'') : (c.pagamento && c.pagamento!=='convenio' ? (AG_PAG[c.pagamento]||'Particular') : (tissOp(c.operadora_id).nome||'Convênio'));
+  lin('Paciente:', c.paciente_nome); lin('Atendimento:', dataBR(c.data_atend)+' '+(c.hora||'')+' · '+(AG_TIPO[c.tipo]||c.tipo||'')); lin('Médico:', agNome(c.profissional_id)); lin('Convênio / pagamento:', conv);
+  y += 3; lin('Motivo:', c.motivo); lin('Justificativa:', c.justificativa); y += 3;
+  if(+c.valor_pago>0){ lin('Valor pago:', 'R$ '+n(c.valor_pago)+(c.forma_pag?' · '+c.forma_pag:'')); lin('O que foi feito:', CN_DEST[c.destino]+(c.destino==='devolvido'?' · R$ '+n(c.devolucao_valor)+' em '+(c.devolucao_forma||''):'')); }
+  else lin('Pagamento:', 'Não havia pagamento');
+  lin('Cancelado por:', c.cancelado_por); y += 22;
+  doc.setDrawColor(90); doc.line(18, y, 92, y); doc.line(W-92, y, W-18, y); y += 5; doc.setFontSize(9.5);
+  doc.text('Paciente / responsável', 55, y, { align:'center' }); doc.text('Responsável pelo cancelamento', W-55, y, { align:'center' }); y += 12;
+  doc.setFontSize(8.5); doc.setTextColor(110); doc.text('Documento gerado pelo Sistema MR. O cancelamento fica registrado e não pode ser apagado.', W/2, y, { align:'center' });
+  try{ await relEntregar('Recibo cancelamento '+c.numero+' '+(c.paciente_nome||''), doc.output('blob'), 'pdf', (+c.valor_pago>0?'R$ '+n(c.valor_pago)+' · ':'')+c.motivo); }catch(e){ aviso('Não gerou: '+e.message,'erro'); }
+}
+async function fchCnCarregar(){ const k = S.fch.ini+'|'+S.fch.fim; if(S.fch.cnK===k || S.fch.cnCar) return; S.fch.cnCar = true;
+  const r = await sb.from('idad_cancelamentos').select('*').gte('criado_em', S.fch.ini+'T00:00:00').lte('criado_em', S.fch.fim+'T23:59:59').order('numero');
+  S.fch.cn = r.error ? [] : (r.data||[]); S.fch.cnK = k; S.fch.cnCar = false; if(S.tela==='idadfecha') render(); }
+function fchCnMR(){ if(S.fch.cnK!==S.fch.ini+'|'+S.fch.fim){ setTimeout(fchCnCarregar,0); return '<div class="card">Carregando os cancelamentos do MR…</div>'; }
+  const L = S.fch.cn||[], pago = L.filter(x=>+x.valor_pago>0), dev = L.filter(x=>x.destino==='devolvido'), cred = L.filter(x=>x.destino==='credito'), sm = l => l.reduce((t,x)=>t+(+x.valor_pago||0),0);
+  const mot = {}; L.forEach(x=>{ mot[x.motivo] = (mot[x.motivo]||0)+1; });
+  return '<div class="card"><b style="font-size:14px">Cancelamentos no MR (desde 07/12) — todos com recibo e justificativa</b><div class="kpis" style="margin-top:8px">'+kpi('Cancelamentos', L.length)+kpi('Já pagos', pago.length+' · '+brl(sm(pago)))+kpi('Devolvido', brl(dev.reduce((t,x)=>t+(+x.devolucao_valor||0),0)))+kpi('Crédito em aberto', brl(sm(cred)))+'</div>'+
+    (L.length ? '<div style="font-size:12.5px;margin-top:8px">'+Object.keys(mot).sort((a,b)=>mot[b]-mot[a]).map(m=>'<span class="tag" style="margin-right:6px">'+esc(m)+' · '+mot[m]+'</span>').join('')+'</div>' : '')+
+    '<div style="overflow-x:auto"><table class="tab" style="margin-top:8px;min-width:900px"><thead><tr><th>Nº</th><th>Cancelado em</th><th>Paciente</th><th>Atendimento</th><th style="text-align:right">Pago</th><th>Dinheiro</th><th>Motivo</th><th>Justificativa</th><th>Quem</th><th></th></tr></thead><tbody>'+
+    (L.map(x=>'<tr><td>'+x.numero+'</td><td>'+new Date(x.criado_em).toLocaleString('pt-BR').slice(0,17)+'</td><td>'+esc(x.paciente_nome||'')+'</td><td>'+dataBR(x.data_atend)+' · '+(AG_TIPO[x.tipo]||x.tipo||'')+'</td><td style="text-align:right">'+(+x.valor_pago>0?brl(+x.valor_pago):'—')+'</td>'+
+      '<td>'+(x.destino==='devolvido'?'Devolvido '+brl(+x.devolucao_valor)+' · '+esc(x.devolucao_forma||''):x.destino==='credito'?'<b style="color:#b45309">Crédito</b>':'—')+'</td><td>'+esc(x.motivo)+'</td><td style="max-width:280px">'+esc(x.justificativa)+'</td><td>'+esc(x.cancelado_por||'')+'</td>'+
+      '<td><button class="bt g mini" onclick="cnPdf((S.fch.cn||[]).find(z=>z.id===\''+x.id+'\'))">PDF</button></td></tr>').join('') || '<tr><td colspan="10" class="vazio">Nenhum cancelamento no MR neste período.</td></tr>')+'</tbody></table></div></div>'; }
 /* ---------- horários do médico ---------- */
 function agGradeAbrir(pid){
   const g = Object.assign({}, agGrade(pid)), p = S.tiss.profs.find(x=>x.id===pid)||{};
@@ -13136,7 +13235,13 @@ async function bqSalvar(){
   (S.ag.bloq = S.ag.bloq||[]).push(ins.data);
   const obsAdd = (a, t) => ((a.obs?a.obs+' ':'')+'['+t+' '+dataBR(hojeISO())+': '+String(B.motivo).trim()+']');
   let feitos = [], sobra = [];
-  if(B.cancelar){ for(const a of ating){ const u = await sb.from('agenda').update({ status:'cancelado', obs: obsAdd(a,'Cancelado por bloqueio da agenda'), atualizado_em:new Date().toISOString() }).eq('id', a.id); if(!u.error) feitos.push(a); else sobra.push(a); } }
+  if(B.cancelar){ for(const a of ating){   // v323: cada cancelamento do bloqueio também tem recibo e justificativa (pago fica de crédito)
+      const c = await sb.from('idad_cancelamentos').insert({ agenda_id:a.id, paciente_nome:a.paciente_nome, data_atend:a.data, hora:agHM(a.hora), tipo:a.tipo, profissional_id:a.profissional_id||null, operadora_id:a.operadora_id||null, pagamento:a.pagamento||null,
+        motivo:'Médico não pôde atender', justificativa:'Bloqueio da agenda de '+nm+' ('+per+'): '+String(B.motivo).trim(), valor_pago: a.pago ? (+a.valor_pago||0) : 0, forma_pag: a.pago ? (a.forma_pag||null) : null,
+        destino: a.pago ? 'credito' : 'sem_pagamento', cancelado_por: rcQuem(), cancelado_uid: S.user && S.user.id }).select('id').maybeSingle();
+      if(c.error){ sobra.push(a); continue; }
+      if(a.pago) await sb.from('idad_receb').update({ cancel_id: c.data.id }).eq('agenda_id', a.id);
+      const u = await sb.from('agenda').update({ status:'cancelado', cancel_id: c.data.id, obs: obsAdd(a,'Cancelado por bloqueio da agenda'), atualizado_em:new Date().toISOString() }).eq('id', a.id); if(!u.error) feitos.push(a); else sobra.push(a); } }
   else if(B.remarcar){
     const r2 = await sb.from('agenda').select('id,hora,encaixe,status').eq('profissional_id', B.pid).eq('data', B.rdata).neq('status','cancelado');
     const occ = agOcupacao(B.pid, B.rdata, r2.data||[]); let livres = occ.livres.filter(m=>m>=agMin(B.rhora));
