@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v329">
+<meta name="rf-versao" content="v330">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v329',
+  versao : 'v330',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -526,7 +526,7 @@ function telaInicioMedico(){ if(!S.mi.ok){ setTimeout(miCarregar,0); }
     '<div style="display:flex;gap:16px;flex-wrap:wrap">'+
       card("irPara('idadmed')", '🩺', 'Meu consultório', 'Fila do dia, chamar o paciente, ficha clínica, pedidos, receita, laudo, atestado e o histórico do paciente.',
         M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.cons||0)+' consulta(s) · '+(M.exa||0)+' exame(s) hoje</div>' : '')+
-      card("irPara('idadmed');setTimeout(()=>{S.cm.rec=null;cmRecAbrir()},400)", '💰', 'Meus recibos', 'Seus procedimentos e repasses. Confira e assine o recibo.',
+      card("irPara('idadmed');setTimeout(()=>{S.cm.rec=null;cmRecAbrir()},400)", '💰', 'Produção e recibos', 'Tudo o que você fez, mês a mês, com quanto recebe. Confira e assine o recibo.',
         M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.assinar?M.assinar+' para assinar · ':'')+'a receber '+brl(M.receber||0)+'</div>' : '')+
     '</div>'+
     '<div style="font-size:13px;color:var(--fraco);margin-top:18px">🔒 Você vê só os seus pacientes e os seus recibos. O histórico de cada paciente seu aparece completo, de todos os médicos.</div>';
@@ -13731,8 +13731,32 @@ async function cmRecCarregar(){ const C = S.cm; if(C.recCar) return; C.recCar = 
   const r = await sb.from('repasses_medicos').select('*').eq('profissional_id', C.vinc).neq('status','cancelado').order('numero',{ascending:false}).limit(200);
   C.rec = r.error ? [] : (r.data||[]); C.recErro = r.error ? r.error.message : null; C.recCar = false; if(S.tela==='idadmed'){ if(C.recAberto) cmRecAbrir(); else render(); } }
 // v328 (Renato 06/12: "para voltar à tela do paciente não volta, volta para o menu inicial"): Meus recibos abre POR CIMA da tela; Fechar volta exatamente onde estava
-function cmRecAbrir(){ S.cm.recAberto = true; S.modal = '<div class="modalbg" onclick="if(event.target===this)cmRecFechar()"><div class="modal" style="max-width:1100px;width:96vw">'+
-  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">💰 Meus recibos</h2><button class="bt g" onclick="cmRecFechar()">✕ Fechar</button></div>'+cmRecHtml()+'</div></div>'; render(); }
+function cmRecAbrir(){ const C = S.cm; C.recAberto = true; C.recAba = C.recAba || 'prod';
+  const ab = (k,t) => '<button class="bt'+(C.recAba===k?'':' g')+'" onclick="S.cm.recAba=\''+k+'\';cmRecAbrir()">'+t+'</button>';
+  S.modal = '<div class="modalbg" onclick="if(event.target===this)cmRecFechar()"><div class="modal" style="max-width:1150px;width:96vw">'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"><div style="display:flex;gap:8px;flex-wrap:wrap">'+ab('prod','📊 Minha produção')+ab('rec','💰 Recibos')+'</div><button class="bt g" onclick="cmRecFechar()">✕ Fechar</button></div>'+
+  (C.recAba==='prod' ? cmProdHtml() : cmRecHtml())+'</div></div>'; render(); }
+/* v330 (Renato 06/12: "fiz um filtro para pegar o passado do médico e ver os valores… o médico tem histórico e vai querer olhar"):
+   Minha produção = tudo o que ele fez no período (Smart 2026 + MR), com o valor e quanto ele recebe pela regra de repasse (RPC med_producao). */
+function cmProdMes(d){ const C = S.cm; let m = C.prodMes || hojeISO().slice(0,7); if(d){ const x = new Date(m+'-15T12:00:00'); x.setMonth(x.getMonth()+d); m = x.toISOString().slice(0,7); } C.prodMes = m; C.prod = null; cmRecAbrir(); }
+async function cmProdCarregar(){ const C = S.cm; if(C.prodCar) return; C.prodCar = true; const m = C.prodMes || hojeISO().slice(0,7), [y,mm] = m.split('-').map(Number);
+  const ini = m+'-01', fim = m+'-'+String(new Date(y, mm, 0).getDate()).padStart(2,'0');
+  const r = await sb.rpc('med_producao', { p_ini: ini, p_fim: fim }); C.prod = r.error ? [] : (r.data||[]); C.prodErro = r.error ? r.error.message : null; C.prodCar = false; if(C.recAberto && C.recAba==='prod') cmRecAbrir(); }
+function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
+  if(C.prod==null){ setTimeout(cmProdCarregar,0); }
+  const L = C.prod||[], tot = L.reduce((t,x)=>t+(+x.valor||0),0), rec = L.reduce((t,x)=>t+(+x.recebe||0),0), sem = L.filter(x=>x.perc==null);
+  const g = {}; L.forEach(x=>{ const k = x.convenio||'—'; g[k] = g[k] || { n:0, v:0, r:0, s:0 }; g[k].n++; g[k].v += +x.valor||0; if(x.perc==null) g[k].s++; else g[k].r += +x.recebe||0; });
+  let h = '<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="bt g" onclick="cmProdMes(-1)">‹</button><b style="font-size:17px;min-width:150px;text-align:center">'+ppMesBR(m)+'</b><button class="bt g" onclick="cmProdMes(1)">›</button>'+
+    '<small style="color:var(--fraco);flex:1">Tudo o que você fez no mês (Smart e MR). "Você recebe" é a estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.</small></div>';
+  if(C.prod==null) return h+'<div class="vazio">Carregando a sua produção…</div>';
+  if(C.prodErro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.prodErro)+'</div>';
+  h += '<div class="card"><div class="kpis">'+kpi('Atendimentos / itens', L.length)+kpi('Produção', brl(tot))+kpi('Você recebe (estimado)', brl(rec))+(sem.length?kpi('Sem regra ainda', '<span style="color:#b45309">'+sem.length+' item(ns)</span>'):'')+'</div>'+
+    (sem.length?'<div style="font-size:12.5px;color:#b45309;margin-top:6px">Alguns convênios ainda estão sem a regra de % do médico. O financeiro completa em Regras de repasse.</div>':'')+'</div>';
+  h += '<div class="card" style="overflow-x:auto"><b>Por convênio</b><table class="tab" style="margin-top:6px"><thead><tr><th>Convênio</th><th>Itens</th><th style="text-align:right">Produção</th><th style="text-align:right">Você recebe</th></tr></thead><tbody>'+
+    Object.keys(g).sort((a,b)=>g[b].v-g[a].v).map(k=>'<tr><td>'+esc(k)+'</td><td>'+g[k].n+'</td><td style="text-align:right">'+brl(g[k].v)+'</td><td style="text-align:right">'+(g[k].s===g[k].n?'<span style="color:#b45309">a definir</span>':brl(g[k].r)+(g[k].s?' <small style="color:#b45309">+'+g[k].s+' a definir</small>':''))+'</td></tr>').join('')+'</tbody></table></div>';
+  h += '<div class="card" style="overflow-x:auto;max-height:48vh"><b>Item a item</b><table class="tab" style="margin-top:6px;font-size:12.5px"><thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Procedimento</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Você recebe</th><th>Situação</th></tr></thead><tbody>'+
+    (L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente||'')+'</td><td>'+esc(x.convenio||'')+'</td><td>'+esc(x.procedimento||'')+'</td><td style="text-align:right">'+brl(+x.valor)+'</td><td>'+(x.perc==null?'—':(+x.perc)+'%')+'</td><td style="text-align:right">'+(x.recebe==null?'<span style="color:#b45309">a definir</span>':brl(+x.recebe))+'</td><td><small>'+esc(x.situacao||'')+'</small></td></tr>').join('') || '<tr><td colspan="8" class="vazio">Nada neste mês.</td></tr>')+'</tbody></table></div>';
+  return h; }
 function cmRecFechar(){ S.cm.recAberto = false; S.modal = null; render(); }
 function cmRecHtml(){ const C = S.cm; if(!C.vinc) return '<div class="card">Os recibos aparecem só para o login do médico.</div>';
   if(C.rec==null){ setTimeout(cmRecCarregar,0); return '<div class="vazio">Carregando os seus recibos…</div>'; }
@@ -13775,7 +13799,7 @@ function telaMed(){
   const travado = C.vinc && !cmAdm();
   h += '<div class="card" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px"><label>Médico<select '+(travado?'disabled ':'')+'onchange="S.cm.prof=this.value;try{localStorage.setItem(\'cpe_cm_prof\',this.value)}catch(e){};S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;min-width:240px;display:block"><option value="">— escolha —</option>'+profs.map(p=>'<option value="'+p.id+'"'+(C.prof===p.id?' selected':'')+'>'+esc(agApelido(p))+' · CRM '+esc(p.numero)+'</option>').join('')+'</select></label>'+
     '<label>Dia<input type="date" value="'+(C.data||hojeISO())+'" onchange="S.cm.data=this.value;S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;display:block"></label><button class="bt g mini" onclick="S.cm.carregado=false;render()">↻ Atualizar fila</button>'+
-    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small> <button class="bt mini" onclick="S.cm.rec=null;cmRecAbrir()">💰 Meus recibos</button>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
+    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small> <button class="bt mini" onclick="S.cm.rec=null;S.cm.prod=null;cmRecAbrir()">💰 Produção e recibos</button>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
   if(C.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.erro)+'</div>';
   if(!C.prof) return h+'<div class="vazio">Escolha o médico. O sistema lembra a escolha neste aparelho.</div>';
   const L = C.lista, ag = L.filter(a=>a.status==='chegou' && !a.atend_fim && !a.atend_inicio).length;
