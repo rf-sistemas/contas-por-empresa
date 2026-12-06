@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v331">
+<meta name="rf-versao" content="v332">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v331',
+  versao : 'v332',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14017,6 +14017,8 @@ function cmAtHtml(){
   return h+'</div>';
 }
 function cmAba(t){ cmGuardar(); S.cm.aba = t; cmAtRedesenha(); }
+function cmVerRc(k){ const C = S.cm, i = cmRcItens().find(x=>x.k===k); const F = cmRcFiltro(); if(i){ F[i.f] = 1; if(F.med && F.med!==i.resp) F.med = ''; } C.rcSel = k; cmAba('hist');   // v332: Resumo abre o registro em Reg. Clínicos
+  setTimeout(()=>{ const e = document.querySelector('[data-rc="'+k+'"]'); if(e) e.scrollIntoView({ block:'center' }); const v = document.getElementById('cm-rc-ver'); if(v && window.innerWidth<900) v.scrollIntoView({ block:'start', behavior:'smooth' }); }, 60); }
 function cmGuardar(){ const C = S.cm; ['an','ex','dg','cid','co'].forEach(k=>{ const e = document.getElementById('cm-f-'+k); if(e) C.ficha[k] = e.value; }); const t = document.getElementById('cm-txt'); if(t) C.txt[C.aba] = t.value; }
 function cmFichaHtml(a){
   const F = S.cm.ficha, ta = (k, rot, rows) => '<label style="display:block;margin-bottom:8px"><b>'+rot+'</b><textarea id="cm-f-'+k+'" rows="'+rows+'" style="width:100%;margin-top:3px">'+esc(F[k]||'')+'</textarea></label>';
@@ -14174,14 +14176,14 @@ function cmPacTabHtml(a){ const P = S.cm.pac||{}, [imc] = cmImc(P), c = (r, v) =
 /* ---- Resumo ---- */
 function cmResumoHtml(a){ const C = S.cm, H = C.hist||[], P = C.pac||{}, ult = t => H.find(d=>d.tipo===t);
   const pa = cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), al = pa.filter(x=>(x.dados||{}).alergia), dg = pa.filter(x=>!(x.dados||{}).alergia);
-  const ats = (C.ags||[]).filter(g=>g.status==='atendido' || g.data<=hojeISO()).map(g=>({ d:g.data+'T'+(agHM(g.hora)||'00:00'), t:dataBR(g.data)+' '+agHM(g.hora)+' · '+rsmProc(g), m:agNome(g.profissional_id) }))
-    .concat((C.hsm||[]).map(h=>({ d:String(h.dthr).replace(' ','T'), t:cmDH(String(h.dthr).replace(' ','T'))+' · '+String(h.procedimentos||'').split('; ')[0], m:h.medico||'' }))).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,8);
-  const doc = (t, n) => { const d = ult(t); return d ? '<small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(cmQuem(d.prof_crm))+'</small><div style="white-space:pre-wrap;font-size:13px;max-height:150px;overflow:auto">'+esc(String(d.texto||'').slice(0,700))+'</div>' : '<div style="color:var(--fraco);font-size:13px">Nenhum'+(n||'')+'.</div>'; };
+  const ats = (C.ags||[]).filter(g=>g.status==='atendido' || g.data<=hojeISO()).map(g=>({ k:'g:'+g.id, d:g.data+'T'+(agHM(g.hora)||'00:00'), t:dataBR(g.data)+' '+agHM(g.hora)+' · '+rsmProc(g), m:agNome(g.profissional_id) }))
+    .concat((C.hsm||[]).map((h,j)=>({ k:'h:'+j+':0', d:String(h.dthr).replace(' ','T'), t:cmDH(String(h.dthr).replace(' ','T'))+' · '+String(h.procedimentos||'').split('; ')[0], m:h.medico||'' }))).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,8);
+  const doc = (t, n) => { const d = ult(t); return d ? '<div onclick="cmVerRc(\'d:'+d.id+'\')" style="cursor:pointer" title="Abrir em Reg. Clínicos"><small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(cmQuem(d.prof_crm))+'</small><div style="white-space:pre-wrap;font-size:13px;max-height:150px;overflow:auto">'+esc(String(d.texto||'').slice(0,700))+'</div><div style="text-align:right;font-size:12.5px;color:#0a6cf0;font-weight:700;margin-top:4px">Abrir ›</div></div>' : '<div style="color:var(--fraco);font-size:13px">Nenhum'+(n||'')+'.</div>'; };
   const ce = cmRegs('enf')[0], ct = cmRegs('ctrl')[0];
   return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px">'+
     cmCaixa('⚠ Alergias', al.length ? al.map(x=>'<div style="color:#b91c1c;font-weight:700">'+esc(x.texto||'')+'</div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhuma alergia registrada.</div>')+
     cmCaixa('🩺 Problemas / diagnósticos ativos', dg.length ? dg.map(x=>'<div style="font-size:13.5px">'+((x.dados||{}).cid?'<b>'+esc(x.dados.cid)+'</b> · ':'')+esc(x.texto||'')+' <small style="color:var(--fraco)">'+dataBR(String(x.data).slice(0,10))+'</small></div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhum registrado (aba Diag.).</div>')+
-    cmCaixa('🕘 Últimos atendimentos', ats.length ? ats.map(g=>'<div style="font-size:13px">'+esc(g.t)+' · <small>'+esc(g.m)+'</small></div>').join('') : '<div style="color:var(--fraco);font-size:13px">Nenhum.</div>')+
+    cmCaixa('🕘 Últimos atendimentos', ats.length ? ats.map(g=>'<div onclick="cmVerRc(\''+g.k+'\')" title="Abrir em Reg. Clínicos" style="font-size:13px;cursor:pointer;padding:3px 4px;border-radius:6px;display:flex;gap:6px" onmouseover="this.style.background=\'#e8f1ff\'" onmouseout="this.style.background=\'\'"><span style="flex:1">'+esc(g.t)+' · <small>'+esc(g.m)+'</small></span><b style="color:#0a6cf0">›</b></div>').join('')+'<div onclick="cmAba(\'hist\')" style="text-align:right;font-size:12.5px;color:#0a6cf0;font-weight:700;margin-top:4px;cursor:pointer">Ver todos os registros ›</div>' : '<div style="color:var(--fraco);font-size:13px">Nenhum.</div>')+
     cmCaixa('📈 Últimos sinais / medidas', (ce||ct) ? [ce,ct].filter(Boolean).map(x=>'<div style="font-size:13px">'+cmDH(x.data)+' · '+esc(cmSinaisTxt(x.dados))+'</div>').join('') + (P.peso?'<div style="font-size:13px">Cadastro: '+esc(P.peso)+' kg'+(P.altura?' · '+esc(P.altura)+' m':'')+'</div>':'') : '<div style="color:var(--fraco);font-size:13px">Nenhum registro.</div>')+
     cmCaixa('💊 Última prescrição', doc('receita','a'))+cmCaixa('🧪 Últimos pedidos', doc('solicitacao'))+cmCaixa('🔬 Último laudo', doc('laudo'))+cmCaixa('📝 Última ficha clínica', doc('ficha','a'))+'</div>'; }
 /* ---- Diag. (Problemas / Diagnósticos) ---- */
@@ -14243,7 +14245,7 @@ function cmHistHtml(){
   const F = cmRcFiltro(), todos = cmRcItens(), L = todos.filter(i=>F[i.f] && (!F.med || i.resp===F.med)), meds = [...new Set(todos.map(i=>i.resp).filter(Boolean))].sort();
   let dia = '', lin = '';
   L.forEach(i=>{ const d = String(i.data).slice(0,10); if(d!==dia){ dia = d; lin += '<tr><td colspan="3" style="background:#dbe7d9;font-weight:700;font-size:12.5px;padding:3px 8px">'+esc(new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</td></tr>'; }
-    const s = C.rcSel===i.k; lin += '<tr onclick="S.cm.rcSel=\''+i.k+'\';cmAtRedesenha()" style="cursor:pointer;'+(s?'background:#1d6fd6;color:#fff':'')+'"><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap"><span style="display:inline-block;width:14px">'+i.ic+'</span>'+String(new Date(i.data).toTimeString()).slice(0,5)+' '+esc(i.desc.slice(0,48))+'</td><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap">'+esc(i.resp)+'</td><td style="padding:3px 8px;font-size:12px">'+esc(i.os)+'</td></tr>'; });
+    const s = C.rcSel===i.k; lin += '<tr data-rc="'+i.k+'" onclick="S.cm.rcSel=\''+i.k+'\';cmAtRedesenha()" style="cursor:pointer;'+(s?'background:#1d6fd6;color:#fff':'')+'"><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap"><span style="display:inline-block;width:14px">'+i.ic+'</span>'+String(new Date(i.data).toTimeString()).slice(0,5)+' '+esc(i.desc.slice(0,48))+'</td><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap">'+esc(i.resp)+'</td><td style="padding:3px 8px;font-size:12px">'+esc(i.os)+'</td></tr>'; });
   const sel = todos.find(i=>i.k===C.rcSel);
   let ver = '<div style="color:var(--fraco);font-size:13px">Toque num registro da lista para ver aqui.</div>';
   if(sel && sel.d){ const d = sel.d; ver = '<b>'+esc(sel.desc)+'</b> <small style="color:var(--fraco)">'+cmDH(d.data)+' · '+esc(sel.resp)+(d.origem==='smart'?' · Smart':'')+'</small><div style="white-space:pre-wrap;font-size:13px;margin-top:6px;max-height:330px;overflow:auto;border-top:1px solid var(--linha);padding-top:6px">'+esc(d.texto||'')+'</div><div style="text-align:right;margin-top:6px"><button class="bt g mini" onclick="cmReusar(\''+d.id+'\')">Usar como modelo</button> <button class="bt g mini" onclick="cmImprimirDoc(\''+d.id+'\')">🖨 Imprimir</button></div>'; }
@@ -14253,7 +14255,7 @@ function cmHistHtml(){
   const filtros = CM_FILTROS.map(f=>'<label style="display:flex;gap:6px;align-items:center;margin:2px 0;font-size:12.5px"><input type="checkbox" style="width:auto;margin:0" '+(F[f[0]]?'checked':'')+' onchange="S.cm.rcF[\''+f[0]+'\']=this.checked?1:0;cmAtRedesenha()"> '+f[1]+' <small style="color:var(--fraco)">('+todos.filter(i=>i.f===f[0]).length+')</small></label>').join('')+
     '<label style="font-size:12.5px;margin-top:4px;display:block">Responsável<select onchange="S.cm.rcF.med=this.value;cmAtRedesenha()" style="margin:2px 0 0"><option value="">Todos</option>'+meds.map(m=>'<option value="'+esc(m)+'"'+(F.med===m?' selected':'')+'>'+esc(m)+' ('+todos.filter(i=>i.resp===m).length+')</option>').join('')+'</select></label>';
   return '<div style="display:grid;grid-template-columns:minmax(330px,1fr) minmax(300px,1.1fr);gap:10px" class="cm-rc"><div style="border:1px solid var(--linha);border-radius:10px;max-height:620px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Descrição</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Responsável</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">O.S.</th></tr></thead><tbody>'+(lin||'<tr><td colspan="3" class="vazio" style="padding:12px">Nenhum registro clínico'+(todos.length?' com estes filtros':' deste paciente no MR')+'.</td></tr>')+'</tbody></table></div>'+
-    '<div>'+cmCaixa('Registro', ver)+'<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">'+cmCaixa('Filtros', filtros)+cmCaixa('Problemas / Diagnósticos', cmDiagLista(cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), true))+'</div></div></div><style>@media(max-width:900px){.cm-rc{grid-template-columns:1fr!important}}</style>'; }
+    '<div id="cm-rc-ver">'+cmCaixa('Registro', ver)+'<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">'+cmCaixa('Filtros', filtros)+cmCaixa('Problemas / Diagnósticos', cmDiagLista(cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), true))+'</div></div></div><style>@media(max-width:900px){.cm-rc{grid-template-columns:1fr!important}}</style>'; }
 function cmReusar(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d) return; if(d.tipo==='solicitacao'){ C.aba = 'solicitacao'; cmPedAnterior(id); return cmAtRedesenha(); } const t = d.tipo==='orientacao' ? 'relatorio' : d.tipo;
   if(t==='ficha'){ const g = k => { const m = (d.texto||'').match(new RegExp(k+'\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(Anamnese|Exame F[ií]sico|Diagn[oó]stico|Conduta)\\s*:|$)','i')); return m ? m[1].trim() : ''; };
     C.ficha = { an:g('Anamnese'), ex:g('Exame F[ií]sico'), dg:g('Diagn[oó]stico'), co:g('Conduta') }; C.aba = 'ficha'; }
