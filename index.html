@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v324">
+<meta name="rf-versao" content="v325">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v324',
+  versao : 'v325',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11916,7 +11916,7 @@ function rxTelaRec(){
   const R = (RX.reps||[]).filter(r=>!RX.med || r.profissional_id===RX.med);
   h += '<div class="card" style="overflow-x:auto"><b>Recibos emitidos</b><table style="margin-top:6px"><thead><tr><th>Nº</th><th>Médico</th><th>Convênio</th><th>Período</th><th>OS</th><th style="text-align:right">Produção</th><th style="text-align:right">Líquido</th><th>Situação</th><th></th></tr></thead><tbody>'+
     (RX.reps==null ? '<tr><td colspan="9">Carregando…</td></tr>' : R.length ? R.map(r=>'<tr><td>'+r.numero+'</td><td>'+esc(rxProf(r.profissional_id))+'</td><td>'+esc(r.operadora_id?tissOp(r.operadora_id).nome||'':'Todos')+'</td><td>'+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+'</td><td>'+r.qtd_os+'</td>'+
-      '<td style="text-align:right">'+brl(+r.valor_producao)+'</td><td style="text-align:right">'+brl(+r.valor_liquido)+'</td><td>'+(r.status==='pago'?'<b style="color:#047857">Pago '+dataBR(r.pago_em)+(r.forma?' · '+esc(r.forma):'')+'</b>':r.status==='cancelado'?'<span style="color:var(--fraco)">Cancelado</span>':'Emitido')+'</td>'+
+      '<td style="text-align:right">'+brl(+r.valor_producao)+'</td><td style="text-align:right">'+brl(+r.valor_liquido)+'</td><td>'+(r.status==='pago'?'<b style="color:#047857">Pago '+dataBR(r.pago_em)+(r.forma?' · '+esc(r.forma):'')+'</b>':r.status==='cancelado'?'<span style="color:var(--fraco)">Cancelado</span>':'Emitido')+(r.assinado_em?'<br><small style="color:#047857">✍ assinado pelo médico '+dataBR(String(r.assinado_em).slice(0,10))+'</small>':r.contestado_em?'<br><small style="color:#dc2626" title="'+esc(r.contestacao||'')+'">⚠ contestado pelo médico</small>':'<br><small style="color:var(--fraco)">aguardando assinatura</small>')+'</td>'+
       '<td style="white-space:nowrap"><button class="bt g mini" onclick="rxRecPdf(\''+r.id+'\')">PDF</button>'+(r.status==='emitido'?' <button class="bt mini" onclick="rxRecPagar(\''+r.id+'\')">Pago</button> <button class="bt g mini" onclick="rxRecCancelar(\''+r.id+'\')">Cancelar</button>':'')+'</td></tr>').join('')
       : '<tr><td colspan="9" style="color:var(--fraco)">Nenhum recibo ainda.</td></tr>')+'</tbody></table></div>';
   return h;
@@ -11945,8 +11945,8 @@ function rxExtenso(v){
   if(int>0 && int%1e6===0) t += ' de'; t += int===1 ? ' real' : ' reais';
   if(cent) t += ' e '+ate999(cent)+(cent===1?' centavo':' centavos');
   return t; }
-async function rxRecPdf(id){
-  const r = (RX.reps||[]).find(x=>x.id===id); if(!r) return;
+async function rxRecPdf(id, rec){   // v325: rec = recibo vindo de "Meus recibos" do médico
+  const r = rec || (RX.reps||[]).find(x=>x.id===id); if(!r) return;
   try{ await relPdfLib(); }catch(e){ return aviso('Não carregou o gerador de PDF.','erro'); }
   const pf = S.tiss.profs.find(p=>p.id===r.profissional_id)||{}, L = r.linhas||[], n = v => (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const c = L.filter(x=>x.cons), p = L.filter(x=>!x.cons), sm = (l,k)=>tissN(l.reduce((t,x)=>t+(+x[k]||0),0));
@@ -11980,6 +11980,7 @@ async function rxRecPdf(id){
   doc.line(18, y, 92, y); doc.line(W-92, y, W-18, y); y += 5; doc.setFontSize(9.5);
   doc.text(pf.nome||'', 55, y, { align:'center' }); doc.text('Responsável Financeiro', W-55, y, { align:'center' }); y += 4.5;
   doc.text('CPF/CNPJ: '+(pf.cpf?mascaraCPF(pf.cpf):''), 55, y, { align:'center' }); doc.text('CPF:', W-55, y, { align:'center' });
+  if(r.assinado_em){ y += 9; doc.setFont('helvetica','bold'); doc.setTextColor(4,120,87); doc.text('Assinado eletronicamente no Sistema MR por '+(r.assinado_por||'')+' em '+new Date(r.assinado_em).toLocaleString('pt-BR').slice(0,17)+'.', W/2, y, { align:'center' }); doc.setTextColor(20,30,45); doc.setFont('helvetica','normal'); }
   doc.addPage(); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text('DETALHAMENTO · Recibo nº '+r.numero+' · '+(pf.nome||''), 14, 16);
   doc.autoTable({ startY:22, theme:'plain', styles:{ fontSize:8, cellPadding:1.2 }, headStyles:{ fontStyle:'bold', lineWidth:{bottom:0.3}, lineColor:[60,60,60] },
     head:[['Data','OS','Paciente','Convênio','Código','Descrição','Qtd','Valor','%','Líquido']],
@@ -13690,6 +13691,46 @@ async function cmCarregar(){
   C.carregado = true; render();
 }
 function cmSt(a){ return a.virt ? ['Fora da agenda de hoje','#7c3aed'] : a.status==='atendido' ? ['Atendido','#16a34a'] : a.atend_inicio ? ['Em atendimento','#2563eb'] : a.status==='chegou' ? ['Aguardando','#d97706'] : a.status==='faltou' ? ['Faltou','#dc2626'] : ['Agendado','#64748b']; }
+/* ===== v325: MEUS RECIBOS DO MÉDICO (Renato 06/12/2026: "os médicos têm que ter acesso aos procedimentos que ele faz, cada um só vê o seu,
+   pois eles têm que receber e assinar um recibo") =====
+   No Consultório, o login do médico abre "💰 Meus recibos": só os recibos de repasse dele (RLS repasses_medico_le), com os procedimentos
+   de cada um (paciente, data, convênio, procedimento, valor, % e líquido), o PDF e a assinatura eletrônica (rep_medico_assinar):
+   "Confiro e assino" grava data/hora e login; "Não confere" grava a contestação para o financeiro. Depois de assinado, ninguém muda valor nem itens. */
+async function cmRecCarregar(){ const C = S.cm; if(C.recCar) return; C.recCar = true;
+  const r = await sb.from('repasses_medicos').select('*').eq('profissional_id', C.vinc).neq('status','cancelado').order('numero',{ascending:false}).limit(200);
+  C.rec = r.error ? [] : (r.data||[]); C.recErro = r.error ? r.error.message : null; C.recCar = false; if(S.tela==='idadmed') render(); }
+function cmRecHtml(){ const C = S.cm; if(!C.vinc) return '<div class="card">Os recibos aparecem só para o login do médico.</div>';
+  if(C.rec==null){ setTimeout(cmRecCarregar,0); return '<div class="vazio">Carregando os seus recibos…</div>'; }
+  if(C.recErro) return '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.recErro)+'</div>';
+  const L = C.rec, pend = L.filter(r=>!r.assinado_em), aRec = L.filter(r=>r.status!=='pago').reduce((t,r)=>t+(+r.valor_liquido||0),0);
+  let h = '<div class="card"><div class="kpis">'+kpi('Recibos', L.length)+kpi('Para assinar', '<span style="color:'+(pend.length?'#b45309':'inherit')+'">'+pend.length+'</span>')+kpi('A receber', brl(aRec))+'</div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Aqui aparecem só os <b>seus</b> recibos de repasse, com cada procedimento. Confira e assine: a assinatura fica registrada com data e hora, e depois disso o valor não pode ser alterado. Se algo não conferir, use <b>Não confere</b> e explique — o financeiro recebe.</div></div>';
+  h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:820px"><thead><tr><th>Nº</th><th>Competência</th><th>Convênio</th><th>Atend.</th><th style="text-align:right">Produção</th><th style="text-align:right">Você recebe</th><th>Pagamento</th><th>Assinatura</th><th></th></tr></thead><tbody>'+
+    (L.map(r=>'<tr><td><b>'+r.numero+'</b></td><td>'+ppMesBR(String(r.periodo_fim).slice(0,7))+'<br><small style="color:var(--fraco)">'+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+'</small></td><td>'+esc(r.operadora_id ? (tissOp(r.operadora_id).nome||'') : 'Todos')+'</td><td>'+r.qtd_os+'</td>'+
+      '<td style="text-align:right">'+brl(+r.valor_producao)+'</td><td style="text-align:right"><b>'+brl(+r.valor_liquido)+'</b></td>'+
+      '<td>'+(r.status==='pago'?'<b style="color:#047857">Pago '+dataBR(r.pago_em)+'</b>':'A receber')+'</td>'+
+      '<td>'+(r.assinado_em?'<b style="color:#047857">✍ '+new Date(r.assinado_em).toLocaleString('pt-BR').slice(0,17)+'</b>':r.contestado_em?'<b style="color:#dc2626">⚠ Contestado</b>':'<b style="color:#b45309">Pendente</b>')+'</td>'+
+      '<td style="white-space:nowrap"><button class="bt g mini" onclick="cmRecVer(\''+r.id+'\')">Ver</button> <button class="bt g mini" onclick="rxRecPdf(\''+r.id+'\', S.cm.rec.find(x=>x.id===\''+r.id+'\'))">PDF</button>'+
+        (r.assinado_em?'':' <button class="bt mini" onclick="cmRecVer(\''+r.id+'\',1)">✍ Assinar</button>')+'</td></tr>').join('') || '<tr><td colspan="9" class="vazio">Nenhum recibo ainda. O financeiro emite o recibo no fechamento.</td></tr>')+'</tbody></table></div>';
+  return h; }
+let _cmRec = null;
+function cmRecVer(id, assinar){ const r = (S.cm.rec||[]).find(x=>x.id===id); if(!r) return; _cmRec = { id, ok:false, nao:false, obs:'' }; cmRecModal(!!assinar); }
+function cmRecModal(assinar){ const x = _cmRec, r = (S.cm.rec||[]).find(z=>z.id===x.id), L = r.linhas||[], n = v => brl(+v||0);
+  const decl = 'Declaro que conferi os procedimentos acima e que o valor líquido de '+n(r.valor_liquido)+' ('+rxExtenso(+r.valor_liquido)+') corresponde ao repasse dos serviços médicos que prestei no período de '+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+(r.status==='pago'?', recebido em '+dataBR(r.pago_em):'')+'.';
+  abrirModal('<h2 style="margin:0 0 4px">Recibo de repasse nº '+r.numero+'</h2><div style="font-size:13.5px;margin-bottom:8px">'+ppMesBR(String(r.periodo_fim).slice(0,7))+' · '+esc(r.operadora_id ? (tissOp(r.operadora_id).nome||'') : 'Todos os convênios')+' · '+r.qtd_os+' atendimento(s) · produção '+n(r.valor_producao)+' · <b>você recebe '+n(r.valor_liquido)+'</b></div>'+
+    '<div style="max-height:44vh;overflow:auto"><table class="tab" style="font-size:12.5px"><thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Procedimento</th><th>Qtd</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Líquido</th></tr></thead><tbody>'+
+      L.map(l=>'<tr><td>'+dataBR(l.data)+'</td><td>'+esc(l.paciente||'')+'</td><td>'+esc(l.conv||'')+'</td><td>'+esc((l.cod?l.cod+' · ':'')+(l.desc||''))+'</td><td>'+l.qtd+'</td><td style="text-align:right">'+n(l.vl)+'</td><td>'+l.pc+'%</td><td style="text-align:right">'+n(l.liq)+'</td></tr>').join('')+'</tbody></table></div>'+
+    (r.assinado_em ? '<div style="margin-top:10px;color:#047857"><b>✍ Assinado por '+esc(r.assinado_por||'')+' em '+new Date(r.assinado_em).toLocaleString('pt-BR').slice(0,17)+'</b></div>' :
+     assinar ? '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px;margin-top:10px;font-size:13.5px">'+esc(decl)+
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" style="width:auto;margin:0"'+(x.ok?' checked':'')+' onchange="_cmRec.ok=this.checked"> <b>Conferi e concordo</b></label></div>'+
+        (x.nao ? '<label style="display:block;margin-top:8px">O que não confere?<textarea rows="3" style="width:100%" oninput="_cmRec.obs=this.value">'+esc(x.obs)+'</textarea></label>' : '')+
+        '<div id="cmr-erro" style="color:#dc2626;font-weight:700;margin:6px 0"></div>' : (r.contestado_em?'<div style="margin-top:10px;color:#dc2626"><b>⚠ Contestado:</b> '+esc(r.contestacao||'')+'</div>':''))+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="bt g" onclick="fecharModal()">Fechar</button>'+
+      (!r.assinado_em && assinar ? (x.nao ? '<button class="bt" style="background:#dc2626" onclick="cmRecAssinar(false)">Enviar ao financeiro</button>' : '<button class="bt g" onclick="_cmRec.nao=true;cmRecModal(true)">Não confere</button><button class="bt" onclick="cmRecAssinar(true)">✍ Assinar</button>') : '')+'</div>'); }
+async function cmRecAssinar(ok){ const x = _cmRec, e = t => { const d = document.getElementById('cmr-erro'); if(d) d.textContent = '⚠ '+t; };
+  if(ok && !x.ok) return e('Marque "Conferi e concordo".'); if(!ok && String(x.obs||'').trim().length<10) return e('Explique o que não confere.');
+  const r = await sb.rpc('rep_medico_assinar', { p_id:x.id, p_ok:ok, p_obs: ok ? null : x.obs }); if(r.error) return e(r.error.message);
+  S.modal = null; S.cm.rec = null; aviso(ok ? '✍ Recibo assinado.' : 'Contestação enviada ao financeiro.'); render(); }
 function telaMed(){
   if(!idadVeTela('idadmed')) return '<div class="card">Esta tela é só para quem tem acesso <b>Médico</b> no IDAD.</div>';
   if(!S.tiss.carregado){ tissCarregar().then(()=>{ if(S.tela==='idadmed') render(); }); return '<div class="vazio">Carregando…</div>'; }
@@ -13699,13 +13740,14 @@ function telaMed(){
   const travado = C.vinc && !cmAdm();
   h += '<div class="card" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px"><label>Médico<select '+(travado?'disabled ':'')+'onchange="S.cm.prof=this.value;try{localStorage.setItem(\'cpe_cm_prof\',this.value)}catch(e){};S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;min-width:240px;display:block"><option value="">— escolha —</option>'+profs.map(p=>'<option value="'+p.id+'"'+(C.prof===p.id?' selected':'')+'>'+esc(agApelido(p))+' · CRM '+esc(p.numero)+'</option>').join('')+'</select></label>'+
     '<label>Dia<input type="date" value="'+(C.data||hojeISO())+'" onchange="S.cm.data=this.value;S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;display:block"></label><button class="bt g mini" onclick="S.cm.carregado=false;render()">↻ Atualizar fila</button>'+
-    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
+    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small> <button class="bt mini" onclick="S.cm.modo=\'rec\';S.cm.rec=null;render()">💰 Meus recibos</button>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
   if(C.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.erro)+'</div>';
   if(!C.prof) return h+'<div class="vazio">Escolha o médico. O sistema lembra a escolha neste aparelho.</div>';
   const L = C.lista, ag = L.filter(a=>a.status==='chegou' && !a.atend_fim && !a.atend_inicio).length;
   // v291 (Renato 04/12/2026, com as fotos do Smart): a fila abre na tela inteira, igual à "Fila de Espera" do Consultório Médico do Smart
   // (Esperando · Em atendimento · Atendimento concluído · Cancelado, com Chamar próximo / Chamar selecionado / Encerrar atendimento / Detalhe).
   // Ao abrir o paciente, vai para o prontuário; "‹ Fila" volta.
+  if(C.modo==='rec') return h+'<div style="margin-bottom:8px"><button class="bt g" onclick="S.cm.modo=\'fila\';render()">‹ Fila de espera</button></div>'+cmRecHtml();
   if(C.modo==='pront' && C.sel) return h+'<div style="margin-bottom:8px"><button class="bt g" onclick="S.cm.modo=\'fila\';render()">‹ Fila de espera</button></div><div id="cm-at">'+cmAtHtml()+'</div>';
   return h+cmFilaHtml();
 }
