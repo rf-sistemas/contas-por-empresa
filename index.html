@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v337">
+<meta name="rf-versao" content="v338">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -313,7 +313,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v337',
+  versao : 'v338',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6896,12 +6896,13 @@ function telaIdadJoana(){
     '<span style="flex:1"></span>'+S.jna.ac.map(a=>'<button class="bt g mini" style="color:'+(a.ativo?'var(--vermelho)':'var(--verde)')+'" onclick="jnaLigar(\''+a.user_id+'\','+(!a.ativo)+')">'+(a.ativo?'⏻ Desligar a Joana':'⏻ Ligar a Joana')+'</button>').join('')+
     '<button class="bt g mini" onclick="S.jna.pend=null;render()">⟳</button></div></div>';
   const lin = (p, botoes) => '<tr><td>'+new Date(p.criado_em).toLocaleString('pt-BR').slice(0,17)+'</td><td><b>'+esc(p.resumo)+'</b>'+
-    (p.dados && p.dados.detalhe ? '<br><small style="color:var(--fraco)">'+esc(p.dados.detalhe)+'</small>' : '')+(p.dados && p.dados.fornecedor ? '<br><small style="color:var(--fraco)">fornecedor: '+esc(p.dados.fornecedor)+'</small>' : '')+'</td>'+
-    '<td>'+({propor_conta_a_pagar:'Conta a pagar',propor_divida_fixa:'Dívida fixa',propor_baixa_pagamento:'Baixa de pagamento',propor_pendencia:'Pendência'})[p.ferramenta]+'</td>'+
+    (p.dados && p.dados.detalhe ? '<br><small style="color:var(--fraco)">'+esc(p.dados.detalhe)+'</small>' : '')+(p.dados && p.dados.fornecedor ? '<br><small style="color:var(--fraco)">fornecedor: '+esc(p.dados.fornecedor)+'</small>' : '')+
+    (p.ferramenta==='propor_melhoria' ? jnaMelhoriaHtml(p) : '')+'</td>'+
+    '<td>'+({propor_conta_a_pagar:'Conta a pagar',propor_divida_fixa:'Dívida fixa',propor_baixa_pagamento:'Baixa de pagamento',propor_pendencia:'Pendência',propor_melhoria:'🎨 Melhoria de tela'})[p.ferramenta]+'</td>'+
     (botoes ? '<td style="white-space:nowrap"><button class="bt mini" onclick="jnaDecidir(\''+p.id+'\',true)">✓ Aprovar</button> <button class="bt g mini" style="color:var(--vermelho)" onclick="jnaDecidir(\''+p.id+'\',false)">Rejeitar</button></td>'
       : '<td><b style="color:'+(p.status==='aprovado'?'var(--verde)':p.status==='erro'?'var(--vermelho)':'var(--fraco)')+'">'+p.status+'</b>'+(p.resultado?'<br><small>'+esc(p.resultado)+'</small>':'')+'</td>')+'</tr>';
   if(S.jna.aba==='pend') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>O que a Joana propõe</th><th>Tipo</th><th></th></tr></thead><tbody>'+
-    (pend.map(p=>lin(p,true)).join('') || '<tr><td colspan="4" class="vazio">Nenhuma proposta esperando. Quando a Joana propuser uma conta, dívida, baixa ou pendência, aparece aqui.</td></tr>')+'</tbody></table></div>';
+    (pend.map(p=>lin(p,true)).join('') || '<tr><td colspan="4" class="vazio">Nenhuma proposta esperando. Quando a Joana propuser uma conta, dívida, baixa, pendência ou melhoria de tela, aparece aqui.</td></tr>')+'</tbody></table></div>';
   else if(S.jna.aba==='hist') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>Proposta</th><th>Tipo</th><th>Decisão</th></tr></thead><tbody>'+
     (P.filter(p=>p.status!=='pendente').map(p=>lin(p,false)).join('') || '<tr><td colspan="4" class="vazio">Nada decidido ainda.</td></tr>')+'</tbody></table></div>';
   else if(S.jna.aba==='log') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>Ferramenta</th><th>Pedido</th><th>Resultado</th><th>Tempo</th></tr></thead><tbody>'+
@@ -6911,8 +6912,22 @@ function telaIdadJoana(){
     '<li>Nome: <b>Sistema MR</b> (diferente do "Estúdio Oficial" da RF). URL: <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">'+JNA_URL+'</code> <button class="bt g mini" onclick="navigator.clipboard.writeText(JNA_URL);aviso(\'Endereço copiado.\',\'ok\')">copiar</button></li>'+
     '<li>Autenticação: <b>OAuth</b>. Ao conectar, abre a tela do MR: entre com o <b>login master</b> e toque em <b>Autorizar</b>.</li></ol>'+
     '<div style="margin-top:10px"><b>O que ela pode:</b> ler resultado do mês, caixa por dia, convênios, cancelamentos, dívidas fixas, contas a pagar, pendências dos fiscais, agenda em números, desempenho e lucro por serviço; '+
-    'e <b>propor</b> conta a pagar, dívida fixa, baixa de pagamento e pendência — só vale depois de você aprovar aqui. Nome, CPF e ficha de paciente <b>nunca</b> saem pelo MCP. Limite de 60 chamadas por hora.</div></div>';
+    'e <b>propor</b> conta a pagar, dívida fixa, baixa de pagamento, pendência e <b>melhoria de tela com a imagem que ela desenhou</b> — só vale depois de você aprovar aqui (a melhoria aprovada vai para o desenvolvimento, que manda a prévia antes de publicar). Nome, CPF e ficha de paciente <b>nunca</b> saem pelo MCP. Limite de 60 chamadas por hora.</div></div>';
   return h; }
+/* v338 (Renato 06/12: "a Joana faz as imagens e eu aprovo"): propostas de MELHORIA DE TELA (propor_melhoria) com a imagem que ela desenhou.
+   Aprovar não muda o sistema: vai para a fila do desenvolvimento (implementa → prévia → publica com o OK do Renato). */
+S.jna.img = S.jna.img || {};
+function jnaImgUrl(path){ if(!path) return null; const c = S.jna.img[path]; if(c) return c==='…' ? null : c;
+  S.jna.img[path] = '…'; sb.storage.from('notas').createSignedUrl(path, 3600).then(r=>{ S.jna.img[path] = r.data ? r.data.signedUrl : 'x'; if(S.tela==='idadjoana') render(); }); return null; }
+function jnaMelhoriaHtml(p){ const d = p.dados||{}, u = jnaImgUrl(d.imagem_path);
+  return '<div style="display:flex;gap:12px;align-items:flex-start;margin-top:8px;flex-wrap:wrap">'+
+    (d.imagem_path ? (u && u!=='x' ? '<img src="'+u+'" onclick="jnaVerImg(\''+d.imagem_path+'\')" title="Toque para ver grande" style="width:260px;max-width:100%;border-radius:12px;border:1px solid var(--linha);cursor:zoom-in;box-shadow:0 4px 12px rgba(0,0,0,.08)">'
+      : '<div style="width:260px;height:120px;border-radius:12px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:var(--fraco);font-size:13px">'+(u==='x'?'imagem indisponível':'carregando imagem…')+'</div>')
+      : (d.imagem_url ? '<a href="'+esc(d.imagem_url)+'" target="_blank" rel="noopener">abrir imagem (link)</a>' : '<small style="color:var(--fraco)">sem imagem</small>'))+
+    '<div style="flex:1;min-width:220px;font-size:13px;line-height:1.45"><div><b>Onde:</b> '+esc(d.tela||'—')+(d.aplicar_em?' · <b>aplicar em:</b> '+esc(d.aplicar_em):'')+'</div>'+
+    '<div style="white-space:pre-wrap;color:#334155;margin-top:4px">'+esc(String(d.descricao||'').slice(0,1200))+'</div></div></div>'; }
+function jnaVerImg(path){ const u = S.jna.img[path]; if(!u || u==='…' || u==='x') return;
+  abrirModal('<style>.modal{max-width:1100px}</style><div style="text-align:center"><img src="'+u+'" style="max-width:100%;border-radius:14px"></div><div style="margin-top:12px;text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
 async function jnaDecidir(id, ok){ if(!ok && !confirm('Rejeitar esta proposta da Joana?')) return;
   const r = await sb.rpc('mcp_decidir', { p_id:id, p_aprovar:ok }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   aviso(ok ? 'Aprovado: '+r.data : 'Rejeitado.', /^erro/.test(r.data||'') ? 'erro' : 'ok'); S.jna.pend = null; render(); }
