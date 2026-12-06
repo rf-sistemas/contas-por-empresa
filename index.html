@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v334">
+<meta name="rf-versao" content="v335">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v334',
+  versao : 'v335',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6243,14 +6243,29 @@ function filaBotaoGlobal(){
       : 'position:fixed;right:18px;bottom:'+(ordem?'46':'104')+'px;z-index:9000;border-radius:999px;font-weight:800;cursor:pointer;'+grande+cor; };
   { let h = document.getElementById('hx-fab'); const ok = base && hxPode();   // v254: botão do F8 (tablet)
     if(!ok){ if(h) h.remove(); }
-    else { if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F9)'; h.onclick = ()=>hxAbrir(); document.body.appendChild(h); }
+    else { if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F9)'; h.onclick = ()=>{ if(h._semClique) return; hxAbrir(); }; document.body.appendChild(h); } fabArrastar(h);
       estilo(h, 0, 'padding:10px 16px;font-size:14px;', 'color:#0a5bb5;background:#fff;border:2px solid #0a6cf0;'); h.textContent = compacto ? '🕘 Histórico' : '🕘 Histórico'; } }
   let b = document.getElementById('fila-fab');
   if(!(base && filaPode())){ if(b) b.remove(); return; }
-  if(!b){ b = document.createElement('button'); b.id = 'fila-fab'; b.type = 'button'; b.title = 'Pacientes do dia / Fila de espera (F6 na agenda)'; b.onclick = ()=>filaAbrir(); document.body.appendChild(b); }
+  if(!b){ b = document.createElement('button'); b.id = 'fila-fab'; b.type = 'button'; b.title = 'Pacientes do dia / Fila de espera (F6 na agenda)'; b.onclick = ()=>{ if(b._semClique) return; filaAbrir(); }; document.body.appendChild(b); } fabArrastar(b);
   estilo(b, 1, 'border:0;padding:12px 18px;font-size:15px;box-shadow:0 6px 18px rgba(10,108,240,.35);', 'color:#fff;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);');
-  b.textContent = compacto ? '👥 Fila' : '👥 Fila de espera';
+  b.textContent = compacto ? '👥 Fila' : '👥 Fila de espera'; fabAplicar();
 }
+/* v335 (Renato 06/12: "coloca eles removíveis, assim não atrapalha botões fixos"): os botões flutuantes Histórico e Fila de espera
+   podem ser arrastados com o dedo (ou mouse) para qualquer canto; os dois andam juntos e a posição fica gravada neste aparelho.
+   Toque rápido continua abrindo normalmente. */
+var _fabOff = (()=>{ try{ return JSON.parse(localStorage.getItem('mr_fab_off')||'{}')||{}; }catch(e){ return {}; } })();
+function fabKey(){ return S.modal ? 'c' : 'n'; }
+function fabAplicar(){ const o = _fabOff[fabKey()]||{ x:0, y:0 }; ['hx-fab','fila-fab'].forEach(id=>{ const e = document.getElementById(id); if(e){ e.style.transform = 'translate('+o.x+'px,'+o.y+'px)'; e.title = (e.id==='hx-fab'?'Histórico do paciente':'Fila de espera')+' — arraste para mudar de lugar'; } }); }
+function fabArrastar(el){ if(el._arr) return; el._arr = 1; el.style.touchAction = 'none';
+  el.addEventListener('pointerdown', ev=>{ const k = fabKey(), o = Object.assign({ x:0, y:0 }, _fabOff[k]), sx = ev.clientX, sy = ev.clientY; let mov = false;
+    try{ el.setPointerCapture(ev.pointerId); }catch(e){}
+    const mv = e=>{ const dx = e.clientX-sx, dy = e.clientY-sy; if(!mov && Math.hypot(dx,dy)<8) return; mov = true; const ant = _fabOff[k]; _fabOff[k] = { x:o.x+dx, y:o.y+dy }; fabAplicar();
+      const fora = ['hx-fab','fila-fab'].some(id=>{ const b = document.getElementById(id); if(!b) return false; const r = b.getBoundingClientRect(); return r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight; });
+      if(fora){ _fabOff[k] = ant; fabAplicar(); } };
+    const up = ()=>{ el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+      if(mov){ el._semClique = 1; setTimeout(()=>{ el._semClique = 0; }, 80); try{ localStorage.setItem('mr_fab_off', JSON.stringify(_fabOff)); }catch(e){} } };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }); }
 function filaToggle(){ if(_fila.aberta) return filaFechar(); filaAbrir(); }
 function filaFechar(){ _fila.aberta = false; const e = document.getElementById('fila-win'); if(e) e.remove(); }
 /* v295 (Renato 04/12/2026: "cada médico é individual, tem que ficar o nome dele parametrizado"): login ligado a um médico
