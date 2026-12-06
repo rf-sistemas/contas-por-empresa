@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v336">
+<meta name="rf-versao" content="v337">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -99,30 +99,33 @@
   .quem b{color:var(--texto);display:block;font-size:13px}
 
 
-  /* v336: cartão de acesso padrão do MR (mrCard) */
-  .mrcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:22px}
-  .mrc{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;min-height:168px;padding:16px 18px 16px 16px;border:0;border-radius:20px;cursor:pointer;text-align:left;font:inherit;color:#fff;overflow:hidden;
-    background:linear-gradient(135deg,#0a5fd6 0%,#0a7fe6 38%,#00a9cf 72%,#16b9a0 100%);box-shadow:0 6px 18px rgba(10,95,214,.22),0 1px 3px rgba(0,0,0,.08);transition:transform .18s ease,box-shadow .18s ease}
-  .mrc::before{content:"";position:absolute;right:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);pointer-events:none}
-  .mrc::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0));pointer-events:none}
-  .mrc:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(10,95,214,.32),0 2px 6px rgba(0,0,0,.1)}
+  /* v336/v337: cartão de acesso padrão do MR (mrCard) — modelo da Joana: vidro claro, borda verde-água, ícone 3D, indicadores com ícone */
+  .mrcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;margin-bottom:24px}
+  .mrc{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:150px;padding:18px 16px 18px 18px;border:2px solid #5fd4e0;border-radius:26px;cursor:pointer;text-align:left;font:inherit;color:#0b1f3a;overflow:hidden;
+    background:linear-gradient(135deg,#ffffff 0%,#f2fbfe 45%,#dff4fb 100%);box-shadow:0 8px 22px rgba(0,150,200,.14),inset 0 0 0 3px rgba(255,255,255,.7);transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+  .mrc:hover{transform:translateY(-3px);border-color:#22c3d6;box-shadow:0 14px 30px rgba(0,150,200,.24),inset 0 0 0 3px rgba(255,255,255,.7)}
   .mrc:active{transform:translateY(0) scale(.985)}
-  .mrc:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
-  .mrc-ic{flex:0 0 64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;
-    background:linear-gradient(160deg,#ffffff 0%,#eaf6ff 60%,#d3ecfb 100%);box-shadow:0 6px 12px rgba(4,40,90,.28),inset 0 -3px 0 rgba(10,95,214,.18),inset 0 2px 0 #fff;transition:transform .2s ease}
-  .mrc:hover .mrc-ic{transform:rotate(-5deg) scale(1.06)}
-  .mrc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;position:relative;z-index:1}
-  .mrc-tx{flex:1;min-width:0;position:relative;z-index:1;padding-right:22px}
-  .mrc-tx b{display:block;font-size:16.5px;line-height:1.25;margin-bottom:4px;text-shadow:0 1px 2px rgba(0,0,0,.15)}
-  .mrc-tx small{display:block;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.9)}
-  .mrc-tag{font-style:normal;font-size:10.5px;font-weight:800;background:rgba(255,255,255,.25);border-radius:6px;padding:1px 6px;vertical-align:2px}
-  .mrc-ind{position:relative;z-index:1;flex:0 0 auto;text-align:right;min-width:62px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3)}
-  .mrc-ind b{display:block;font-size:22px;line-height:1.1;white-space:nowrap}
-  .mrc-ind small{display:block;font-size:10.5px;opacity:.9;line-height:1.2}
-  .mrc-ind.al{background:#ff5d5d;border-color:#ff8a8a;box-shadow:0 3px 8px rgba(180,20,20,.3)}
-  .mrc-seta{position:absolute;right:14px;bottom:12px;z-index:1;font-size:26px;opacity:.85}
-  @media (max-width:600px){ .mrcs{grid-template-columns:1fr;gap:12px} .mrc{min-height:140px} .mrc-ic{flex-basis:54px;height:54px;border-radius:15px} .mrc-ic svg{width:34px;height:34px} .mrc-tx b{font-size:15.5px} }
-  @media (prefers-reduced-motion:reduce){ .mrc,.mrc-ic{transition:none} .mrc:hover,.mrc:hover .mrc-ic{transform:none} }
+  .mrc:focus-visible{outline:3px solid #0a6cf0;outline-offset:3px}
+  .mrc-onda{position:absolute;left:0;right:0;bottom:0;width:100%;height:30px;pointer-events:none}
+  .mrc-ic{flex:0 0 84px;height:84px;border-radius:24px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;
+    background:linear-gradient(160deg,#e6fbfd,#c9eefa);border:2px solid #5fd4e0;box-shadow:0 8px 18px rgba(0,140,200,.22),inset 0 2px 0 #fff;transition:transform .2s ease}
+  .mrc-ic>span{width:58px;height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#c3ecfb,#9fdcf5);box-shadow:0 4px 10px rgba(0,120,190,.25),inset 0 2px 0 rgba(255,255,255,.8)}
+  .mrc-ic svg{width:40px;height:40px}
+  .mrc:hover .mrc-ic{transform:rotate(-4deg) scale(1.05)}
+  .mrc-div{align-self:stretch;width:2px;margin:10px 2px;border-radius:2px;background:linear-gradient(180deg,rgba(95,212,224,0),#9fe0ea,rgba(95,212,224,0));position:relative;z-index:1}
+  .mrc-tx{flex:1;min-width:0;position:relative;z-index:1;display:flex;flex-direction:column;gap:5px}
+  .mrc-tx b{display:block;font-size:19px;line-height:1.2;font-weight:800;color:#0b1f3a;margin-bottom:2px}
+  .mrc-li{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.3;color:#3a4a5e}
+  .mrc-li .mrc-mi{flex:0 0 18px;color:#1a73e8}
+  .mrc-li:nth-of-type(3) .mrc-mi{color:#12a37a}
+  .mrc-li.al{color:#c62828;font-weight:700}.mrc-li.al .mrc-mi{color:#e53935}
+  .mrc-tag{font-style:normal;font-size:10.5px;font-weight:800;background:#fff4cc;color:#7a5a00;border-radius:6px;padding:1px 6px;vertical-align:3px}
+  .mrc-seta{position:relative;z-index:1;flex:0 0 44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#0a5bd0;
+    background:linear-gradient(160deg,#ffffff,#d7f1fb);box-shadow:0 4px 10px rgba(0,120,190,.2);transition:transform .18s}
+  .mrc:hover .mrc-seta{transform:translateX(3px)}
+  body.escuro .mrc,html.escuro .mrc{color:#0b1f3a}
+  @media (max-width:600px){ .mrcs{grid-template-columns:1fr;gap:12px} .mrc{min-height:124px;padding:14px 12px;gap:12px;border-radius:22px} .mrc-ic{flex-basis:72px;height:72px;border-radius:20px} .mrc-ic>span{width:50px;height:50px;border-radius:14px} .mrc-ic svg{width:34px;height:34px} .mrc-tx b{font-size:16.5px} .mrc-li{font-size:13px} .mrc-seta{flex-basis:36px;height:36px} }
+  @media (prefers-reduced-motion:reduce){ .mrc,.mrc-ic,.mrc-seta{transition:none} .mrc:hover,.mrc:hover .mrc-ic,.mrc:hover .mrc-seta{transform:none} }
   /* v44: tela inicial em caixas */
   .bxs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:22px}
   .bx{display:flex;align-items:center;gap:16px;background:var(--carta);border:1px solid var(--linha);border-radius:16px;padding:18px;cursor:pointer;
@@ -310,7 +313,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v336',
+  versao : 'v337',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4854,47 +4857,65 @@ function telaIdad(){
      Permissões e rotas continuam exatamente as mesmas de antes (cada cartão só aparece se a regra "ok" deixar). */
   const ag = S.ag && S.ag.carregado ? S.ag.lista||[] : null, hj = hojeISO();
   const agHoje = t => ag ? ag.filter(a=>a.data===hj && a.status!=='cancelado' && (!t || a.tipo===t)).length : null;
-  const nI = (n, rot, al) => n==null ? null : { n, rot, al:!!al };
+  const L = (ic, txt, al) => [ic, txt, !!al], qt = (n, um, var_) => n+' '+(n===1?um:var_);
   const C = [
     { set:'financeiro', ok:idadVeTela('idadfin'), go:"irPara('idadfin')", ico:'fin', t:'Financeiro do IDAD', sub:ifinResumo(),
-      ind:()=>{ const l = ifinMovs(); if(!l.length) return null; const v = l.filter(ifinVencido).length; return v ? nI(v,'vencidos',1) : nI(l.length,'lançamentos'); } },
+      ind:()=>{ const l = ifinMovs(); if(!l.length) return null; const v = l.filter(ifinVencido).length, c = l.filter(m=>m.conferir).length;
+        return [L('doc', qt(l.length,'lançamento','lançamentos')), v && L('cal', qt(v,'vencido','vencidos'), 1), c && L('ok', c+' a conferir')]; } },
     { set:'financeiro', ok:idadVeTela('idadconc'), go:"irPara('idadconc')", ico:'conc', t:'Conciliação do IDAD', sub:iconcResumo() },
-    { set:'recepcao', ok:agPode() && idadVeTela('idadagenda'), go:"S.ag.vista='medico';irPara('idadagenda')", ico:'agenda', t:'Agenda do Médico', sub:'Consultas e exames por médico · igual ao Smart', ind:()=>nI(agHoje(),'hoje') },
+    { set:'recepcao', ok:agPode() && idadVeTela('idadagenda'), go:"S.ag.vista='medico';irPara('idadagenda')", ico:'agenda', t:'Agenda do Médico', sub:'Consultas e exames por médico · igual ao Smart',
+      ind:()=>ag ? [L('cal', qt(agHoje(),'agendado hoje','agendados hoje')), L('pes', qt(agHoje('consulta'),'consulta','consultas')+' · '+qt(agHoje('exame'),'exame','exames'))] : null },
     { set:'recepcao', ok:agPode() && idadVeTela('idadexames'), go:"irPara('idadexames')", ico:'exames', t:'Agenda de exames', sub:exResumo(),
-      ind:()=>{ if(!ag) return null; const l = ag.filter(a=>a.tipo==='exame' && a.status!=='cancelado' && a.data>=hj && a.data<=agSomaDias(hj,7) && exPend(a).length).length; return l ? nI(l,'pendências',1) : nI(agHoje('exame'),'hoje'); } },
+      ind:()=>{ if(!ag) return null; const p = ag.filter(a=>a.tipo==='exame' && a.status!=='cancelado' && a.data>=hj && a.data<=agSomaDias(hj,7) && exPend(a).length).length;
+        return [L('cal', qt(agHoje('exame'),'exame hoje','exames hoje')), p && L('al', qt(p,'pendência','pendências')+' em 7 dias', 1)]; } },
     { set:'recepcao', ok:idadVeTela('idadpac'), go:"irPara('idadpac')", ico:'pac', t:'Cadastro do paciente', sub:(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato',
-      ind:()=>S.idad.pacTotal!=null ? nI(S.idad.pacTotal.toLocaleString('pt-BR'),'pacientes') : null },
-    { set:'farmacia', ok:idadVeTela('idadfarm'), go:"irPara('idadfarm')", ico:'farm', t:'Farmácia', sub:estResumo('farmacia'), ind:()=>{ if(!S.idad.carregado) return null; const a = estAlertas('farmacia'); return a ? nI(a,'alertas',1) : nI(estItens('farmacia').length,'itens'); } },
-    { set:'farmacia', ok:!idadVeTela('idadfarm') && idadVeTela('idadcc'), go:"irPara('idadcc')", ico:'cc', t:'Centro cirúrgico', sub:ccResumo(), ind:()=>{ if(!S.idad.carregado) return null; const f = ccFaltas().length; return f ? nI(f,'abaixo do mín.',1) : null; } },
-    { set:'farmacia', ok:idadVeTela('idadalmox'), go:"irPara('idadalmox')", ico:'almox', t:'Almoxarifado', sub:estResumo('almox'), ind:()=>{ if(!S.idad.carregado) return null; const a = estAlertas('almox'); return a ? nI(a,'alertas',1) : nI(estItens('almox').length,'itens'); } },
-    { set:'financeiro', ok:idadVeTela('idadobra'), go:"irPara('idadobra')", ico:'obra', t:'Obra do IDAD', sub:obraResumo(), ind:()=>S.idad.carregado && S.idad.obra.length ? nI(brl(obraTot(S.idad.obra).ap),'a pagar') : null },
-    { set:'faturamento', ok:idadVeTela('idadconv'), go:"irPara('idadconv')", ico:'conv', t:'Convênios e procedimentos', sub:convResumo(), ind:()=>S.conv.carregado ? nI(convNomes().length,'convênios') : null },
+      ind:()=>S.idad.pacTotal!=null ? [L('pes', S.idad.pacTotal.toLocaleString('pt-BR')+' pacientes'), L('doc','ficha, convênio e contato')] : null },
+    { set:'farmacia', ok:idadVeTela('idadfarm'), go:"irPara('idadfarm')", ico:'farm', t:'Farmácia', sub:estResumo('farmacia'),
+      ind:()=>{ if(!S.idad.carregado) return null; const a = estAlertas('farmacia'); return [L('box', qt(estItens('farmacia').length,'item','itens')), a && L('al', qt(a,'alerta','alertas'), 1)]; } },
+    { set:'farmacia', ok:!idadVeTela('idadfarm') && idadVeTela('idadcc'), go:"irPara('idadcc')", ico:'cc', t:'Centro cirúrgico', sub:ccResumo(),
+      ind:()=>{ if(!S.idad.carregado) return null; const f = ccFaltas().length, pd = ccPedAbertos().length; return [f && L('al', f+' abaixo do mínimo', 1), pd && L('doc', qt(pd,'pedido em aberto','pedidos em aberto')), !f && !pd && L('ok','estoque em dia')]; } },
+    { set:'farmacia', ok:idadVeTela('idadalmox'), go:"irPara('idadalmox')", ico:'almox', t:'Almoxarifado', sub:estResumo('almox'),
+      ind:()=>{ if(!S.idad.carregado) return null; const a = estAlertas('almox'); return [L('box', qt(estItens('almox').length,'item','itens')), a && L('al', qt(a,'alerta','alertas'), 1)]; } },
+    { set:'financeiro', ok:idadVeTela('idadobra'), go:"irPara('idadobra')", ico:'obra', t:'Obra do IDAD', sub:obraResumo(),
+      ind:()=>{ if(!S.idad.carregado || !S.idad.obra.length) return null; const t = obraTot(S.idad.obra); return [L('din', brl(t.t)+' gastos'), t.ap>0 && L('cal', brl(t.ap)+' a pagar', 1)]; } },
+    { set:'faturamento', ok:idadVeTela('idadconv'), go:"irPara('idadconv')", ico:'conv', t:'Convênios e procedimentos', sub:convResumo(),
+      ind:()=>{ if(!S.conv.carregado) return null; const v = convVigentes(), ad = v.filter(x=>x.situacao==='a_definir').length; return [L('doc', qt(convNomes().length,'convênio','convênios')), L('ok', v.length+' valores'), ad && L('al', ad+' a definir', 1)]; } },
     { set:'recepcao', ok:agPode() && idadVeTela('idadreceb'), go:"irPara('idadreceb')", ico:'din', t:'Dinheiro a caminho', tag:'teste', sub:rcResumo(),
-      ind:()=>S.rc.carregado ? nI(brl(S.rc.lista.filter(x=>x.etapa==='caminho').reduce((t,x)=>t+(+x.liquido),0)),'a caminho') : null },
+      ind:()=>{ if(!S.rc.carregado) return null; const sm = e => S.rc.lista.filter(x=>x.etapa===e).reduce((t,x)=>t+(+x.liquido),0); return [L('din', brl(sm('caminho'))+' a caminho'), L('ok', brl(sm('caixa'))+' no caixa')]; } },
     { set:'recepcao', ok:idadVeTela('idadpainel'), go:"irPara('idadpainel')", ico:'tv', t:'Painel de chamada', sub:'abrir na TV da recepção · nome do paciente e consultório, com voz' },
     { set:'gestao', ok:cmAdm(), go:"irPara('idadparam')", ico:'param', t:'Parâmetros do IDAD', sub:'quem vê cada módulo · liberar ou bloquear por login' },
-    { set:'consultorio', ok:idadVeTela('idadmed'), go:"irPara('idadmed')", ico:'med', t:'Consultório do médico', sub:'fila do dia · ficha clínica · laudo · receita · atestado · histórico', ind:()=>nI(agHoje(),'pacientes hoje') },
+    { set:'consultorio', ok:idadVeTela('idadmed'), go:"irPara('idadmed')", ico:'med', t:'Consultório do médico', sub:'fila do dia · ficha clínica · laudo · receita · atestado · histórico',
+      ind:()=>ag ? [L('pes', qt(agHoje(),'paciente hoje','pacientes hoje')), L('doc','ficha, laudo, receita e atestado')] : null },
     { set:'gestao', ok:agPode(), go:"irPara('idadrelsm')", ico:'print', t:'Emissão de relatórios', sub:'os relatórios do Smart · agenda, atendimentos, guias e produção' },
     { set:'gestao', ok:tissPode() && idadVeTela('idadrel'), go:"irPara('idadrel')", ico:'rep', t:'Relatórios e repasse', sub:'exportação para auditoria · recibo de repasse médico' },
     { set:'gestao', ok:gstPode(), go:"irPara('idadfecha')", ico:'calc', t:'Fechamento do mês', sub:'caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa' },
-    { set:'gestao', ok:gstPode(), go:"irPara('idadjoana')", ico:'ia', t:'Joana (IA)', sub:jnaResumo(), ind:()=>{ const n = (S.jna.pend||[]).filter(p=>p.status==='pendente').length; return n ? nI(n,'para aprovar',1) : null; } },
+    { set:'gestao', ok:gstPode(), go:"irPara('idadjoana')", ico:'ia', t:'Joana (IA)', sub:jnaResumo(),
+      ind:()=>{ const n = (S.jna.pend||[]).filter(p=>p.status==='pendente').length; return [n ? L('al', qt(n,'proposta para aprovar','propostas para aprovar'), 1) : L('ok','nada esperando aprovação'), L('doc','IA do ChatGPT ligada ao MR')]; } },
     { set:'gestao', ok:gstPode(), go:"irPara('idadgestao')", ico:'gest', t:'Gestão do IDAD', sub:'desempenho da equipe · onde está o lucro · mais usados da farmácia' },
     { set:'faturamento', ok:idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')), go:"irPara('idadnfse')", ico:'nf', t:'Notas fiscais (NFS-e)', tag:'homologação', sub:'emissão própria na prefeitura · particulares recebidos sem nota' },
     { set:'faturamento', ok:tissPode() && idadVeTela('idadtiss'), go:"irPara('idadtiss')", ico:'tiss', t:'Faturamento TISS', tag:'teste', sub:tissResumo(),
-      ind:()=>S.tiss.carregado ? nI(S.tiss.guias.filter(g=>g.status==='aberta').length,'guias abertas') : null },
+      ind:()=>S.tiss.carregado ? [L('doc', qt(S.tiss.guias.filter(g=>g.status==='aberta').length,'guia aberta','guias abertas')), L('ok', qt(S.tiss.ops.filter(o=>o.ativo).length,'convênio ativo','convênios ativos'))] : null },
     { set:'financeiro', ok:idadVeTela('idadfixop'), go:"irPara('idadfixop')", ico:'pin', t:'Dívidas fixas', sub:'folha, aluguel, condomínio, empréstimos · marcar pago e anexar boleto' }
   ];
   const BX = C.map(c=>[c.set, c.ok ? mrCard(c) : '']);
+  h += '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mrOnda" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7fe3e8" stop-opacity=".15"/><stop offset=".6" stop-color="#3fd0dc" stop-opacity=".45"/><stop offset="1" stop-color="#5ab8f0" stop-opacity=".55"/></linearGradient></defs></svg>';
   h += IDAD_SETORES.map(st=>{ const c = BX.filter(x=>x[0]===st[0]).map(x=>x[1]).filter(Boolean).join(''); return c ? '<div class="secao" style="margin-top:18px"><b>'+st[1].toUpperCase()+'</b><span>'+st[2]+'</span></div><div class="mrcs">'+c+'</div>' : ''; }).join('');
   return h;
 }
 
 /* ===== v336: COMPONENTE PADRÃO DE CARTÃO DE ACESSO (mrCard) — usado em todos os cartões do IDAD e reutilizável no MR.
    o = { go:'código do onclick', ico:'chave do ícone 3D', t:'título', sub:'linha de apoio', tag:'selo opcional', ind:()=>({n, rot, al}) } */
-function mrCard(o){ let i = null; try{ i = o.ind ? o.ind() : null; }catch(e){ i = null; }
-  return '<button type="button" class="mrc" onclick="'+String(o.go).replace(/"/g,'&quot;')+'"><span class="mrc-top"><span class="mrc-ic">'+mrIco3d(o.ico)+'</span>'+
-    (i ? '<span class="mrc-ind'+(i.al?' al':'')+'"><b>'+esc(String(i.n))+'</b><small>'+esc(i.rot||'')+'</small></span>' : '')+'</span>'+
-    '<span class="mrc-tx"><b>'+esc(o.t)+(o.tag?' <em class="mrc-tag">'+esc(o.tag)+'</em>':'')+'</b><small>'+(o.sub||'')+'</small></span><span class="mrc-seta">›</span></button>'; }
+function mrCard(o){   // v337: modelo da Joana — cartão claro de vidro, ícone 3D à esquerda, linhas de indicador com ícone, seta em círculo
+  let l = null; try{ l = o.ind ? (o.ind()||null) : null; }catch(e){ l = null; } if(l) l = l.filter(Boolean).slice(0,3);
+  const linhas = l && l.length ? l.map(x=>'<span class="mrc-li'+(x[2]?' al':'')+'">'+mrMini(x[0])+'<span>'+esc(x[1])+'</span></span>').join('')
+    : String(o.sub||'').split(' · ').filter(Boolean).slice(0,3).map(t=>'<span class="mrc-li">'+mrMini('dot')+'<span>'+t+'</span></span>').join('');
+  return '<button type="button" class="mrc" onclick="'+String(o.go).replace(/"/g,'&quot;')+'"><span class="mrc-ic"><span>'+mrIco3d(o.ico)+'</span></span><span class="mrc-div"></span>'+
+    '<span class="mrc-tx"><b>'+esc(o.t)+(o.tag?' <em class="mrc-tag">'+esc(o.tag)+'</em>':'')+'</b>'+linhas+'</span><span class="mrc-seta"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'+
+    '<svg class="mrc-onda" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 80 C120 70 220 40 400 20 L400 80 Z" fill="url(#mrOnda)"/></svg></button>'; }
+function mrMini(k){ const P = { doc:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/>', cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+    ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>', al:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>', pes:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+    box:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>', din:'<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.8"/>', dot:'<circle cx="12" cy="12" r="4"/>' };
+  return '<svg class="mrc-mi" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(P[k]||P.dot)+'</g></svg>'; }
 const MR_GLIFO = {
   fin:'<circle cx="24" cy="24" r="14"/><path d="M27.5 18.5c-1-1.3-2.4-2-4.2-2-2.6 0-4.3 1.4-4.3 3.4 0 4.7 9 2.7 9 7.4 0 2.1-1.8 3.6-4.6 3.6-2 0-3.6-.8-4.6-2.2M23.5 14v3M23.5 31v3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
   conc:'<path d="M12 20a12 12 0 0 1 21-6l2-3 1 10-10-1 3-2.5A8 8 0 0 0 16 21z"/><path d="M36 28a12 12 0 0 1-21 6l-2 3-1-10 10 1-3 2.5A8 8 0 0 0 32 27z"/>',
