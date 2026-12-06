@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v323">
-<meta name="rf-data" content="2026-12-05">
+<meta name="rf-versao" content="v324">
+<meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v323',
+  versao : 'v324',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -1311,6 +1311,45 @@ function telaEmpresas(){
 }
 
 /* ---------- USUÁRIOS ---------- */
+/* ===== v324: LOGINS DOS MÉDICOS DO IDAD de uma vez (Renato 06/12/2026: "pode criar todos os logins dos médicos") =====
+   Para o médico chamar o paciente pelo login dele (📣 Chamar no Consultório → Painel de chamada da recepção).
+   Só o mestre. A senha provisória é gerada aqui no navegador e só aparece nesta tela (para entregar a cada médico); não passa por mais ninguém.
+   Cada login: papel operador, abas idad + idad:medico (só o Consultório), e já fica ligado ao médico (idad_medico_login). */
+let _ml = null;
+function mlEmail(nome){ const p = String(nome||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(x=>x && ['de','da','do','dos','das','e'].indexOf(x)<0);
+  return (p[0]||'medico')+'.'+(p[p.length-1]||'idad')+'@mrsistema.com.br'; }
+function mlSenha(){ const a = 'abcdefghjkmnpqrstuvwxyz', d = '23456789', r = n => { const b = new Uint32Array(n); crypto.getRandomValues(b); return Array.from(b); };
+  const x = r(8); return 'Mr'+x.slice(0,4).map(v=>a[v%a.length]).join('')+x.slice(4,8).map(v=>d[v%d.length]).join('')+'!'; }
+async function mlAbrir(){ if(papel()!=='mestre') return aviso('Só o mestre cria os logins dos médicos.','erro');
+  if(!S.tiss.carregado) await tissCarregar();
+  const v = await sb.from('idad_medico_login').select('profissional_id,perfil_id'); const lig = {}; (v.data||[]).forEach(x=>{ lig[x.profissional_id] = x.perfil_id; });
+  const emails = new Set((S.perfis||[]).map(p=>String(p.email||'').toLowerCase()));
+  _ml = (S.tiss.profs||[]).filter(p=>p.ativo!==false && !/NAFS|NUCLEO/i.test(p.nome)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>{ let e = mlEmail(p.nome), k = 2; while(emails.has(e)) e = e.replace(/(\d*)@/, k+++'@');
+    return { pid:p.id, nome:p.nome, email:e, senha:mlSenha(), marcado: !lig[p.id], ja: !!lig[p.id], st:'' }; });
+  mlModal(); }
+function mlModal(){ const L = _ml||[], ok = L.filter(x=>x.st==='ok');
+  abrirModal('<h2 style="margin:0 0 4px">👨‍⚕️ Logins dos médicos do IDAD</h2>'+
+    '<div style="font-size:13px;color:var(--fraco);margin-bottom:8px">Cada médico entra só no <b>Consultório do médico</b> (fila, ficha, laudo, receita e <b>📣 Chamar</b> para o Painel da recepção). A senha provisória é gerada aqui e só aparece nesta tela: anote ou imprima e entregue a cada um.</div>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th></th><th>Médico</th><th>E-mail (login)</th><th>Senha provisória</th><th>Situação</th></tr></thead><tbody>'+
+    L.map((x,i)=>'<tr><td><input type="checkbox" style="width:auto"'+(x.marcado?' checked':'')+(x.ja||x.st==='ok'?' disabled':'')+' onchange="_ml['+i+'].marcado=this.checked"></td><td>'+esc(x.nome)+'</td>'+
+      '<td><input style="min-width:250px" value="'+esc(x.email)+'"'+(x.ja||x.st==='ok'?' disabled':'')+' onchange="_ml['+i+'].email=this.value.trim().toLowerCase()"></td>'+
+      '<td><code style="font-size:14px">'+(x.ja?'—':esc(x.senha))+'</code></td>'+
+      '<td>'+(x.ja?'<span style="color:var(--fraco)">já tem login</span>':x.st==='ok'?'<b style="color:#047857">✔ criado</b>':x.st?'<b style="color:#dc2626">'+esc(x.st)+'</b>':'')+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">'+(ok.length?'<button class="bt g" onclick="mlImprimir()">🖨 Imprimir as senhas</button>':'')+
+    '<button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt" onclick="mlCriar()">Criar os marcados</button></div>'); }
+async function mlCriar(){ const L = (_ml||[]).filter(x=>x.marcado && !x.ja && x.st!=='ok'); if(!L.length) return aviso('Nenhum médico marcado.','erro');
+  if(!confirm('Criar '+L.length+' login(s) de médico?')) return;
+  for(const x of L){ x.st = 'criando…'; mlModal();
+    const r = await chamarCriarUsuario({ acao:'criar', email:x.email, senha:x.senha, nome:x.nome, papel:'operador', empresas:[] });
+    if(r.erro){ x.st = r.erro; continue; }
+    const u = await sb.from('perfis').update({ abas:['idad','idad:medico'], hospitais:null }).eq('id', r.id);
+    const l = await sb.from('idad_medico_login').insert({ perfil_id:r.id, profissional_id:x.pid });
+    x.st = (u.error||l.error) ? 'login criado, falta ligar: '+((u.error||l.error).message) : 'ok'; }
+  try{ const q = await sb.from('perfis').select('*').order('papel'); if(q.data) S.perfis = q.data; }catch(e){} mlModal(); render(); }
+function mlImprimir(){ const L = (_ml||[]).filter(x=>x.st==='ok');
+  const w = '<html><head><meta charset="utf-8"><title>Logins dos médicos</title><style>body{font-family:Arial;padding:24px}div{border:1px dashed #999;padding:14px;margin:10px 0;page-break-inside:avoid}b{font-size:15px}</style></head><body>'+
+    L.map(x=>'<div><b>'+esc(x.nome)+'</b><br>Sistema MR: https://rf-sistemas.github.io/contas-por-empresa/<br>Login: <b>'+esc(x.email)+'</b><br>Senha provisória: <b>'+esc(x.senha)+'</b><br><small>Uso pessoal. Não compartilhe. Peça a troca da senha à administração.</small></div>').join('')+'</body></html>';
+  const f = document.createElement('iframe'); f.style.display='none'; document.body.appendChild(f); f.contentDocument.write(w); f.contentDocument.close(); setTimeout(()=>{ f.contentWindow.print(); setTimeout(()=>f.remove(), 2000); }, 300); }
 function telaUsuarios(){
   if(!S.anesTodos) escAnesTodos().then(render).catch(()=>{});
   if(!S.permEmp) permCarregarListas().then(render).catch(()=>{ S.permEmp = {}; });
@@ -1319,7 +1358,7 @@ function telaUsuarios(){
     '<div class="aviso">Papéis: <b>dono</b> vê tudo e cria usuários · <b>operador</b> lança e edita · '+
     '<b>leitura</b> só consulta · <b>anestesista</b> só olha a escala, vê só os valores dele e confirma os próprios plantões.<br>'+
     'Toque em <b>🔒 permissões</b> para escolher, login por login, <b>quais abas</b>, <b>quais hospitais</b> e <b>quais CNPJs</b> ele enxerga.</div>'+
-    '<button class="bt" onclick="abrirUsuario()">+ Novo usuário</button>'+
+    '<button class="bt" onclick="abrirUsuario()">+ Novo usuário</button>'+(papel()==='mestre'?' <button class="bt g" onclick="mlAbrir()">👨‍⚕️ Logins dos médicos do IDAD</button>':'')+
     '<div style="margin-top:12px">'+
     visiveis.map(p=>'<div class="ucard">'+
       '<div class="uc1"><div><b>'+esc(p.nome||'—')+'</b><div class="ucm">'+esc(p.email||'')+'</div></div>'+
