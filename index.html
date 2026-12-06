@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v333">
+<meta name="rf-versao" content="v334">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v333',
+  versao : 'v334',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11913,13 +11913,17 @@ function telaRegras(){
 }
 
 /* ---------- recibo de repasse médico ---------- */
+/* v334 (Renato 06/12: "está confuso"): o recibo passa a usar a MESMA produção que o médico vê em "Minha produção" (Smart + MR, RPC med_producao),
+   com o % das Regras de repasse; onde não há regra, vale o % padrão digitado. */
 function rxRecLinhas(){
-  const D = RX.dados; if(!RX.med) return [];
-  const ag = D.ag.filter(a=>a.status==='atendido' && (!RX.op || a.operadora_id===RX.op));
-  return rxProcs(ag).filter(x=>x.prof===RX.med && x.it.tipo!=='despesa' && (!RX.item || x.itemId===RX.item)).map(x=>{
-    const cons = rxEhConsulta(x.it), regra = rxPerc(D.div, rxOpRegra(x.a), x.itemId, x.prof, cons), pad = cons ? RX.pcC : RX.pcP;
-    const pc = regra!=null ? regra : (pad==null || pad==='' ? null : +pad);
-    return Object.assign(x, { cons, pc, regra: regra!=null, liq: pc==null ? null : tissN(x.vl*pc/100) }); }); }
+  if(!RX.med) return []; const [a,b] = rxPeriodo(), ch = RX.med+'|'+a+'|'+b, P = RX.prod||{};
+  if(P.ch!==ch){ RX.prod = { ch, rows:null }; sb.rpc('med_producao', { p_ini:a, p_fim:b, p_prof:RX.med }).then(r=>{ if((RX.prod||{}).ch!==ch) return; RX.prod.rows = r.error ? [] : (r.data||[]); RX.prod.erro = r.error ? r.error.message : null; if(S.tela==='idadrel') render(); }); return null; }
+  if(P.rows==null) return null;
+  const opn = RX.op ? String(tissOp(RX.op).nome||'').toUpperCase().split(/\s+/)[0] : '', itc = RX.item ? String((tissIt(RX.item)||{}).codigo||'') : '';
+  return P.rows.filter(x=>(!opn || String(x.convenio||'').toUpperCase().indexOf(opn)>=0) && (!itc || String(x.cod||'')===itc)).map((x,k)=>{
+    const cons = x.tipo==='consulta', pad = cons ? RX.pcC : RX.pcP, regra = x.perc!=null, pc = regra ? +x.perc : (pad==null || pad==='' ? null : +pad), vl = +x.valor||0, q = +x.qtd||1;
+    return { cons, pc, regra, vl, qtd:q, unit: q ? tissN(vl/q) : vl, liq: pc==null ? null : tissN(vl*pc/100), conv: x.convenio||'', origem: x.origem,
+      a:{ data:x.data, os_numero:'', id:x.origem+':'+k, paciente_nome:x.paciente||'' }, it:{ codigo:x.cod||'', descricao:x.procedimento||'' } }; }); }
 function rxRecTot(L){ const c = L.filter(x=>x.cons), p = L.filter(x=>!x.cons), s = (l,k)=>tissN(l.reduce((t,x)=>t+(+x[k]||0),0));
   return { cq: c.reduce((t,x)=>t+x.qtd,0), cv: s(c,'vl'), cl: s(c,'liq'), pq: p.reduce((t,x)=>t+x.qtd,0), pv: s(p,'vl'), pl: s(p,'liq'), os: new Set(L.map(x=>x.a.id)).size,
     tot: s(L,'vl'), liq: s(L,'liq'), semPc: L.filter(x=>x.pc==null).length,
@@ -11930,17 +11934,20 @@ function rxTelaRec(){
   let h = '';
   if(!RX.med) h += '<div class="vazio">Escolha o médico para montar o recibo.</div>';
   else {
-    const pf = S.tiss.profs.find(p=>p.id===RX.med)||{}, L = rxRecLinhas(), T = rxRecTot(L);
+    const pf = S.tiss.profs.find(p=>p.id===RX.med)||{}, L0 = rxRecLinhas(), L = L0||[], T = rxRecTot(L);
+    h += '<div class="card" style="background:#f0f7ff;border-color:#bcd7ff"><b>Como funciona</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13.5px">'+
+      ['① Escolha o médico e o mês (acima)','② Confira a produção (Smart + MR) e o %','③ Toque em <b>Emitir recibo</b>','④ O médico assina no login dele (Produção e recibos › Recibos)','⑤ Depois do pagamento, marque <b>Pago</b>']
+      .map(t=>'<div style="background:#fff;border:1px solid #bcd7ff;border-radius:8px;padding:6px 10px">'+t+'</div>').join('')+'</div></div>';
     h += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+
       '<div style="flex:2;min-width:220px"><b style="font-size:16px">'+esc(pf.nome||'')+'</b><div style="font-size:13px;color:var(--fraco)">CPF '+(pf.cpf?esc(mascaraCPF(pf.cpf)):'—')+' · '+esc((pf.conselho||'CRM')+' '+(pf.numero||'—')+(pf.uf?'/'+pf.uf:''))+'</div></div>'+
       '<label style="flex:1;min-width:180px">Especialidade<input value="'+esc(pf.especialidade||'')+'" onchange="rxEspSalvar(this.value)" placeholder="ex.: Coloproctologista"></label>'+
       '<label style="width:150px">% padrão consultas<input type="number" min="0" max="100" step="0.5" value="'+(RX.pcC==null?'':RX.pcC)+'" onchange="RX.pcC=this.value===\'\'?null:+this.value;render()"></label>'+
       '<label style="width:170px">% padrão procedimentos<input type="number" min="0" max="100" step="0.5" value="'+(RX.pcP==null?'':RX.pcP)+'" onchange="RX.pcP=this.value===\'\'?null:+this.value;render()"></label></div>';
-    h += '<div class="card"><div class="kpis">'+kpi('OS atendidas', String(T.os))+kpi('Consultas', T.cq+' · '+brl(T.cv))+kpi('Procedimentos', T.pq+' · '+brl(T.pv))+
+    h += '<div class="card"><div class="kpis">'+kpi('Itens', String(T.os))+kpi('Consultas', T.cq+' · '+brl(T.cv))+kpi('Procedimentos', T.pq+' · '+brl(T.pv))+
       kpi('Produção', brl(T.tot))+kpi('Líquido do médico', T.semPc ? '<span style="color:#dc2626">falta %</span>' : brl(T.liq))+'</div>'+
-      '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Entram só atendimentos com status <b>Atendido</b> no período. O % vem da Divisão médico × hospital do convênio (marcado "regra"); sem regra, vale o % padrão acima. Materiais e medicamentos não entram.</div></div>';
-    h += '<div class="card" style="overflow-x:auto"><table><thead><tr><th>Data</th><th>OS</th><th>Paciente</th><th>Convênio</th><th>Código</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Médico</th></tr></thead><tbody>'+
-      (L.length ? L.map(x=>'<tr><td>'+dataBR(x.a.data)+'</td><td>'+esc(x.a.os_numero||'')+'</td><td>'+esc(x.a.paciente_nome||'')+'</td><td>'+esc(rxConv(x.a))+'</td><td>'+esc(x.it.codigo||'')+'</td><td>'+esc(x.it.descricao||'')+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td>'+
+      '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">É a mesma produção que o médico vê em "Minha produção": procedimentos do Smart e atendimentos do MR no período. O % vem das <b>Regras de repasse</b> (marcado "regra"); sem regra, vale o % padrão acima. Materiais e medicamentos não entram.'+(T.semPc?' <b style="color:#dc2626">'+T.semPc+' item(ns) sem % — preencha o % padrão ou crie a regra.</b>':'')+'</div></div>';
+    h += '<div class="card" style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Origem</th><th>Paciente</th><th>Convênio</th><th>Código</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Médico</th></tr></thead><tbody>'+
+      (L0==null ? '<tr><td colspan="10" class="vazio">Carregando a produção…</td></tr>' : L.length ? L.map(x=>'<tr><td>'+dataBR(x.a.data)+'</td><td><small>'+esc(x.origem||x.a.os_numero||'')+'</small></td><td>'+esc(x.a.paciente_nome||'')+'</td><td>'+esc(x.conv||rxConv(x.a))+'</td><td>'+esc(x.it.codigo||'')+'</td><td>'+esc(x.it.descricao||'')+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td>'+
         '<td>'+(x.pc==null?'<span style="color:#dc2626">—</span>':x.pc+'%'+(x.regra?' <small style="color:var(--fraco)">regra</small>':''))+'</td><td style="text-align:right">'+(x.liq==null?'—':brl(x.liq))+'</td></tr>').join('')
         : '<tr><td colspan="10" style="color:var(--fraco)">Nenhum atendimento deste médico no período.</td></tr>')+'</tbody></table></div>';
     h += '<div class="card" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="bt" onclick="rxRecEmitir()"'+(L.length&&!T.semPc?'':' disabled')+'>🧾 Emitir recibo (PDF)</button></div>';
@@ -11956,12 +11963,12 @@ function rxTelaRec(){
 async function rxEspSalvar(v){ const pf = S.tiss.profs.find(p=>p.id===RX.med); if(!pf) return;
   const r = await sb.from('tiss_profissionais').update({ especialidade: v.trim()||null }).eq('id', pf.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); pf.especialidade = v.trim()||null; aviso('✔ Especialidade gravada.'); }
 async function rxRecEmitir(){
-  const L = rxRecLinhas(), T = rxRecTot(L); if(!L.length || T.semPc) return; const [a,b] = rxPeriodo();
+  const L = rxRecLinhas()||[], T = rxRecTot(L); if(!L.length || T.semPc) return; const [a,b] = rxPeriodo();
   const dup = (RX.reps||[]).find(r=>r.status!=='cancelado' && r.profissional_id===RX.med && (r.operadora_id||'')===(RX.op||'') && (r.item_id||'')===(RX.item||'') && r.periodo_ini<=b && r.periodo_fim>=a);
   if(dup && !confirm('Já existe o recibo nº '+dup.numero+' deste médico para '+dataBR(dup.periodo_ini)+' a '+dataBR(dup.periodo_fim)+'. Emitir outro mesmo assim?')) return;
   const reg = { profissional_id: RX.med, operadora_id: RX.op||null, item_id: RX.item||null, periodo_ini:a, periodo_fim:b, qtd_os:T.os, valor_producao:T.tot, valor_liquido:T.liq,
     perc_consulta: RX.pcC, perc_proced: RX.pcP,
-    linhas: L.map(x=>({ data:x.a.data, os:x.a.os_numero||'', aid:x.a.id, paciente:x.a.paciente_nome||'', conv:rxConv(x.a), cod:x.it.codigo||'', desc:x.it.descricao||'', qtd:x.qtd, unit:x.unit, vl:x.vl, pc:x.pc, liq:x.liq, cons:x.cons })) };
+    linhas: L.map(x=>({ data:x.a.data, os:x.a.os_numero||'', aid:x.a.id, paciente:x.a.paciente_nome||'', conv:x.conv||rxConv(x.a), origem:x.origem||'', cod:x.it.codigo||'', desc:x.it.descricao||'', qtd:x.qtd, unit:x.unit, vl:x.vl, pc:x.pc, liq:x.liq, cons:x.cons })) };
   const r = await sb.from('repasses_medicos').insert(reg).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   (RX.reps = RX.reps||[]).unshift(r.data); render(); rxRecPdf(r.data.id);
 }
