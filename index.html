@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v328">
+<meta name="rf-versao" content="v329">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v328',
+  versao : 'v329',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -501,6 +501,36 @@ function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil &&
    na tela ⚙ Parâmetros do IDAD. O login mestre vê tudo. Dado protegido (prontuário, TISS, financeiro) continua exigindo a área no banco. */
 /* v326 (LGPD, Renato 06/12/2026): login de médico (só idad + idad:medico) vê só o Consultório — o banco já entrega só os pacientes dele */
 function ehMedicoRestrito(){ const p = S.perfil||{}, ab = p.abas; return ['mestre','dono'].indexOf(p.papel)<0 && Array.isArray(ab) && ab.indexOf('idad:medico')>=0 && ab.every(a=>a==='idad'||a==='idad:medico'); }
+/* ===== v329 (Renato 06/12/2026: "a tela inicial do médico precisa ficar maior e mais organizada") =====
+   Login de médico (ehMedicoRestrito) abre numa tela própria: saudação, o dia dele em números e dois cartões grandes
+   (Meu consultório · Meus recibos). Os números vêm do banco já filtrados (só os pacientes dele). */
+S.mi = { car:false, ok:false };
+async function miCarregar(){ if(S.mi.car) return; S.mi.car = true;
+  try{ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', (S.perfil||{}).id||(S.user||{}).id||'').maybeSingle();
+    const pid = v.data && v.data.profissional_id; S.mi.pid = pid;
+    if(pid){ const h = hojeISO(), [a, r] = await Promise.all([ sb.from('agenda').select('id,status,hora,atend_inicio,atend_fim,tipo').eq('profissional_id', pid).eq('data', h).neq('status','cancelado'),
+        sb.from('repasses_medicos').select('id,assinado_em,status,valor_liquido').eq('profissional_id', pid).neq('status','cancelado') ]);
+      const L = a.data||[]; S.mi.ag = L.length; S.mi.esp = L.filter(x=>x.status==='chegou' && !x.atend_inicio).length; S.mi.emat = L.filter(x=>x.atend_inicio && !x.atend_fim && x.status!=='atendido').length;
+      S.mi.feito = L.filter(x=>x.status==='atendido' || x.atend_fim).length; S.mi.cons = L.filter(x=>x.tipo==='consulta').length; S.mi.exa = L.length - S.mi.cons;
+      const R = r.data||[]; S.mi.assinar = R.filter(x=>!x.assinado_em).length; S.mi.receber = R.filter(x=>x.status!=='pago').reduce((t,x)=>t+(+x.valor_liquido||0),0); }
+  }catch(e){} S.mi.car = false; S.mi.ok = true; if(S.tela==='inicio' || S.tela==='idad') render(); }
+function telaInicioMedico(){ if(!S.mi.ok){ setTimeout(miCarregar,0); }
+  const M = S.mi, h = new Date().getHours(), sd = h<12 ? 'Bom dia' : h<18 ? 'Boa tarde' : 'Boa noite', nome = String((S.perfil||{}).nome||'').trim().split(/\s+/)[0]||'';
+  const dia = new Date().toLocaleDateString('pt-BR',{ weekday:'long', day:'numeric', month:'long' });
+  const num = (v, t, cor) => '<div style="flex:1;min-width:130px;background:#fff;border:1px solid var(--linha);border-radius:16px;padding:16px 18px"><div style="font-size:13px;color:var(--fraco);text-transform:uppercase;letter-spacing:.5px">'+t+'</div><div style="font-size:38px;font-weight:900;color:'+(cor||'inherit')+';line-height:1.1;margin-top:4px">'+(M.ok?v:'…')+'</div></div>';
+  const card = (on, ic, tit, sub, extra) => '<button type="button" onclick="'+on+'" style="flex:1;min-width:280px;text-align:left;cursor:pointer;border:0;border-radius:22px;padding:26px 26px;background:linear-gradient(135deg,#13b981,#00b8d9,#0a6cf0);color:#fff;box-shadow:0 10px 28px rgba(10,108,240,.18);display:flex;gap:20px;align-items:center">'+
+    '<div style="font-size:64px;line-height:1">'+ic+'</div><div style="flex:1"><div style="font-size:28px;font-weight:900">'+tit+'</div><div style="font-size:16px;opacity:.95;margin-top:6px;line-height:1.4">'+sub+'</div>'+(extra||'')+'</div><div style="font-size:38px;opacity:.9">›</div></button>';
+  return '<div style="padding:6px 2px 0"><div style="font-size:30px;font-weight:900">'+sd+(nome?', '+(/A$/i.test(nome)||['MABEL','KARINE','RAQUEL','ISABEL','BEATRIZ'].indexOf(nome.toUpperCase())>=0?'Dra. ':'Dr. ')+esc(nome.charAt(0).toUpperCase()+nome.slice(1).toLowerCase()):'')+'</div>'+
+      '<div style="font-size:16px;color:var(--fraco);margin-top:2px">'+esc(dia.charAt(0).toUpperCase()+dia.slice(1))+' · Hospital IDAD</div></div>'+
+    '<div style="display:flex;gap:12px;flex-wrap:wrap;margin:18px 0">'+num(M.ag||0,'Agendados hoje')+num(M.esp||0,'Aguardando', (M.esp?'#d97706':''))+num(M.emat||0,'Em atendimento', (M.emat?'#2563eb':''))+num(M.feito||0,'Atendidos', (M.feito?'#16a34a':''))+'</div>'+
+    '<div style="display:flex;gap:16px;flex-wrap:wrap">'+
+      card("irPara('idadmed')", '🩺', 'Meu consultório', 'Fila do dia, chamar o paciente, ficha clínica, pedidos, receita, laudo, atestado e o histórico do paciente.',
+        M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.cons||0)+' consulta(s) · '+(M.exa||0)+' exame(s) hoje</div>' : '')+
+      card("irPara('idadmed');setTimeout(()=>{S.cm.rec=null;cmRecAbrir()},400)", '💰', 'Meus recibos', 'Seus procedimentos e repasses. Confira e assine o recibo.',
+        M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.assinar?M.assinar+' para assinar · ':'')+'a receber '+brl(M.receber||0)+'</div>' : '')+
+    '</div>'+
+    '<div style="font-size:13px;color:var(--fraco);margin-top:18px">🔒 Você vê só os seus pacientes e os seus recibos. O histórico de cada paciente seu aparece completo, de todos os médicos.</div>';
+}
 function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; if(papel()==='mestre') return true; if(ehMedicoRestrito()) return t==='idadmed'; const ab = (S.perfil && S.perfil.abas) || [];
   if(Array.isArray(ab) && ab.indexOf('idad')>=0){ if(ab.indexOf('idad-'+t)>=0) return false; if(ab.indexOf('idad+'+t)>=0) return true; }
   return !l || l.some(idadArea); }
@@ -632,6 +662,7 @@ function renderBase(){
   if(S.carregando && !S.empresas.length && !ehAnes()) corpo = '<div class="vazio">Carregando…</div>';
   else if(S.carregando && ehAnes()) corpo = '<div class="vazio">Carregando…</div>';
   else if(S.tela==='meus')     corpo = telaMeus();
+  else if((S.tela==='inicio' || S.tela==='idad') && ehMedicoRestrito()) corpo = telaInicioMedico();   // v329
   else if(S.tela==='inicio')   corpo = telaInicio();
   else if(S.tela==='finhub')   corpo = telaFinHub();   // v160
   else if(S.tela==='finent')   corpo = telaFinLista('entrada');
