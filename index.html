@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v326">
+<meta name="rf-versao" content="v327">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v326',
+  versao : 'v327',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -13861,7 +13861,7 @@ function cmTextosHtml(a){ const C = S.cm, L = cmTxtModelos();
     '<div style="flex:1"></div><button class="bt g mini" onclick="S.cm.txAnt=!S.cm.txAnt;cmAtRedesenha()">📂 Textos anteriores ('+ant.length+')</button></div>';
   if(C.txAnt) h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:6px;max-height:220px;overflow:auto;margin-bottom:8px">'+(ant.length ? ant.map(d=>'<div onclick="cmTxtAnterior(\''+d.id+'\')" style="cursor:pointer;padding:5px 6px;border-bottom:1px solid var(--linha);font-size:12.5px"><b>'+esc(d.titulo||CM_NOME[d.tipo]||'')+'</b> <small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(d.prof_crm?('CRM '+d.prof_crm):'')+'</small><div style="color:var(--fraco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(String(d.texto||'').slice(0,160))+'</div></div>').join('') : '<div class="vazio" style="padding:8px">Nenhum texto anterior deste paciente.</div>')+'</div>';
   h += '<textarea id="cm-txt" rows="20" style="width:100%;font-family:\'Times New Roman\',serif;font-size:15px">'+esc(C.txt.textos)+'</textarea>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px"><small style="color:var(--fraco);flex:1">Vai salvar como: <b>'+esc(CM_NOME[C.txtTipo||'atestado']||'')+'</b></small><button class="bt g" onclick="cmSalvar(\'textos\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'textos\')">Salvar texto</button></div>';
+    '<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px"><small style="color:var(--fraco);flex:1">Vai salvar como: <b>'+esc(CM_NOME[C.txtTipo||'atestado']||'')+'</b></small><button class="bt g" onclick="cmSalvar(\'textos\',\'ver\')">👁 Ver</button><button class="bt g" onclick="cmSalvar(\'textos\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'textos\')">Salvar texto</button></div>';
   return h; }
 function cmTxtTrocar(x, tipo, nome){ const C = S.cm, t = document.getElementById('cm-txt'), atual = t ? t.value.trim() : '', pad = cmPadrao(cmAtual()||{}, 'atestado').trim();
   if(atual && atual!==pad && atual!==String(x||'').trim() && !confirm('Trocar o texto atual por "'+nome+'"?')) return false;
@@ -13952,7 +13952,7 @@ function cmGuardar(){ const C = S.cm; ['an','ex','dg','cid','co'].forEach(k=>{ c
 function cmFichaHtml(a){
   const F = S.cm.ficha, ta = (k, rot, rows) => '<label style="display:block;margin-bottom:8px"><b>'+rot+'</b><textarea id="cm-f-'+k+'" rows="'+rows+'" style="width:100%;margin-top:3px">'+esc(F[k]||'')+'</textarea></label>';
   return ta('an','Anamnese',5)+ta('ex','Exame físico',3)+'<div style="display:flex;gap:8px"><div style="flex:1">'+ta('dg','Diagnóstico',2)+'</div><label style="width:230px;position:relative"><b>CID</b><input id="cm-f-cid" value="'+esc(F.cid||'')+'" placeholder="código ou nome da doença" autocomplete="off" oninput="cmCidBusca(this.value)" style="margin-top:3px"><div id="cm-cid-l" style="position:absolute;left:0;right:0;z-index:30"></div><small id="cm-cid-d" style="color:var(--fraco)">'+esc(F.cid?osCidDesc(F.cid):'')+'</small></label></div>'+ta('co','Conduta',3)+
-    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="cmSalvar(\'ficha\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'ficha\')">Salvar ficha clínica</button></div>'+cmFichasAntHtml();
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="cmSalvar(\'ficha\',\'ver\')">👁 Ver</button><button class="bt g" onclick="cmSalvar(\'ficha\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'ficha\')">Salvar ficha clínica</button></div>'+cmFichasAntHtml();
 }
 /* v304 (Renato 04/12/2026, foto do Smart): abaixo da ficha nova vêm as FICHAS ANTERIORES do paciente, de todos os médicos, como no Smart
    (Data · Dr. NOME (CRM) · CID e o texto com Anamnese / Exame Físico / Diagnóstico / Conduta), intercaladas com todos os atendimentos
@@ -13985,7 +13985,7 @@ function cmDocHtml(a, tipo){
   const C = S.cm, p = cmProf()||{}, M = (C.modelos[p.numero]||{})[tipo]||[];
   if(C.txt[tipo]==null) C.txt[tipo] = cmPadrao(a, tipo);
   let h = '<div style="display:grid;grid-template-columns:1fr minmax(200px,280px);gap:10px" class="cm-doc"><div><textarea id="cm-txt" rows="20" style="width:100%;font-family:inherit;font-size:14px">'+esc(C.txt[tipo])+'</textarea>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="bt g" onclick="cmSalvar(\''+tipo+'\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\''+tipo+'\')">Salvar '+esc((CM_NOME[tipo]||tipo).toLowerCase())+'</button></div>'+(tipo==='laudo'?'<div id="cm-imgs">'+cmImgsHtml(a)+'</div>':'')+'</div>';
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="bt g" onclick="cmSalvar(\''+tipo+'\',\'ver\')">👁 Ver</button><button class="bt g" onclick="cmSalvar(\''+tipo+'\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\''+tipo+'\')">Salvar '+esc((CM_NOME[tipo]||tipo).toLowerCase())+'</button></div>'+(tipo==='laudo'?'<div id="cm-imgs">'+cmImgsHtml(a)+'</div>':'')+'</div>';
   h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px;max-height:520px;overflow:auto">';
   if(tipo==='atestado') h += '<button class="bt g mini" style="width:100%;margin-bottom:8px" onclick="cmComparecimento()">🕘 Declaração de comparecimento (horário real)</button>';   // v270
   if(tipo==='solicitacao'){ if(!_exSm){ exSmCarregar().then(()=>{ if(S.cm.aba==='solicitacao') cmAtRedesenha(); }); }
@@ -14057,7 +14057,7 @@ function cmPedHtml(a){ const C = S.cm, P = cmPedSt();
     '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px"><b style="font-size:13px;color:#0a5bb5">Lista de procedimentos</b>'+
       (P.itens.length ? '<table class="tb" style="margin-top:4px"><thead><tr><th>Qt</th><th>Descrição</th><th>Urg</th><th>Observação</th><th></th></tr></thead><tbody>'+P.itens.map((x,i)=>'<tr><td><input type="number" min="1" value="'+(x.qt||1)+'" onchange="S.cm.ped.itens['+i+'].qt=+this.value||1" style="width:52px;margin:0;padding:3px"></td><td style="font-size:12.5px">'+esc(x.n)+'</td><td><input type="checkbox" '+(x.urg?'checked':'')+' onchange="S.cm.ped.itens['+i+'].urg=this.checked" style="width:auto;margin:0"></td><td><input value="'+esc(x.obs||'')+'" oninput="S.cm.ped.itens['+i+'].obs=this.value" style="margin:0;padding:3px"></td><td><span onclick="S.cm.ped.itens.splice('+i+',1);cmAtRedesenha()" style="cursor:pointer;color:#b91c1c">✕</span></td></tr>').join('')+'</tbody></table>' : '<div style="font-size:12.5px;color:var(--fraco);margin:8px 0">Toque nos exames da pasta para incluir.</div>')+
       '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px">'+(P.itens.length?'<button class="bt g mini" onclick="cmPedSalvarPasta()">⭐ Guardar esta lista numa pasta</button><button class="bt g mini" onclick="S.cm.ped.itens=[];cmAtRedesenha()">Limpar</button>':'')+'</div>'+
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="cmPedSalvar(true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmPedSalvar()">Salvar pedido</button></div></div></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="cmPedSalvar(\'ver\')">👁 Ver</button><button class="bt g" onclick="cmPedSalvar(true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmPedSalvar()">Salvar pedido</button></div></div></div>'+
     '<style>@media(max-width:1000px){.cm-pd1,.cm-pd2{grid-template-columns:1fr!important}}</style>';
   return h; }
 function cmPedPasta(id){ const P = cmPedSt(); P.pasta = id; P.busca = ''; const pa = cmPastasL().find(x=>x.id===id); if(pa && cmPastasL().some(y=>y.pai===id)) P.abertas[id] = true; cmAtRedesenha(); }
@@ -14084,6 +14084,7 @@ async function cmPedSalvar(imprimir){ const C = S.cm, a = cmAtual(), p = cmProf(
   const cids = P.cids.map(x=>String(x||'').trim()).filter(Boolean);
   const texto = 'SOLICITAÇÃO DE EXAMES\n\nPaciente: '+(a.paciente_nome||'')+'\nData da Solicitação: '+new Date().toLocaleDateString('pt-BR')+'\nCID: '+cids.join(', ')+(P.ind.trim()?'\nIndicação clínica: '+P.ind.trim():'')+'\n\nSolicito o(s) seguinte(s) EXAME(S):\n\n'+
     P.itens.map((x,i)=>(i+1)+') '+x.n+((x.qt||1)>1?' — '+x.qt+'x':'')+(x.urg?' — URGENTE':'')+(x.obs?' — '+x.obs:'')).join('\n');
+  if(imprimir==='ver'){ cmImpSoVer = true; return cmImprimir(texto, 'solicitacao'); }   // v327: ver antes de salvar
   const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id:a.virt?null:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo:'solicitacao', titulo:'EXAMES SOLICITADOS', texto, dados:{ itens:P.itens, cids, ind:P.ind }, procedimento:rsmProc(a)||null, origem:'mr' };
   const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').maybeSingle();
   if(r.error) return aviso('Não salvou: '+r.error.message,'erro'); (C.hist = C.hist||[]).unshift(r.data); aviso('Pedido de exames salvo ('+P.itens.length+' exame(s)).');
@@ -14201,6 +14202,7 @@ async function cmSalvar(tipo, imprimir){
     texto = 'FICHA CLÍNICA\n\nAnamnese: '+(F.an||'')+'\n\nExame Físico: '+(F.ex||'')+'\n\nDiagnóstico: '+(F.dg||'')+(F.cid?' (CID '+F.cid+')':'')+'\n\nConduta: '+(F.co||''); dados = Object.assign({}, F); }
   else if(tipo==='textos'){ texto = String(C.txt.textos||'').trim(); if(!texto || texto===cmPadrao(a,'atestado').trim()) return aviso('Escreva o texto antes de salvar.','erro'); tipo = C.txtTipo||'atestado'; }   // v296
   else { texto = String(C.txt[tipo]||'').trim(); if(!texto || texto===cmPadrao(a, tipo).trim()) return aviso('Escreva o documento antes de salvar.','erro'); }
+  if(imprimir==='ver'){ cmImpSoVer = true; return cmImprimir(texto, tipo); }   // v327: ver antes de salvar
   const titulo = texto.split('\n').map(x=>x.trim()).filter(Boolean)[0]||CM_NOME[tipo];
   const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id:a.virt?null:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo, titulo:titulo.slice(0,120), texto, dados, procedimento:rsmProc(a)||null, origem:'mr' };
   const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id').maybeSingle();
@@ -14354,16 +14356,24 @@ function cmImprimir(texto, tipo, crm, agId){
     return cmImgsCarregar(ag).then(()=>cmImprimirCore(texto, tipo, crm, ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url))); }
   return cmImprimirCore(texto, tipo, crm, []); }
 function cmTxtFmt(t){ const L = String(t||'').replace(/^\s*\n/,'').split('\n'), h = (L[0]||'').trim(); if(h && h.length<=60 && h===h.toUpperCase() && /[A-ZÀ-Ú]/.test(h)) return '<div style="text-align:center;font-weight:bold;font-size:15px;margin-bottom:10px">'+esc(h)+'</div>'+esc(L.slice(1).join('\n')); return esc(t); }
+var cmImpSoVer = false;
 function cmImprimirCore(texto, tipo, crm, imgs){
   const p = (crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : cmProf()) || {}, a = cmAtual()||{};
-  const old = document.getElementById('cm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'cm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
+  // v327 (Renato 06/12/2026, tablet: "salvar e imprimir para mim não aparece e eu queria ver"): o documento abre NA TELA, por cima de tudo,
+  // com 🖨 Imprimir / PDF e ✕ Fechar — serve para ver antes (sem salvar) e para imprimir depois de salvar. Nada de impressão escondida.
+  const old = document.getElementById('cm-prt-wrap'); if(old) old.remove();
+  const wrap = document.createElement('div'); wrap.id = 'cm-prt-wrap'; wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;flex-direction:column;padding:10px';
+  wrap.innerHTML = '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;background:#fff;border-radius:12px 12px 0 0;padding:8px 10px"><b style="font-size:15px">'+(cmImpSoVer?'👁 Prévia — ainda NÃO foi salvo':'📄 '+esc(CM_NOME[tipo]||'Documento'))+'</b>'+
+    '<span style="display:flex;gap:8px"><button class="bt" id="cm-prt-imp">🖨 Imprimir / PDF</button><button class="bt g" id="cm-prt-fec">✕ Fechar</button></span></div>';
+  const f = document.createElement('iframe'); f.id = 'cm-prt'; f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px'; wrap.appendChild(f); document.body.appendChild(wrap);
+  document.getElementById('cm-prt-fec').onclick = ()=>wrap.remove(); document.getElementById('cm-prt-imp').onclick = ()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } };
+  cmImpSoVer = false; const w = f.contentWindow;
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.ass{margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+
     '<div class="cab"><div><b style="font-size:16px">IDAD · Clínica Médica Nascimento Cruz</b><br><small>Feira de Santana · BA</small></div><div style="text-align:right;font-size:12px">'+esc(a.paciente_nome||'')+'<br>'+new Date().toLocaleDateString('pt-BR')+'</div></div>'+
     '<div class="tx">'+cmTxtFmt(texto)+'</div>'+((imgs||[]).length ? '<div style="display:grid;grid-template-columns:repeat('+((imgs.length<=4)?2:3)+',1fr);gap:6px;margin-top:12px;page-break-inside:auto">'+imgs.map((x,i)=>'<div style="text-align:center;page-break-inside:avoid"><img src="'+x.url+'" style="width:100%;border:1px solid #ccc;border-radius:4px"><div style="font-size:10.5px;color:#333">'+(i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div>' : '')+
     '<div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div></body></html>');
   w.document.close();
-  const go = ()=>setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 300), im = Array.from(w.document.images||[]); let n = im.length;
-  if(!n) return go(); let feito = false; const um = ()=>{ if(--n<=0 && !feito){ feito = true; go(); } }; im.forEach(x=>{ if(x.complete) um(); else { x.onload = um; x.onerror = um; } }); setTimeout(()=>{ if(!feito){ feito = true; go(); } }, 8000); }
+}
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
 function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
