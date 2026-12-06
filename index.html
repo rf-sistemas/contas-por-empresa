@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v327">
+<meta name="rf-versao" content="v328">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v327',
+  versao : 'v328',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -13698,7 +13698,11 @@ function cmSt(a){ return a.virt ? ['Fora da agenda de hoje','#7c3aed'] : a.statu
    "Confiro e assino" grava data/hora e login; "Não confere" grava a contestação para o financeiro. Depois de assinado, ninguém muda valor nem itens. */
 async function cmRecCarregar(){ const C = S.cm; if(C.recCar) return; C.recCar = true;
   const r = await sb.from('repasses_medicos').select('*').eq('profissional_id', C.vinc).neq('status','cancelado').order('numero',{ascending:false}).limit(200);
-  C.rec = r.error ? [] : (r.data||[]); C.recErro = r.error ? r.error.message : null; C.recCar = false; if(S.tela==='idadmed') render(); }
+  C.rec = r.error ? [] : (r.data||[]); C.recErro = r.error ? r.error.message : null; C.recCar = false; if(S.tela==='idadmed'){ if(C.recAberto) cmRecAbrir(); else render(); } }
+// v328 (Renato 06/12: "para voltar à tela do paciente não volta, volta para o menu inicial"): Meus recibos abre POR CIMA da tela; Fechar volta exatamente onde estava
+function cmRecAbrir(){ S.cm.recAberto = true; S.modal = '<div class="modalbg" onclick="if(event.target===this)cmRecFechar()"><div class="modal" style="max-width:1100px;width:96vw">'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">💰 Meus recibos</h2><button class="bt g" onclick="cmRecFechar()">✕ Fechar</button></div>'+cmRecHtml()+'</div></div>'; render(); }
+function cmRecFechar(){ S.cm.recAberto = false; S.modal = null; render(); }
 function cmRecHtml(){ const C = S.cm; if(!C.vinc) return '<div class="card">Os recibos aparecem só para o login do médico.</div>';
   if(C.rec==null){ setTimeout(cmRecCarregar,0); return '<div class="vazio">Carregando os seus recibos…</div>'; }
   if(C.recErro) return '<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.recErro)+'</div>';
@@ -13725,12 +13729,12 @@ function cmRecModal(assinar){ const x = _cmRec, r = (S.cm.rec||[]).find(z=>z.id=
         '<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" style="width:auto;margin:0"'+(x.ok?' checked':'')+' onchange="_cmRec.ok=this.checked"> <b>Conferi e concordo</b></label></div>'+
         (x.nao ? '<label style="display:block;margin-top:8px">O que não confere?<textarea rows="3" style="width:100%" oninput="_cmRec.obs=this.value">'+esc(x.obs)+'</textarea></label>' : '')+
         '<div id="cmr-erro" style="color:#dc2626;font-weight:700;margin:6px 0"></div>' : (r.contestado_em?'<div style="margin-top:10px;color:#dc2626"><b>⚠ Contestado:</b> '+esc(r.contestacao||'')+'</div>':''))+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="bt g" onclick="fecharModal()">Fechar</button>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="bt g" onclick="cmRecAbrir()">‹ Voltar aos recibos</button>'+
       (!r.assinado_em && assinar ? (x.nao ? '<button class="bt" style="background:#dc2626" onclick="cmRecAssinar(false)">Enviar ao financeiro</button>' : '<button class="bt g" onclick="_cmRec.nao=true;cmRecModal(true)">Não confere</button><button class="bt" onclick="cmRecAssinar(true)">✍ Assinar</button>') : '')+'</div>'); }
 async function cmRecAssinar(ok){ const x = _cmRec, e = t => { const d = document.getElementById('cmr-erro'); if(d) d.textContent = '⚠ '+t; };
   if(ok && !x.ok) return e('Marque "Conferi e concordo".'); if(!ok && String(x.obs||'').trim().length<10) return e('Explique o que não confere.');
   const r = await sb.rpc('rep_medico_assinar', { p_id:x.id, p_ok:ok, p_obs: ok ? null : x.obs }); if(r.error) return e(r.error.message);
-  S.modal = null; S.cm.rec = null; aviso(ok ? '✍ Recibo assinado.' : 'Contestação enviada ao financeiro.'); render(); }
+  S.cm.rec = null; aviso(ok ? '✍ Recibo assinado.' : 'Contestação enviada ao financeiro.'); cmRecAbrir(); }
 function telaMed(){
   if(!idadVeTela('idadmed')) return '<div class="card">Esta tela é só para quem tem acesso <b>Médico</b> no IDAD.</div>';
   if(!S.tiss.carregado){ tissCarregar().then(()=>{ if(S.tela==='idadmed') render(); }); return '<div class="vazio">Carregando…</div>'; }
@@ -13740,7 +13744,7 @@ function telaMed(){
   const travado = C.vinc && !cmAdm();
   h += '<div class="card" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px"><label>Médico<select '+(travado?'disabled ':'')+'onchange="S.cm.prof=this.value;try{localStorage.setItem(\'cpe_cm_prof\',this.value)}catch(e){};S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;min-width:240px;display:block"><option value="">— escolha —</option>'+profs.map(p=>'<option value="'+p.id+'"'+(C.prof===p.id?' selected':'')+'>'+esc(agApelido(p))+' · CRM '+esc(p.numero)+'</option>').join('')+'</select></label>'+
     '<label>Dia<input type="date" value="'+(C.data||hojeISO())+'" onchange="S.cm.data=this.value;S.cm.sel=null;S.cm.carregado=false;render()" style="margin:0;display:block"></label><button class="bt g mini" onclick="S.cm.carregado=false;render()">↻ Atualizar fila</button>'+
-    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small> <button class="bt mini" onclick="S.cm.modo=\'rec\';S.cm.rec=null;render()">💰 Meus recibos</button>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
+    (travado ? '<small style="color:var(--fraco)">🔒 Login ligado a este médico.</small> <button class="bt mini" onclick="S.cm.rec=null;cmRecAbrir()">💰 Meus recibos</button>' : (!cmAdm() && C.prof ? '<button class="bt g mini" onclick="cmVincular()">🔗 Este login é deste médico</button>' : ''))+'</div>';
   if(C.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.erro)+'</div>';
   if(!C.prof) return h+'<div class="vazio">Escolha o médico. O sistema lembra a escolha neste aparelho.</div>';
   const L = C.lista, ag = L.filter(a=>a.status==='chegou' && !a.atend_fim && !a.atend_inicio).length;
