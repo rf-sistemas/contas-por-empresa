@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v330">
+<meta name="rf-versao" content="v331">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -285,7 +285,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v330',
+  versao : 'v331',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -526,7 +526,7 @@ function telaInicioMedico(){ if(!S.mi.ok){ setTimeout(miCarregar,0); }
     '<div style="display:flex;gap:16px;flex-wrap:wrap">'+
       card("irPara('idadmed')", '🩺', 'Meu consultório', 'Fila do dia, chamar o paciente, ficha clínica, pedidos, receita, laudo, atestado e o histórico do paciente.',
         M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.cons||0)+' consulta(s) · '+(M.exa||0)+' exame(s) hoje</div>' : '')+
-      card("irPara('idadmed');setTimeout(()=>{S.cm.rec=null;cmRecAbrir()},400)", '💰', 'Produção e recibos', 'Tudo o que você fez, mês a mês, com quanto recebe. Confira e assine o recibo.',
+      card("S.cm.abrirRec=true;irPara('idadmed')", '💰', 'Produção e recibos', 'Tudo o que você fez, mês a mês, com quanto recebe. Confira e assine o recibo.',
         M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.assinar?M.assinar+' para assinar · ':'')+'a receber '+brl(M.receber||0)+'</div>' : '')+
     '</div>'+
     '<div style="font-size:13px;color:var(--fraco);margin-top:18px">🔒 Você vê só os seus pacientes e os seus recibos. O histórico de cada paciente seu aparece completo, de todos os médicos.</div>';
@@ -10485,7 +10485,8 @@ function tissResumo(){ if(!S.tiss.carregado) return 'Guias e lote XML dos convê
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'); return ab.length+' guia'+(ab.length===1?'':'s')+' aberta'+(ab.length===1?'':'s')+' · '+S.tiss.ops.filter(o=>o.ativo).length+' convênios · modo teste'; }
 
 async function tissCarregar(){
-  if(S.tiss.carregando) return; S.tiss.carregando = true;
+  // v331: se já está carregando, espera terminar (antes devolvia na hora e a tela entrava num ciclo de redesenho que travava o tablet)
+  if(S.tiss.carregando) return new Promise(r=>{ const t = setInterval(()=>{ if(!S.tiss.carregando){ clearInterval(t); r(); } }, 250); }); S.tiss.carregando = true;
   try{
     const q = (t, sel, ord) => { let x = sb.from(t).select(sel||'*'); if(ord) x = x.order(ord); return x; };
     const [ops, ct, pr, it, pc, kt, gu, lo, pf, fa, fd] = await Promise.all([
@@ -10499,7 +10500,7 @@ async function tissCarregar(){
     for(const r of [ops,ct,pr,it,pc,kt,gu,lo,pf,fa,fd]) if(r.error) throw r.error;
     Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, fdocs:fd.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
-  S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad') render();
+  S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad' || S.tela==='idadmed') render();
   pctCarregar();
 }
 /* v189 (Renato 30/11/2026: "toda vez que eu lanço um procedimento ele já deve vir de default com o seu pacote, como está na foto"):
@@ -13739,15 +13740,23 @@ function cmRecAbrir(){ const C = S.cm; C.recAberto = true; C.recAba = C.recAba |
 /* v330 (Renato 06/12: "fiz um filtro para pegar o passado do médico e ver os valores… o médico tem histórico e vai querer olhar"):
    Minha produção = tudo o que ele fez no período (Smart 2026 + MR), com o valor e quanto ele recebe pela regra de repasse (RPC med_producao). */
 function cmProdMes(d){ const C = S.cm; let m = C.prodMes || hojeISO().slice(0,7); if(d){ const x = new Date(m+'-15T12:00:00'); x.setMonth(x.getMonth()+d); m = x.toISOString().slice(0,7); } C.prodMes = m; C.prod = null; cmRecAbrir(); }
+function cmProdSet(v){ S.cm.prodMes = v; S.cm.prod = null; cmRecAbrir(); }
 async function cmProdCarregar(){ const C = S.cm; if(C.prodCar) return; C.prodCar = true; const m = C.prodMes || hojeISO().slice(0,7), [y,mm] = m.split('-').map(Number);
-  const ini = m+'-01', fim = m+'-'+String(new Date(y, mm, 0).getDate()).padStart(2,'0');
+  const ini = mm ? m+'-01' : y+'-01-01', fim = mm ? m+'-'+String(new Date(y, mm, 0).getDate()).padStart(2,'0') : y+'-12-31';
   const r = await sb.rpc('med_producao', { p_ini: ini, p_fim: fim }); C.prod = r.error ? [] : (r.data||[]); C.prodErro = r.error ? r.error.message : null; C.prodCar = false; if(C.recAberto && C.recAba==='prod') cmRecAbrir(); }
 function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
   if(C.prod==null){ setTimeout(cmProdCarregar,0); }
   const L = C.prod||[], tot = L.reduce((t,x)=>t+(+x.valor||0),0), rec = L.reduce((t,x)=>t+(+x.recebe||0),0), sem = L.filter(x=>x.perc==null);
   const g = {}; L.forEach(x=>{ const k = x.convenio||'—'; g[k] = g[k] || { n:0, v:0, r:0, s:0 }; g[k].n++; g[k].v += +x.valor||0; if(x.perc==null) g[k].s++; else g[k].r += +x.recebe||0; });
-  let h = '<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="bt g" onclick="cmProdMes(-1)">‹</button><b style="font-size:17px;min-width:150px;text-align:center">'+ppMesBR(m)+'</b><button class="bt g" onclick="cmProdMes(1)">›</button>'+
-    '<small style="color:var(--fraco);flex:1">Tudo o que você fez no mês (Smart e MR). "Você recebe" é a estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.</small></div>';
+  // v331 (Renato 06/12: "coloca um calendário organizado nesse local"): ano com ‹ › e os 12 meses em botões, mais "Ano todo"
+  const ano = Number(m.slice(0,4)), mesSel = m.length>4 ? Number(m.slice(5,7)) : 0, hj = hojeISO(), MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const mb = (i) => { const v = ano+'-'+String(i).padStart(2,'0'), fut = v > hj.slice(0,7), sel = mesSel===i;
+    return '<button class="bt'+(sel?'':' g')+'" style="min-width:64px;padding:10px 0'+(fut?';opacity:.35':'')+'"'+(fut?' disabled':'')+' onclick="cmProdSet(\''+v+'\')">'+MES[i-1]+'</button>'; };
+  let h = '<div class="card"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><button class="bt g" onclick="cmProdSet(\''+(ano-1)+(mesSel?'-'+String(mesSel).padStart(2,'0'):'')+'\')">‹</button>'+
+      '<b style="font-size:20px;min-width:70px;text-align:center">'+ano+'</b><button class="bt g"'+(ano>=Number(hj.slice(0,4))?' disabled':'')+' onclick="cmProdSet(\''+(ano+1)+(mesSel?'-'+String(mesSel).padStart(2,'0'):'')+'\')">›</button>'+
+      '<span style="flex:1"></span><button class="bt'+(mesSel?' g':'')+'" onclick="cmProdSet(\''+ano+'\')">📅 Ano todo</button></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(mb).join('')+'</div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px"><b>'+(mesSel?ppMesBR(m):'Ano '+ano)+'</b> · tudo o que você fez (Smart e MR). "Você recebe" é a estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.</div></div>';
   if(C.prod==null) return h+'<div class="vazio">Carregando a sua produção…</div>';
   if(C.prodErro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.prodErro)+'</div>';
   h += '<div class="card"><div class="kpis">'+kpi('Atendimentos / itens', L.length)+kpi('Produção', brl(tot))+kpi('Você recebe (estimado)', brl(rec))+(sem.length?kpi('Sem regra ainda', '<span style="color:#b45309">'+sem.length+' item(ns)</span>'):'')+'</div>'+
@@ -13794,6 +13803,7 @@ function telaMed(){
   if(!idadVeTela('idadmed')) return '<div class="card">Esta tela é só para quem tem acesso <b>Médico</b> no IDAD.</div>';
   if(!S.tiss.carregado){ tissCarregar().then(()=>{ if(S.tela==='idadmed') render(); }); return '<div class="vazio">Carregando…</div>'; }
   const C = S.cm; if(!C.carregado){ cmCarregar(); return '<div class="vazio">Carregando a fila…</div>'; }
+  if(C.abrirRec){ C.abrirRec = false; setTimeout(()=>{ S.cm.rec = null; S.cm.prod = null; cmRecAbrir(); }, 0); }   // v331: vindo do cartão "Produção e recibos" da tela inicial
   const profs = S.tiss.profs.filter(p=>/^\d+$/.test(String(p.numero||'')) && !/NAFS/i.test(p.nome||'')).sort((a,b)=>agApelido(a).localeCompare(agApelido(b)));
   let h = '<div class="secao"><b>CONSULTÓRIO DO MÉDICO</b><span>Hospital IDAD · fila do dia, documentos do atendimento e histórico</span></div>';
   const travado = C.vinc && !cmAdm();
