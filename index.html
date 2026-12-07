@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v377">
+<meta name="rf-versao" content="v378">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v377',
+  versao : 'v378',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5660,7 +5660,7 @@ function pacDesenhar(id){
     '.pxsep{border-top:1px solid var(--linha);margin:10px 0 12px}.pxbt{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}'+
     '.pxbt button.on{background:var(--ouro);color:#fff;border-color:var(--ouro)}.pxaba{border:1px solid var(--linha);border-radius:10px;padding:12px;margin-top:10px}'+
     '@media(max-width:620px){.pxf{flex-wrap:wrap}.pxf input,.pxf select{width:100%!important}}</style>'+
-    '<div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">Atendimento ao Paciente'+(id?' · Reg. '+(p.prontuario||''):' · novo')+'</h2>'+(agPode()?'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F9)" style="margin-right:6px">🕘 Histórico <small>F9</small></button>':'')+(agPode()?'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera — abre por cima, sem fechar a ficha" style="margin-right:6px">👥 Fila do dia</button>':'')+pacBotaoX()+'</div>'+
+    '<div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">Atendimento ao Paciente'+(id?' · Reg. '+(p.prontuario||''):' · novo')+'</h2>'+(agPode()?'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F9)" style="margin-right:6px">🕘 Histórico <small>F9</small></button>':'')+(agPode()?'<button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera — abre por cima, sem fechar a ficha" style="margin-right:6px">👥 Fila do dia</button>':'')+(id && jnPode() ? '<button type="button" class="bt g mini" onclick="jnAbrir(\''+id+'\',true)" title="Dois cadastros da mesma pessoa viram um só" style="margin-right:6px">Juntar duplicado</button>' : '')+pacBotaoX()+'</div>'+
     pacAbasHtml(id)+
     (podeEditar() ? pacBarraDoc() : '')+
     '<input type="hidden" id="pc-id" value="'+(id||'')+'"><datalist id="pc-convs">'+pacConvenios().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
@@ -6475,6 +6475,51 @@ async function filaItens(){ const f = [...new Set([].concat(..._fila.lista.map(f
 /* v375 (Renato 07/12/2026: "essa área tem que poder ser alterada para exame, revisão, revisão de cirurgia, relatório, receita, e onde escrever o procedimento"):
    a recepção toca em "O que vai fazer" e muda; fica em agenda.fila_vai (a troca entra na auditoria). Exame passa o atendimento para exame e ele aparece na Captura de imagens. */
 const FILA_VAI = [['consulta','Consulta'],['exame','Exame'],['revisao','Revisão'],['revcir','Revisão de cirurgia'],['relatorio','Relatório'],['receita','Receita'],['outro','Outro']];
+/* ===== v378 (Renato 07/12/2026: "criar um botão para duplicidade, que coloca esses dois nomes como um só"): JUNTAR CADASTROS.
+   A recepção escolhe qual nome fica; fichas, laudos, fotos, guias, histórico do Smart e agenda passam para ele (RPC paciente_juntar) e os dois horários do mesmo dia viram um.
+   Nada é apagado: a ficha repetida some das buscas e dá para desfazer. Nascimento ou CPF diferentes não deixa juntar. ===== */
+var _jn = null;
+function jnPode(){ return filaMexe() && podeEditar() && !ehMedicoRestrito(); }
+async function jnAbrir(id, deFicha){ if(!jnPode()) return; if(!id) return aviso('Este paciente está sem ficha. Abra o agendamento e escolha o paciente.','erro');
+  _jn = { id, deFicha:!!deFicha, car:true, lista:[], feitas:[], outro:null, fica:'' }; jnDes(); const J = _jn;
+  try{ const [p, r] = await Promise.all([sb.from('idad_pacientes').select('*').eq('id', id).maybeSingle(), sb.rpc('paciente_parecidos', { p_id:id })]);
+    if(_jn!==J) return; if(p.error || r.error) throw (p.error || r.error); if(!p.data) throw new Error('Esta ficha já foi juntada. Atualize a tela.');
+    J.eu = Object.assign({}, p.data, { atend:(r.data||{}).atend }); J.lista = (r.data||{}).lista||[]; J.feitas = (r.data||{}).feitas||[]; }catch(e){ J.erro = e.message||String(e); }
+  J.car = false; if(_jn===J) jnDes(); }
+function jnFechar(){ _jn = null; const w = document.getElementById('jn-win'); if(w) w.remove(); }
+function jnDados(p){ const l = (r, v) => '<div><span style="color:#64748b">'+r+':</span> <b>'+esc(v||'—')+'</b></div>'; return l('Reg.', p.prontuario)+l('Nascimento', p.nascimento?dataBR(p.nascimento):'')+l('CPF', p.cpf?mascaraCPF(p.cpf):'')+l('Telefone', p.celular||p.telefone)+l('Convênio', p.convenio)+l('Carteirinha', p.carteirinha)+l('Mãe', p.nome_mae)+(p.atend!=null ? l('Atendimentos', String(p.atend)) : ''); }
+function jnDes(){ const J = _jn; if(!J) return; let w = document.getElementById('jn-win'); if(!w){ w = document.createElement('div'); w.id = 'jn-win'; document.body.appendChild(w); }
+  const eu = J.eu, o = J.outro, lin = p => '<div onclick="jnOutro(\''+p.id+'\')" style="cursor:pointer;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-top:8px"><b style="font-size:15.5px">'+esc(p.nome)+'</b><div style="font-size:13.5px;color:#475569">Reg. '+esc(String(p.prontuario||'—'))+(p.nascimento?' · nasc. '+dataBR(p.nascimento):' · sem nascimento')+(p.celular||p.telefone?' · '+esc(p.celular||p.telefone):'')+(p.convenio?' · '+esc(p.convenio):'')+'</div></div>';
+  let h = '';
+  if(J.car) h = '<div style="padding:20px 0">Procurando cadastros parecidos…</div>';
+  else if(!eu) h = '<div style="color:#b91c1c;font-weight:700;padding:14px 0">'+esc(J.erro||'Não carregou.')+'</div>';
+  else if(!o){
+    const rep = _fila.aberta ? _fila.lista.filter(a=>a.paciente_id===J.id && a.tipo==='consulta' && ['agendado','confirmado','chegou'].indexOf(a.status)>=0) : [], mesmo = rep.some((a,i)=>rep.some((b,k)=>k!==i && b.profissional_id===a.profissional_id));
+    h = '<div style="font-size:15px;margin-bottom:6px">Paciente: <b>'+esc(eu.nome)+'</b> · Reg. '+esc(String(eu.prontuario||'—'))+(eu.nascimento?' · nasc. '+dataBR(eu.nascimento):'')+'</div>'+
+      (mesmo ? '<div style="background:#fff4cc;border:1px solid #f3d36b;border-radius:10px;padding:10px 12px;margin:8px 0"><b>Está 2 vezes com o mesmo médico neste dia.</b> <button type="button" class="bt" style="margin-left:8px" onclick="jnOutro(\''+J.id+'\')">Deixar um horário só</button></div>' : '')+
+      '<b style="display:block;margin-top:12px">Toque no cadastro repetido:</b><div id="jn-lista">'+((J.res||J.lista).map(lin).join('') || '<div style="color:#64748b;padding:10px 0">'+(J.res ? 'Nenhum paciente encontrado.' : 'Nenhum cadastro parecido. Procure abaixo.')+'</div>')+'</div>'+
+      '<input id="jn-q" autocomplete="off" placeholder="não apareceu? procure pelo nome, registro ou CPF" value="'+esc(J.q||'')+'" oninput="jnBusca(this.value)" style="margin-top:12px;width:100%">'+
+      (J.feitas.length ? '<div style="margin-top:14px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:13.5px"><b>Já juntados:</b>'+J.feitas.map(x=>'<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="flex:1">'+(x.mesma ? 'Horário repetido' : esc(x.sai_nome)+' · Reg. '+esc(String(x.sai_reg||'')))+' <small style="color:#64748b">por '+esc(x.feito_nome||'')+' em '+new Date(x.feito_em).toLocaleDateString('pt-BR')+'</small></span><button type="button" class="bt g mini" onclick="jnDesfaz(\''+x.id+'\',this)">Desfazer</button></div>').join('')+'</div>' : '');
+  } else {
+    const c = p => '<div onclick="_jn.fica=\''+p.id+'\';jnDes()" style="cursor:pointer;flex:1;min-width:240px;border:3px solid '+(J.fica===p.id?'#0e9f6e':'#cbd5e1')+';background:'+(J.fica===p.id?'#ecfdf5':'#fff')+';border-radius:12px;padding:12px;font-size:13.5px;line-height:1.55"><b style="display:block;font-size:17px;margin-bottom:4px">'+esc(p.nome)+'</b>'+jnDados(p)+'<div style="margin-top:8px;font-weight:800;color:'+(J.fica===p.id?'#0e9f6e':'#64748b')+'">'+(J.fica===p.id?'✔ FICA ESTE':J.fica?'vai entrar no outro':'tocar se este é o certo')+'</div></div>';
+    const fx = J.fica===eu.id ? eu : o, sx = fx===eu ? o : eu, d = eu.nascimento && o.nascimento && eu.nascimento!==o.nascimento, cf = eu.cpf && o.cpf && eu.cpf!==o.cpf && eu.cpf_proprio!=='T' && o.cpf_proprio!=='T';
+    h = '<b style="font-size:16px">Qual é o cadastro certo? Confira com o documento.</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin:10px 0">'+c(eu)+c(o)+'</div>'+
+      (d || cf ? '<div style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-weight:700">'+(d?'A data de nascimento':'O CPF')+' é diferente: podem ser duas pessoas. Se for a mesma, corrija na ficha e tente de novo.</div>'
+        : !(eu.nascimento && o.nascimento) && !(eu.cpf && eu.cpf===o.cpf) ? '<div style="background:#fff4cc;color:#7a5a00;border-radius:10px;padding:10px 12px;font-weight:700">Falta o nascimento em uma das fichas. Confirme com o paciente que é a mesma pessoa.</div>' : '')+
+      '<div style="font-size:13.5px;color:#475569;margin-top:8px">Histórico, laudos, fotos, guias e agenda ficam todos no cadastro certo. Se estiver 2 vezes com o mesmo médico no dia, fica um horário só, no melhor lugar da fila.</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="bt" style="padding:13px 20px;font-size:16px"'+(!J.fica || d || cf || J.s ? ' disabled' : '')+' onclick="jnSalvar()">'+(J.s ? 'Juntando…' : J.fica ? 'Juntar em '+esc(fx.nome)+' · Reg. '+esc(String(fx.prontuario||'')) : 'Escolha o cadastro certo')+'</button><button type="button" class="bt g" onclick="_jn.outro=null;_jn.fica=\'\';jnDes()">Voltar</button></div>';
+  }
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:10010;display:flex;align-items:center;justify-content:center;padding:10px" onclick="if(event.target===this)jnFechar()"><div style="background:#fff;color:#0f172a;border-radius:14px;padding:16px 18px;width:760px;max-width:100%;max-height:94vh;overflow:auto;box-sizing:border-box"><div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:19px;color:#0a5bb5">Juntar cadastro duplicado</b><button type="button" class="bt g mini" onclick="jnFechar()">✕ Fechar</button></div>'+h+(eu && J.erro ? '<div style="color:#b91c1c;font-weight:700;margin-top:10px">⚠ '+esc(J.erro)+'</div>' : '')+'</div></div>'; }
+var _jnT = 0;
+function jnBusca(v){ const J = _jn; J.q = v; clearTimeout(_jnT); _jnT = setTimeout(async ()=>{ const t = String(v||'').trim(); if(t.length<3) J.res = null; else { const r = await pacBuscarDB(t, 20); if(_jn!==J || J.q!==v) return; J.res = r.filter(p=>p.id!==J.id); } if(_jn!==J || J.outro) return; jnDes(); const e = document.getElementById('jn-q'); if(e){ e.focus(); e.setSelectionRange(v.length, v.length); } }, 350); }
+function jnOutro(id){ const J = _jn; J.erro = ''; if(id===J.id){ J.fica = id; return jnSalvar(id); } J.outro = (J.res||[]).concat(J.lista).find(p=>p.id===id); J.fica = ''; jnDes(); }
+async function jnSalvar(mesmo){ const J = _jn; if(!J || J.s || !J.fica) return; const sai = mesmo || (J.fica===J.eu.id ? J.outro.id : J.eu.id); J.s = true; J.erro = ''; jnDes();
+  let r; try{ r = await sb.rpc('paciente_juntar', { p_fica:J.fica, p_sai:sai }); }catch(e){ r = { error:e }; }
+  J.s = false; if(r.error){ J.erro = r.error.message||String(r.error); if(_jn===J) jnDes(); return; }
+  jnFim(sai===J.fica ? null : sai, J); const d = r.data||{}; aviso('✔ '+(sai===J.fica ? 'Ficou um horário só: ' : 'Juntado. Ficou: ')+(d.nome||'')+'.'+(sai!==J.fica && d.horarios ? ' O horário repetido saiu da agenda.' : '')+(d.repetidos ? ' Ainda há horários repetidos com OS, guia ou exame: confira na agenda.' : ''),'ok'); }
+async function jnDesfaz(id, b){ if(!confirm('Separar de novo os dois cadastros?')) return; b.disabled = true; let r; try{ r = await sb.rpc('paciente_desjuntar', { p_id:id }); }catch(e){ r = { error:e }; } if(r.error){ b.disabled = false; if(_jn){ _jn.erro = r.error.message||String(r.error); jnDes(); } return; } jnFim(null, _jn); aviso('✔ Desfeito. Os cadastros voltaram a ser separados.','ok'); }
+function jnFim(sai, J){ jnFechar(); if(sai) [S.idad && S.idad.pac, S.ag && S.ag.pacs].forEach(l=>{ if(!Array.isArray(l)) return; const i = l.findIndex(x=>x.id===sai); if(i>=0) l.splice(i, 1); });
+  if(J && J.deFicha) fecharModal(); if(_fila.aberta){ _fila.sel = null; _fila.nota = null; filaAbrir(); } if(S.ag && S.ag.carregado && typeof agCarregar==='function') Promise.resolve(agCarregar()).catch(()=>{}); }
 function filaVaiAbrir(id){ const a = _fila.lista.find(x=>x.id===id); if(!a || !filaMexe()) return; const t = a.fila_vai || ''; let op = a.tipo==='consulta' ? 'consulta' : 'exame', tx = '';
   if(t){ const c = FILA_VAI.filter(o=>o[0]!=='exame' && o[0]!=='outro').sort((x,y)=>y[1].length-x[1].length).find(o=>t===o[1].toUpperCase() || t.indexOf(o[1].toUpperCase()+' · ')===0); if(c){ op = c[0]; tx = t.slice(c[1].length).replace(/^ · /,''); } else { op = a.tipo==='consulta' ? 'outro' : 'exame'; tx = t==='EXAME' ? '' : t; } }
   else if(op==='exame') tx = filaVai(a);
@@ -6680,7 +6725,7 @@ function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!
   const tx = _fila.nota && _fila.nota.id===a.id ? _fila.nota.t : (a.fila_anot||''), chip = m => '<button type="button" class="bt g mini" onclick="filaSaiu('+m+')">'+(m<60?m+' min':'1 hora')+'</button>';
   const obs = fim ? '' : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed #86d9b5"><b>Observação para o médico:</b><input id="fila-nota" maxlength="200" value="'+esc(tx)+'" placeholder="ex.: está no carro, precisa de cadeira de rodas" oninput="_fila.nota={id:\''+a.id+'\',t:this.value}" onkeydown="if(event.keyCode===13)filaNotaGravar()" style="flex:1;min-width:230px;margin:0"><button type="button" class="bt" onclick="filaNotaGravar()">Salvar observação</button></div>'+
     (emat ? '' : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'+(a.fila_volta ? '<b style="color:#b91c1c">Saiu, volta às '+filaHM(a.fila_volta)+'.</b>'+B('filaSaiu(0)','Paciente voltou',2)+'<span>mudar:</span>' : '<b>Saiu e volta em:</b>')+chip(15)+chip(30)+chip(45)+chip(60)+'</div>');
-  return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+c+ficha+(fim || emat ? '' : B('this.disabled=true;filaEmAtend()','Colocar em atendimento',2).replace('<button','<button data-at="1"'))+'</div>'+obs+'</div></td></tr>'; }
+  return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+c+ficha+(jnPode() && a.paciente_id ? B('jnAbrir(\''+a.paciente_id+'\')','Juntar duplicado',1) : '')+(fim || emat ? '' : B('this.disabled=true;filaEmAtend()','Colocar em atendimento',2).replace('<button','<button data-at="1"'))+'</div>'+obs+'</div></td></tr>'; }
 /* ===== v364 (Renato 07/12/2026: "manipular a fila e colocar uma observação; o paciente saiu e pediu para voltar com 30 minutos, o médico precisa saber, no Smart tem") =====
    Observação = agenda.fila_anot (a mesma "Anotações" do Detalhe do Consultório). "Saiu e volta em" = agenda.fila_volta: "Chamar próximo" pula o paciente até a hora. ===== */
 function filaFora(a){ return !!a.fila_volta && !a.atend_inicio && !a.atend_fim && new Date(a.fila_volta) > new Date(); }
