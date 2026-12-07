@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v362">
+<meta name="rf-versao" content="v363">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v362',
+  versao : 'v363',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6633,7 +6633,9 @@ function filaAcao(a){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hoje
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
     : esp ? '<b style="color:#b45309">Já está na fila'+(a.chegou_em?' desde '+filaHM(a.chegou_em):'')+'.</b>'+B('filaChamar(_fila.sel)','Chamar',1)
     : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos');
-  return '<tr id="fila-acao"><td colspan="8" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+c+ficha+'</div></td></tr>'; }
+  return '<tr id="fila-acao"><td colspan="8" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+c+ficha+(fim || emat ? '' : B('this.disabled=true;filaEmAtend()','Colocar em atendimento',1).replace('class="bt g"','class="bt g" data-at="1"').replace('padding:13px 16px','padding:13px 16px;background:#0a6cf0;color:#fff;border-color:#0a6cf0'))+'</div></td></tr>'; }
+/* v363 (Renato 07/12/2026): paciente que já entrou na sala — marca em atendimento sem chamar no painel nem na recepção */
+async function filaEmAtend(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a || a.atend_inicio) return filaDesenhar(); const t = new Date().toISOString(); if(await filaUpd(a, { status:'chegou', chegou_em:a.chegou_em||t, atend_inicio:t })) aviso('✔ '+(a.paciente_nome||'Paciente')+' em atendimento com '+agNome(a.profissional_id)+'.','ok'); filaDesenhar(); }
 async function filaVoltar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(!confirm('Voltar '+(a.paciente_nome||'o paciente')+' para a fila de espera? O início do atendimento será apagado.')) return filaDesenhar(); if(await filaUpd(a, { status:'chegou', chegou_em:a.chegou_em||new Date().toISOString(), atend_inicio:null })) aviso('✔ '+(a.paciente_nome||'Paciente')+' de volta na fila.','ok'); filaDesenhar(); }
 function filaSala(){ return idadVeTela('idadcap') && !filaVeValor(); }   // v345: login da sala de exame (captura, sem recepção nem médico)
 function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); if(_fila.novo && !_fila.novo.pac) _fila.novo = null; filaDesenhar(); }
