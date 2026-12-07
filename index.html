@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v357">
+<meta name="rf-versao" content="v358">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v357',
+  versao : 'v358',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6400,7 +6400,7 @@ function osEtiquetas(){
    Abas: Agenda (marcados hoje) · Fila de espera (chegaram, por ordem de chegada) · Atendidos. Filtro por convênio e busca por nome.
    Abrir ficha (OK / duplo clique) e Adicionar na fila (marca a chegada). Janela fora do render() — não some quando a tela redesenha. */
 var _fila = { med:'', aba:'agenda', lista:[], pac:{}, conv:'', busca:'', sel:null, carregando:false, aberta:false, erro:null };
-function filaPode(){ try{ return !!S.perfil && agPode(); }catch(e){ return false; } }
+function filaPode(){ try{ return !!S.perfil && (agPode() || ehMedicoRestrito()); }   /* v358: o botão Fila de espera do Consultório recusava o login do médico; ele vê só a fila dele (filaTravaCarregar) */ catch(e){ return false; } }
 /* v230 (Polyana/Renato, 02/12/2026): a Fila de espera NÃO depende de abrir um paciente — no Smart é um botão/comando direto.
    v231: o botão fixo "👥 Fila de espera" aparece SÓ nas telas do Hospital IDAD (o MR é o ecossistema; o IDAD é individual). */
 function filaIdadTela(){ return /^idad/.test(String(S.tela||'')) && S.tela!=='idadpainel'; }   // v271: o painel da TV não mostra os botões flutuantes
@@ -6418,7 +6418,7 @@ function filaBotaoGlobal(){
     else { if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F9)'; h.onclick = ()=>{ if(h._semClique) return; hxAbrir(); }; document.body.appendChild(h); } fabArrastar(h);
       estilo(h, 0, 'padding:10px 16px;font-size:14px;', 'color:#0a5bb5;background:#fff;border:2px solid #0a6cf0;'); h.textContent = compacto ? '🕘 Histórico' : '🕘 Histórico'; } }
   let b = document.getElementById('fila-fab');
-  if(!(base && filaPode())){ if(b) b.remove(); return; }
+  if(!(base && agPode())){ if(b) b.remove(); return; }
   if(!b){ b = document.createElement('button'); b.id = 'fila-fab'; b.type = 'button'; b.title = 'Pacientes do dia / Fila de espera (F6 na agenda)'; b.onclick = ()=>{ if(b._semClique) return; filaAbrir(); }; document.body.appendChild(b); } fabArrastar(b);
   estilo(b, 1, 'border:0;padding:12px 18px;font-size:15px;box-shadow:0 6px 18px rgba(10,108,240,.35);', 'color:#fff;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);');
   b.textContent = compacto ? '👥 Fila' : '👥 Fila de espera'; fabAplicar();
@@ -6505,9 +6505,9 @@ function filaDesenhar(){
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
       (sel && (sel.status==='agendado'||sel.status==='confirmado') ? '<span style="display:flex;gap:6px;align-items:center"><button class="bt g" onclick="filaNaFila()">➕ Adicionar na fila</button>'+filaPosSel(sel.profissional_id, sel.id, 'fa-pos')+'</span>' : '')+
-      '<button class="bt" onclick="filaNovoAbrir()">+ Colocar paciente na fila</button>'+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (ehMedicoRestrito() ? '' : '<button class="bt" onclick="filaNovoAbrir()">+ Colocar paciente na fila</button>')+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
-      '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">Abrir ficha (OK)</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
+      '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
 }
 /* v227 (Renato, 02/12/2026): FILA DE ESPERA no modelo do Smart ("Fila de Espera (RECEPÇÃO IDAD)"): por médico, em três blocos —
    Esperando (ordem de chegada) · Em atendimento · Atendimento concluído — com Chegada, Marcação, Tempo de espera, início do
@@ -6626,12 +6626,13 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
 function filaSala(){ return idadVeTela('idadcap') && !filaVeValor(); }   // v345: login da sala de exame (captura, sem recepção nem médico)
 function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); filaDesenhar(); }
 async function filaFicha(){ if(filaSala()) return exaAbrir(_fila.sel); const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
+  if(ehMedicoRestrito()){ filaFechar(); if(!S.cm.lista.some(x=>x.id===a.id)) return aviso('Atualize a fila do Consultório e toque de novo.','erro'); return cmDetalhe(a.id); }
   if(!a.paciente_id) return aviso('Este agendamento não tem ficha ligada.','erro');
   if(document.getElementById('pc-id') && val('pc-id')!==a.paciente_id && !confirm('Há uma ficha aberta. Abrir a ficha de '+(a.paciente_nome||'outro paciente')+'? O que não foi salvo na ficha atual será perdido.')) return;
   if(!S.idad.pac.find(x=>x.id===a.paciente_id) && _fila.pac[a.paciente_id]) pacGuardar([_fila.pac[a.paciente_id]]);
   filaFechar(); idadPacAbrir(a.paciente_id); }
 document.addEventListener('keydown', e=>{
-  if(e.key==='F6'){ if(!filaPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; e.preventDefault();   // v231 (Renato/Polyana): F6 = agenda do paciente, como no Smart — só dentro do IDAD
+  if(e.key==='F6'){ if(!agPode() || !(filaIdadTela() || document.getElementById('pc-id'))) return; e.preventDefault();   // v231 (Renato/Polyana): F6 = agenda do paciente, como no Smart — só dentro do IDAD
     if(_fila.aberta) filaFechar();
     const pid = document.getElementById('pc-id') ? val('pc-id') : '';
     if(pid && typeof pacAgendar==='function') return pacAgendar(pid);   // ficha aberta → 3 · Agendar consulta / exame desse paciente
