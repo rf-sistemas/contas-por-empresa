@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v342">
+<meta name="rf-versao" content="v343">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v342',
+  versao : 'v343',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6556,7 +6556,7 @@ function filaTabelaEspera(){
       '<td style="'+td+';font-weight:800;color:#0a5bb5">'+(prev[a.id] ? '~'+filaHM(prev[a.id]) : '')+'</td>'+
       '<td style="'+td+';font-weight:600;white-space:normal;min-width:200px">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</td><td style="'+td+'">'+esc(filaConv(a))+'</td>'+
       '<td style="'+td+'">'+esc(String(p.prontuario||''))+'</td><td style="'+td+'">'+esc(p.sexo||'')+'</td><td style="'+td+'">'+idade+'</td>'+
-      '<td style="'+td+';white-space:normal;min-width:180px;font-size:12.5px;color:#475569">'+esc(String(a.obs||'').replace(/^Smart \d+\/\d+:\s*/,''))+'</td><td style="'+td+'">'+esc(agNome(a.profissional_id))+'</td></tr>'; };
+      '<td style="'+td+';white-space:normal;min-width:180px;font-size:12.5px;color:#475569">'+esc(filaVeValor() ? String(a.obs||'').replace(/^Smart \d+\/\d+:\s*/,'') : capProc(a))+'</td><td style="'+td+'">'+esc(agNome(a.profissional_id))+'</td></tr>'; };
   const bloco = (tit,L,k,cor)=>'<tr><td colspan="14" style="background:'+cor+';color:#fff;font-weight:800;font-size:12.5px;padding:5px 8px">'+tit+' — '+L.length+' paciente(s)</td></tr>'+
     (L.length ? L.map((a,i)=>linha(a,i,k)).join('') : '<tr><td colspan="14" style="padding:8px;color:var(--fraco);font-size:12.5px">—</td></tr>');
   return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Chegada','Status','Marc.','Espera','Atd.','Tmp atd.','Previsão','Nome','Conv.','Pront.','Sx','Id','Observação / procedimento','Médico'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
@@ -14663,8 +14663,10 @@ function cmCapKey(e){ if(!_cap) return; const t = cmCapTecla();
   if(e.key==='Escape'){ e.preventDefault(); return cmCapFechar(); }
   if((t ? e.code===t : (e.code==='Space' || e.code==='Enter' || e.code==='NumpadEnter')) && !/^(INPUT|SELECT|TEXTAREA)$/.test((e.target||{}).tagName||'')){ e.preventDefault(); e.stopPropagation(); cmCapFoto(); } }
 function cmCapPedal(){ if(!_cap) return; _cap.config = true; const k = document.getElementById('cap-tk'); if(k) k.textContent = 'pise o pedal / aperte a tecla…'; }
+function capAzul(c){ const g = c.getContext('2d'); for(let i=1;i<8;i++) for(let j=1;j<8;j++){ const d = g.getImageData(Math.floor(c.width*i/8), Math.floor(c.height*j/8), 1, 1).data; if(!(d[2]>150 && d[0]<90 && d[1]<90)) return false; } return true; }
 function cmCapFoto(){ const v = document.getElementById('cap-v'); if(!v || !v.videoWidth) return aviso('Sem imagem da placa de vídeo.','erro');
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+  if(capAzul(c)) return aviso('Tela azul = sem sinal da torre. A foto não foi gravada.','erro');   // v343
   const f = document.getElementById('cap-flash'); if(f){ f.style.opacity = '.7'; setTimeout(()=>f.style.opacity='0', 120); }
   c.toBlob(b=>{ if(b) cmImgEnviar(b); }, 'image/jpeg', .9); }
 function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
@@ -14675,7 +14677,10 @@ function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true);
    exame e fotografa em "Imagem Edição"; o médico lauda depois. Aqui: lista dos exames de hoje → Capturar. Sem prontuário, laudo ou valores.
    Acesso: 'idad+idadcap' (Parâmetros do IDAD). O banco (cpe_captura_exame) só deixa gravar/ver fotos de HOJE para quem não é médico. ===== */
 S.capt = { ok:false, car:false, erro:null, todos:false, busca:'', med:'', n:{}, pac:{} };
-function capProc(a){ return String(a.obs||'').replace(/^Smart \d+\/\d+:\s*/,'').replace(/^[^·]*·\s*/,''); }
+/* v343: só o nome do procedimento. A anotação da marcação traz valores ("300,00 em espécie") e a sala de exame não pode ver valor */
+function capProc(a){ const t = String(a.obs||''), sm = /^Smart \d+\/\d+:\s*/.test(t); if(sm) return (t.replace(/^Smart \d+\/\d+:\s*/,'').split(' · ')[1]||'').trim();
+  return /\d,\s?\d\d|R\$|valor|reais|pix|esp[eé]cie/i.test(t) ? '' : t; }
+function filaVeValor(){ return ['mestre','dono'].indexOf(papel())>=0 || ['recepcao','medico','financeiro','faturamento'].some(idadArea) || idadVeTela('idadexames'); }
 function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {};
   return '<div style="background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);border-radius:12px;padding:8px 18px;text-align:center;max-width:96vw"><div style="font-size:24px;font-weight:900;line-height:1.15">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</div>'+
     '<div style="font-size:14px">'+[p.prontuario?'Reg. '+esc(String(p.prontuario)):'', p.nascimento?dataBR(p.nascimento)+' · '+idadeDe(p.nascimento)+' anos':'', esc(capProc(a)), esc(agNome(a.profissional_id))].filter(Boolean).join(' · ')+'</div></div>'; }
