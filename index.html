@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v353">
+<meta name="rf-versao" content="v354">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v353',
+  versao : 'v354',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12163,7 +12163,7 @@ function rxTelaRec(){
       '<label style="width:130px">Imposto padrão %<input type="number" min="0" max="99" step="0.5" value="'+RX.imp+'" onchange="RX.imp=Math.min(99,Math.max(0,+this.value||0));render()"></label></div>';
     h += '<div class="card"><div class="kpis">'+kpi('Itens', String(T.os))+kpi('Consultas', T.cq+' · '+brl(T.cv))+kpi('Procedimentos', T.pq+' · '+brl(T.pv))+
       kpi('Produção', brl(T.tot))+kpi('Imposto', T.semPc ? '—' : brl(T.imp))+kpi('Líquido do médico', T.semPc ? '<span style="color:#dc2626">falta %</span>' : brl(T.liq))+'</div>'+
-      '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">É a mesma produção que o médico vê em "Minha produção": procedimentos do Smart e atendimentos do MR no período. O % vem das <b>Regras de repasse</b> (marcado "regra"); sem regra, vale o % padrão acima. O imposto sai antes da divisão. Materiais e medicamentos não entram.'+(T.semPc?' <b style="color:#dc2626">'+T.semPc+' item(ns) sem % — preencha o % padrão ou crie a regra.</b>':'')+'</div></div>';
+      '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">É a mesma produção que o médico vê em "Minha produção": procedimentos do Smart e atendimentos do MR no período. O % vem das <b>Regras de repasse</b> (marcado "regra"); sem regra, vale o % padrão acima. O imposto sai antes da divisão e só aparece aqui: o médico vê o valor já líquido. Materiais e medicamentos não entram.'+(T.semPc?' <b style="color:#dc2626">'+T.semPc+' item(ns) sem % — preencha o % padrão ou crie a regra.</b>':'')+'</div></div>';
     h += '<div class="card" style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Origem</th><th>Paciente</th><th>Convênio</th><th>Código</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Valor</th><th style="text-align:right">Imposto</th><th>%</th><th style="text-align:right">Médico</th></tr></thead><tbody>'+
       (L0==null ? '<tr><td colspan="11" class="vazio">Carregando a produção…</td></tr>' : L.length ? L.map(x=>'<tr><td>'+dataBR(x.a.data)+'</td><td><small>'+esc(x.origem||x.a.os_numero||'')+'</small></td><td>'+esc(x.a.paciente_nome||'')+'</td><td>'+esc(x.conv||rxConv(x.a))+'</td><td>'+esc(x.it.codigo||'')+'</td><td>'+esc(x.it.descricao||'')+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td><td style="text-align:right">'+(x.vimp==null?'—':brl(x.vimp))+'</td>'+
         '<td>'+(x.pc==null?'<span style="color:#dc2626">—</span>':x.pc+'%'+(x.regra?' <small style="color:var(--fraco)">regra</small>':''))+'</td><td style="text-align:right">'+(x.liq==null?'—':brl(x.liq))+'</td></tr>').join('')
@@ -12202,8 +12202,12 @@ function rxExtenso(v){
   if(int>0 && int%1e6===0) t += ' de'; t += int===1 ? ' real' : ' reais';
   if(cent) t += ' e '+ate999(cent)+(cent===1?' centavo':' centavos');
   return t; }
+/* v354 (Renato 07/12/2026: os 20% "não deve aparecer para os médicos ver, pois já é descontado na fonte"): o que o médico vê e assina sai com o valor LÍQUIDO
+   (rotulado assim), sem a linha do imposto. O financeiro continua vendo o bruto e o imposto na tela. */
+function recLiq(r){ if(!r || r._liq) return r; const L = (r.linhas||[]).map(x=>{ const v = tissN((+x.vl||0)-(+x.vimp||0)); return Object.assign({}, x, { vl:v, unit: +x.qtd ? tissN(v/x.qtd) : v, imp:null, vimp:null }); });
+  return Object.assign({}, r, { linhas:L, valor_producao: tissN((+r.valor_producao||0)-(r.linhas||[]).reduce((t,x)=>t+(+x.vimp||0),0)), _liq:true }); }
 async function rxRecPdf(id, rec){   // v325: rec = recibo vindo de "Meus recibos" do médico
-  const r = rec || (RX.reps||[]).find(x=>x.id===id); if(!r) return;
+  const r = recLiq(rec || (RX.reps||[]).find(x=>x.id===id)); if(!r) return;
   try{ await relPdfLib(); }catch(e){ return aviso('Não carregou o gerador de PDF.','erro'); }
   const pf = S.tiss.profs.find(p=>p.id===r.profissional_id)||{}, L = r.linhas||[], n = v => (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const c = L.filter(x=>x.cons), p = L.filter(x=>!x.cons), sm = (l,k)=>tissN(l.reduce((t,x)=>t+(+x[k]||0),0));
@@ -12220,12 +12224,12 @@ async function rxRecPdf(id, rec){   // v325: rec = recibo vindo de "Meus recibos
   ln('Período de produção: '+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+(r.item_id ? '   ·   Procedimento: '+((tissIt(r.item_id)||{}).codigo||'')+' '+((tissIt(r.item_id)||{}).descricao||'') : '')); y += 3;
   tit('3. DEMONSTRATIVO FINANCEIRO');
   doc.autoTable({ startY:y, theme:'grid', styles:{ fontSize:9.5, cellPadding:1.8 }, headStyles:{ fillColor:[235,240,248], textColor:[20,30,45], fontStyle:'bold' },
-    head:[['Descrição','Qtd','Valor da produção','Imposto','% repasse','Valor líquido']],
-    body:[['Consultas'+(units.length===1&&c.length?' (R$ '+n(units[0])+' cada)':''), String(c.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(c,'vl')), 'R$ '+n(sm(c,'vimp')), pcs(c), 'R$ '+n(sm(c,'liq'))],
-          ['Procedimentos', String(p.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(p,'vl')), 'R$ '+n(sm(p,'vimp')), pcs(p), 'R$ '+n(sm(p,'liq'))]],
-    foot:[['Valor total da produção médica','', 'R$ '+n(r.valor_producao), 'R$ '+n(sm(L,'vimp')), '', 'R$ '+n(r.valor_liquido)]], footStyles:{ fillColor:[245,247,250], textColor:[20,30,45], fontStyle:'bold' },
-    columnStyles:{ 1:{halign:'center'}, 2:{halign:'right'}, 3:{halign:'right'}, 4:{halign:'center'}, 5:{halign:'right'} } });
-  y = doc.lastAutoTable.finalY + 5; doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('O % de repasse é aplicado sobre o valor da produção já descontado o imposto.', 14, y); y += 6; doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('Valor líquido a receber: R$ '+n(r.valor_liquido), 14, y); y += 10;
+    head:[['Descrição','Qtd','Valor líquido de imposto','% repasse','Valor a receber']],
+    body:[['Consultas'+(units.length===1&&c.length?' (R$ '+n(units[0])+' cada)':''), String(c.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(c,'vl')), pcs(c), 'R$ '+n(sm(c,'liq'))],
+          ['Procedimentos', String(p.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(p,'vl')), pcs(p), 'R$ '+n(sm(p,'liq'))]],
+    foot:[['Valor total da produção médica','', 'R$ '+n(r.valor_producao), '', 'R$ '+n(r.valor_liquido)]], footStyles:{ fillColor:[245,247,250], textColor:[20,30,45], fontStyle:'bold' },
+    columnStyles:{ 1:{halign:'center'}, 2:{halign:'right'}, 3:{halign:'center'}, 4:{halign:'right'} } });
+  y = doc.lastAutoTable.finalY + 5; doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Valores da produção já líquidos do imposto descontado na fonte.', 14, y); y += 6; doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('Valor líquido a receber: R$ '+n(r.valor_liquido), 14, y); y += 10;
   tit('4. DADOS DO PAGAMENTO');
   ln('Data do pagamento: '+(r.pago_em ? dataBR(r.pago_em) : '____/____/______'));
   const fm = f => '('+(r.forma===f?'X':'  ')+') '+f; ln('Forma de pagamento:  '+[fm('PIX'),fm('Transferência'),fm('Dinheiro')].join('    ')); y += 3;
@@ -12240,9 +12244,9 @@ async function rxRecPdf(id, rec){   // v325: rec = recibo vindo de "Meus recibos
   if(r.assinado_em){ y += 9; doc.setFont('helvetica','bold'); doc.setTextColor(4,120,87); doc.text('Assinado eletronicamente no Sistema MR por '+(r.assinado_por||'')+' em '+new Date(r.assinado_em).toLocaleString('pt-BR').slice(0,17)+'.', W/2, y, { align:'center' }); doc.setTextColor(20,30,45); doc.setFont('helvetica','normal'); }
   doc.addPage(); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text('DETALHAMENTO · Recibo nº '+r.numero+' · '+(pf.nome||''), 14, 16);
   doc.autoTable({ startY:22, theme:'plain', styles:{ fontSize:8, cellPadding:1.2 }, headStyles:{ fontStyle:'bold', lineWidth:{bottom:0.3}, lineColor:[60,60,60] },
-    head:[['Data','OS','Paciente','Convênio','Código','Descrição','Qtd','Valor','Imposto','%','Líquido']],
-    body: L.map(x=>[dataBR(x.data), x.os||'', x.paciente, x.conv, x.cod, x.desc, String(x.qtd), n(x.vl), n(x.vimp), x.pc+'%', n(x.liq)]),
-    columnStyles:{ 6:{halign:'center'}, 7:{halign:'right'}, 8:{halign:'right'}, 9:{halign:'center'}, 10:{halign:'right'} }, didParseCell:d=>{ if(d.section==='body') d.cell.styles.lineWidth={bottom:0.1}; } });
+    head:[['Data','OS','Paciente','Convênio','Código','Descrição','Qtd','Valor líq.','%','A receber']],
+    body: L.map(x=>[dataBR(x.data), x.os||'', x.paciente, x.conv, x.cod, x.desc, String(x.qtd), n(x.vl), x.pc+'%', n(x.liq)]),
+    columnStyles:{ 6:{halign:'center'}, 7:{halign:'right'}, 8:{halign:'center'}, 9:{halign:'right'} }, didParseCell:d=>{ if(d.section==='body') d.cell.styles.lineWidth={bottom:0.1}; } });
   relPdfRodape(doc);
   try{ await relEntregar('Recibo repasse '+r.numero+' '+(pf.nome||''), doc.output('blob'), 'pdf', 'Líquido R$ '+n(r.valor_liquido)); }catch(e){ aviso('Não gerou: '+e.message,'erro'); }
 }
@@ -13955,7 +13959,7 @@ function cmSt(a){ return a.virt ? ['Fora da agenda de hoje','#7c3aed'] : a.statu
    "Confiro e assino" grava data/hora e login; "Não confere" grava a contestação para o financeiro. Depois de assinado, ninguém muda valor nem itens. */
 async function cmRecCarregar(){ const C = S.cm; if(C.recCar) return; C.recCar = true;
   const r = await sb.from('repasses_medicos').select('*').eq('profissional_id', C.vinc).neq('status','cancelado').order('numero',{ascending:false}).limit(200);
-  C.rec = r.error ? [] : (r.data||[]); C.recErro = r.error ? r.error.message : null; C.recCar = false; if(S.tela==='idadmed'){ if(C.recAberto) cmRecAbrir(); else render(); } }
+  C.rec = r.error ? [] : (r.data||[]).map(recLiq); C.recErro = r.error ? r.error.message : null; C.recCar = false; if(S.tela==='idadmed'){ if(C.recAberto) cmRecAbrir(); else render(); } }
 // v328 (Renato 06/12: "para voltar à tela do paciente não volta, volta para o menu inicial"): Meus recibos abre POR CIMA da tela; Fechar volta exatamente onde estava
 function cmRecAbrir(){ const C = S.cm; C.recAberto = true; C.recAba = C.recAba || 'prod';
   const ab = (k,t) => '<button class="bt'+(C.recAba===k?'':' g')+'" onclick="S.cm.recAba=\''+k+'\';cmRecAbrir()">'+t+'</button>';
@@ -13981,7 +13985,7 @@ function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
       '<b style="font-size:20px;min-width:70px;text-align:center">'+ano+'</b><button class="bt g"'+(ano>=Number(hj.slice(0,4))?' disabled':'')+' onclick="cmProdSet(\''+(ano+1)+(mesSel?'-'+String(mesSel).padStart(2,'0'):'')+'\')">›</button>'+
       '<span style="flex:1"></span><button class="bt'+(mesSel?' g':'')+'" onclick="cmProdSet(\''+ano+'\')">📅 Ano todo</button><button class="bt g" onclick="cmProdExport(\'xlsx\')" title="Baixar em Excel">⬇ Excel</button><button class="bt g" onclick="cmProdExport(\'pdf\')" title="Baixar em PDF">⬇ PDF</button></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(mb).join('')+'</div>'+
-    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px"><b>'+(mesSel?ppMesBR(m):'Ano '+ano)+'</b> · tudo o que você fez (Smart e MR). "Você recebe" é a estimativa pela regra de repasse, já sem o imposto; o valor oficial é o do recibo emitido pelo financeiro.</div></div>';
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px"><b>'+(mesSel?ppMesBR(m):'Ano '+ano)+'</b> · tudo o que você fez (Smart e MR). "Você recebe" é a estimativa pela regra de repasse. Valores já líquidos do imposto descontado na fonte (os itens a definir aparecem com o valor cheio); o valor oficial é o do recibo emitido pelo financeiro.</div></div>';
   if(C.prod==null) return h+'<div class="vazio">Carregando a sua produção…</div>';
   if(C.prodErro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.prodErro)+'</div>';
   h += '<div class="card"><div class="kpis">'+kpi('Atendimentos / itens', L.length)+kpi('Produção', brl(tot))+kpi('Você recebe (estimado)', brl(rec))+(sem.length?kpi('Sem regra ainda', '<span style="color:#b45309">'+sem.length+' item(ns)</span>'):'')+'</div>'+
@@ -13989,7 +13993,7 @@ function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
   h += '<div class="card" style="overflow-x:auto"><b>Por convênio</b><table class="tab" style="margin-top:6px"><thead><tr><th>Convênio</th><th>Itens</th><th style="text-align:right">Produção</th><th style="text-align:right">Você recebe</th></tr></thead><tbody>'+
     Object.keys(g).sort((a,b)=>g[b].v-g[a].v).map(k=>'<tr><td>'+esc(k)+'</td><td>'+g[k].n+'</td><td style="text-align:right">'+brl(g[k].v)+'</td><td style="text-align:right">'+(g[k].s===g[k].n?'<span style="color:#b45309">a definir</span>':brl(g[k].r)+(g[k].s?' <small style="color:#b45309">+'+g[k].s+' a definir</small>':''))+'</td></tr>').join('')+'</tbody></table></div>';
   h += '<div class="card" style="overflow-x:auto;max-height:48vh"><b>Item a item</b><table class="tab" style="margin-top:6px;font-size:12.5px"><thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Procedimento</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Você recebe</th><th>Situação</th></tr></thead><tbody>'+
-    (L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente||'')+'</td><td>'+esc(x.convenio||'')+'</td><td>'+esc(x.procedimento||'')+'</td><td style="text-align:right">'+brl(+x.valor)+'</td><td>'+(x.perc==null?'—':(+x.perc)+'%'+(+x.imposto?' <small style="color:var(--fraco)">após '+(+x.imposto)+'% imp.</small>':''))+'</td><td style="text-align:right">'+(x.recebe==null?'<span style="color:#b45309">a definir</span>':brl(+x.recebe))+'</td><td><small>'+esc(x.situacao||'')+'</small></td></tr>').join('') || '<tr><td colspan="8" class="vazio">Nada neste mês.</td></tr>')+'</tbody></table></div>';
+    (L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente||'')+'</td><td>'+esc(x.convenio||'')+'</td><td>'+esc(x.procedimento||'')+'</td><td style="text-align:right">'+brl(+x.valor)+'</td><td>'+(x.perc==null?'—':(+x.perc)+'%')+'</td><td style="text-align:right">'+(x.recebe==null?'<span style="color:#b45309">a definir</span>':brl(+x.recebe))+'</td><td><small>'+esc(x.situacao||'')+'</small></td></tr>').join('') || '<tr><td colspan="8" class="vazio">Nada neste mês.</td></tr>')+'</tbody></table></div>';
   return h; }
 /* v333 (Renato 06/12: "falta um botão para o médico extrair do sistema os dados dos valores, em Excel e PDF") */
 async function cmProdExport(tipo){ const C = S.cm, L = C.prod||[]; if(C.prod==null) return aviso('Aguarde carregar a produção.','erro'); if(!L.length) return aviso('Nada neste período para baixar.','erro');
@@ -13997,7 +14001,7 @@ async function cmProdExport(tipo){ const C = S.cm, L = C.prod||[]; if(C.prod==nu
   const tot = L.reduce((t,x)=>t+(+x.valor||0),0), rec = L.reduce((t,x)=>t+(+x.recebe||0),0), sem = L.filter(x=>x.perc==null).length;
   const g = {}; L.forEach(x=>{ const k = x.convenio||'—'; g[k] = g[k] || { n:0, v:0, r:0, s:0 }; g[k].n++; g[k].v += +x.valor||0; if(x.perc==null) g[k].s++; else g[k].r += +x.recebe||0; });
   const ks = Object.keys(g).sort((a,b)=>g[b].v-g[a].v), nome = 'Producao - '+cmCurto(med)+' - '+per.replace(/\//g,'-');
-  const nota = '"Você recebe" é estimativa pela regra de repasse, já sem o imposto; o valor oficial é o do recibo emitido pelo financeiro.';
+  const nota = '"Você recebe" é estimativa pela regra de repasse. Valores já líquidos do imposto descontado na fonte (os itens a definir aparecem com o valor cheio); o valor oficial é o do recibo emitido pelo financeiro.';
   aviso('Preparando o '+(tipo==='pdf'?'PDF':'Excel')+'…','ok'); let blob;
   try{
     if(tipo==='xlsx'){ await fichXlsxLib(); const dt = d=>{ const q = String(d||'').slice(0,10).split('-').map(Number); return q.length===3 ? (Date.UTC(q[0],q[1]-1,q[2]) - Date.UTC(1899,11,30))/86400000 : ''; };
@@ -14038,7 +14042,7 @@ function cmRecHtml(){ const C = S.cm; if(!C.vinc) return '<div class="card">Os r
   const L = C.rec, pend = L.filter(r=>!r.assinado_em), aRec = L.filter(r=>r.status!=='pago').reduce((t,r)=>t+(+r.valor_liquido||0),0);
   let h = '<div class="card"><div class="kpis">'+kpi('Recibos', L.length)+kpi('Para assinar', '<span style="color:'+(pend.length?'#b45309':'inherit')+'">'+pend.length+'</span>')+kpi('A receber', brl(aRec))+'</div>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Aqui aparecem só os <b>seus</b> recibos de repasse, com cada procedimento. Confira e assine: a assinatura fica registrada com data e hora, e depois disso o valor não pode ser alterado. Se algo não conferir, use <b>Não confere</b> e explique — o financeiro recebe.</div></div>';
-  h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:820px"><thead><tr><th>Nº</th><th>Competência</th><th>Convênio</th><th>Atend.</th><th style="text-align:right">Produção</th><th style="text-align:right">Você recebe</th><th>Pagamento</th><th>Assinatura</th><th></th></tr></thead><tbody>'+
+  h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:820px"><thead><tr><th>Nº</th><th>Competência</th><th>Convênio</th><th>Atend.</th><th style="text-align:right">Produção líquida</th><th style="text-align:right">Você recebe</th><th>Pagamento</th><th>Assinatura</th><th></th></tr></thead><tbody>'+
     (L.map(r=>'<tr><td><b>'+r.numero+'</b></td><td>'+ppMesBR(String(r.periodo_fim).slice(0,7))+'<br><small style="color:var(--fraco)">'+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+'</small></td><td>'+esc(r.operadora_id ? (tissOp(r.operadora_id).nome||'') : 'Todos')+'</td><td>'+r.qtd_os+'</td>'+
       '<td style="text-align:right">'+brl(+r.valor_producao)+'</td><td style="text-align:right"><b>'+brl(+r.valor_liquido)+'</b></td>'+
       '<td>'+(r.status==='pago'?'<b style="color:#047857">Pago '+dataBR(r.pago_em)+'</b>':'A receber')+'</td>'+
@@ -14050,7 +14054,7 @@ let _cmRec = null;
 function cmRecVer(id, assinar){ const r = (S.cm.rec||[]).find(x=>x.id===id); if(!r) return; _cmRec = { id, ok:false, nao:false, obs:'' }; cmRecModal(!!assinar); }
 function cmRecModal(assinar){ const x = _cmRec, r = (S.cm.rec||[]).find(z=>z.id===x.id), L = r.linhas||[], n = v => brl(+v||0);
   const decl = 'Declaro que conferi os procedimentos acima e que o valor líquido de '+n(r.valor_liquido)+' ('+rxExtenso(+r.valor_liquido)+') corresponde ao repasse dos serviços médicos que prestei no período de '+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+(r.status==='pago'?', recebido em '+dataBR(r.pago_em):'')+'.';
-  abrirModal('<h2 style="margin:0 0 4px">Recibo de repasse nº '+r.numero+'</h2><div style="font-size:13.5px;margin-bottom:8px">'+ppMesBR(String(r.periodo_fim).slice(0,7))+' · '+esc(r.operadora_id ? (tissOp(r.operadora_id).nome||'') : 'Todos os convênios')+' · '+r.qtd_os+' atendimento(s) · produção '+n(r.valor_producao)+' · <b>você recebe '+n(r.valor_liquido)+'</b></div>'+
+  abrirModal('<h2 style="margin:0 0 4px">Recibo de repasse nº '+r.numero+'</h2><div style="font-size:13.5px;margin-bottom:8px">'+ppMesBR(String(r.periodo_fim).slice(0,7))+' · '+esc(r.operadora_id ? (tissOp(r.operadora_id).nome||'') : 'Todos os convênios')+' · '+r.qtd_os+' atendimento(s) · produção líquida '+n(r.valor_producao)+' · <b>você recebe '+n(r.valor_liquido)+'</b></div>'+
     '<div style="max-height:44vh;overflow:auto"><table class="tab" style="font-size:12.5px"><thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Procedimento</th><th>Qtd</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Líquido</th></tr></thead><tbody>'+
       L.map(l=>'<tr><td>'+dataBR(l.data)+'</td><td>'+esc(l.paciente||'')+'</td><td>'+esc(l.conv||'')+'</td><td>'+esc((l.cod?l.cod+' · ':'')+(l.desc||''))+'</td><td>'+l.qtd+'</td><td style="text-align:right">'+n(l.vl)+'</td><td>'+l.pc+'%</td><td style="text-align:right">'+n(l.liq)+'</td></tr>').join('')+'</tbody></table></div>'+
     (r.assinado_em ? '<div style="margin-top:10px;color:#047857"><b>✍ Assinado por '+esc(r.assinado_por||'')+' em '+new Date(r.assinado_em).toLocaleString('pt-BR').slice(0,17)+'</b></div>' :
