@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v375">
+<meta name="rf-versao" content="v376">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v375',
+  versao : 'v376',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -13065,7 +13065,8 @@ function agSmartHtml(){
   const vis = l => (!q || (l.a && (l.a.paciente_nome||'').toUpperCase().indexOf(q)>=0)) && (!cv || (l.a && l.a.operadora_id===cv));
   const dBR = dataBR(d);
   let t = '<div class="agsm">'+
-    (agPode() && podeEditar() ? '<div class="agsm-criar"><button class="bt" onclick="awAbrir(\'consulta\')">🩺 Criar agenda de consulta</button><button class="bt" style="background:linear-gradient(135deg,#7c3aed,#0a6cf0)" onclick="awAbrir(\'exame\')">🔬 Criar agenda de exame</button>'+
+    (agPode() && podeEditar() ? '<div class="agsm-criar"><button class="bt" onclick="agMarcar(\'consulta\')">🩺 Marcar consulta</button><button class="bt" style="background:linear-gradient(135deg,#7c3aed,#0a6cf0)" onclick="agMarcar(\'exame\')">🔬 Marcar exame</button><span style="flex:1"></span>'+
+      '<button class="bt g" onclick="awAbrir(\'consulta\')">+ Abrir horários de consulta</button><button class="bt g" onclick="awAbrir(\'exame\')">+ Abrir horários de exame</button>'+
       '<button class="bt g" onclick="bqAbrir(S.ag.medico)">🔒 Bloquear agenda</button><button class="bt g" onclick="hmAbrir(S.ag.medico)">⚙ Horários do médico</button></div>' : '')+
     '<div class="agsm-top"><label>Paciente:</label><input value="'+esc(S.ag.busca||'')+'" oninput="S.ag.busca=this.value;agSmRender()" placeholder="">'+
     '<span style="flex:1"></span><label>Convênio:</label><select onchange="S.ag.conv=this.value;agSmRender()"><option value="">[Não especificado]</option>'+
@@ -13187,6 +13188,8 @@ async function agNovoSm(pid, hora, encaixe){   // v249: botões da agenda — an
     if(!encaixe && o.lotado) return alert('Agenda de '+nm+' em '+dataBR(S.ag.dia)+' está FECHADA — todos os horários preenchidos.'+(o.extras<o.limite?'\nAinda cabe '+(o.limite-o.extras)+' extra (botão "+ Extra").':'')+await prox()); }
   agNovo(pid, hora, encaixe);
 }
+/* v376 (Renato 07/12/2026: o pessoal da consulta entrava em "Criar agenda de consulta" para marcar paciente): o botão principal abre a tela de marcar, igual à do exame; abrir horários do médico ficou à parte */
+async function agMarcar(tipo){ const ant = _agEd; await agNovoSm(); const a = _agEd; if(!a || a===ant || a.id) return; if(a.tipo!==tipo){ a.tipo = tipo; a.item_id = ''; } a._tit = tipo==='exame' ? 'Marcar exame' : 'Marcar consulta'; agModal(); }
 function agNovo(pid, hora, encaixe){
   pid = pid || S.ag.medico || '';   // v368: sem médico escolhido, a tela pede
   if(!hora && !encaixe && pid) hora = agProxLivre(pid, S.ag.dia);
@@ -13244,7 +13247,7 @@ function agModal(){
   if(a.tipo==='consulta' && !a.item_id && procs[0]) a.item_id = procs[0].id;
   if(a.pagamento==='prepago' && a.item_id && a.valor==null){ const pv = tissPreco(a.operadora_id, a.item_id, a.data); if(pv!=null) a.valor = pv; }
   else if(a.pagamento && a.pagamento!=='convenio' && a.item_id && a.valor==null){ const pp = (S.ag.ppart||[]).find(x=>x.item_id===a.item_id); if(pp) a.valor = +pp.valor; }
-  let h = '<h2>'+(a.id?'Agendamento':'Novo agendamento')+(a.encaixe?' <small style="font-size:12px;background:#d97706;color:#fff;border-radius:5px;padding:1px 6px">ENCAIXE</small>':'')+'</h2>';
+  let h = '<h2>'+(a.id?'Agendamento':a._tit||'Novo agendamento')+(a.encaixe?' <small style="font-size:12px;background:#d97706;color:#fff;border-radius:5px;padding:1px 6px">ENCAIXE</small>':'')+'</h2>';
   if(!ro) h += '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 12px;padding:9px 12px;border:1px dashed var(--linha);border-radius:10px">'+
     '<button type="button" class="bt mini" onclick="document.getElementById(\'ag-docfoto\').click()">'+icoCamDoc()+'Tirar foto da carteirinha / documento</button>'+
     '<button type="button" class="bt g mini" onclick="document.getElementById(\'ag-docarq\').click()">Buscar na galeria / PDF</button>'+
