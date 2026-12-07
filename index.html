@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v378">
+<meta name="rf-versao" content="v379">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v378',
+  versao : 'v379',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5842,7 +5842,7 @@ function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_
   return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
   return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, data:a.data, hora:agHM(a.hora),
-    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
+    urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', tipoConsM:!!o.tipoConsM, solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
@@ -5860,6 +5860,19 @@ function pacOpDoConv(conv){ if(!conv) return null; const L = tissOpsAtivas().con
   const pal = n.split(' ');   // cada palavra da ficha é começo de uma palavra do convênio (CENT → CENTRO)
   return L.find(o=>convNorm(o.nome)===n) || L.find(o=>{ const m = convNorm(o.nome).split(' '); return pal.length<=m.length && pal.every((w,i)=>m[i].indexOf(w)===0); }) ||
     L.find(o=>{ const m = convNorm(o.nome); return n.indexOf(m)>=0 || m.indexOf(n)>=0; }) || null; }
+/* ===== v379 (Renato 07/12/2026: "essa paciente não é a primeira consulta, tem que acompanhar o fluxo, por isso pegamos os dados do Smart") =====
+   Tipo de Consulta (campo 34 / 19) sai do histórico: RPC consulta_ultima = última consulta (não revisão) com o MESMO médico, no Smart e no MR. Nunca consultou com ele = 1 - Primeira; já consultou = 2 - Retorno.
+   Até 30 dias da última consulta o IDAD lançava Consulta revisão (em 2026 no Smart: 766 revisões x 22 consultas) → aviso na OS e no agendamento, com botão. Quem mudar o campo à mão manda (os.tipoConsM). */
+var _cuC = {};
+function consUlt(pac, prof, data, ag){ if(!pac || !data) return Promise.resolve(null); const k = [pac,prof||'',data,ag||''].join('|'); if(!_cuC[k]) _cuC[k] = (async ()=>{ try{ const r = await sb.rpc('consulta_ultima', { p_pac:pac, p_prof:prof||null, p_data:data, p_agenda:ag||null }); if(r.error) throw r.error; return r.data && 'vezes' in r.data ? r.data : null; }catch(e){ delete _cuC[k]; return null; } })(); return _cuC[k]; }
+function consUltHtml(u, prof, bt, rev){ if(!u) return ''; const m = prof ? ' com '+esc(agNome(prof)) : ' no IDAD', cx = (c, t) => '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid '+c[1]+';background:'+c[0]+';color:'+c[2]+';border-radius:10px;padding:9px 12px;margin:4px 0 8px;font-size:14px">'+t+'</div>';
+  if(!u.ultima) return prof ? cx(['#eefbf6','#86d9b5','#065f46'], '<span><b>Primeira consulta</b>'+m+'.</span>') : '';
+  const t = '<b>Já consultou'+m+'.</b> Última consulta: <b>'+dataBR(u.ultima)+'</b> (há '+u.dias+(u.dias===1?' dia':' dias')+').';
+  return u.dias<=30 && prof ? cx(['#fff4cc','#f3d36b','#7a5a00'], '<span style="flex:1;min-width:220px">'+t+' '+(rev ? '<b>Lançada como revisão.</b>' : 'Até 30 dias, no Smart era lançada como <b>Consulta revisão</b>, sem cobrança.')+'</span>'+(rev ? '' : bt)) : cx(['#eef6ff','#9cc7ff','#0a4a94'], '<span>'+t+'</span>'); }
+async function osTipoAuto(){ const e = _osEd, p = _pacReg; if(!e || !p || !p.id) return; const prof = e.profId || (e.itens.find(x=>x.itemId && x.profId)||{}).profId || '', k = [p.id,prof,e.data,e.id||''].join('|'); if(e._cuK===k) return; const u = await consUlt(p.id, prof, e.data, e.id);
+  if(_osEd!==e || !u || e._cuK===k) return; e._cuK = k; e._cu = u; e._cuP = prof; if(!e.tipoConsM && !e.guia_id) e.tipoCons = u.ultima ? '2' : '1'; return true; }
+function osCuHtml(){ const e = _osEd; if(!e || !e._cu || e.tipo==='exame' || e.tipo==='cirurgia') return ''; return consUltHtml(e._cu, e._cuP, e.guia_id ? '' : '<button type="button" class="bt" onclick="osRevLanca()">Lançar Consulta revisão</button>', e.itens.some(x=>tissSemCobr(tissIt(x.itemId)))); }
+function osRevLanca(){ const e = _osEd, r = S.tiss.itens.find(i=>i.codigo==='CONSULTA' && i.tabela==='00'); if(!e || !r) return aviso('Consulta revisão não está na tabela.','erro'); let i = e.itens.findIndex(x=>x.itemId && tissEhCons(tissIt(x.itemId))); if(i<0) i = e.itens.findIndex(x=>!x.itemId); if(i<0){ osNovoItem(); i = _osEd.itens.length-1; } osItemSet(i, r.codigo); }
 function osNovaEd(p){ const d = new Date();
   const op = pacOpDoConv(p.convenio);
   const ed = osDeAgenda({ data:hojeISO(), hora:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'), tipo:'consulta', operadora_id: op?op.id:'', pagamento: p.convenio && /PARTICULAR/i.test(p.convenio) ? 'avista' : op && op.prepago ? 'prepago' : 'convenio', carteira:p.carteirinha, status:'chegou' }, p);
@@ -5911,6 +5924,8 @@ function pacOsHtml(id){
   h += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:var(--fraco)">Visão:</span>'+
     '<button type="button" class="bt '+(vis==='rec'?'':'g ')+'mini" onclick="osVisaoSet(\'rec\')">🧾 Recepção</button>'+
     osMarcasHtml(vis, e)+'</div>';
+  setTimeout(async ()=>{ if(!await osTipoAuto() || _osEd!==e || !document.getElementById('os-cu')) return; if(!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')) return pacDesenhar(id); document.getElementById('os-cu').innerHTML = osCuHtml(); const t = document.getElementById('os-f-tipoCons'); if(t) t.value = e.tipoCons; }, 0);
+  h += '<div id="os-cu">'+osCuHtml()+'</div>';
   if(vis==='rec') h += osRecHtml(e, ro, profs, convs, exame, senOS);
   else {
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
@@ -5942,7 +5957,7 @@ function pacOsHtml(id){
   h += '<div class="tgh">Dados do Contratado Executante</div><div class="tgg">'+T(29,'Código na Operadora', RO(ctOS.codigo_operadora||''), 3)+T(30,'Nome do Contratado', RO(tissCtNome(ctOS)), 7)+T(31,'CNES', RO(ctOS.cnes||(ctOS.tiss_prestadores||{}).cnes||''), 2)+'</div>';
   h += '<div class="tgh">Dados do Atendimento</div><div class="tgg">'+
     T(32,'Tipo de Atendimento', Ts('tpAtd',OS_TPATD), 3)+T(33,'Indicação de Acidente', Ts('acidente',[['9','9 - Não acidente'],['0','0 - Trabalho'],['1','1 - Trânsito'],['2','2 - Outros']]), 3)+
-    T(34,'Tipo de Consulta', Ts('tipoCons',TISS_GC.tipo.map(x=>[x[0],x[0]+' - '+x[1]])), 3)+T(35,'Motivo de Encerramento', Ts('saida',OS_SAIDA), 3)+
+    T(34,'Tipo de Consulta', Ts('tipoCons',TISS_GC.tipo.map(x=>[x[0],x[0]+' - '+x[1]]),';_osEd.tipoConsM=true'), 3)+T(35,'Motivo de Encerramento', Ts('saida',OS_SAIDA), 3)+
     T(91,'Regime de Atendimento', Ts('regime',[['01','01 - Ambulatorial'],['02','02 - Internação'],['03','03 - Hospital-dia'],['04','04 - Domiciliar'],['05','05 - Urgência/emergência']]), 3)+
     T(92,'Saúde Ocupacional', Ts('saudeOcup',TISS_GC.saude), 3)+'</div>';
   h += '<div class="tgh">Dados da Execução / Procedimentos e Exames Realizados</div><div class="tgg">'+T(36,'Data', Ti('data','date'), 4)+T(37,'Hr Inicial', Ti('hIni','time'), 4)+T(38,'Hr Final', Ti('hFim','time'), 4)+'</div>'+
@@ -6135,7 +6150,7 @@ function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')
     if(alvo && (!it || !/CONSULTA/i.test(it.descricao||''))) it = alvo; }
   if(!it){ aviso('Código não encontrado na tabela. Cadastre em Convênios e preços.','erro'); return pacDesenhar(_pacReg.id); }
   const x = e.itens[i]; x.itemId = it.id; x.auto = true; x.codConv = '';
-  x.valor = opId ? tissPreco(opId, it.id, e.data) : (((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor ?? x.valor);
+  x.valor = tissSemCobr(it) ? 0 : opId ? tissPreco(opId, it.id, e.data) : (((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor ?? x.valor);
   if(i===0) e.tipo = tissEhCons(it) ? 'consulta' : e.tipo==='consulta' ? 'exame' : e.tipo;
   if(i===0 && e.tipo==='exame' && e.tpAtd==='04') e.tpAtd = '23';
   if(i===0 && !e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258: OS nova começa com o Tp Atd em branco
@@ -6225,11 +6240,12 @@ async function osGravar(quieto){
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId; if(m) e.profId = m; }   // v190: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
+  await osTipoAuto();   // v379
   if(!e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
-  const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guia','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm'].forEach(k=>os[k]=e[k]);
+  const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','tipoConsM','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guia','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm'].forEach(k=>os[k]=e[k]);
   os.resp = e.resp || (S.perfil&&(S.perfil.nome||S.perfil.email)) || '';   // v280: quem abriu a OS (coluna Responsável do relatório 25, como no Smart)
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
@@ -13320,6 +13336,9 @@ function agModal(){
     '<div style="flex:1 0 100%"><label style="margin:0">Procedimento previsto<select id="ag-proc" onchange="agItemSel(this.value)"'+(ro?' disabled':'')+'>'+agProcOps('')+'</select></label>'+
       (ro ? '' : '<div style="display:flex;gap:6px;margin-top:6px"><input id="ag-proc-q" placeholder="procurar pelo nome ou código" oninput="agProcFiltra(this.value)" style="flex:1;min-width:0;margin:0;font-size:13px;padding:6px 8px"><button type="button" class="bt g mini" onclick="agExNovo()">+ Cadastrar exame</button></div>')+'</div>');
   if(a._novo) h += agExNovoHtml(a);
+  if(a.tipo==='consulta' && a.paciente_id && a.profissional_id && a.data && !ro){ const k = [a.paciente_id,a.profissional_id,a.data].join('|'), rv = ()=>consUltHtml(a._cu, a.profissional_id, '<button type="button" class="bt" onclick="agRevLanca()">Marcar como revisão</button>', tissSemCobr(tissIt(a.item_id)));
+    if(a._cuK!==k){ a._cuK = k; a._cu = null; consUlt(a.paciente_id, a.profissional_id, a.data, a.id).then(u=>{ if(_agEd!==a || a._cuK!==k) return; a._cu = u; const el = document.getElementById('ag-cu'); if(el) el.innerHTML = rv(); }); }
+    h += '<div id="ag-cu">'+rv()+'</div>'; }
   if(a.pagamento && a.pagamento!=='convenio') h += lin('<label style="flex:1;min-width:140px">'+(a.pagamento==='prepago'?'Valor pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' (R$)':'Valor particular (R$)')+'<input type="number" step="0.01" value="'+(a.valor==null?'':a.valor)+'" onchange="_agEd.valor=this.value===\'\'?null:Number(this.value)"'+(ro?' disabled':'')+'></label>',
     '<div style="flex:2;min-width:220px;font-size:12.5px;color:var(--fraco);margin-top:20px">'+(a.pagamento==='prepago'?'Pré-pago: o paciente já vem autorizado com a guia do pré-pago. Nada é cobrado na recepção — o atendimento entra no Fechamento pré-pago do mês. ':'Particular não gera guia de convênio. O pagamento entra no Financeiro do IDAD e é acompanhado em Dinheiro a caminho.')+'</div>');
   h += lin(Sel('origem','Marcado por', Object.entries(AG_ORIG)), '<label style="flex:1;min-width:140px;display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"'+(a.encaixe?' checked':'')+' onchange="_agEd.encaixe=this.checked" style="width:auto;margin:0"'+(ro?' disabled':'')+'> Encaixe</label>', I('obs','Observação'));
@@ -13338,6 +13357,7 @@ function agModal(){
     (a.id && !ro && !agPagaNaHora(a) ? '<button class="bt" onclick="agSalvar(true)">Salvar e atender</button>' : '')+'</div>';
   abrirModal(h);
 }
+function agRevLanca(){ const r = S.tiss.itens.find(i=>i.codigo==='CONSULTA' && i.tabela==='00'); if(r) agItemSel(r.id); }
 function agConvSel(v){ const a = _agEd;
   if(v.indexOf('pp:')===0){ a.pagamento = 'prepago'; a.operadora_id = v.slice(3); a.valor = null; } else if(v.indexOf('p:')===0){ a.pagamento = v.slice(2); a.operadora_id = ''; } else { a.pagamento = 'convenio'; a.operadora_id = v; a.valor = null; }
   a.item_id = ''; a._novo = null; agModal(); }
@@ -15264,7 +15284,7 @@ function agAtender(id){
   const f = S.tiss.form;
   Object.assign(f, { agendaId: a.id, paciente: a.paciente_nome, pacienteId: a.paciente_id, carteira: a.carteira||'', validadeCart: a.validade ? String(a.validade).slice(0,10) : '', telefone: a.telefone||'', data: a.data, profId: a.profissional_id,
     solProfId: tipo==='sadt' ? a.profissional_id : '', tipoAtend: tipo==='sadt' ? '23' : f.tipoAtend });
-  if(tipo==='consulta') tissFormConsultaPadrao();
+  if(tipo==='consulta'){ tissFormConsultaPadrao(); f.tipoConsulta = (a.os||{}).tipoCons||'1'; if(!(a.os||{}).tipoConsM) consUlt(a.paciente_id, a.profissional_id, a.data, a.id).then(u=>{ if(!u || S.tiss.form!==f) return; const n = u.ultima ? '2' : '1'; if(f.tipoConsulta!==n){ f.tipoConsulta = n; tissGuiaModal(); } }); }   // v379
   else if(a.item_id){ f.procs = [{ itemId:a.item_id, qtd:1, red:1, valor: tissPreco(a.operadora_id, a.item_id, a.data), auto:true }];
     const kit = S.tiss.kits.find(k=>k.operadora_id===a.operadora_id && k.item_id===a.item_id); if(kit){ tissGuiaModal(); tissUsarKit(kit.id); } }
   if(a.status==='agendado' || a.status==='confirmado') agStatus(a.id, 'chegou');
