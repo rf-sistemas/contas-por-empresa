@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v346">
+<meta name="rf-versao" content="v347">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v346',
+  versao : 'v347',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4157,7 +4157,9 @@ async function movSincronizar(){
    2) DADOS: a cada 2 min e ao voltar para o app, busca de novo perfil/permissões, CNPJs, movimentos, escala e saldo,
       sem tela de carregando. Botão ⟳ no topo faz isso na hora. */
 var _atuRodando = false, _atuUlt = 0;
-function cpeOcupado(){ const a = document.activeElement; return !!S.modal || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=='button'); }
+/* v347 (Renato 07/12/2026: "deixa uma trava… enquanto tiver fazendo exames"): sala de exame não se atualiza com exame iniciado e não concluído, captura aberta ou foto subindo */
+function exaAndando(){ const a = S.tela==='idadcap' && S.capt && S.capt.exa && (S.cm.lista||[]).find(x=>x.id===S.capt.exa); return !!(a && a.atend_inicio && !a.atend_fim && a.status!=='atendido'); }
+function cpeOcupado(){ const a = document.activeElement; return !!S.modal || exaAndando() || !!_cap || _capEnv>0 || !!_exf || !!_nvf || (S.tela==='idadmed' && S.cm.modo==='pront' && !!S.cm.sel) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=='button'); }
 function cpeRecarregar(v){
   try{ const u = new URL(location.href); u.searchParams.set('v', v || Date.now()); location.replace(u.toString()); }catch(e){ location.reload(); }
 }
@@ -14671,14 +14673,16 @@ async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{}; if(Strin
   const L = r.data||[]; if(L.length){ const u = await sb.storage.from('laudo-img').createSignedUrls(L.map(x=>x.path), 3600); (u.data||[]).forEach((d,i)=>{ if(L[i]) L[i].url = d.signedUrl; }); }
   C.imgs[ag] = L; return L; }
 function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm-imgs'); if(a && e) e.innerHTML = cmImgsHtml(a); cmCapStrip(); }
-async function cmImgEnviar(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[];
+async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob); } finally{ _capEnv--; } }
+function capMsg(t){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5;font-size:15px">'+esc(t)+'</b>'; return aviso(t,'erro'); }
+async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[];
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, url:URL.createObjectURL(blob), ordem:L.length+1 }; L.push(tmp); cmImgsRedesenha();
   let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
     try{ up = await sb.storage.from('laudo-img').upload(path, blob, { contentType: blob.type||'image/jpeg', upsert:false }); }catch(e){ up = { error:e }; }
     if(!up.error) break; if(k<2) await new Promise(r=>setTimeout(r,1500)); }
-  if(up.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return aviso('Imagem não enviada: '+up.error.message,'erro'); }
+  if(up.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return capMsg('Imagem não enviada: '+up.error.message); }
   const r = await sb.from('idad_laudo_img').insert({ agenda_id:a.id, paciente_id:a.paciente_id||null, path, ordem:tmp.ordem, imprimir:true }).select('id,path,ordem,imprimir,legenda').maybeSingle();
-  if(r.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return aviso('Imagem não gravada: '+r.error.message,'erro'); }
+  if(r.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return capMsg('Imagem não gravada: '+r.error.message); }
   Object.assign(tmp, r.data); cmImgsRedesenha(); }
 async function cmImgArquivos(fs){ for(const f of Array.from(fs||[])){ if(!/^image\//.test(f.type)) continue; await cmImgEnviar(await cmImgReduz(f)); } }
 function cmImgReduz(f){ return new Promise(ok=>{ const i = new Image(); i.onload = ()=>{ const k = Math.min(1, 1280/Math.max(i.width,i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width*k); c.height = Math.round(i.height*k); c.getContext('2d').drawImage(i,0,0,c.width,c.height); c.toBlob(b=>ok(b||f),'image/jpeg',.9); URL.revokeObjectURL(i.src); }; i.onerror = ()=>ok(f); i.src = URL.createObjectURL(f); }); }
@@ -14690,14 +14694,21 @@ var _cap = null;
 function cmCapTecla(){ try{ return localStorage.getItem('mr_pedal')||''; }catch(e){ return ''; } }
 async function cmCapAbrir(){ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return aviso('Este navegador não acessa câmera/placa de vídeo.','erro');
   cmCapFechar(); const d = document.createElement('div'); d.id = 'cap-win';
-  d.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px;color:#fff';
-  d.innerHTML = capCabec()+'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b>📷 Captura do exame</b><select id="cap-dev" style="margin:0;max-width:320px" onchange="try{localStorage.setItem(\'mr_cam_laudo\',this.value)}catch(e){};cmCapLigar()"></select>'+
-    '<button class="bt g mini" onclick="cmCapPedal()">⌨ Tecla do pedal: <span id="cap-tk">'+esc(cmCapTecla()||'Espaço')+'</span></button><button class="bt g mini" onclick="cmCapFechar()">✕ Fechar</button></div>'+
-    '<div style="position:relative;max-width:min(96vw,1100px);width:100%"><video id="cap-v" autoplay playsinline muted style="width:100%;max-height:54vh;background:#000;border-radius:10px;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;border-radius:10px;pointer-events:none;transition:opacity .25s"></div></div>'+
-    '<div style="display:flex;gap:10px;align-items:center"><button class="bt" style="font-size:18px;padding:12px 26px" onclick="cmCapFoto()">📸 Capturar</button><span id="cap-n" style="font-size:15px"></span></div>'+
-    '<div id="cap-strip" style="display:flex;gap:6px;overflow-x:auto;max-width:96vw;flex-shrink:0;min-height:70px"></div><div id="cap-msg" style="font-size:12.5px;opacity:.85;text-align:center">Escolha a placa de captura da torre de vídeo na lista. Capture com o botão, com a tecla Espaço ou com o pedal.</div>';
+  /* v347 (07/12/2026, pedido do médico: "essa tela bem maior"): vídeo na altura inteira da tela; paciente e botões à esquerda, fotos à direita */
+  d.style.cssText = 'position:fixed;inset:0;z-index:10020;background:#000;color:#fff;display:grid;grid-template-columns:clamp(150px,13vw,240px) minmax(0,1fr) clamp(84px,7.5vw,140px);gap:6px;padding:4px;box-sizing:border-box';
+  d.innerHTML = '<div style="display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto">'+capCabec()+
+      '<button class="bt" style="font-size:18px;padding:18px 6px;width:100%" onclick="this.blur();cmCapFoto()">Capturar</button><div id="cap-n" style="font-size:17px;font-weight:800;text-align:center"></div>'+
+      '<div id="cap-msg" style="font-size:12px;opacity:.75;text-align:center">Pedal, tecla Espaço ou botão</div><div style="flex:1"></div>'+
+      '<select id="cap-dev" style="margin:0;width:100%;font-size:12px;padding:6px" title="Placa de vídeo" onchange="try{localStorage.setItem(\'mr_cam_laudo\',this.value)}catch(e){};this.blur();cmCapLigar()"></select>'+
+      '<button class="bt g mini" style="width:100%" onclick="this.blur();cmCapPedal()">Tecla do pedal: <span id="cap-tk">'+esc(cmCapTecla()||'Espaço')+'</span></button>'+
+      '<button class="bt g mini" style="width:100%" onclick="this.blur();cmCapTelaCheia()">Tela cheia</button>'+
+      '<button class="bt g" style="width:100%;padding:12px 6px" onclick="cmCapFechar()">✕ Fechar</button></div>'+
+    '<div style="position:relative;min-width:0;min-height:0;height:calc(100vh - 8px)"><video id="cap-v" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain;background:#000;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div></div>'+
+    '<div id="cap-strip" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;height:calc(100vh - 8px)"></div>';
   document.body.appendChild(d); _cap = { stream:null };
-  document.addEventListener('keydown', cmCapKey, true); await cmCapLigar(); }
+  document.addEventListener('keydown', cmCapKey, true); try{ if(!document.fullscreenElement && d.requestFullscreen) await d.requestFullscreen(); }catch(e){} await cmCapLigar(); }
+var _capEnv = 0;   // fotos ainda subindo
+function cmCapTelaCheia(){ const d = document.getElementById('cap-win'); try{ if(document.fullscreenElement) document.exitFullscreen(); else if(d) d.requestFullscreen(); }catch(e){} }
 async function cmCapLigar(){ if(!_cap) return; if(_cap.stream){ _cap.stream.getTracks().forEach(t=>t.stop()); _cap.stream = null; }
   const sel = document.getElementById('cap-dev'); let id = sel && sel.value; if(!id){ try{ id = localStorage.getItem('mr_cam_laudo')||''; }catch(e){} }
   try{ _cap.stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ width:{ideal:1280}, height:{ideal:720} }, id ? { deviceId:{ exact:id } } : {}), audio:false }); }
@@ -14714,13 +14725,13 @@ function cmCapPedal(){ if(!_cap) return; _cap.config = true; const k = document.
 function capAzul(c){ const g = c.getContext('2d'); for(let i=1;i<8;i++) for(let j=1;j<8;j++){ const d = g.getImageData(Math.floor(c.width*i/8), Math.floor(c.height*j/8), 1, 1).data; if(!(d[2]>150 && d[0]<90 && d[1]<90)) return false; } return true; }
 function cmCapFoto(){ const v = document.getElementById('cap-v'); if(!v || !v.videoWidth) return aviso('Sem imagem da placa de vídeo.','erro');
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v,0,0);
-  if(capAzul(c)) return aviso('Tela azul = sem sinal da torre. A foto não foi gravada.','erro');   // v343
+  if(capAzul(c)) return capMsg('Tela azul = sem sinal da torre. A foto não foi gravada.');   // v343
   const f = document.getElementById('cap-flash'); if(f){ f.style.opacity = '.7'; setTimeout(()=>f.style.opacity='0', 120); }
   c.toBlob(b=>{ if(b) cmImgEnviar(b); }, 'image/jpeg', .9); }
 function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
-  s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="height:64px;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('');
-  const n = document.getElementById('cap-n'); if(n) n.textContent = L.length+' imagem(ns)'; s.scrollLeft = s.scrollWidth; }
-function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d) d.remove(); cmImgsRedesenha(); if(d && S.tela==='idadcap') render(); }
+  s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="width:100%;box-sizing:border-box;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('');
+  const n = document.getElementById('cap-n'); if(n) n.textContent = L.length+(L.length===1?' foto':' fotos'); s.scrollTop = s.scrollHeight; }
+function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d && document.fullscreenElement===d){ try{ document.exitFullscreen(); }catch(e){} } if(d) d.remove(); cmImgsRedesenha(); if(d && S.tela==='idadcap') render(); }
 /* ===== v342 (Renato 07/12/2026, sala de endoscopia/Rafaela): CAPTURA DE IMAGENS DO EXAME — no Smart a técnica abre o paciente, escolhe o
    exame e fotografa em "Imagem Edição"; o médico lauda depois. Aqui: lista dos exames de hoje → Capturar. Sem prontuário, laudo ou valores.
    Acesso: 'idad+idadcap' (Parâmetros do IDAD). O banco (cpe_captura_exame) só deixa gravar/ver fotos de HOJE para quem não é médico. ===== */
@@ -14730,8 +14741,8 @@ function capProc(a){ const t = String(a.obs||''), sm = /^Smart \d+\/\d+:\s*/.tes
   return /\d,\s?\d\d|R\$|valor|reais|pix|esp[eé]cie/i.test(t) ? '' : t; }
 function filaVeValor(){ return ['mestre','dono'].indexOf(papel())>=0 || ['recepcao','medico','financeiro','faturamento'].some(idadArea) || idadVeTela('idadexames'); }
 function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {};
-  return '<div style="background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);border-radius:12px;padding:8px 18px;text-align:center;max-width:96vw"><div style="font-size:24px;font-weight:900;line-height:1.15">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</div>'+
-    '<div style="font-size:14px">'+[p.prontuario?'Reg. '+esc(String(p.prontuario)):'', p.nascimento?dataBR(p.nascimento)+' · '+idadeDe(p.nascimento)+' anos':'', esc(capProc(a)), esc(agNome(a.profissional_id))].filter(Boolean).join(' · ')+'</div></div>'; }
+  return '<div style="background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);border-radius:12px;padding:10px 8px;text-align:center"><div style="font-size:18px;font-weight:900;line-height:1.15;overflow-wrap:anywhere">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</div>'+
+    '<div style="font-size:12.5px;line-height:1.35;margin-top:6px">'+[p.prontuario?'Reg. '+esc(String(p.prontuario)):'', p.nascimento?dataBR(p.nascimento)+' · '+idadeDe(p.nascimento)+' anos':'', esc(capProc(a)), esc(agNome(a.profissional_id))].filter(Boolean).join('<br>')+'</div></div>'; }
 async function capCarregar(){ const K = S.capt; if(K.car) return; K.car = true; K.erro = null;
   try{ if(!S.tiss.profs.length){ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error) S.tiss.profs = q.data||[]; }
     const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
