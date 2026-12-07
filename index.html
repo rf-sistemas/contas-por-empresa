@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v366">
+<meta name="rf-versao" content="v367">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v366',
+  versao : 'v367',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6506,7 +6506,7 @@ function filaDesenhar(){
       '<b>Mudar posição de '+esc(m.paciente_nome||'')+' na fila de '+esc(agNome(m.profissional_id))+':</b>'+filaPosSel(m.profissional_id, m.id, 'fm-pos')+'<button class="bt" onclick="filaMoverGravar()">Confirmar</button><button class="bt g mini" onclick="_fila.mover=null;filaDesenhar()">Cancelar</button></div>'; })() : '')+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
-      (ehMedicoRestrito() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (!filaMexe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
   { const e = document.getElementById('fila-scr'), t = document.getElementById('fila-acao'); if(e){ e.scrollTop = rolo; if(t){ const f = t.offsetTop + t.offsetHeight - e.clientHeight + 6; if(f > e.scrollTop) e.scrollTop = f; } } }
@@ -6629,7 +6629,13 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
   Object.assign(a, r.data); const i = (S.ag.lista||[]).findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data;
   aviso('✔ '+(a.paciente_nome||'Paciente')+' na fila de espera.','ok'); filaDesenhar(); }
 /* v361 (Renato 07/12/2026: "apertar no paciente e já aparecer a opção de colocar na fila de espera"): a ação abre embaixo do próprio paciente */
-function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return ''; const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio && a.status!=='faltou', esp = !fim && !emat && a.status==='chegou';
+/* v367 (Renato 07/12/2026: "a fila para manipular tem que ser só para a recepção, não pode aparecer para outras áreas, inclusive os médicos"):
+   só recepção, mestre e dono mexem; os outros veem a fila, as observações e abrem o paciente. O médico continua podendo CHAMAR. */
+function filaMexe(){ const ab = (S.perfil||{}).abas; return ['mestre','dono'].indexOf(papel())>=0 || (Array.isArray(ab) && ab.indexOf('idad')>=0 && ab.indexOf('idad:recepcao')>=0); }
+function filaAcaoVer(a, cols){ const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio, esp = !fim && !emat && a.status==='chegou', med = ehMedicoRestrito();
+  return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+(fim ? 'Já atendido' : emat ? 'Em atendimento desde '+filaHM(a.atend_inicio) : esp ? 'Aguardando desde '+filaHM(a.chegou_em) : filaStatus(a)[0])+'</b>'+
+    (esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
+function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return ''; if(!filaMexe()) return filaAcaoVer(a, cols); const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio && a.status!=='faltou', esp = !fim && !emat && a.status==='chegou';
   const B = (on, t, g) => '<button type="button" class="bt'+(g?' g':'')+'" style="'+(g?'padding:12px 15px'+(g===2?';background:#0a6cf0;color:#fff;border-color:#0a6cf0':''):'font-size:18px;padding:13px 24px')+'" onclick="'+on+'">'+t+'</button>', ficha = B('filaFicha()', ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha', 1), E = esp ? filaEsperando(a.profissional_id, null) : [], k = E.findIndex(x=>x.id===a.id);
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
