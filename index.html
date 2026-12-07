@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v339">
+<meta name="rf-versao" content="v340">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -316,7 +316,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v339',
+  versao : 'v340',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4862,43 +4862,43 @@ function telaIdad(){
   const agHoje = t => ag ? ag.filter(a=>a.data===hj && a.status!=='cancelado' && (!t || a.tipo===t)).length : null;
   const L = (ic, txt, al) => [ic, txt, !!al], qt = (n, um, var_) => n+' '+(n===1?um:var_);
   const C = [
-    { set:'financeiro', ok:idadVeTela('idadfin'), go:"irPara('idadfin')", ico:'fin', t:'Financeiro do IDAD', sub:ifinResumo(),
+    { set:'financeiro', ok:idadVeTela('idadfin'), go:"irPara('idadfin')", ico:'fin', t:'Financeiro do IDAD', cap:'Contas, despesas e pagamentos', sub:ifinResumo(),
       ind:()=>{ const l = ifinMovs(); if(!l.length) return null; const v = l.filter(ifinVencido).length, c = l.filter(m=>m.conferir).length;
         return [L('doc', qt(l.length,'lançamento','lançamentos')), v && L('cal', qt(v,'vencido','vencidos'), 1), c && L('ok', c+' a conferir')]; } },
-    { set:'financeiro', ok:idadVeTela('idadconc'), go:"irPara('idadconc')", ico:'conc', t:'Conciliação do IDAD', sub:iconcResumo() },
-    { set:'recepcao', ok:agPode() && idadVeTela('idadagenda'), go:"S.ag.vista='medico';irPara('idadagenda')", ico:'agenda', t:'Agenda do Médico', sub:'Consultas e exames por médico · igual ao Smart',
+    { set:'financeiro', ok:idadVeTela('idadconc'), go:"irPara('idadconc')", ico:'conc', t:'Conciliação do IDAD', cap:'Extrato do banco × lançamentos', sub:iconcResumo() },
+    { set:'recepcao', ok:agPode() && idadVeTela('idadagenda'), go:"S.ag.vista='medico';irPara('idadagenda')", ico:'agenda', t:'Agenda do Médico', cap:'Consultas e exames por médico', sub:'Consultas e exames por médico · igual ao Smart',
       ind:()=>ag ? [L('cal', qt(agHoje(),'agendado hoje','agendados hoje')), L('pes', qt(agHoje('consulta'),'consulta','consultas')+' · '+qt(agHoje('exame'),'exame','exames'))] : null },
-    { set:'recepcao', ok:agPode() && idadVeTela('idadexames'), go:"irPara('idadexames')", ico:'exames', t:'Agenda de exames', sub:exResumo(),
+    { set:'recepcao', ok:agPode() && idadVeTela('idadexames'), go:"irPara('idadexames')", ico:'exames', t:'Agenda de exames', cap:'Marcação, autorização e preparos', sub:exResumo(),
       ind:()=>{ if(!ag) return null; const p = ag.filter(a=>a.tipo==='exame' && a.status!=='cancelado' && a.data>=hj && a.data<=agSomaDias(hj,7) && exPend(a).length).length;
         return [L('cal', qt(agHoje('exame'),'exame hoje','exames hoje')), p && L('al', qt(p,'pendência','pendências')+' em 7 dias', 1)]; } },
-    { set:'recepcao', ok:idadVeTela('idadpac'), go:"irPara('idadpac')", ico:'pac', t:'Cadastro do paciente', sub:(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato',
+    { set:'recepcao', ok:idadVeTela('idadpac'), go:"irPara('idadpac')", ico:'pac', t:'Cadastro do paciente', cap:'Prontuário e dados do paciente', sub:(S.idad.pacOk ? pacTotalTxt() : 'carregando…')+' · ficha, agenda, convênio e contato',
       ind:()=>S.idad.pacTotal!=null ? [L('pes', S.idad.pacTotal.toLocaleString('pt-BR')+' pacientes'), L('doc','ficha, convênio e contato')] : null },
-    { set:'farmacia', ok:idadVeTela('idadfarm'), go:"irPara('idadfarm')", ico:'farm', t:'Farmácia', sub:estResumo('farmacia'),
+    { set:'farmacia', ok:idadVeTela('idadfarm'), go:"irPara('idadfarm')", ico:'farm', t:'Farmácia', cap:'Medicamentos e estoque', sub:estResumo('farmacia'),
       ind:()=>{ if(!S.idad.carregado) return null; const a = estAlertas('farmacia'); return [L('box', qt(estItens('farmacia').length,'item','itens')), a && L('al', qt(a,'alerta','alertas'), 1)]; } },
-    { set:'farmacia', ok:!idadVeTela('idadfarm') && idadVeTela('idadcc'), go:"irPara('idadcc')", ico:'cc', t:'Centro cirúrgico', sub:ccResumo(),
+    { set:'farmacia', ok:!idadVeTela('idadfarm') && idadVeTela('idadcc'), go:"irPara('idadcc')", ico:'cc', t:'Centro cirúrgico', cap:'Materiais e pedidos da cirurgia', sub:ccResumo(),
       ind:()=>{ if(!S.idad.carregado) return null; const f = ccFaltas().length, pd = ccPedAbertos().length; return [f && L('al', f+' abaixo do mínimo', 1), pd && L('doc', qt(pd,'pedido em aberto','pedidos em aberto')), !f && !pd && L('ok','estoque em dia')]; } },
-    { set:'farmacia', ok:idadVeTela('idadalmox'), go:"irPara('idadalmox')", ico:'almox', t:'Almoxarifado', sub:estResumo('almox'),
+    { set:'farmacia', ok:idadVeTela('idadalmox'), go:"irPara('idadalmox')", ico:'almox', t:'Almoxarifado', cap:'Materiais e suprimentos', sub:estResumo('almox'),
       ind:()=>{ if(!S.idad.carregado) return null; const a = estAlertas('almox'); return [L('box', qt(estItens('almox').length,'item','itens')), a && L('al', qt(a,'alerta','alertas'), 1)]; } },
-    { set:'financeiro', ok:idadVeTela('idadobra'), go:"irPara('idadobra')", ico:'obra', t:'Obra do IDAD', sub:obraResumo(),
+    { set:'financeiro', ok:idadVeTela('idadobra'), go:"irPara('idadobra')", ico:'obra', t:'Obra do IDAD', cap:'Gastos e parcelas da obra', sub:obraResumo(),
       ind:()=>{ if(!S.idad.carregado || !S.idad.obra.length) return null; const t = obraTot(S.idad.obra); return [L('din', brl(t.t)+' gastos'), t.ap>0 && L('cal', brl(t.ap)+' a pagar', 1)]; } },
-    { set:'faturamento', ok:idadVeTela('idadconv'), go:"irPara('idadconv')", ico:'conv', t:'Convênios e procedimentos', sub:convResumo(),
+    { set:'faturamento', ok:idadVeTela('idadconv'), go:"irPara('idadconv')", ico:'conv', t:'Convênios e procedimentos', cap:'Tabelas, preços e regras', sub:convResumo(),
       ind:()=>{ if(!S.conv.carregado) return null; const v = convVigentes(), ad = v.filter(x=>x.situacao==='a_definir').length; return [L('doc', qt(convNomes().length,'convênio','convênios')), L('ok', v.length+' valores'), ad && L('al', ad+' a definir', 1)]; } },
-    { set:'recepcao', ok:agPode() && idadVeTela('idadreceb'), go:"irPara('idadreceb')", ico:'din', t:'Dinheiro a caminho', tag:'teste', sub:rcResumo(),
+    { set:'recepcao', ok:agPode() && idadVeTela('idadreceb'), go:"irPara('idadreceb')", ico:'din', t:'Dinheiro a caminho', cap:'Recebíveis a cair na conta', tag:'teste', sub:rcResumo(),
       ind:()=>{ if(!S.rc.carregado) return null; const sm = e => S.rc.lista.filter(x=>x.etapa===e).reduce((t,x)=>t+(+x.liquido),0); return [L('din', brl(sm('caminho'))+' a caminho'), L('ok', brl(sm('caixa'))+' no caixa')]; } },
-    { set:'recepcao', ok:idadVeTela('idadpainel'), go:"irPara('idadpainel')", ico:'tv', t:'Painel de chamada', sub:'abrir na TV da recepção · nome do paciente e consultório, com voz' },
-    { set:'gestao', ok:cmAdm(), go:"irPara('idadparam')", ico:'param', t:'Parâmetros do IDAD', sub:'quem vê cada módulo · liberar ou bloquear por login' },
-    { set:'consultorio', ok:idadVeTela('idadmed'), go:"irPara('idadmed')", ico:'med', t:'Consultório do médico', sub:'fila do dia · ficha clínica · laudo · receita · atestado · histórico',
+    { set:'recepcao', ok:idadVeTela('idadpainel'), go:"irPara('idadpainel')", ico:'tv', t:'Painel de chamada', cap:'Chamada dos pacientes', sub:'abrir na TV da recepção · nome do paciente e consultório, com voz' },
+    { set:'gestao', ok:cmAdm(), go:"irPara('idadparam')", ico:'param', t:'Parâmetros do IDAD', cap:'Acessos e permissões', sub:'quem vê cada módulo · liberar ou bloquear por login' },
+    { set:'consultorio', ok:idadVeTela('idadmed'), go:"irPara('idadmed')", ico:'med', t:'Consultório do médico', cap:'Atendimento do médico', sub:'fila do dia · ficha clínica · laudo · receita · atestado · histórico',
       ind:()=>ag ? [L('pes', qt(agHoje(),'paciente hoje','pacientes hoje')), L('doc','ficha, laudo, receita e atestado')] : null },
-    { set:'gestao', ok:agPode(), go:"irPara('idadrelsm')", ico:'print', t:'Emissão de relatórios', sub:'os relatórios do Smart · agenda, atendimentos, guias e produção' },
-    { set:'gestao', ok:tissPode() && idadVeTela('idadrel'), go:"irPara('idadrel')", ico:'rep', t:'Relatórios e repasse', sub:'exportação para auditoria · recibo de repasse médico' },
-    { set:'gestao', ok:gstPode(), go:"irPara('idadfecha')", ico:'calc', t:'Fechamento do mês', sub:'caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa' },
-    { set:'gestao', ok:gstPode(), go:"irPara('idadjoana')", ico:'ia', t:'Joana (IA)', sub:jnaResumo(),
+    { set:'gestao', ok:agPode(), go:"irPara('idadrelsm')", ico:'print', t:'Emissão de relatórios', cap:'Relatórios no formato do Smart', sub:'os relatórios do Smart · agenda, atendimentos, guias e produção' },
+    { set:'gestao', ok:tissPode() && idadVeTela('idadrel'), go:"irPara('idadrel')", ico:'rep', t:'Relatórios e repasse', cap:'Auditoria e repasse médico', sub:'exportação para auditoria · recibo de repasse médico' },
+    { set:'gestao', ok:gstPode(), go:"irPara('idadfecha')", ico:'calc', t:'Fechamento do mês', cap:'Caixa, cancelamentos e convênios', sub:'caixa por dia e forma · cancelamentos · convênios faturado × recebido × glosa' },
+    { set:'gestao', ok:gstPode(), go:"irPara('idadjoana')", ico:'ia', t:'Joana (IA)', cap:'Assistente do ChatGPT no MR', sub:jnaResumo(),
       ind:()=>{ const n = (S.jna.pend||[]).filter(p=>p.status==='pendente').length; return [n ? L('al', qt(n,'proposta para aprovar','propostas para aprovar'), 1) : L('ok','nada esperando aprovação'), L('doc','IA do ChatGPT ligada ao MR')]; } },
-    { set:'gestao', ok:gstPode(), go:"irPara('idadgestao')", ico:'gest', t:'Gestão do IDAD', sub:'desempenho da equipe · onde está o lucro · mais usados da farmácia' },
-    { set:'faturamento', ok:idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')), go:"irPara('idadnfse')", ico:'nf', t:'Notas fiscais (NFS-e)', tag:'homologação', sub:'emissão própria na prefeitura · particulares recebidos sem nota' },
+    { set:'gestao', ok:gstPode(), go:"irPara('idadgestao')", ico:'gest', t:'Gestão do IDAD', cap:'Equipe, lucro e consumo', sub:'desempenho da equipe · onde está o lucro · mais usados da farmácia' },
+    { set:'faturamento', ok:idadVeTela('idadnfse') && (tissPode() || idadArea('financeiro') || idadArea('recepcao')), go:"irPara('idadnfse')", ico:'nf', t:'Notas fiscais (NFS-e)', cap:'Notas de serviço do IDAD', tag:'homologação', sub:'emissão própria na prefeitura · particulares recebidos sem nota' },
     { set:'faturamento', ok:tissPode() && idadVeTela('idadtiss'), go:"irPara('idadtiss')", ico:'tiss', t:'Faturamento TISS', cap:'Guias e faturamento de convênios', tag:'teste', sub:tissResumo(),
       ind:()=>S.tiss.carregado ? [L('doc', qt(S.tiss.guias.filter(g=>g.status==='aberta').length,'guia aberta','guias abertas')), L('ok', qt(S.tiss.ops.filter(o=>o.ativo).length,'convênio ativo','convênios ativos'))] : null },
-    { set:'financeiro', ok:idadVeTela('idadfixop'), go:"irPara('idadfixop')", ico:'pin', t:'Dívidas fixas', sub:'folha, aluguel, condomínio, empréstimos · marcar pago e anexar boleto' }
+    { set:'financeiro', ok:idadVeTela('idadfixop'), go:"irPara('idadfixop')", ico:'pin', t:'Dívidas fixas', cap:'Despesas que se repetem todo mês', sub:'folha, aluguel, condomínio, empréstimos · marcar pago e anexar boleto' }
   ];
   const BX = C.map(c=>[c.set, c.ok ? mrCard(c) : '']);
   h += '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mrOnda" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7fe3e8" stop-opacity=".15"/><stop offset=".6" stop-color="#3fd0dc" stop-opacity=".45"/><stop offset="1" stop-color="#5ab8f0" stop-opacity=".55"/></linearGradient></defs></svg>';
@@ -4911,7 +4911,7 @@ function telaIdad(){
 function mrCard(o){   // v337: modelo da Joana — cartão claro de vidro, ícone 3D à esquerda, linhas de indicador com ícone, seta em círculo
   let l = null; try{ l = o.ind ? (o.ind()||null) : null; }catch(e){ l = null; } if(l) l = l.filter(Boolean).slice(0,3);
   const linhas = l && l.length ? l.map(x=>'<span class="mrc-li'+(x[2]?' al':'')+'">'+mrMini(x[0])+'<span>'+esc(x[1])+'</span></span>').join('')
-    : String(o.sub||'').split(' · ').filter(Boolean).slice(0,3).map(t=>'<span class="mrc-li">'+mrMini('dot')+'<span>'+t+'</span></span>').join('');
+    : String(o.sub||'').split(' · ').filter(Boolean).slice(0,o.cap?2:3).map(t=>'<span class="mrc-li">'+mrMini('dot')+'<span>'+t+'</span></span>').join('');
   return '<button type="button" class="mrc" onclick="'+String(o.go).replace(/"/g,'&quot;')+'"><span class="mrc-ic'+(MR_ICO_RICO[o.ico]?' rico':'')+'"><span>'+mrIco3d(o.ico)+'</span></span><span class="mrc-div"></span>'+
     '<span class="mrc-tx"><b>'+esc(o.t)+(o.tag?' <em class="mrc-tag">'+esc(o.tag)+'</em>':'')+'</b>'+(o.cap?'<span class="mrc-cap">'+esc(o.cap)+'</span>':'')+linhas+'</span><span class="mrc-seta"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'+
     '<svg class="mrc-onda" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 80 C120 70 220 40 400 20 L400 80 Z" fill="url(#mrOnda)"/></svg></button>'; }
@@ -4956,6 +4956,41 @@ const MR_ICO_RICO = {
     '<circle cx="35" cy="37" r="7.2" fill="#0a5a2c" opacity=".2" transform="translate(.8 1.2)"/><circle cx="35" cy="37" r="7.2" fill="url(#mgtC)" stroke="#fff" stroke-width="1.4"/>'+
     '<path d="M31.6 37.1l2.4 2.4 4.6-4.8" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
+/* v340 (Joana, proposta aprovada 06/12 21h10): os 22 cartões do IDAD com ícone 3D colorido no padrão do cartão TISS (v339). */
+const _mrOk = (x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="7.2" fill="url(#C)" stroke="#fff" stroke-width="1.4"/><path d="M'+(x-3.4)+' '+(y+.1)+'l2.4 2.4 4.6-4.8" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>';
+const _mrMais = (x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="7.2" fill="url(#'+(c||'G')+')" stroke="#fff" stroke-width="1.4"/><path d="M'+x+' '+(y-3.6)+'v7.2M'+(x-3.6)+' '+y+'h7.2" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/>';
+const _mrMoeda = (x,y,t)=>'<circle cx="'+x+'" cy="'+y+'" r="7.6" fill="url(#G)" stroke="#fff" stroke-width="1.4"/><text x="'+x+'" y="'+(y+3)+'" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="'+(t?6.4:9)+'" fill="#fff">'+(t||'$')+'</text>';
+const _mrGira = (x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="7.6" fill="url(#'+(c||'G')+')" stroke="#fff" stroke-width="1.4"/><path d="M'+(x-3.2)+' '+(y-1)+'a3.4 3.4 0 0 1 6-1.6M'+(x+3.2)+' '+(y+1)+'a3.4 3.4 0 0 1-6 1.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><path d="M'+(x+2.9)+' '+(y-4.4)+'v2.2h-2.2M'+(x-2.9)+' '+(y+4.4)+'v-2.2h2.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+const _mrPapel = 'fill="url(#P)" stroke="#9fd0f5" stroke-width=".8"';
+const _mrLin = (l)=>'<path d="'+l+'" stroke="#5aa9e8" stroke-width="1.8" stroke-linecap="round"/>';
+const MR_RICO_CORPO = {
+  fin:'<rect x="6" y="8" width="31" height="31" rx="5" '+_mrPapel+'/><rect x="11" y="25" width="5.5" height="9" rx="1.5" fill="url(#T)"/><rect x="19" y="19" width="5.5" height="15" rx="1.5" fill="url(#B)"/><rect x="27" y="13" width="5.5" height="21" rx="1.5" fill="url(#G)"/>'+_mrMoeda(37,37),
+  conc:'<rect x="5" y="7" width="20" height="26" rx="3" '+_mrPapel+'/>'+_mrLin('M9 14h12M9 18h12M9 22h8')+'<rect x="18" y="13" width="20" height="26" rx="3" fill="url(#B)"/><path d="M22 20h12M22 24h12M22 28h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>'+_mrGira(37,37),
+  agenda:'<rect x="6" y="10" width="34" height="31" rx="5" '+_mrPapel+'/><path d="M6 15a5 5 0 0 1 5-5h24a5 5 0 0 1 5 5v4H6z" fill="url(#B)"/><rect x="13" y="6.5" width="3.4" height="8" rx="1.7" fill="#0b2a5b"/><rect x="29.6" y="6.5" width="3.4" height="8" rx="1.7" fill="#0b2a5b"/><g fill="#bcdcf5"><rect x="11" y="23" width="5" height="4" rx="1"/><rect x="18.5" y="23" width="5" height="4" rx="1"/><rect x="26" y="23" width="5" height="4" rx="1"/><rect x="11" y="30" width="5" height="4" rx="1"/><rect x="18.5" y="30" width="5" height="4" rx="1"/></g>'+_mrOk(37,37),
+  exames:'<path d="M18 7h10v3h-1.6v10.5l9 15A3.6 3.6 0 0 1 32.3 41H13.7a3.6 3.6 0 0 1-3.1-5.5l9-15V10H18z" '+_mrPapel+'/><path d="M14.4 31h17.2l3.3 5.6a2.2 2.2 0 0 1-1.9 3.4H13a2.2 2.2 0 0 1-1.9-3.4z" fill="url(#T)"/><circle cx="20" cy="35" r="1.4" fill="#fff" opacity=".85"/><circle cx="25" cy="33.4" r="1" fill="#fff" opacity=".85"/><rect x="17" y="5" width="12" height="3.4" rx="1.7" fill="url(#B)"/>'+_mrOk(38,37),
+  pac:'<rect x="4" y="11" width="35" height="25" rx="4" '+_mrPapel+'/><path d="M4 15a4 4 0 0 1 4-4h27a4 4 0 0 1 4 4v2H4z" fill="url(#B)"/><circle cx="13.5" cy="24" r="4" fill="url(#B)"/><path d="M7.5 33c.6-3.4 3.1-5 6-5s5.4 1.6 6 5z" fill="url(#B)"/>'+_mrLin('M23 23h11M23 27h11M23 31h7')+_mrMais(38,36),
+  farm:'<g transform="rotate(-40 21 23)"><rect x="5" y="16.5" width="32" height="13" rx="6.5" '+_mrPapel+'/><path d="M21 16.5h9.5a6.5 6.5 0 0 1 0 13H21z" fill="url(#G)"/><rect x="8" y="19" width="10" height="2.4" rx="1.2" fill="#fff"/></g>'+_mrMais(37,37,'B'),
+  cc:'<rect x="5" y="7" width="34" height="28" rx="6" fill="url(#B)"/><rect x="8.5" y="10.5" width="27" height="19" rx="3" fill="#eaf6ff"/><path d="M11 21h5l2-5 3.5 10 2.5-6 1.5 1h6" fill="none" stroke="#0f9d6b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="35" width="8" height="3.5" fill="#0a4fa8"/><rect x="14" y="38" width="16" height="2.8" rx="1.4" fill="#0b2a5b"/>'+_mrMais(38,37),
+  almox:'<path d="M22 5l16 8v19l-16 8-16-8V13z" fill="url(#T)"/><path d="M6 13l16 8 16-8-16-8z" fill="#c9f3f7"/><path d="M22 21v19l16-8V13z" fill="url(#B)"/><path d="M14 9l16 8v6l-4 2v-6L10 11z" fill="#fff" opacity=".75"/>'+_mrOk(38,38),
+  obra:'<path d="M7 31a17 17 0 0 1 34 0z" fill="url(#O)"/><path d="M20 13.5h8l1.2 17.5H18.8z" fill="#ffd978"/><rect x="4" y="30" width="40" height="6" rx="3" fill="url(#O)"/><path d="M11.5 29a12.5 12.5 0 0 1 6.5-11" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".6"/><rect x="9" y="38.5" width="30" height="3" rx="1.5" fill="#0b2a5b" opacity=".25"/>',
+  conv:'<rect x="4" y="11" width="36" height="25" rx="4" fill="url(#B)"/><rect x="4" y="16" width="36" height="5" fill="#0b2a5b" opacity=".3"/><rect x="8" y="25" width="7" height="5.5" rx="1.2" fill="#ffd36b"/><path d="M19 27h12M19 31h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'+_mrMais(38,36),
+  din:'<rect x="3" y="12" width="33" height="21" rx="3.5" fill="url(#G)"/><rect x="6" y="15" width="27" height="15" rx="2" fill="none" stroke="#fff" stroke-width="1.2" opacity=".6"/><circle cx="19.5" cy="22.5" r="4.6" fill="#fff" opacity=".95"/><text x="19.5" y="25.4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="7" fill="#0f9d6b">$</text><circle cx="37" cy="36" r="7.8" fill="url(#B)" stroke="#fff" stroke-width="1.4"/><path d="M37 31.6V36l3 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  tv:'<rect x="4" y="8" width="40" height="26" rx="4" fill="url(#B)"/><rect x="7.5" y="11.5" width="33" height="19" rx="2" fill="#eaf6ff"/><text x="11" y="24.6" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="8" fill="#0b2a5b">A12</text><path d="M31 17.5c1.6 1.5 1.6 5 0 6.5M34.2 15.4c2.8 2.8 2.8 8.9 0 11.7" fill="none" stroke="#0f9d6b" stroke-width="1.9" stroke-linecap="round"/><rect x="20" y="34" width="8" height="3.6" fill="#0a4fa8"/><rect x="15" y="37.3" width="18" height="2.8" rx="1.4" fill="#0b2a5b"/>',
+  param:'<path d="M21 6h6l1 5 4 2 4.5-2.5 4 4-2.5 4.5 2 4 5 1v6l-5 1-2 4 2.5 4.5-4 4-4.5-2.5-4 2-1 5h-6l-1-5-4-2-4.5 2.5-4-4 2.5-4.5-2-4-5-1v-6l5-1 2-4L7.5 15.5l4-4L16 14l4-2z" transform="translate(-2 -2) scale(.85)" fill="url(#B)"/><circle cx="18.4" cy="18.4" r="5.6" fill="#eaf6ff"/><rect x="24" y="31" width="20" height="10.5" rx="5.25" fill="url(#G)" stroke="#fff" stroke-width="1.4"/><circle cx="38.6" cy="36.25" r="3.7" fill="#fff"/>',
+  med:'<path d="M12 7v11a8 8 0 0 0 16 0V7" fill="none" stroke="url(#B)" stroke-width="3.6" stroke-linecap="round"/><circle cx="12" cy="7" r="2.4" fill="#0b2a5b"/><circle cx="28" cy="7" r="2.4" fill="#0b2a5b"/><path d="M20 26v4.5a8.5 8.5 0 0 0 17 0V27" fill="none" stroke="url(#B)" stroke-width="3.6" stroke-linecap="round"/><circle cx="37" cy="22" r="6.4" fill="url(#G)" stroke="#fff" stroke-width="1.4"/><circle cx="37" cy="22" r="2.3" fill="#fff"/>',
+  print:'<rect x="13" y="5" width="22" height="12" rx="2" '+_mrPapel+'/><rect x="4" y="15" width="40" height="17" rx="5" fill="url(#B)"/><circle cx="37.5" cy="21" r="1.7" fill="#3fd9a0"/><rect x="13" y="26" width="22" height="16" rx="2" '+_mrPapel+'/>'+_mrLin('M17 31h14M17 35h14M17 39h9'),
+  rep:'<rect x="6" y="8" width="29" height="34" rx="4" '+_mrPapel+'/><rect x="13.5" y="5.5" width="14" height="6" rx="2.5" fill="url(#B)"/><rect x="11" y="28" width="4.2" height="8" rx="1" fill="url(#T)"/><rect x="18" y="22" width="4.2" height="14" rx="1" fill="url(#B)"/><rect x="25" y="17" width="4.2" height="19" rx="1" fill="url(#G)"/>'+_mrMoeda(37,37),
+  calc:'<rect x="7" y="5" width="27" height="37" rx="5" fill="url(#B)"/><rect x="11" y="9" width="19" height="8" rx="2" fill="#eaf6ff"/><text x="28" y="15.4" text-anchor="end" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="6" fill="#0b2a5b">R$</text><g fill="#fff"><rect x="11" y="21" width="5" height="4" rx="1"/><rect x="18" y="21" width="5" height="4" rx="1"/><rect x="25" y="21" width="5" height="4" rx="1"/><rect x="11" y="27.5" width="5" height="4" rx="1"/><rect x="18" y="27.5" width="5" height="4" rx="1"/><rect x="11" y="34" width="5" height="4" rx="1"/><rect x="18" y="34" width="5" height="4" rx="1"/></g><rect x="25" y="27.5" width="5" height="10.5" rx="1" fill="#3fd9a0"/>'+_mrOk(37,37),
+  ia:'<rect x="22.5" y="6" width="3" height="7" rx="1.5" fill="#0b2a5b"/><circle cx="24" cy="6" r="2.8" fill="url(#G)"/><rect x="8" y="12" width="32" height="25" rx="9" fill="url(#B)"/><rect x="12" y="17" width="24" height="14" rx="6" fill="#eaf6ff"/><circle cx="19" cy="24" r="2.9" fill="url(#G)"/><circle cx="29" cy="24" r="2.9" fill="url(#G)"/><rect x="4.5" y="20" width="3.6" height="9" rx="1.8" fill="#0a4fa8"/><rect x="39.9" y="20" width="3.6" height="9" rx="1.8" fill="#0a4fa8"/><path d="M19 41h10" stroke="#0b2a5b" stroke-width="2.8" stroke-linecap="round"/><path d="M40 3l1.3 3.2 3.2 1.3-3.2 1.3L40 12l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#ffc93c"/>',
+  gest:'<rect x="4" y="8" width="35" height="28" rx="4" '+_mrPapel+'/><path d="M9 30l7-7 5 4 10-11" fill="none" stroke="url(#B)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 14h5.5v5.5z" fill="#0a6cf0"/><circle cx="16" cy="23" r="1.9" fill="#0f9d6b"/><circle cx="21" cy="27" r="1.9" fill="#0f9d6b"/><circle cx="37" cy="37" r="7.6" fill="url(#G)" stroke="#fff" stroke-width="1.4"/><path d="M37 41v-7.6M33.8 36.4L37 33.2l3.2 3.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  nf:'<path d="M9 5h25v36l-3.1-2.2-3.1 2.2-3.1-2.2-3.1 2.2-3.1-2.2-3.1 2.2-3.1-2.2L9 41z" '+_mrPapel+'/><text x="12.5" y="13.4" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="6.3" fill="#0b2a5b">NFS-e</text>'+_mrLin('M13 19h16M13 23h16M13 27h11')+_mrMoeda(36,35,'R$'),
+  pin:'<rect x="5" y="9" width="31" height="31" rx="4" '+_mrPapel+'/><path d="M5 13a4 4 0 0 1 4-4h23a4 4 0 0 1 4 4v4H5z" fill="url(#B)"/><rect x="11" y="6" width="3.2" height="7" rx="1.6" fill="#0b2a5b"/><rect x="26.8" y="6" width="3.2" height="7" rx="1.6" fill="#0b2a5b"/><text x="20.5" y="32" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="10.5" fill="#0b2a5b">R$</text>'+_mrGira(37,37,'T')
+};
+function mrRico(k){ const c = MR_RICO_CORPO[k]; if(!c) return ''; const p = 'mr'+k;
+  const gr = (id,a,b,v)=>'<linearGradient id="'+p+id+'" x1="0" y1="0" x2="'+(v?0:1)+'" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
+  return '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><defs>'+gr('B','#4fb3ff','#0a5bd0')+gr('G','#3fd9a0','#0f9d6b')+gr('C','#36d17a','#14943f')+gr('T','#62e3e8','#00a3c4')+gr('P','#ffffff','#dcefff',1)+gr('O','#ffc24a','#f08a1c')+'</defs>'+
+    c.replace(/url\(#([BGCTPO])\)/g, 'url(#'+p+'$1)')+'</svg>'; }
+Object.keys(MR_RICO_CORPO).forEach(k=>{ if(!MR_ICO_RICO[k]) MR_ICO_RICO[k] = mrRico(k); });
 function mrIco3d(k){ if(MR_ICO_RICO[k]) return MR_ICO_RICO[k]; const g = MR_GLIFO[k] || MR_GLIFO.tiss, id = 'mg'+k;
   return '<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#13b981"/><stop offset=".5" stop-color="#00b8d9"/><stop offset="1" stop-color="#0a6cf0"/></linearGradient></defs>'+
     '<g fill="#063a7a" color="#063a7a" opacity=".35" transform="translate(1.6 2.4)">'+g+'</g><g fill="url(#'+id+')" color="#0a6cf0">'+g+'</g></svg>'; }
