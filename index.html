@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v360">
+<meta name="rf-versao" content="v361">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v360',
+  versao : 'v361',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6493,7 +6493,7 @@ function filaDesenhar(){
         return '<tr onclick="_fila.sel=\''+a.id+'\';filaClique()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
           '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</td>'+
           '<td style="padding:5px 8px">'+esc(filaConv(a))+'</td><td style="padding:5px 8px">'+(i===''?'':i)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(p.celular||a.telefone||p.telefone||'')+'</td>'+
-          '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+'</td></tr>'; }).join('')
+          '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a) : ''); }).join('')
         : '<tr><td colspan="8" style="padding:14px;color:var(--fraco)">Nenhum paciente '+(_fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+'.</td></tr>')+'</tbody></table>')+
       '</div>'+
       '<div style="width:190px;display:flex;flex-direction:column;gap:6px"><b style="font-size:12.5px;color:var(--fraco)">Filtro · Convênio</b>'+
@@ -6504,8 +6504,7 @@ function filaDesenhar(){
       '<b>Mudar posição de '+esc(m.paciente_nome||'')+' na fila de '+esc(agNome(m.profissional_id))+':</b>'+filaPosSel(m.profissional_id, m.id, 'fm-pos')+'<button class="bt" onclick="filaMoverGravar()">Confirmar</button><button class="bt g mini" onclick="_fila.mover=null;filaDesenhar()">Cancelar</button></div>'; })() : '')+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
-      (sel && (sel.status==='agendado'||sel.status==='confirmado') ? '<span style="display:flex;gap:6px;align-items:center"><button class="bt g" onclick="filaNaFila()">➕ Adicionar na fila</button>'+filaPosSel(sel.profissional_id, sel.id, 'fa-pos')+'</span>' : '')+
-      (ehMedicoRestrito() ? '' : '<button class="bt" onclick="filaNovoAbrir()">+ Colocar paciente na fila</button>')+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (ehMedicoRestrito() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
 }
@@ -6515,7 +6514,7 @@ function filaDesenhar(){
    agora (ou fim previsto de quem está sendo atendido) + soma dos tempos de quem está na frente, pelo tempo médio real do médico hoje
    (ou a duração marcada, se ainda não atendeu ninguém). Chamar próximo / Chamar selecionado / Encerrar atendimento. */
 /* v229 (Renato, 02/12/2026): STATUS da fila igual ao Smart — Aguardando · Em atendimento · Atendido (também na aba Agenda) */
-function filaStatus(a){ if(a.status==='atendido' || a.atend_fim) return ['Atendido','#0e9f6e']; if(a.status==='chegou' && a.atend_inicio) return ['Em atendimento','#0a6cf0'];
+function filaStatus(a){ if(a.status==='atendido' || a.atend_fim) return ['Atendido','#0e9f6e']; if(a.status!=='faltou' && a.atend_inicio) return ['Em atendimento','#0a6cf0'];
   if(a.status==='chegou') return ['Aguardando','#b45309']; if(a.status==='faltou') return ['Faltou','#b91c1c']; if(a.status==='confirmado') return ['Confirmado','#475569']; return ['Agendado','#64748b']; }
 function filaStatusBadge(a){ const [t,c] = filaStatus(a); return '<span style="display:inline-block;background:'+c+';color:#fff;font-weight:700;font-size:12px;border-radius:999px;padding:2px 9px;white-space:nowrap">'+t+'</span>'; }
 function filaHM(t){ return t ? new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : ''; }
@@ -6606,6 +6605,8 @@ function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter
       '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Posição:</b>'+(n.med?filaPosSel(n.med, null, 'fn-pos'):'<small style="color:var(--fraco)">escolha o médico</small>')+'</label>'+
       '<button class="bt" onclick="filaNovoGravar()">Colocar na fila</button></div>' : '')+'</div>'; }
 async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; if(!n.med) return aviso('Escolha o médico.','erro');
+  const ja = _fila.lista.find(x=>x.paciente_id===n.pac.id && x.profissional_id===n.med && (x.status==='agendado'||x.status==='confirmado') && !x.atend_inicio);   // v361: já tem horário hoje — não duplica
+  if(ja && confirm(n.pac.nome+' já tem horário hoje às '+agHM(ja.hora)+' com este médico. Usar esse horário e colocar na fila?\n\nOK = usar o horário marcado · Cancelar = criar um encaixe a mais')){ _fila.novo = null; _fila.sel = ja.id; return filaNaFila(); }
   const p = n.pac, op = pacOpDoConv(p.convenio), agora = new Date(), hh = String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
   const part = !op || /particular/i.test(p.convenio||'');
   const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo:n.tipo||'consulta', encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
@@ -6620,11 +6621,14 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
   const up = { status:'chegou', atualizado_em:new Date().toISOString() }; up.chegou_em = up.atualizado_em;
   { const ant = val('fa-pos'); if(ant) up.fila_ordem = filaOrdemAntes(a.profissional_id, ant, a.id); }   // v245
   const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
-  if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
+  if(r.error || !r.data){ aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro'); return filaDesenhar(); }
   Object.assign(a, r.data); const i = (S.ag.lista||[]).findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data;
   aviso('✔ '+(a.paciente_nome||'Paciente')+' na fila de espera.','ok'); filaDesenhar(); }
+/* v361 (Renato 07/12/2026: "apertar no paciente e já aparecer a opção de colocar na fila de espera"): a ação abre embaixo do próprio paciente */
+function filaAcao(a){ if(!((a.status==='agendado' || a.status==='confirmado') && !a.atend_inicio) || filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return '';
+  return '<tr><td colspan="8" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>'+filaPosSel(a.profissional_id, a.id, 'fa-pos')+'<button type="button" class="bt g" style="padding:13px 16px" onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
 function filaSala(){ return idadVeTela('idadcap') && !filaVeValor(); }   // v345: login da sala de exame (captura, sem recepção nem médico)
-function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); filaDesenhar(); }
+function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); if(_fila.novo && !_fila.novo.pac) _fila.novo = null; filaDesenhar(); }
 async function filaFicha(){ if(filaSala()) return exaAbrir(_fila.sel); const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
   if(ehMedicoRestrito()){ filaFechar(); if(!S.cm.lista.some(x=>x.id===a.id)) return aviso('Atualize a fila do Consultório e toque de novo.','erro'); return cmDetalhe(a.id); }
   if(!a.paciente_id) return aviso('Este agendamento não tem ficha ligada.','erro');
