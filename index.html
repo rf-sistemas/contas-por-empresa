@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v355">
+<meta name="rf-versao" content="v357">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v355',
+  versao : 'v357',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -562,12 +562,15 @@ function telaInicioMedico(){ if(!S.mi.ok){ setTimeout(miCarregar,0); }
     '<div style="display:flex;gap:16px;flex-wrap:wrap">'+
       card("irPara('idadmed')", '🩺', 'Meu consultório', 'Fila do dia, chamar o paciente, ficha clínica, pedidos, receita, laudo, atestado e o histórico do paciente.',
         M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.cons||0)+' consulta(s) · '+(M.exa||0)+' exame(s) hoje</div>' : '')+
+      card("S.capt.ok=false;S.capt.exa=null;S.cm.sel=null;irPara('idadcap')", '🔬', 'Meus exames', 'Fotos do exame, sequência das imagens, laudo, assinatura, correção e impressão.',
+        M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.exa||0)+' exame(s) hoje</div>' : '')+
       card("S.cm.abrirRec=true;irPara('idadmed')", '💰', 'Produção e recibos', 'Tudo o que você fez, mês a mês, com quanto recebe. Confira e assine o recibo.',
         M.ok ? '<div style="margin-top:10px;font-size:15px;font-weight:700">'+(M.assinar?M.assinar+' para assinar · ':'')+'a receber '+brl(M.receber||0)+'</div>' : '')+
     '</div>'+
     '<div style="font-size:13px;color:var(--fraco);margin-top:18px">🔒 Você vê só os seus pacientes e os seus recibos. O histórico de cada paciente seu aparece completo, de todos os médicos.</div>';
 }
-function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; if(papel()==='mestre') return true; if(ehMedicoRestrito()) return t==='idadmed'; const ab = (S.perfil && S.perfil.abas) || [];
+function idadVeTela(t){ const l = IDAD_TELA_AREA[t]; if(papel()==='mestre') return true; if(ehMedicoRestrito()) return t==='idadmed' || t==='idadcap' || t==='idadficha';   // v356: a tela do exame também no login do médico
+  const ab = (S.perfil && S.perfil.abas) || [];
   if(Array.isArray(ab) && ab.indexOf('idad')>=0){ if(ab.indexOf('idad-'+t)>=0) return false; if(ab.indexOf('idad+'+t)>=0) return true; }
   return !l || l.some(idadArea); }
 const PERFIL_FIN_IDAD = ['idad','idad:financeiro','idad:faturamento','idad:recepcao'];
@@ -10699,13 +10702,15 @@ async function tissCarregar(){
     const q = (t, sel, ord) => { let x = sb.from(t).select(sel||'*'); if(ord) x = x.order(ord); return x; };
     const [ops, ct, pr, it, pc, kt, gu, lo, pf, fa, fd] = await Promise.all([
       q('tiss_operadoras','*','nome'), q('tiss_op_prestador','*,tiss_prestadores(sigla,nome,cnpj,cnes)','rotulo'), q('tiss_profissionais','*','nome'),
-      q('tiss_itens','*','codigo'), q('tiss_precos','*','vigencia_inicio'), q('tiss_kits','*'),
+      q('tiss_itens','*','codigo'), sb.from('tiss_precos').select('*').order('vigencia_inicio').order('id'), q('tiss_kits','*'),
       sb.from('tiss_guias').select('*').order('criado_em',{ascending:false}).limit(2000),
       sb.from('tiss_lotes').select('id,operadora_id,contrato_id,tipo_guia,numero_lote,sequencial,padrao,qtd_guias,valor_total,hash,nome_arquivo,status,teste,criado_em').order('criado_em',{ascending:false}).limit(500),
       sb.from('tiss_pre_faturas').select('*').order('numero',{ascending:false}).limit(500),
       sb.from('tiss_faturas').select('*').order('numero',{ascending:false}).limit(500),
       sb.from('tiss_fatura_docs').select('*').eq('ativo',true).order('criado_em',{ascending:false}).limit(2000) ]);
     for(const r of [ops,ct,pr,it,pc,kt,gu,lo,pf,fa,fd]) if(r.error) throw r.error;
+    for(let de=1000; pc.data.length && pc.data.length%1000===0 && pc.data.length>=de; de+=1000){ const m = await sb.from('tiss_precos').select('*').order('vigencia_inicio').order('id').range(de, de+999); if(m.error || !m.data.length) break; const ja = new Set(pc.data.map(x=>x.id)); pc.data = pc.data.concat(m.data.filter(x=>!ja.has(x.id))); if(m.data.length<1000) break; }
+    if(!pc.data.length){ const l = await sb.rpc('agenda_conv_itens'); if(!l.error && Array.isArray(l.data)) pc.data = l.data; }   // v357: recepção e marcação não viam os exames de nenhum convênio
     Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, fdocs:fd.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
   S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad' || S.tela==='idadmed') render();
@@ -10746,7 +10751,7 @@ const tissIt = id => S.tiss.itens.find(i=>i.id===id) || null;
 const tissItCod = (tab, cod) => S.tiss.itens.find(i=>i.tabela===tab && i.codigo===cod) || null;
 function tissPreco(opId, itemId, data){ // valor vigente na data (ou o mais recente)
   const l = S.tiss.precos.filter(p=>p.operadora_id===opId && p.item_id===itemId && (!data || p.vigencia_inicio<=data)).sort((a,b)=>a.vigencia_inicio<b.vigencia_inicio?1:-1);
-  return l.length ? +l[0].valor : null; }
+  return l.length && l[0].valor!=null ? +l[0].valor : null; }
 function tissItensDoConv(opId, tipo){ // itens com preço neste convênio primeiro, depois o resto
   const com = new Set(S.tiss.precos.filter(p=>p.operadora_id===opId).map(p=>p.item_id));
   return S.tiss.itens.filter(i=>!tipo || i.tipo===tipo).sort((a,b)=>(com.has(b.id)-com.has(a.id)) || (b.usos||0)-(a.usos||0)); }
@@ -13085,8 +13090,10 @@ function agModal(){
   // v143: a lista aparece mesmo sem convênio; filtra pelo tipo (consulta x exame/cirurgia); com convênio, só o que tem preço nele
   const ehCons = i => /CONSULTA/i.test(i.descricao||'');
   let procs = (a.operadora_id ? tissItensDoConv(a.operadora_id, 'proc').filter(i=>S.tiss.precos.some(p=>p.operadora_id===a.operadora_id && p.item_id===i.id))
-    : S.tiss.itens.filter(i=>i.tipo==='proc' && (i.usos||0)>=20).sort((x,y)=>(y.usos||0)-(x.usos||0))).filter(i=>a.tipo==='consulta' ? ehCons(i) : !ehCons(i));
+    : S.tiss.itens.filter(i=>i.tipo==='proc' && ((i.usos||0)>=20 || (S.ag.ppart||[]).some(p=>p.item_id===i.id && +p.valor>0))).sort((x,y)=>(y.usos||0)-(x.usos||0) || String(x.descricao||'').localeCompare(y.descricao||''))).filter(i=>a.tipo==='consulta' ? ehCons(i) : !ehCons(i));
   if(!a.operadora_id){ const vist = new Set(); procs = procs.filter(i=>{ const k = (i.descricao||'').replace(/PACOTE|PCT|UNIMED|\s+/g,' ').trim(); if(vist.has(k)) return false; vist.add(k); return true; }); }
+  if(a.item_id && !procs.some(i=>i.id===a.item_id)){ const it = tissIt(a.item_id); if(it) procs = [it].concat(procs); }
+  _agProcs = procs;
   if(a.tipo==='consulta' && !a.item_id && procs[0]) a.item_id = procs[0].id;
   if(a.pagamento==='prepago' && a.item_id && a.valor==null){ const pv = tissPreco(a.operadora_id, a.item_id, a.data); if(pv!=null) a.valor = pv; }
   else if(a.pagamento && a.pagamento!=='convenio' && a.item_id && a.valor==null){ const pp = (S.ag.ppart||[]).find(x=>x.item_id===a.item_id); if(pp) a.valor = +pp.valor; }
@@ -13104,7 +13111,9 @@ function agModal(){
     '<label style="flex:1;min-width:140px">Convênio / pagamento<select onchange="agConvSel(this.value)"'+(ro?' disabled':'')+'>'+
       [['','— escolha —'],['p:avista','💵 Particular · à vista (dinheiro, Pix ou débito)'],['p:cartao','💳 Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id,'🎫 Pré-pago · '+o.nome]), tissOpsAtivas().map(o=>[o.id,o.nome]))
         .map(o=>'<option value="'+o[0]+'"'+((a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : (a.pagamento&&a.pagamento!=='convenio') ? 'p:'+a.pagamento : (a.operadora_id||''))===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>',
-    '<label style="flex:1;min-width:140px">Procedimento previsto<select onchange="agItemSel(this.value)"'+(ro?' disabled':'')+'>'+[['','—']].concat(procs.map(i=>[i.id, i.codigo+' · '+(i.descricao||'')])).map(o=>'<option value="'+o[0]+'"'+(String(a.item_id||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>');
+    '<div style="flex:1 0 100%"><label style="margin:0">Procedimento previsto<select id="ag-proc" onchange="agItemSel(this.value)"'+(ro?' disabled':'')+'>'+agProcOps('')+'</select></label>'+
+      (ro ? '' : '<div style="display:flex;gap:6px;margin-top:6px"><input id="ag-proc-q" placeholder="procurar pelo nome ou código" oninput="agProcFiltra(this.value)" style="flex:1;min-width:0;margin:0;font-size:13px;padding:6px 8px"><button type="button" class="bt g mini" onclick="agExNovo()">+ Cadastrar exame</button></div>')+'</div>');
+  if(a._novo) h += agExNovoHtml(a);
   if(a.pagamento && a.pagamento!=='convenio') h += lin('<label style="flex:1;min-width:140px">'+(a.pagamento==='prepago'?'Valor pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' (R$)':'Valor particular (R$)')+'<input type="number" step="0.01" value="'+(a.valor==null?'':a.valor)+'" onchange="_agEd.valor=this.value===\'\'?null:Number(this.value)"'+(ro?' disabled':'')+'></label>',
     '<div style="flex:2;min-width:220px;font-size:12.5px;color:var(--fraco);margin-top:20px">'+(a.pagamento==='prepago'?'Pré-pago: o paciente já vem autorizado com a guia do pré-pago. Nada é cobrado na recepção — o atendimento entra no Fechamento pré-pago do mês. ':'Particular não gera guia de convênio. O pagamento entra no Financeiro do IDAD e é acompanhado em Dinheiro a caminho.')+'</div>');
   h += lin(Sel('origem','Marcado por', Object.entries(AG_ORIG)), '<label style="flex:1;min-width:140px;display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"'+(a.encaixe?' checked':'')+' onchange="_agEd.encaixe=this.checked" style="width:auto;margin:0"'+(ro?' disabled':'')+'> Encaixe</label>', I('obs','Observação'));
@@ -13123,7 +13132,30 @@ function agModal(){
 }
 function agConvSel(v){ const a = _agEd;
   if(v.indexOf('pp:')===0){ a.pagamento = 'prepago'; a.operadora_id = v.slice(3); a.valor = null; } else if(v.indexOf('p:')===0){ a.pagamento = v.slice(2); a.operadora_id = ''; } else { a.pagamento = 'convenio'; a.operadora_id = v; a.valor = null; }
-  a.item_id = ''; agModal(); }
+  a.item_id = ''; a._novo = null; agModal(); }
+/* ===== v357 (Renato 07/12/2026: "falta alguns exames cadastrados, deixa a opção de cadastrar"): procurar em TODOS os exames e cadastrar o que faltar.
+   Grava pela RPC agenda_exame_novo: código que já existe é reaproveitado; convênio exige código TUSS e o preço fica com o faturamento. ===== */
+var _agProcs = [];
+const agN = v => String(v||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function agProcOps(q){ const a = _agEd, pal = agN(q).split(/\s+/).filter(Boolean), bate = i => { const t = agN(i.codigo+' '+(i.descricao||'')); return pal.every(p=>t.indexOf(p)>=0); }, cons = i => /CONSULTA/i.test(i.descricao||'');
+  let L = _agProcs.filter(bate).map(i=>[i.id, i.codigo+' · '+(i.descricao||'')]);
+  if(pal.length){ const ja = new Set(_agProcs.map(i=>i.id)); L = L.concat(S.tiss.itens.filter(i=>i.tipo==='proc' && !ja.has(i.id) && (a.tipo==='consulta' ? cons(i) : !cons(i)) && bate(i)).map(i=>[i.id, i.codigo+' · '+(i.descricao||'')+(a.operadora_id ? ' (sem preço neste convênio)' : ' (sem valor cadastrado)')])); }
+  return '<option value="">'+(pal.length ? (L.length ? '— '+L.length+' encontrado(s), escolha —' : '— nenhum encontrado —') : '—')+'</option>'+L.map(o=>'<option value="'+o[0]+'"'+(!pal.length && String(a.item_id||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join(''); }
+function agProcFiltra(q){ const e = document.getElementById('ag-proc'); if(!e) return; e.innerHTML = agProcOps(q); e.size = q.trim() ? Math.min(8, Math.max(2, e.options.length)) : 1; }
+function agExNovo(){ const q = document.getElementById('ag-proc-q'); _agEd._novo = { nome:(q && !/^\d+$/.test(q.value.trim()) ? q.value.trim() : '').toUpperCase(), cod:(q && /^\d+$/.test(q.value.trim()) ? q.value.trim() : ''), valor:'' }; agModal(); setTimeout(()=>{ const e = document.getElementById('agx-nome'); if(e){ e.focus(); e.scrollIntoView({ block:'center' }); } }, 40); }
+function agExNovoHtml(a){ const n = a._novo, conv = a.operadora_id && a.pagamento!=='prepago', onde = conv ? (tissOp(a.operadora_id).nome||'convênio') : a.pagamento==='prepago' ? 'Pré-pago '+(tissOp(a.operadora_id).nome||'') : 'Particular';
+  return '<div style="border:2px solid #0a6cf0;border-radius:12px;padding:12px;margin-bottom:10px;background:#f5faff;color:#0f172a"><b style="color:#0a5bb5">Cadastrar exame · '+esc(onde)+'</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">'+
+    '<label style="flex:3;min-width:220px">Nome do exame<input id="agx-nome" value="'+esc(n.nome)+'" oninput="_agEd._novo.nome=this.value"></label><label style="flex:1;min-width:130px">'+(conv?'Código TUSS':'TUSS (se tiver)')+'<input id="agx-cod" inputmode="numeric" value="'+esc(n.cod)+'" oninput="_agEd._novo.cod=this.value"></label>'+
+    (conv ? '' : '<label style="flex:1;min-width:110px">Valor (R$)<input id="agx-val" inputmode="decimal" value="'+esc(n.valor)+'" oninput="_agEd._novo.valor=this.value"></label>')+'</div>'+
+    (conv ? '<div style="font-size:12.5px;color:#475569;margin-top:6px">O código está no pedido ou na guia autorizada. O preço do convênio é preenchido pelo faturamento.</div>' : '')+
+    '<div id="agx-er" style="color:#b91c1c;font-weight:700;font-size:13.5px;margin-top:6px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button type="button" class="bt g" onclick="_agEd._novo=null;agModal()">Cancelar</button><button type="button" class="bt" onclick="agExSalvar(this)">Cadastrar e usar</button></div></div>'; }
+async function agExSalvar(bt){ const a = _agEd, n = a._novo, er = t => { const e = document.getElementById('agx-er'); if(e) e.textContent = t; bt.disabled = false; }, conv = a.operadora_id && a.pagamento!=='prepago'; if(String(n.nome||'').trim().length<4) return er('Escreva o nome do exame.');
+  let v = null; if(!conv && String(n.valor).trim()!==''){ let t = String(n.valor).replace(/[R$\s]/g,''); if(t.indexOf(',')>=0) t = t.replace(/\./g,'').replace(',','.'); else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g,''); v = Number(t); if(isNaN(v) || v<0) return er('Confira o valor.'); }
+  const ig = !String(n.cod||'').trim() && S.tiss.itens.find(i=>i.tipo==='proc' && agN(i.descricao).replace(/[^A-Z0-9]/g,'')===agN(n.nome).replace(/[^A-Z0-9]/g,'')); if(ig) return er('Esse exame já existe: '+ig.codigo+' · '+ig.descricao+'. Use o campo "procurar".');
+  bt.disabled = true; const r = await sb.rpc('agenda_exame_novo', { p_nome:n.nome, p_codigo:n.cod||'', p_valor:v, p_op:a.operadora_id||null }); if(r.error) return er(r.error.message); if(_agEd!==a) return;
+  const it = r.data.item; if(!S.tiss.itens.some(i=>i.id===it.id)) S.tiss.itens.push(it); if(typeof _serv!=='undefined') _serv.lista = null;
+  if(v!=null && !a.operadora_id && !(S.ag.ppart = S.ag.ppart||[]).some(p=>p.item_id===it.id)) S.ag.ppart.push({ item_id:it.id, valor:v });
+  a._novo = null; a.item_id = it.id; if(v!=null) a.valor = v; aviso(r.data.novo ? '✔ Exame cadastrado: '+it.codigo+' · '+it.descricao : 'Esse código já existia e foi usado: '+it.codigo+' · '+it.descricao, 'ok'); agModal(); }
 function agItemSel(v){ const a = _agEd; a.item_id = v;
   if(a.pagamento==='prepago'){ const pv = tissPreco(a.operadora_id, v, a.data); if(pv!=null) a.valor = pv; }
   else if(a.pagamento && a.pagamento!=='convenio'){ const pp = (S.ag.ppart||[]).find(x=>x.item_id===v); if(pp) a.valor = +pp.valor; }
@@ -14786,6 +14818,7 @@ function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac
 async function capCarregar(){ const K = S.capt; if(K.car) return; K.car = true; K.erro = null;
   try{ if(!S.tiss.profs.length){ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error) S.tiss.profs = q.data||[]; }
     const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
+    if(ehMedicoRestrito()){ if(!S.mi.pid){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', S.user.id).maybeSingle(); S.mi.pid = (v.data||{}).profissional_id||null; } r.data = (r.data||[]).filter(x=>S.mi.pid && x.profissional_id===S.mi.pid); }   // v356: só os exames dele
     S.cm.lista = r.data||[]; S.cm.virt = null; S.cm.imgs = {}; S.cm.carregado = false; if(!S.cm.lista.some(a=>a.id===S.cm.sel)) S.cm.sel = null;
     const ids = [...new Set(S.cm.lista.map(a=>a.paciente_id).filter(Boolean))], ag = S.cm.lista.map(a=>a.id);
     if(ids.length){ const q = await sb.from('idad_pacientes').select('id,nome,nome_social,prontuario,nascimento,sexo,convenio,celular,telefone').in('id', ids); (q.data||[]).forEach(p=>K.pac[p.id]=p); }
@@ -14875,7 +14908,7 @@ function exlAssinar(){ exlGuardar(); const a = cmAtual(), E = EXL[a.id], p = S.t
   let w = document.getElementById('exl-win'); if(!w){ w = document.createElement('div'); w.id = 'exl-win'; document.body.appendChild(w); }
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998"></div><form onsubmit="event.preventDefault();exlGravar()" autocomplete="off" style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);background:#fff;color:#0f172a;border-radius:14px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35)">'+
     '<b style="font-size:19px;color:#0a5bb5">Assinatura do médico</b><div style="font-size:14px;color:#475569;margin:6px 0 14px">Laudo de <b>'+esc(a.paciente_nome||'')+'</b> · '+n+' foto(s)</div>'+
-    '<label>Login do médico<input id="exl-em" value="'+esc(p.nome?mlEmail(p.nome):'')+'" autocomplete="off"></label><label style="margin-top:8px;display:block">Senha do médico<input id="exl-se" type="password" autocomplete="new-password"></label><div id="exl-er" style="color:#b91c1c;font-size:14px;min-height:20px;margin:6px 0"></div>'+
+    (ehMedicoRestrito() ? '<div style="font-size:15px">Você está no seu login. Ao confirmar, o laudo é assinado por <b>'+esc(p.nome||'')+'</b>, CRM '+esc(p.numero||'')+'.</div>' : '<label>Login do médico<input id="exl-em" value="'+esc(p.nome?mlEmail(p.nome):'')+'" autocomplete="off"></label><label style="margin-top:8px;display:block">Senha do médico<input id="exl-se" type="password" autocomplete="new-password"></label>')+'<div id="exl-er" style="color:#b91c1c;font-size:14px;min-height:20px;margin:6px 0"></div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="bt g" onclick="exlFechar()">Cancelar</button><button class="bt" id="exl-ok">Assinar e gravar</button></div></form>'; setTimeout(()=>{ const e = document.getElementById('exl-se'); if(e) e.focus(); }, 50); }
 /* ===== v355 (Dr. Valdemir, 07/12/2026: esqueceu de escrever algo no laudo já assinado): CORRIGIR LAUDO. Reabre o texto, o MESMO médico assina de novo e nasce
    uma versão nova; a anterior fica guardada e marcada SUBSTITUÍDO (gatilho cpe_laudo_corrige). O laudo novo leva a linha "Laudo corrigido em…". ===== */
@@ -14886,10 +14919,10 @@ async function exlVigente(a){ const r = await sb.rpc('sala_ficha', { p_pac:a.pac
 async function exlCorrigir(){ const a = cmAtual(), E = EXL[a.id]; if(!E || !E.ass) return; await exlVigente(a); if(!E.ass.id) return aviso('Toque em "Voltar ao exame" e abra o laudo de novo para corrigir.','erro'); E.cor = E.ass; E.ass = null; E.mod = false; E.tx = E.ini = lauLimpo(E.cor.texto); render(); const t = document.getElementById('exl-tx'); if(t) t.focus(); }
 function exlCorCancelar(){ const E = EXL[S.capt.exa]; if(!E || !E.cor) return; exlGuardar(); if(E.tx.trim()!==E.ini.trim() && !confirm('Desistir da correção? O que foi digitado agora se perde; o laudo assinado continua como estava.')) return; E.ass = E.cor; E.cor = null; E.tx = E.ini = E.ass.texto; render(); }
 function exlFechar(){ const w = document.getElementById('exl-win'); if(w) w.remove(); }
-async function exlGravar(){ const a = cmAtual(), E = EXL[a.id], em = val('exl-em').trim().toLowerCase(), se = document.getElementById('exl-se').value, er = t => { const e = document.getElementById('exl-er'); if(e) e.textContent = t; const b = document.getElementById('exl-ok'); if(b) b.disabled = false; };
-  if(!em || !se) return er('Preencha o login e a senha do médico.'); document.getElementById('exl-ok').disabled = true; let c = null;
-  try{ c = window.supabase.createClient(CFG.url, CFG.anon, { auth:{ persistSession:false, autoRefreshToken:false, storageKey:'mr-assina' } });
-    const l = await c.auth.signInWithPassword({ email:em, password:se }); if(l.error) return er('Login ou senha do médico não confere.');
+async function exlGravar(){ const a = cmAtual(), E = EXL[a.id], meu = ehMedicoRestrito(), em = meu ? '' : val('exl-em').trim().toLowerCase(), se = meu ? '' : document.getElementById('exl-se').value, er = t => { const e = document.getElementById('exl-er'); if(e) e.textContent = t; const b = document.getElementById('exl-ok'); if(b) b.disabled = false; };
+  if(!meu && (!em || !se)) return er('Preencha o login e a senha do médico.'); document.getElementById('exl-ok').disabled = true; let c = null;
+  try{ c = meu ? sb : window.supabase.createClient(CFG.url, CFG.anon, { auth:{ persistSession:false, autoRefreshToken:false, storageKey:'mr-assina' } });   // v356: no login do médico assina com a sessão dele
+    const l = meu ? { data:{ user:S.user } } : await c.auth.signInWithPassword({ email:em, password:se }); if(l.error) return er('Login ou senha do médico não confere.');
     const v = await c.from('idad_medico_login').select('profissional_id').eq('perfil_id', l.data.user.id).maybeSingle(), p = v.data && S.tiss.profs.find(x=>x.id===v.data.profissional_id); if(!p) return er('Este login não é de médico.');
     if(p.id!==a.profissional_id) return er('Este exame está marcado para '+agNome(a.profissional_id)+'. Só ele assina; se mudou o médico, a recepção troca na agenda.');
     const tx = E.cor ? lauCorrigido(E.tx, E.cor.data) : E.tx.trim(), P = S.capt.pac[a.paciente_id]||{};
@@ -14898,7 +14931,7 @@ async function exlGravar(){ const a = cmAtual(), E = EXL[a.id], em = val('exl-em
     const cor = !!E.cor; E.cor = null; E.ass = { id:r.data.id, texto:tx, crm:String(p.numero), nome:p.nome, data:r.data.data }; exlFechar(); aviso((cor?'Correção assinada por ':'Laudo assinado por ')+p.nome+' e gravado.','ok');
     if(!a.atend_fim && a.status!=='atendido'){ const now = new Date().toISOString(), up = { atend_fim:now, atualizado_em:now }; if(!a.atend_inicio) up.atend_inicio = now; if(a.status!=='chegou'){ up.status = 'chegou'; up.chegou_em = a.chegou_em||now; } const u = await sb.from('agenda').update(up).eq('id', a.id).select('id').maybeSingle(); if(!u.error && u.data) Object.assign(a, up); }
     render();
-  }catch(e){ er('Não gravou: '+(e.message||e)); } finally{ if(c) try{ await c.auth.signOut({ scope:'local' }); }catch(e){} } }
+  }catch(e){ er('Não gravou: '+(e.message||e)); } finally{ if(c && !meu) try{ await c.auth.signOut({ scope:'local' }); }catch(e){} } }
 function exlHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm.sel = a.id; const P = K.pac[a.paciente_id]||{}, E = EXL[a.id]||(EXL[a.id]={ tx:exlPad(a), ini:exlPad(a) }), pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{}, M = (K.mod||[]).filter(m=>!m.prof_crm || String(m.prof_crm)===String(pr.numero));
   return '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="bt g" onclick="exlGuardar();S.capt.laudo=false;render()">‹ Voltar ao exame</button><button class="bt g" onclick="exlGuardar();capIniciar(\''+a.id+'\')">Tirar mais fotos</button></div>'+
     '<div class="card" style="padding:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b style="font-size:20px;color:#0a5bb5">'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><div style="color:var(--fraco);font-size:14px">Reg. '+esc(String(P.prontuario||'—'))+(P.nascimento?' · '+idadeDe(P.nascimento)+' anos':'')+' · '+esc(capProc(a))+' · '+esc(agNome(a.profissional_id))+'</div></div>'+
@@ -14914,7 +14947,7 @@ function exaHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm
   const dia = t => '<div style="background:#dbe7d9;color:#14532d;font-weight:700;font-size:12.5px;padding:4px 8px">'+t+'</div>', nm = x => (capProc(x)||(x.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(); let ult = '', hs = '';
   ((K.reg||{}).L||[]).forEach(h=>{ const d = h.d.slice(0,10); if(d!==ult){ ult = d; hs += dia(esc(new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))); } hs += '<div style="display:flex;gap:6px;padding:4px 8px;font-size:12.5px"><span>'+h.d.slice(11,16)+'</span><span style="flex:1">'+esc(h.t)+'</span><small style="color:var(--fraco)">'+esc(h.m)+'</small></div>'; });
   const em = a.atend_inicio && !a.atend_fim && a.status!=='atendido', fim = a.atend_fim || a.status==='atendido';
-  return '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="bt g" onclick="S.capt.exa=null;filaAbrir(hojeISO())">‹ Fila de espera</button><button class="bt g" onclick="S.capt.exa=null;render()">Lista de exames</button></div>'+
+  return '<div style="display:flex;gap:8px;margin-bottom:8px">'+(ehMedicoRestrito() ? '' : '<button class="bt g" onclick="S.capt.exa=null;filaAbrir(hojeISO())">‹ Fila de espera</button>')+'<button class="bt g" onclick="S.capt.exa=null;render()">Lista de exames</button></div>'+
     '<div class="card" style="padding:12px"><div style="display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:13.5px">'+f('Reg.',String(P.prontuario||''),60)+f('Nome',String(a.paciente_nome||P.nome||'').toUpperCase(),260)+f('Id',P.nascimento?idadeDe(P.nascimento)+' anos · '+dataBR(P.nascimento):'',120)+f('Conv.',(a.operadora_id&&tissOp(a.operadora_id).nome)||P.convenio||'',110)+f('Sexo',String(P.sexo||'').slice(0,1),18)+(P.nome_social?f('Nome social',P.nome_social,120):'')+f('Tel.',P.celular||P.telefone||'',100)+'</div></div>'+
     '<div style="display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:10px" class="exa-g"><div class="card" style="padding:0;overflow:auto;max-height:560px"><div style="background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;font-weight:700;padding:7px 8px;font-size:13px">Registros do paciente</div>'+dia('Hoje')+
       hoje.map(x=>'<div onclick="exaSel(\''+x.id+'\')" style="cursor:pointer;padding:8px;font-size:13.5px;font-weight:700;'+(x.id===a.id?'background:#1d6fd6;color:#fff':'')+'">'+esc(agHM(x.hora))+' '+esc(nm(x))+'<br><small style="font-weight:400">'+esc(agNome(x.profissional_id))+' · '+filaStatus(x)[0]+'</small>'+(x.id===a.id ? '<div style="margin-top:8px;background:#fff;color:#0a5bb5;border-radius:8px;padding:9px;text-align:center;font-size:15px">'+(EXL[x.id]&&EXL[x.id].ass?'Ver o laudo ›':'Fazer o laudo ›')+'</div>' : '')+'</div>').join('')+
