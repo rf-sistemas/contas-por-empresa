@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v348">
+<meta name="rf-versao" content="v349">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v348',
+  versao : 'v349',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14662,12 +14662,24 @@ function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
   if(L===undefined){ cmImgsCarregar(a.id).then(()=>{ const e = document.getElementById('cm-imgs'); if(e) e.innerHTML = cmImgsHtml(a); }); }
   const lista = (L||[]), sel = lista.filter(x=>x.imprimir).length;
   return '<div style="border:1px solid var(--linha);border-radius:10px;padding:10px;margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>📷 Imagens do exame ('+lista.length+')'+(lista.length?' · '+sel+' no laudo impresso':'')+'</b>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bt mini" onclick="cmCapAbrir()">📷 Capturar da torre de vídeo</button><button class="bt g mini" onclick="document.getElementById(\'cm-img-f\').click()">📁 Anexar imagens</button><input type="file" id="cm-img-f" accept="image/*" multiple hidden onchange="cmImgArquivos(this.files);this.value=\'\'"></div></div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+(lista.length ? '<button class="bt mini" style="background:#0b2a5b" onclick="cmImgsImprimir()">Imprimir imagens ('+lista.length+')</button>' : '')+'<button class="bt mini" onclick="cmCapAbrir()">📷 Capturar da torre de vídeo</button><button class="bt g mini" onclick="document.getElementById(\'cm-img-f\').click()">📁 Anexar imagens</button><input type="file" id="cm-img-f" accept="image/*" multiple hidden onchange="cmImgArquivos(this.files);this.value=\'\'"></div></div>'+
     (L===undefined ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Carregando…</div>' : !lista.length ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Nenhuma imagem. Capture durante o exame (Espaço ou pedal) ou anexe os arquivos.</div>' :
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">'+lista.map((x,i)=>'<div style="border:1px solid '+(x.imprimir?'#0a6cf0':'var(--linha)')+';border-radius:8px;padding:4px;background:'+(x.imprimir?'#eef6ff':'transparent')+'">'+
         (x.url?'<img src="'+x.url+'" style="width:100%;border-radius:6px;display:block;aspect-ratio:3/2;object-fit:cover">':'<div style="aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--fraco)">enviando…</div>')+
         '<div style="display:flex;align-items:center;gap:4px;margin-top:4px"><label style="margin:0;font-size:12px;display:flex;gap:3px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto" '+(x.imprimir?'checked':'')+' onchange="cmImgMarca(\''+x.id+'\',this.checked)"> '+(i+1)+'</label>'+
         '<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="flex:1;min-width:0;font-size:12px;padding:3px 5px;margin:0"><button class="bt g mini" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div></div>').join('')+'</div>')+'</div>'; }
+/* v349 (médico na sala, 07/12/2026: "colocar o botão de imprimir as imagens, imprimir todas"): folha A4 só com as fotos do exame, todas, identificadas */
+async function cmImgsImprimir(){ const a = cmAtual(); if(!a) return; const L = ((S.cm.imgs||{})[a.id]||[]).filter(x=>x.url), P = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{};
+  if(!L.length) return aviso('Nenhuma imagem para imprimir.','erro'); const c = L.length<=8 ? 2 : 3, h = c===2 ? 56 : 45, por = c===2 ? 8 : 15, pgs = []; for(let i=0;i<L.length;i+=por) pgs.push(L.slice(i,i+por));
+  const old = document.getElementById('cm-prt-wrap'); if(old) old.remove(); const w = document.createElement('div'); w.id = 'cm-prt-wrap'; w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;flex-direction:column;padding:10px';
+  w.innerHTML = '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;background:#fff;color:#0f172a;border-radius:12px 12px 0 0;padding:8px 10px"><b style="font-size:15px">Imagens do exame · '+L.length+'</b><span style="display:flex;gap:8px"><button class="bt" id="cm-prt-imp">Imprimir / PDF</button><button class="bt g" id="cm-prt-fec">Fechar</button></span></div>';
+  const f = document.createElement('iframe'); f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px'; w.appendChild(f); document.body.appendChild(w);
+  const imp = ()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }; document.getElementById('cm-prt-fec').onclick = ()=>w.remove(); document.getElementById('cm-prt-imp').onclick = imp;
+  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD · Clínica Médica Nascimento Cruz</b><br>'+esc((capProc(a)||'EXAME').toUpperCase())+'</div><div style="text-align:right"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dataBR(a.data)+'<br>'+esc(pr.nome||'')+(pr.numero?' · CRM '+esc(pr.numero)+'/BA':'')+(pgs.length>1?' · Folha '+(n+1)+'/'+pgs.length:'')+'</div></div>';
+  const d = f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Imagens do exame</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:12px;color:#111}.pg{padding:10mm 12mm;box-sizing:border-box;page-break-after:always}.pg:last-child{page-break-after:auto}.cab{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:10px}.g{display:grid;grid-template-columns:repeat('+c+',1fr);gap:3mm}.i{text-align:center;page-break-inside:avoid}.i img{width:100%;height:'+h+'mm;object-fit:contain;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'+
+    pgs.map((g,n)=>'<div class="pg">'+cab(n)+'<div class="g">'+g.map((x,i)=>'<div class="i"><img src="'+x.url+'"><div>'+(n*por+i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>'); d.close();
+  const im = Array.from(d.images); await Promise.all(im.map(i=>i.complete ? 1 : new Promise(r=>{ i.onload = i.onerror = r; setTimeout(r, 20000); }))); const ruim = im.filter(i=>!i.naturalWidth).length;
+  if(ruim) return aviso(ruim+' imagem(ns) não carregaram. Feche, atualize e tente de novo.','erro'); if(document.body.contains(w)) imp(); }
 async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{}; if(String(ag).slice(0,4)==='pac:'){ C.imgs[ag] = []; return []; }
   const r = await sb.from('idad_laudo_img').select('id,path,ordem,imprimir,legenda').eq('agenda_id', ag).eq('ativo', true).order('ordem');
   const L = r.data||[]; if(L.length){ const u = await sb.storage.from('laudo-img').createSignedUrls(L.map(x=>x.path), 3600); (u.data||[]).forEach((d,i)=>{ if(L[i]) L[i].url = d.signedUrl; }); }
