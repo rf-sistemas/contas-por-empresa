@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v368">
+<meta name="rf-versao" content="v369">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v368',
+  versao : 'v369',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12679,7 +12679,7 @@ function exPendDesenhar(){ const a = S.ag.lista.find(x=>x.id===_exp.id), it = a.
     '<label>Obs.</label><textarea id="ex-obs" rows="2" oninput="_exp.obs=this.value">'+esc(_exp.obs)+'</textarea>'+
     '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="exPendSalvar()">Salvar</button>'+
       (link && ex && falta.length?'<a class="bt g" style="text-decoration:none" target="_blank" href="'+link+'">📱 Cobrar o paciente no WhatsApp</a>':'')+
-      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button><button class="bt g" onclick="fecharModal()">Fechar</button>'+
+      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button>'+(agExcluiPode(a) ? '<button class="bt" style="background:#dc2626" onclick="agExcluir(\''+a.id+'\',this)">Excluir</button>' : '')+'<button class="bt g" onclick="fecharModal()">Fechar</button>'+
       (a.tipo!=='consulta'?'<button class="bt" style="background:#25d366" onclick="exPrepToggle()">📋 Enviar preparo por WhatsApp</button>':'')+'</div>'+
     (a.tipo!=='consulta' && _exp.prepOn ? exPrepHtml(a) : '')+
     (ex?'<div style="font-size:12px;color:var(--fraco);margin-top:8px">O nº da autorização, a senha e a validade vão sozinhos para a OS e a guia no atendimento.</div>':'')); }
@@ -13132,12 +13132,29 @@ function agNovo(pid, hora, encaixe){
     paciente_id:null, paciente_nome:'', telefone:'', carteira:'', operadora_id:'', item_id:'', origem:'recepcao', obs:'', status:'agendado', pagamento:'convenio', valor:null };
   agModal();
 }
+/* v369 (Renato 07/12/2026): data de nascimento no agendamento. Vem da ficha; se a ficha não tem, o que for digitado é gravado nela. */
+function agNascInfo(a){ const i = a.nascimento ? idadeDe(a.nascimento) : null; return (i!=null && i>=0 ? i+(i===1?' ano':' anos') : '')+(a._nascFicha?' · da ficha':''); }
+function agNascDig(el){ const a = _agEd; let d = soDig(el.value).slice(0,8); el.value = a._nascTxt = d.length>4 ? d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4) : d.length>2 ? d.slice(0,2)+'/'+d.slice(2) : d;
+  a.nascimento = agNascISO(el.value); const i = document.getElementById('ag-nasc-i'); if(i) i.textContent = agNascInfo(a); }
+function agNascISO(t){ const m = String(t||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if(!m) return ''; const iso = m[3]+'-'+m[2]+'-'+m[1], d = new Date(iso+'T12:00:00Z'); return !isNaN(d) && d.toISOString().slice(0,10)===iso && iso>='1900-01-01' && iso<=hojeISO() ? iso : ''; }
+async function agNascBusca(a){ a._nascDe = a.paciente_id; let p = (S.ag.pacs||[]).find(x=>x.id===a.paciente_id);
+  if(!p || p.nascimento===undefined){ try{ const r = await sb.from('idad_pacientes').select('id,nascimento').eq('id', a.paciente_id).maybeSingle(); p = r.data; }catch(e){ p = null; } }
+  if(_agEd!==a || a._nascDe!==a.paciente_id || !p || !p.nascimento) return;
+  a.nascimento = String(p.nascimento).slice(0,10); a._nascTxt = null; a._nascFicha = true;
+  const el = document.getElementById('ag-nasc'), i = document.getElementById('ag-nasc-i'); if(el){ el.value = dataBR(a.nascimento); el.readOnly = true; el.style.background = '#f1f5f9'; } if(i) i.textContent = agNascInfo(a); }
+/* v369: EXCLUIR = marcado por engano ou repetido, antes de o paciente chegar e sem pagamento. Sai da agenda sem recibo; a linha inteira fica na auditoria. */
+function agExcluiPode(a){ return !!(a && a.id && (a.status==='agendado' || a.status==='confirmado') && !a.pago && !a.guia_id && !a.atend_inicio && agPode() && podeEditar()); }
+async function agExcluir(id, bt){ const a = (S.ag.lista||[]).find(x=>x.id===id) || (_agEd && _agEd.id===id ? _agEd : null); if(!a) return;
+  if(!confirm('EXCLUIR este agendamento?\n\n'+a.paciente_nome+'\n'+agNome(a.profissional_id)+' · '+dataBR(a.data)+' às '+agHM(a.hora)+'\n\nUse só para marcação errada ou repetida. Se o paciente desistiu, use Cancelar agendamento.')) return;
+  if(bt) bt.disabled = true; const r = await sb.rpc('agenda_excluir', { p_id:id }); if(r.error){ if(bt) bt.disabled = false; return alert(r.error.message); }
+  S.ag.lista = S.ag.lista.filter(x=>x.id!==id); S.modal = null; aviso('✔ Agendamento excluído: '+a.paciente_nome+' · '+dataBR(a.data)+' às '+agHM(a.hora)+'.'); }
 function agMedSel(v){ const a = _agEd, vazio = !a.profissional_id; a.profissional_id = v;
   if(!a.id && vazio && v){ a.duracao = agGrade(v).duracao||20; if(!a.hora && !a.encaixe && a.data===S.ag.dia) a.hora = agProxLivre(v, a.data); }
   agModal(); }
 function agEditar(id){ const a = S.ag.lista.find(x=>x.id===id); if(!a) return; _agEd = Object.assign({}, a, { hora: agHM(a.hora) }); agModal(); }
 function agModal(){
   const a = _agEd, ro = a.status==='atendido';
+  if(a.paciente_id && a._nascDe!==a.paciente_id) setTimeout(()=>{ if(_agEd===a && a.paciente_id && a._nascDe!==a.paciente_id) agNascBusca(a); }, 0);
   const I = (k, rot, tipo) => '<label style="flex:1;min-width:140px">'+rot+'<input'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(a[k]==null?'':a[k])+'" onchange="_agEd.'+k+'=this.value"'+(ro?' disabled':'')+'></label>';
   const Sel = (k, rot, ops) => '<label style="flex:1;min-width:140px">'+rot+'<select onchange="_agEd.'+k+'=this.value;'+(k==='operadora_id'||k==='tipo'||k==='origem'?'agModal()':'')+'"'+(ro?' disabled':'')+'>'+ops.map(o=>'<option value="'+o[0]+'"'+(String(a[k]||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
   const lin = (...x) => '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">'+x.join('')+'</div>';
@@ -13160,7 +13177,9 @@ function agModal(){
     '<span id="ag-docst" style="font-size:12.5px;color:var(--fraco);flex:1;min-width:180px">'+(a.paciente_id?'<span style="color:#0e9f6e">✔ Paciente já tem ficha no IDAD.</span>':'Paciente novo? Fotografe a carteirinha e o documento: a IA preenche e a ficha é criada ao salvar.')+'</span></div>';
   h += lin('<label style="flex:2;min-width:220px">Paciente<input list="ag-pacs" value="'+esc(a.paciente_nome)+'" oninput="pacSugerir(this,\'ag-pacs\')" onchange="agPac(this.value)"'+(ro?' disabled':'')+'></label><datalist id="ag-pacs">'+S.ag.pacs.map(p=>'<option value="'+esc(p.nome)+'">').join('')+'</datalist>',
     I('telefone','Celular / WhatsApp','tel'), I('carteira','Carteirinha'));
-  h += lin('<label style="flex:1 0 100%">Médico<select id="ag-med" onchange="agMedSel(this.value)"'+(ro?' disabled':'')+' style="font-weight:700'+(a.profissional_id?'':';border:2px solid #d97706;background:#fffbeb')+'">'+(a.profissional_id?'':'<option value="">— escolha o médico —</option>')+agMedicos().map(p=>'<option value="'+p.id+'"'+(p.id===a.profissional_id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></label>', I('data','Data','date'), I('hora','Hora','time'), I('duracao','Duração (min)','number'));
+  h += lin('<label style="flex:3;min-width:230px">Médico<select id="ag-med" onchange="agMedSel(this.value)"'+(ro?' disabled':'')+' style="font-weight:700'+(a.profissional_id?'':';border:2px solid #d97706;background:#fffbeb')+'">'+(a.profissional_id?'':'<option value="">— escolha o médico —</option>')+agMedicos().map(p=>'<option value="'+p.id+'"'+(p.id===a.profissional_id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></label>',
+    '<label style="flex:1;min-width:150px">Data de nascimento<input id="ag-nasc" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="dd/mm/aaaa" value="'+esc(a._nascTxt!=null ? a._nascTxt : a.nascimento ? dataBR(a.nascimento) : '')+'" oninput="agNascDig(this)"'+(ro||a._nascFicha?' readonly style="background:#f1f5f9"':'')+'><small id="ag-nasc-i" style="display:block;min-height:15px;font-size:12px;text-transform:none;letter-spacing:0;color:var(--fraco)">'+agNascInfo(a)+'</small></label>');
+  h += lin(I('data','Data','date'), I('hora','Hora','time'), I('duracao','Duração (min)','number'));
   h += lin(Sel('tipo','Tipo', [['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']]),
     '<label style="flex:1;min-width:140px">Convênio / pagamento<select onchange="agConvSel(this.value)"'+(ro?' disabled':'')+'>'+
       [['','— escolha —'],['p:avista','💵 Particular · à vista (dinheiro, Pix ou débito)'],['p:cartao','💳 Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id,'🎫 Pré-pago · '+o.nome]), tissOpsAtivas().map(o=>[o.id,o.nome]))
@@ -13178,6 +13197,7 @@ function agModal(){
   h += '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>';
   if(a.id) h += '<div style="font-size:13px;margin-bottom:8px">Situação: <b style="color:'+(AG_ST[a.status]||[])[1]+'">'+(AG_ST[a.status]||[''])[0]+'</b></div>';
   h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+
+    (agExcluiPode(a) ? '<button class="bt" style="background:#dc2626;margin-right:auto" onclick="agExcluir(\''+a.id+'\',this)">Excluir</button>' : '')+
     (a.id && !ro ? '<button class="bt g" style="color:#dc2626" onclick="agCancelar(\''+a.id+'\')">Cancelar agendamento</button>' : '')+
     '<button class="bt g" onclick="fecharModal()">Fechar</button>'+
     (ro ? '' : agPagaNaHora(a) ? '<button class="bt" onclick="agSalvar(\'receber\')">💰 Agendar e receber agora</button>' : '<button class="bt" onclick="agSalvar()">Salvar</button>')+
@@ -13216,6 +13236,7 @@ function agItemSel(v){ const a = _agEd; a.item_id = v;
   agModal(); }
 function agPac(nome){ _agEd.paciente_nome = nome; const p = S.ag.pacs.find(x=>x.nome===nome);
   _agEd.paciente_id = p ? p.id : null;
+  if(!p || _agEd._nascDe!==p.id){ if(_agEd._nascFicha){ _agEd.nascimento = ''; _agEd._nascTxt = null; _agEd._nascFicha = false; } _agEd._nascDe = null; if(!p){ const n = document.getElementById('ag-nasc'); if(n && n.readOnly){ n.readOnly = false; n.value = ''; n.style.background = ''; const i = document.getElementById('ag-nasc-i'); if(i) i.textContent = ''; } } }
   if(p){ if(!_agEd.telefone) _agEd.telefone = p.celular||p.telefone||''; if(!_agEd.carteira) _agEd.carteira = p.carteirinha||'';
     if(!_agEd.operadora_id && p.convenio){ const o = pacOpDoConv(p.convenio); if(o){ _agEd.operadora_id = o.id; if(o.prepago){ _agEd.pagamento = 'prepago'; _agEd.valor = null; } } }
     agModal(); } }
@@ -13226,6 +13247,7 @@ async function agSalvar(atender){
   if(!a.profissional_id) return erro('Escolha o MÉDICO.');
   if(!a.data) return erro('Informe a data.');
   if(!a.hora) return erro('Informe a HORA do agendamento.');
+  if(String(a._nascTxt||'').trim() && !a.nascimento) return erro('Confira a data de nascimento (dd/mm/aaaa).');
   if(!a.operadora_id && !(a.pagamento && a.pagamento!=='convenio')) return erro('Escolha o convênio ou a forma de pagamento particular.');
   // v249: médico com grade do Smart — dia lotado fecha; fora da grade só EXTRA até o limite do dia
   const orig = a.id ? S.ag.lista.find(x=>x.id===a.id) : null, mudou = !orig || orig.profissional_id!==a.profissional_id || orig.data!==a.data || agMin(orig.hora)!==agMin(a.hora) || (!!orig.encaixe)!==(!!a.encaixe);
@@ -13236,6 +13258,7 @@ async function agSalvar(atender){
   if(!a.paciente_id){ // v142: paciente novo ganha a ficha no cadastro do IDAD já no agendamento
     const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===soDig(a.cpf) && p.cpf_proprio!=='T') || (a.carteira && p.carteirinha && soDig(p.carteirinha)===soDig(a.carteira)) || permNorm(p.nome)===permNorm(a.paciente_nome))
             || await pacAcharDB(a.cpf, a.carteira, a.paciente_nome);   // v163
+    if(ex && a.nascimento && ex.nascimento && String(ex.nascimento).slice(0,10)!==a.nascimento && !confirm('Já existe a ficha de '+ex.nome+' com nascimento '+dataBR(String(ex.nascimento).slice(0,10))+'.\nVocê digitou '+dataBR(a.nascimento)+'.\n\nÉ a mesma pessoa? OK usa a ficha que já existe.')) return erro('Nascimento diferente da ficha. Se for outra pessoa com o mesmo nome, cadastre primeiro em Cadastro do paciente.');
     if(ex) a.paciente_id = ex.id;
     else { const op = tissOp(a.operadora_id);
       const rp = await sb.from('idad_pacientes').insert({ nome:String(a.paciente_nome).trim().toUpperCase(), cpf:a.cpf||null, nascimento:a.nascimento||null, celular:soDig(a.telefone)||null,
@@ -13252,6 +13275,7 @@ async function agSalvar(atender){
     origem:a.origem||'recepcao', obs:a.obs||null, atualizado_em:new Date().toISOString() };
   const r = a.id ? await sb.from('agenda').update(reg).eq('id', a.id).select().maybeSingle() : await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error) return erro('Não salvou: '+r.error.message);
+  if(a.paciente_id && a.nascimento && !a._nascFicha && !a._novaFicha){ const n = await sb.from('idad_pacientes').update({ nascimento:a.nascimento }).eq('id', a.paciente_id).is('nascimento', null).select('id'); if(!n.error && (n.data||[]).length){ const f = S.ag.pacs.find(x=>x.id===a.paciente_id); if(f) f.nascimento = a.nascimento; } }
   if(r.data.data !== S.ag.dia) S.ag.dia = r.data.data;
   if(reg.valor!=null && reg.item_id && reg.pagamento!=='prepago'){ sb.from('particular_precos').upsert({ item_id: reg.item_id, valor: reg.valor, atualizado_em: new Date().toISOString() }).then(()=>{});
     const k = (S.ag.ppart = S.ag.ppart||[]).find(x=>x.item_id===reg.item_id); if(k) k.valor = reg.valor; else S.ag.ppart.push({ item_id: reg.item_id, valor: reg.valor }); }
@@ -15110,7 +15134,7 @@ async function agLerAgendamento(inp){
     if(c.celular && !a.telefone){ a.telefone = soDig(c.celular); lidos.push('celular'); }
     if(c.carteirinha && !a.carteira){ a.carteira = soDig(c.carteirinha)||c.carteirinha; lidos.push('carteirinha'); }
     if(c.cpf && !a.cpf){ a.cpf = soDig(c.cpf); lidos.push('CPF'); }
-    if(c.nascimento && !a.nascimento){ a.nascimento = agDataISO(c.nascimento); }
+    if(c.nascimento && !a.nascimento){ a.nascimento = agDataISO(c.nascimento); a._nascTxt = null; if(a.nascimento) lidos.push('nascimento'); }
     if(c.plano) a.plano = c.plano; if(c.conv_validade) a.validade = agDataISO(c.conv_validade);
     if(c.convenio && !a.operadora_id){ const o = agConvDe(c.convenio); if(o){ a.operadora_id = o.id; lidos.push('convênio'); } else a.convenio_lido = c.convenio; }
     if(!a.paciente_id && (a.cpf || a.carteira)){ const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===a.cpf && p.cpf_proprio!=='T') || (a.carteira && soDig(p.carteirinha)===soDig(a.carteira))) || await pacAcharDB(a.cpf, a.carteira); if(ex){ a.paciente_id = ex.id; lidos.push('paciente já cadastrado'); } }
