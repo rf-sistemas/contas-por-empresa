@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v364">
+<meta name="rf-versao" content="v365">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v364',
+  versao : 'v365',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6418,7 +6418,8 @@ function filaBotaoGlobal(){
     else { if(!h){ h = document.createElement('button'); h.id = 'hx-fab'; h.type = 'button'; h.title = 'Histórico do paciente (F9)'; h.onclick = ()=>{ if(h._semClique) return; hxAbrir(); }; document.body.appendChild(h); } fabArrastar(h);
       estilo(h, 0, 'padding:10px 16px;font-size:14px;', 'color:#0a5bb5;background:#fff;border:2px solid #0a6cf0;'); h.textContent = compacto ? '🕘 Histórico' : '🕘 Histórico'; } }
   let b = document.getElementById('fila-fab');
-  if(!(base && agPode())){ if(b) b.remove(); return; }
+  const med = !!S.user && !S.mfa && !S.anesTok && ehMedicoRestrito();   // v365 (Renato 07/12/2026): no login do médico o botão flutuante aparece em todas as telas dele
+  if(!(med || (base && agPode()))){ if(b) b.remove(); return; }
   if(!b){ b = document.createElement('button'); b.id = 'fila-fab'; b.type = 'button'; b.title = 'Pacientes do dia / Fila de espera (F6 na agenda)'; b.onclick = ()=>{ if(b._semClique) return; filaAbrir(); }; document.body.appendChild(b); } fabArrastar(b);
   estilo(b, 1, 'border:0;padding:12px 18px;font-size:15px;box-shadow:0 6px 18px rgba(10,108,240,.35);', 'color:#fff;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);');
   b.textContent = compacto ? '👥 Fila' : '👥 Fila de espera'; fabAplicar();
@@ -6662,7 +6663,9 @@ async function filaVoltar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
 function filaSala(){ return idadVeTela('idadcap') && !filaVeValor(); }   // v345: login da sala de exame (captura, sem recepção nem médico)
 function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); if(_fila.novo && !_fila.novo.pac) _fila.novo = null; if(_fila.nota && _fila.nota.id!==_fila.sel) _fila.nota = null; filaDesenhar(); }
 async function filaFicha(){ if(filaSala()) return exaAbrir(_fila.sel); const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
-  if(ehMedicoRestrito()){ filaFechar(); if(!S.cm.lista.some(x=>x.id===a.id)) return aviso('Atualize a fila do Consultório e toque de novo.','erro'); return cmDetalhe(a.id); }
+  if(ehMedicoRestrito()){ const C = S.cm; if(S.tela==='idadmed' && C.modo==='pront' && C.sel===a.id) return filaFechar();
+    if(S.tela==='idadmed' && C.modo==='pront' && C.sel && !confirm('Abrir o prontuário de '+(a.paciente_nome||'outro paciente')+'? O que não foi salvo no paciente atual será perdido.')) return; if(typeof exlSujo==='function' && S.tela==='idadcap' && exlSujo() && !confirm('Há um laudo não salvo em Meus exames. Sair dessa tela mesmo assim? O texto continua lá até você fechar ou atualizar o sistema.')) return;
+    filaFechar(); if(S.modal) S.modal = null; C.modo = 'fila'; C.data = a.data; C.prof = a.profissional_id; C.sel = null; S.capt.exa = null; S.capt.ok = false; S.tela = 'idadmed'; if(!S.tiss.carregado) await tissCarregar(); C.carregado = false; await cmCarregar(); if(!C.lista.some(x=>x.id===a.id)) return aviso('Este paciente não está mais na sua agenda.','erro'); return cmDetalhe(a.id); }
   if(!a.paciente_id) return aviso('Este agendamento não tem ficha ligada.','erro');
   if(document.getElementById('pc-id') && val('pc-id')!==a.paciente_id && !confirm('Há uma ficha aberta. Abrir a ficha de '+(a.paciente_nome||'outro paciente')+'? O que não foi salvo na ficha atual será perdido.')) return;
   if(!S.idad.pac.find(x=>x.id===a.paciente_id) && _fila.pac[a.paciente_id]) pacGuardar([_fila.pac[a.paciente_id]]);
