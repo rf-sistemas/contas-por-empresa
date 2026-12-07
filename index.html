@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v340">
+<meta name="rf-versao" content="v341">
 <meta name="rf-data" content="2026-12-06">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -117,6 +117,11 @@
   .mrc-tx b{display:block;font-size:19px;line-height:1.2;font-weight:800;color:#0b1f3a;margin-bottom:2px}
   .mrc-ic.rico>span{width:66px;height:66px;background:linear-gradient(160deg,#e9f8ff,#c4e8fb)} .mrc-ic.rico svg{width:58px;height:58px;filter:drop-shadow(0 3px 4px rgba(0,90,170,.25))}
   @media (max-width:600px){ .mrc-ic.rico>span{width:56px;height:56px} .mrc-ic.rico svg{width:48px;height:48px} }
+  .mrc-foto{flex:0 0 112px;height:112px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;transition:transform .2s ease}
+  .mrc-foto img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,70,140,.18))}
+  .mrc-foto.jn img{mix-blend-mode:multiply;filter:none}
+  .mrc:hover .mrc-foto{transform:scale(1.05) rotate(-2deg)}
+  @media (max-width:600px){ .mrc-foto{flex-basis:84px;height:84px} }
   .mrc-cap{font-size:14.5px;line-height:1.3;color:#4a5d75;font-weight:600;margin:-2px 0 2px}
   .mrc-li{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.3;color:#3a4a5e}
   .mrc-li .mrc-mi{flex:0 0 18px;color:#1a73e8}
@@ -316,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v340',
+  versao : 'v341',
   data   : '05/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4849,6 +4854,7 @@ async function idadCarregar(){
 function idadAbrirFinanceiro(){ const e = idadEmpresa(); if(!e) return aviso('CNPJ do IDAD não está cadastrado em Empresas.','erro'); irPara('painel'); S.aberta = e.id; render(); }
 function telaIdad(){
   if(!S.idad.carregado) idadCarregar();
+  mrIcoCarregar();   // v341: ícones da Joana
   const e = idadEmpresa(), mes = mesHoje();
   const movs = e ? S.movimentos.filter(m=>m.empresa_id===e.id && !m.pessoal) : [];
   const tm = totais(movs.filter(m=>String(m.data_movimento||'').slice(0,7)===mes)), tg = totais(movs);
@@ -4912,7 +4918,8 @@ function mrCard(o){   // v337: modelo da Joana — cartão claro de vidro, ícon
   let l = null; try{ l = o.ind ? (o.ind()||null) : null; }catch(e){ l = null; } if(l) l = l.filter(Boolean).slice(0,3);
   const linhas = l && l.length ? l.map(x=>'<span class="mrc-li'+(x[2]?' al':'')+'">'+mrMini(x[0])+'<span>'+esc(x[1])+'</span></span>').join('')
     : String(o.sub||'').split(' · ').filter(Boolean).slice(0,o.cap?2:3).map(t=>'<span class="mrc-li">'+mrMini('dot')+'<span>'+t+'</span></span>').join('');
-  return '<button type="button" class="mrc" onclick="'+String(o.go).replace(/"/g,'&quot;')+'"><span class="mrc-ic'+(MR_ICO_RICO[o.ico]?' rico':'')+'"><span>'+mrIco3d(o.ico)+'</span></span><span class="mrc-div"></span>'+
+  return '<button type="button" class="mrc" onclick="'+String(o.go).replace(/"/g,'&quot;')+'">'+(mrIcoFoto(o.ico) ? '<span class="mrc-foto'+(S.mrIco.u[o.ico]?' jn':'')+'"><img src="'+mrIcoFoto(o.ico)+'" alt="" onerror="this.parentNode.style.visibility=\'hidden\'"></span>'
+      : '<span class="mrc-ic'+(MR_ICO_RICO[o.ico]?' rico':'')+'"><span>'+mrIco3d(o.ico)+'</span></span>')+'<span class="mrc-div"></span>'+
     '<span class="mrc-tx"><b>'+esc(o.t)+(o.tag?' <em class="mrc-tag">'+esc(o.tag)+'</em>':'')+'</b>'+(o.cap?'<span class="mrc-cap">'+esc(o.cap)+'</span>':'')+linhas+'</span><span class="mrc-seta"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'+
     '<svg class="mrc-onda" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 80 C120 70 220 40 400 20 L400 80 Z" fill="url(#mrOnda)"/></svg></button>'; }
 function mrMini(k){ const P = { doc:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/>', cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/>',
@@ -4943,6 +4950,21 @@ const MR_GLIFO = {
   tiss:'<path d="M12 6h17l9 9v27H12z"/><path d="M29 6v9h9" fill="#fff" opacity=".5"/><path d="M17 28l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
   pin:'<path d="M18 6h12l-2 12 6 6H14l6-6z"/><path d="M23 24h2v16l-1 2-1-2z"/>'
 };
+/* v341 (Renato 06/12: "quero que ela faça lá"): ÍCONES FEITOS PELA JOANA entram no cartão sem desenvolvedor.
+   Joana manda o ícone (propor_icone) → Renato aprova em Joana (IA) → mcp_decidir grava em mr_icones → o cartão mostra a imagem dela.
+   Imagens em notas/joana/icones/ (leitura de quem tem login). Sem ícone aprovado, fica o desenhado em código. */
+S.mrIco = S.mrIco || { ok:false, u:{} };
+/* ícones 3D da Joana que vieram na 1ª leva (06/12, aprovados pelo Renato) — ficam no repositório em icones/. Obra ainda sem ícone dela. */
+const MR_ICO_ARQ = ['param','print','rep','calc','ia','gest','agenda','exames','pac','tv','med','nf','tiss','conv','fin','din','pin','conc','cc','farm','almox'];
+function mrIcoFoto(k){ return (S.mrIco && S.mrIco.u[k]) || (MR_ICO_ARQ.includes(k) ? 'icones/'+k+'.webp?v=341' : null); }
+try{ const c = JSON.parse(localStorage.getItem('mr_ico')||'null'); if(c && c.exp > Date.now()) S.mrIco.u = c.u||{}; }catch(e){}
+async function mrIcoCarregar(forcar){ if(S.mrIco.ok && !forcar) return; S.mrIco.ok = true;
+  try{ const r = await sb.from('mr_icones').select('chave,path'); if(r.error || !r.data) return;
+    const u = {}; if(r.data.length){ const s = await sb.storage.from('notas').createSignedUrls(r.data.map(x=>x.path), 7*86400);
+      (s.data||[]).forEach((x,i)=>{ if(x.signedUrl) u[r.data[i].chave] = x.signedUrl; }); }
+    const mud = JSON.stringify(Object.keys(u).sort()) !== JSON.stringify(Object.keys(S.mrIco.u).sort()) || Object.keys(u).some(k=>(S.mrIco.u[k]||'').split('?')[0] !== u[k].split('?')[0]);
+    S.mrIco.u = u; try{ localStorage.setItem('mr_ico', JSON.stringify({ u, exp: Date.now()+6*86400e3 })); }catch(e){}
+    if(mud && S.tela==='idad') render(); }catch(e){} }
 /* v339 (Joana, aprovada pelo Renato 06/12): ícones 3D desenhados por ela — coloridos, não monocromáticos. 1º: guia TISS. */
 const MR_ICO_RICO = {
   tiss:'<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><defs><linearGradient id="mgtP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dcefff"/></linearGradient>'+
@@ -6948,10 +6970,11 @@ function telaIdadJoana(){
     '<button class="bt g mini" onclick="S.jna.pend=null;render()">⟳</button></div></div>';
   const lin = (p, botoes) => '<tr><td>'+new Date(p.criado_em).toLocaleString('pt-BR').slice(0,17)+'</td><td><b>'+esc(p.resumo)+'</b>'+
     (p.dados && p.dados.detalhe ? '<br><small style="color:var(--fraco)">'+esc(p.dados.detalhe)+'</small>' : '')+(p.dados && p.dados.fornecedor ? '<br><small style="color:var(--fraco)">fornecedor: '+esc(p.dados.fornecedor)+'</small>' : '')+
-    (p.ferramenta==='propor_melhoria' ? jnaMelhoriaHtml(p) : '')+'</td>'+
-    '<td>'+({propor_conta_a_pagar:'Conta a pagar',propor_divida_fixa:'Dívida fixa',propor_baixa_pagamento:'Baixa de pagamento',propor_pendencia:'Pendência',propor_melhoria:'🎨 Melhoria de tela'})[p.ferramenta]+'</td>'+
+    (p.ferramenta==='propor_melhoria' || p.ferramenta==='propor_icone' ? jnaMelhoriaHtml(p) : '')+'</td>'+
+    '<td>'+({propor_conta_a_pagar:'Conta a pagar',propor_divida_fixa:'Dívida fixa',propor_baixa_pagamento:'Baixa de pagamento',propor_pendencia:'Pendência',propor_melhoria:'🎨 Melhoria de tela',propor_icone:'🖼 Ícone de cartão'})[p.ferramenta]+'</td>'+
     (botoes ? '<td style="white-space:nowrap"><button class="bt mini" onclick="jnaDecidir(\''+p.id+'\',true)">✓ Aprovar</button> <button class="bt g mini" style="color:var(--vermelho)" onclick="jnaDecidir(\''+p.id+'\',false)">Rejeitar</button></td>'
-      : '<td><b style="color:'+(p.status==='aprovado'?'var(--verde)':p.status==='erro'?'var(--vermelho)':'var(--fraco)')+'">'+p.status+'</b>'+(p.resultado?'<br><small>'+esc(p.resultado)+'</small>':'')+'</td>')+'</tr>';
+      : '<td><b style="color:'+(p.status==='aprovado'?'var(--verde)':p.status==='erro'?'var(--vermelho)':'var(--fraco)')+'">'+p.status+'</b>'+(p.resultado?'<br><small>'+esc(p.resultado)+'</small>':'')+
+        (p.ferramenta==='propor_icone' && p.status==='aprovado' && p.dados && S.mrIco.u[p.dados.cartao] ? '<br><button class="bt g mini" style="margin-top:4px" onclick="mrIcoRemover(\''+p.dados.cartao+'\')">↺ voltar ao ícone anterior</button>' : '')+'</td>')+'</tr>';
   if(S.jna.aba==='pend') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>O que a Joana propõe</th><th>Tipo</th><th></th></tr></thead><tbody>'+
     (pend.map(p=>lin(p,true)).join('') || '<tr><td colspan="4" class="vazio">Nenhuma proposta esperando. Quando a Joana propuser uma conta, dívida, baixa, pendência ou melhoria de tela, aparece aqui.</td></tr>')+'</tbody></table></div>';
   else if(S.jna.aba==='hist') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>Proposta</th><th>Tipo</th><th>Decisão</th></tr></thead><tbody>'+
@@ -6963,7 +6986,7 @@ function telaIdadJoana(){
     '<li>Nome: <b>Sistema MR</b> (diferente do "Estúdio Oficial" da RF). URL: <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">'+JNA_URL+'</code> <button class="bt g mini" onclick="navigator.clipboard.writeText(JNA_URL);aviso(\'Endereço copiado.\',\'ok\')">copiar</button></li>'+
     '<li>Autenticação: <b>OAuth</b>. Ao conectar, abre a tela do MR: entre com o <b>login master</b> e toque em <b>Autorizar</b>.</li></ol>'+
     '<div style="margin-top:10px"><b>O que ela pode:</b> ler resultado do mês, caixa por dia, convênios, cancelamentos, dívidas fixas, contas a pagar, pendências dos fiscais, agenda em números, desempenho e lucro por serviço; '+
-    'e <b>propor</b> conta a pagar, dívida fixa, baixa de pagamento, pendência e <b>melhoria de tela com a imagem que ela desenhou</b> — só vale depois de você aprovar aqui (a melhoria aprovada vai para o desenvolvimento, que manda a prévia antes de publicar). Nome, CPF e ficha de paciente <b>nunca</b> saem pelo MCP. Limite de 60 chamadas por hora.</div></div>';
+    'e <b>propor</b> conta a pagar, dívida fixa, baixa de pagamento, pendência, <b>ícone de cartão</b> (aprovado, entra no cartão na hora) e <b>melhoria de tela com a imagem que ela desenhou</b> — só vale depois de você aprovar aqui (a melhoria aprovada vai para o desenvolvimento, que manda a prévia antes de publicar). Nome, CPF e ficha de paciente <b>nunca</b> saem pelo MCP. Limite de 60 chamadas por hora.</div></div>';
   return h; }
 /* v338 (Renato 06/12: "a Joana faz as imagens e eu aprovo"): propostas de MELHORIA DE TELA (propor_melhoria) com a imagem que ela desenhou.
    Aprovar não muda o sistema: vai para a fila do desenvolvimento (implementa → prévia → publica com o OK do Renato). */
@@ -6971,6 +6994,9 @@ S.jna.img = S.jna.img || {};
 function jnaImgUrl(path){ if(!path) return null; const c = S.jna.img[path]; if(c) return c==='…' ? null : c;
   S.jna.img[path] = '…'; sb.storage.from('notas').createSignedUrl(path, 3600).then(r=>{ S.jna.img[path] = r.data ? r.data.signedUrl : 'x'; if(S.tela==='idadjoana') render(); }); return null; }
 function jnaMelhoriaHtml(p){ const d = p.dados||{}, u = jnaImgUrl(d.imagem_path);
+  if(p.ferramenta==='propor_icone') return '<div style="display:flex;gap:12px;align-items:center;margin-top:8px"><div style="width:120px;height:120px;border-radius:22px;background:linear-gradient(135deg,#fff,#dff4fb);border:2px solid #5fd4e0;display:flex;align-items:center;justify-content:center">'+
+    (u && u!=='x' ? '<img src="'+u+'" onclick="jnaVerImg(\''+d.imagem_path+'\')" style="max-width:104px;max-height:104px;mix-blend-mode:multiply;cursor:zoom-in">' : '<small style="color:var(--fraco)">'+(u==='x'?'imagem indisponível':'carregando…')+'</small>')+
+    '</div><div style="font-size:13px;line-height:1.45">Cartão: <b>'+esc(d.cartao_nome||d.cartao||'—')+'</b><br><span style="color:var(--fraco)">Aprovando, o ícone entra no cartão na hora. Só a figura muda.</span>'+(d.observacao?'<br>'+esc(d.observacao):'')+'</div></div>';
   return '<div style="display:flex;gap:12px;align-items:flex-start;margin-top:8px;flex-wrap:wrap">'+
     (d.imagem_path ? (u && u!=='x' ? '<img src="'+u+'" onclick="jnaVerImg(\''+d.imagem_path+'\')" title="Toque para ver grande" style="width:260px;max-width:100%;border-radius:12px;border:1px solid var(--linha);cursor:zoom-in;box-shadow:0 4px 12px rgba(0,0,0,.08)">'
       : '<div style="width:260px;height:120px;border-radius:12px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:var(--fraco);font-size:13px">'+(u==='x'?'imagem indisponível':'carregando imagem…')+'</div>')
@@ -6981,7 +7007,9 @@ function jnaVerImg(path){ const u = S.jna.img[path]; if(!u || u==='…' || u==='
   abrirModal('<style>.modal{max-width:1100px}</style><div style="text-align:center"><img src="'+u+'" style="max-width:100%;border-radius:14px"></div><div style="margin-top:12px;text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
 async function jnaDecidir(id, ok){ if(!ok && !confirm('Rejeitar esta proposta da Joana?')) return;
   const r = await sb.rpc('mcp_decidir', { p_id:id, p_aprovar:ok }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
-  aviso(ok ? 'Aprovado: '+r.data : 'Rejeitado.', /^erro/.test(r.data||'') ? 'erro' : 'ok'); S.jna.pend = null; render(); }
+  aviso(ok ? 'Aprovado: '+r.data : 'Rejeitado.', /^erro/.test(r.data||'') ? 'erro' : 'ok'); S.jna.pend = null; if(ok) mrIcoCarregar(true); render(); }
+async function mrIcoRemover(k){ if(!confirm('Voltar este cartão ao ícone anterior (o desenhado no sistema)?')) return;
+  const r = await sb.rpc('mr_icone_remover', { p_chave:k }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); delete S.mrIco.u[k]; await mrIcoCarregar(true); aviso('Ícone retirado.','ok'); render(); }
 async function jnaLigar(uid, on){ if(!confirm((on?'Ligar':'Desligar')+' o acesso da Joana ao MR?')) return;
   const r = await sb.rpc('mcp_acesso_ligar', { p_user:uid, p_ativo:on }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); S.jna.pend = null; render(); }
 
