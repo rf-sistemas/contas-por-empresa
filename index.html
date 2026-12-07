@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v369">
+<meta name="rf-versao" content="v370">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v369',
+  versao : 'v370',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12648,17 +12648,17 @@ function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) 
   return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
       '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EXLIM]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
-    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EXLIM?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="hmAbrir(\''+p.id+'\')">⚙ Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button>'+
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EXLIM?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="hmAbrir(\''+p.id+'\')">⚙ Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button>'+
       '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(sm ? (trabalha?slots.length+' horários de exame (grade do dia)':'sem agenda neste dia') : (trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia'))+'</small></div>'+
-    (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
-function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="6"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
+    (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th></th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
+function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="7"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
 function exLinha(a, extra){ const s = AG_ST[a.status]||AG_ST.agendado, it = a.item_id ? tissIt(a.item_id) : null, pres = a.status==='chegou' || a.status==='atendido', pend = exPend(a);
   return { k: agMin(a.hora)+0.5, h: '<tr style="cursor:pointer;'+(pend.length?'background:#fff7f7':'')+'" onclick="exPendAbrir(\''+a.id+'\')"><td><b'+(extra||a.encaixe?' style="color:#d97706"':'')+'>'+agHM(a.hora)+'</b>'+(extra||a.encaixe?'<br><small style="color:#d97706;font-weight:800">EXTRA</small>':'')+'</td>'+
     '<td style="font-size:12.5px;max-width:220px">'+esc(it?it.descricao:AG_TIPO[a.tipo]||'')+'</td>'+
-    '<td><b>'+esc(a.paciente_nome)+'</b>'+(a.origem==='whatsapp'?' <small>📱</small>':a.origem==='telefone'?' <small>☎️</small>':'')+'</td><td style="font-size:12.5px">'+esc(agConvRot(a))+'</td>'+
+    '<td><b>'+esc(a.paciente_nome)+'</b>'+(a.origem==='whatsapp'?' <small>📱</small>':a.origem==='telefone'?' <small>☎️</small>':'')+'</td><td style="font-size:12.5px">'+esc(agConvRot(a))+'</td><td>'+agRetBt(a)+'</td>'+
     '<td style="text-align:center" onclick="event.stopPropagation()"><input type="checkbox" style="width:auto;transform:scale(1.3)" '+(pres?'checked':'')+(a.status==='atendido'?' disabled':'')+' onchange="agStatus(\''+a.id+'\', this.checked?\'chegou\':\'confirmado\')" title="Chegou — vai para a fila de espera"></td>'+
     '<td style="white-space:nowrap">'+exChips(a)+'</td><td><small style="color:'+s[1]+';font-weight:800">'+s[0]+'</small></td></tr>'+
-    (a.obs?'<tr onclick="exPendAbrir(\''+a.id+'\')" style="cursor:pointer"><td></td><td colspan="6" style="font-size:12px;color:var(--fraco);padding-top:0"><b>Obs:</b> '+esc(a.obs)+'</td></tr>':'') }; }
+    (a.obs?'<tr onclick="exPendAbrir(\''+a.id+'\')" style="cursor:pointer"><td></td><td colspan="7" style="font-size:12px;color:var(--fraco);padding-top:0"><b>Obs:</b> '+esc(a.obs)+'</td></tr>':'') }; }
 function exNovo(pid, hora, encaixe){ agNovo(pid, hora, encaixe); if(_agEd){ _agEd.tipo = 'exame'; agModal(); } }
 /* ---- pendências de uma marcação ---- */
 var _exp = null;
@@ -12679,7 +12679,7 @@ function exPendDesenhar(){ const a = S.ag.lista.find(x=>x.id===_exp.id), it = a.
     '<label>Obs.</label><textarea id="ex-obs" rows="2" oninput="_exp.obs=this.value">'+esc(_exp.obs)+'</textarea>'+
     '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="exPendSalvar()">Salvar</button>'+
       (link && ex && falta.length?'<a class="bt g" style="text-decoration:none" target="_blank" href="'+link+'">📱 Cobrar o paciente no WhatsApp</a>':'')+
-      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button>'+(agExcluiPode(a) ? '<button class="bt" style="background:#dc2626" onclick="agExcluir(\''+a.id+'\',this)">Excluir</button>' : '')+'<button class="bt g" onclick="fecharModal()">Fechar</button>'+
+      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button>'+(agExcluiPode(a) ? '<button class="bt" style="background:#dc2626" onclick="agRetirar(\''+a.id+'\')">Retirar da agenda</button>' : '')+'<button class="bt g" onclick="fecharModal()">Fechar</button>'+
       (a.tipo!=='consulta'?'<button class="bt" style="background:#25d366" onclick="exPrepToggle()">📋 Enviar preparo por WhatsApp</button>':'')+'</div>'+
     (a.tipo!=='consulta' && _exp.prepOn ? exPrepHtml(a) : '')+
     (ex?'<div style="font-size:12px;color:var(--fraco);margin-top:8px">O nº da autorização, a senha e a validade vão sozinhos para a OS e a guia no atendimento.</div>':'')); }
@@ -13020,22 +13020,22 @@ function agSmartHtml(){
         (agTemGradeSmart(pid) && agOcupDia(pid, d).lotado ? '<div class="agsm-fech">🔒 AGENDA FECHADA — dia lotado'+(agOcupDia(pid, d).limite ? ' · extras '+agOcupDia(pid, d).extras+' de '+agOcupDia(pid, d).limite : ' · sem extra')+'</div>' : '')+
         '<div class="agsm-cont"><span>Horários:</span><b>'+slots.length+'</b><span>Marcações:</span><b>'+marc+'</b><span>Disponíveis:</span><b>'+disp+'</b><span>Extras:</span><b>'+extras+(agGd(pid, d) ? '/'+(+agGd(pid, d).limite_extra||0) : '')+'</b></div>'+
       '</div></div>'+
-      '<div class="agsm-grade"><table><thead><tr><th style="width:12px"></th><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Atd</th><th>Presença</th><th>Confirmação</th><th>Prontuário</th><th>Unidade</th><th>Convênio</th></tr></thead><tbody>'+
+      '<div class="agsm-grade"><table><thead><tr><th style="width:12px"></th><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Atd</th><th></th><th>Presença</th><th>Confirmação</th><th>Prontuário</th><th>Unidade</th><th>Convênio</th></tr></thead><tbody>'+
       (linhas.filter(vis).map((l,i)=>{ const a = l.a, hora = dBR+' '+agHora(l.m);
-        if(!a && l.bq) return '<tr class="bloq"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td colspan="8"><span class="cx" style="min-width:100%;background:#f1f2f4;color:#6b7280">🔒 BLOQUEADO'+(l.bq.motivo?' — '+esc(l.bq.motivo):'')+'</span></td></tr>';
+        if(!a && l.bq) return '<tr class="bloq"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td colspan="9"><span class="cx" style="min-width:100%;background:#f1f2f4;color:#6b7280">🔒 BLOQUEADO'+(l.bq.motivo?' — '+esc(l.bq.motivo):'')+'</span></td></tr>';
         if(!a) return '<tr class="livre" ondblclick="agNovo(\''+pid+'\',\''+agHora(l.m)+'\')" onclick="agSmSel(this,()=>agNovo(\''+pid+'\',\''+agHora(l.m)+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td><td><span class="cx" style="color:#9aa3a6;font-style:italic">'+esc(({consulta:'consulta',exame:'exame',ambos:''})[((agGd(pid,d)||{}).tipos||{})[agHora(l.m)]]||'')+'</span></td><td><span class="cx lg"></span></td>'+
-          '<td><span class="cx pq">ASS</span><span class="cx pq">IDD</span></td><td style="text-align:center"><input type="checkbox" disabled></td><td><span class="cx">Em Aberto</span></td><td><span class="cx"></span></td><td><span class="cx"></span></td><td><span class="cx"></span></td></tr>';
+          '<td><span class="cx pq">ASS</span><span class="cx pq">IDD</span></td><td></td><td style="text-align:center"><input type="checkbox" disabled></td><td><span class="cx">Em Aberto</span></td><td><span class="cx"></span></td><td><span class="cx"></span></td><td><span class="cx"></span></td></tr>';
         const it = a.item_id && tissIt(a.item_id), pc = agSmPac(a), st = AG_ST[a.status]||AG_ST.agendado;
         return '<tr class="ocup'+(l.extra||a.encaixe?' extra':'')+'" style="--st:'+st[1]+'" ondblclick="agEditar(\''+a.id+'\')" onclick="agSmSel(this,()=>agEditar(\''+a.id+'\'))"><td class="seta"></td><td><span class="cx">'+hora+'</span></td>'+
           '<td><span class="cx">'+esc(it ? (it.descricao||'') : (AG_TIPO[a.tipo]||'')).slice(0,40)+'</span></td><td><span class="cx lg"><b>'+esc(a.paciente_nome||'')+'</b></span></td>'+
-          '<td><span class="cx pq">'+(AG_ATD[a.tipo]||'ASS')+'</span><span class="cx pq">IDD</span></td>'+
+          '<td><span class="cx pq">'+(AG_ATD[a.tipo]||'ASS')+'</span><span class="cx pq">IDD</span></td><td>'+agRetBt(a)+'</td>'+
           '<td style="text-align:center"><input type="checkbox" '+(a.status==='chegou'||a.status==='atendido'?'checked ':'')+(a.status==='atendido'||a.status==='faltou'?'disabled ':'')+'onclick="event.stopPropagation();agPresenca(\''+a.id+'\',this.checked)"></td>'+
           '<td><span class="cx" style="color:'+st[1]+';font-weight:700">'+(AG_CONF[a.status]||'Em Aberto')+'</span></td><td><span class="cx">'+esc(pc.prontuario!=null?String(pc.prontuario):'')+'</span></td>'+
           '<td><span class="cx">IDAD</span></td><td><span class="cx">'+esc(a.pagamento && a.pagamento!=='convenio' ? (AG_PAG[a.pagamento]||'') : (tissOp(a.operadora_id).nome||''))+'</span></td></tr>'; }).join('') ||
-        '<tr><td colspan="10" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
+        '<tr><td colspan="11" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
       '</tbody></table></div>'+
       '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
-        '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="bqAbrir(\''+pid+'\')">🔒 Bloquear agenda</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
+        '<span style="flex:1"></span><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button> <button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="bqAbrir(\''+pid+'\')">🔒 Bloquear agenda</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
     '</div></div></div>');
   return t;
 }
@@ -13142,12 +13142,24 @@ async function agNascBusca(a){ a._nascDe = a.paciente_id; let p = (S.ag.pacs||[]
   if(_agEd!==a || a._nascDe!==a.paciente_id || !p || !p.nascimento) return;
   a.nascimento = String(p.nascimento).slice(0,10); a._nascTxt = null; a._nascFicha = true;
   const el = document.getElementById('ag-nasc'), i = document.getElementById('ag-nasc-i'); if(el){ el.value = dataBR(a.nascimento); el.readOnly = true; el.style.background = '#f1f5f9'; } if(i) i.textContent = agNascInfo(a); }
-/* v369: EXCLUIR = marcado por engano ou repetido, antes de o paciente chegar e sem pagamento. Sai da agenda sem recibo; a linha inteira fica na auditoria. */
+/* v370 (Renato 07/12/2026: "um botão para retirar da agenda e justificar por que está retirando"): antes de chegar e sem pagamento sai da agenda com motivo (agenda_retirados guarda a linha inteira).
+   Quem já chegou ou já pagou vai pelo Cancelar atendimento, que também pede justificativa e gera o recibo. */
 function agExcluiPode(a){ return !!(a && a.id && (a.status==='agendado' || a.status==='confirmado') && !a.pago && !a.guia_id && !a.atend_inicio && agPode() && podeEditar()); }
-async function agExcluir(id, bt){ const a = (S.ag.lista||[]).find(x=>x.id===id) || (_agEd && _agEd.id===id ? _agEd : null); if(!a) return;
-  if(!confirm('EXCLUIR este agendamento?\n\n'+a.paciente_nome+'\n'+agNome(a.profissional_id)+' · '+dataBR(a.data)+' às '+agHM(a.hora)+'\n\nUse só para marcação errada ou repetida. Se o paciente desistiu, use Cancelar agendamento.')) return;
-  if(bt) bt.disabled = true; const r = await sb.rpc('agenda_excluir', { p_id:id }); if(r.error){ if(bt) bt.disabled = false; return alert(r.error.message); }
-  S.ag.lista = S.ag.lista.filter(x=>x.id!==id); S.modal = null; aviso('✔ Agendamento excluído: '+a.paciente_nome+' · '+dataBR(a.data)+' às '+agHM(a.hora)+'.'); }
+function agRetBt(a){ return !agPode() || !podeEditar() || a.status==='atendido' || a.status==='cancelado' || a.atend_fim ? '' : '<button type="button" class="bt g mini" style="color:#dc2626;border-color:#fca5a5;padding:7px 11px" onclick="event.stopPropagation();agRetirar(\''+a.id+'\')" ondblclick="event.stopPropagation()">Retirar</button>'; }
+var _ret = null;
+function agRetirar(id){ const a = (S.ag.lista||[]).find(x=>x.id===id); if(!a) return; if(!agExcluiPode(a)) return agCancelar(id); _ret = { id, motivo:'', just:'' }; agRetModal(); }
+function agRetModal(){ const r = _ret, a = (S.ag.lista||[]).find(x=>x.id===r.id); if(!a) return;
+  abrirModal('<h2 style="margin:0 0 4px">Retirar da agenda</h2><div style="font-size:15px;margin-bottom:12px"><b>'+esc(a.paciente_nome||'')+'</b><br>'+esc(agNome(a.profissional_id))+' · '+dataBR(a.data)+' às '+agHM(a.hora)+' · '+(AG_TIPO[a.tipo]||'')+'</div>'+
+    '<b>Por que está retirando?</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">'+CN_MOTIVOS.map((m,i)=>'<button type="button" class="bt'+(r.motivo===m?'':' g')+'" style="padding:10px 14px" onclick="_ret.motivo=CN_MOTIVOS['+i+'];agRetModal()">'+m+'</button>').join('')+'</div>'+
+    '<label>Justificativa'+(r.motivo==='Outro'?' (obrigatória)':' (detalhe, se precisar)')+'<textarea rows="2" style="width:100%" oninput="_ret.just=this.value">'+esc(r.just)+'</textarea></label>'+
+    '<div id="ret-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin:6px 0"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="fecharModal()">Voltar</button><button class="bt" style="background:#dc2626" onclick="agRetSalvar(this)">Retirar da agenda</button></div>'); }
+async function agRetSalvar(bt){ const r = _ret, a = (S.ag.lista||[]).find(x=>x.id===r.id), er = t => { const e = document.getElementById('ret-erro'); if(e) e.textContent = '⚠ '+t; bt.disabled = false; }; if(!a) return;
+  if(!r.motivo) return er('Escolha o motivo.'); if(r.motivo==='Outro' && r.just.trim().length<5) return er('Escreva por que está retirando o paciente.');
+  bt.disabled = true; const x = await sb.rpc('agenda_retirar', { p_id:r.id, p_motivo:r.motivo, p_just:r.just }); if(x.error) return er(x.error.message);
+  S.ag.lista = S.ag.lista.filter(y=>y.id!==r.id); S.modal = null; aviso('✔ Retirado da agenda: '+a.paciente_nome+' · '+dataBR(a.data)+' às '+agHM(a.hora)+' · '+r.motivo+'.'); }
+async function agRetLista(){ const d = S.ag.dia, q = await sb.from('agenda_retirados').select('hora,paciente_nome,profissional_id,motivo,justificativa,retirado_nome,retirado_em').eq('data', d).order('hora'); if(q.error) return aviso(q.error.message,'erro');
+  abrirModal('<h2 style="margin:0 0 8px">Retirados da agenda · '+dataBR(d)+'</h2>'+((q.data||[]).map(x=>'<div style="border-top:1px solid var(--linha);padding:9px 0"><b>'+agHM(x.hora)+' · '+esc(x.paciente_nome||'')+'</b> · '+esc(agNome(x.profissional_id))+'<br><span style="color:#dc2626;font-weight:700">'+esc(x.motivo)+'</span>'+(x.justificativa?' — '+esc(x.justificativa):'')+'<br><small style="color:var(--fraco)">Retirado por '+esc(x.retirado_nome||'—')+' em '+new Date(x.retirado_em).toLocaleDateString('pt-BR')+' às '+new Date(x.retirado_em).toTimeString().slice(0,5)+'</small></div>').join('') || '<div class="vazio">Ninguém foi retirado da agenda deste dia.</div>')+
+    '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
 function agMedSel(v){ const a = _agEd, vazio = !a.profissional_id; a.profissional_id = v;
   if(!a.id && vazio && v){ a.duracao = agGrade(v).duracao||20; if(!a.hora && !a.encaixe && a.data===S.ag.dia) a.hora = agProxLivre(v, a.data); }
   agModal(); }
@@ -13197,7 +13209,7 @@ function agModal(){
   h += '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>';
   if(a.id) h += '<div style="font-size:13px;margin-bottom:8px">Situação: <b style="color:'+(AG_ST[a.status]||[])[1]+'">'+(AG_ST[a.status]||[''])[0]+'</b></div>';
   h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+
-    (agExcluiPode(a) ? '<button class="bt" style="background:#dc2626;margin-right:auto" onclick="agExcluir(\''+a.id+'\',this)">Excluir</button>' : '')+
+    (agExcluiPode(a) ? '<button class="bt" style="background:#dc2626;margin-right:auto" onclick="agRetirar(\''+a.id+'\')">Retirar da agenda</button>' : '')+
     (a.id && !ro ? '<button class="bt g" style="color:#dc2626" onclick="agCancelar(\''+a.id+'\')">Cancelar agendamento</button>' : '')+
     '<button class="bt g" onclick="fecharModal()">Fechar</button>'+
     (ro ? '' : agPagaNaHora(a) ? '<button class="bt" onclick="agSalvar(\'receber\')">💰 Agendar e receber agora</button>' : '<button class="bt" onclick="agSalvar()">Salvar</button>')+
