@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v359">
+<meta name="rf-versao" content="v360">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v359',
+  versao : 'v360',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14670,6 +14670,27 @@ function painelFalar(a){ const b = document.getElementById('pn-box'); if(b){ b.a
   try{ const C = new (window.AudioContext||window.webkitAudioContext)(), o = C.createOscillator(), g = C.createGain(); o.frequency.value = 880; o.connect(g); g.connect(C.destination); g.gain.value = .15; o.start(); o.stop(C.currentTime+.35); }catch(e){}
   try{ const t = a.nome_painel.toLowerCase()+', '+(a.local||'').toLowerCase()+(a.medico?', '+a.medico.toLowerCase():''); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; u.rate = .9;
     setTimeout(()=>{ speechSynthesis.speak(u); setTimeout(()=>{ const u2 = new SpeechSynthesisUtterance(t); u2.lang='pt-BR'; u2.rate=.9; speechSynthesis.speak(u2); }, 300); }, 400); }catch(e){} }
+/* ===== v360 (Renato 07/12/2026: "quando o médico chamar tem que aparecer uma tela no login da recepção para chamar o paciente") =====
+   Login da recepção (área recepcao, sem a de médico): janela grande por cima de qualquer tela, com som, até alguém tocar em "Já chamei"
+   (some também no outro PC da recepção). Não tira o cursor de onde a pessoa está digitando. Chega ao vivo (realtime) e confere a cada 5 s. ===== */
+var _rch = { L:[], car:false, canal:null, uid:null, tit:null, vistos:new Set() };
+function rchPode(){ const ab = (S.perfil||{}).abas; return !!S.user && !S.mfa && !S.anesTok && Array.isArray(ab) && ab.indexOf('idad')>=0 && ab.indexOf('idad:recepcao')>=0 && ab.indexOf('idad:medico')<0; }
+async function rchBuscar(){ if(_rch.car || !rchPode()) return; _rch.car = true; const uid = S.user.id;
+  try{ const r = await sb.rpc('recep_chamadas'); if(!r.error && Array.isArray(r.data) && S.user && S.user.id===uid){ const novos = r.data.filter(x=>!_rch.vistos.has(x.id)), mudou = r.data.map(x=>x.id).join()!==_rch.L.map(x=>x.id).join(); _rch.L = r.data; novos.forEach(x=>_rch.vistos.add(x.id)); if(mudou) rchDesenhar(); if(novos.length) rchTocar(novos[novos.length-1]); } }catch(e){} _rch.car = false; }
+function rchDesenhar(){ let w = document.getElementById('rch-win'); if(!_rch.L.length || !rchPode()){ if(w) w.remove(); if(_rch.tit){ document.title = _rch.tit; _rch.tit = null; } return; }
+  if(!w){ w = document.createElement('div'); w.id = 'rch-win'; w.style.cssText = 'position:fixed;z-index:100001;left:50%;top:14px;transform:translateX(-50%);width:min(760px,96vw);max-height:92vh;overflow:auto'; document.body.appendChild(w); }
+  if(!_rch.tit) _rch.tit = document.title; document.title = 'CHAMAR: '+_rch.L[0].nome;
+  w.innerHTML = _rch.L.map(x=>'<div style="background:linear-gradient(135deg,#13b981,#00b8d9,#0a6cf0);color:#fff;border:4px solid #fff;border-radius:20px;padding:18px 22px;margin-bottom:10px;box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:center"><div style="font-size:16px;font-weight:800;letter-spacing:1px">O MÉDICO ESTÁ CHAMANDO · '+String(new Date(x.em).toTimeString()).slice(0,5)+'</div>'+
+    '<div style="font-size:34px;font-weight:900;line-height:1.15;margin:8px 0;overflow-wrap:anywhere">'+esc(String(x.nome||'').toUpperCase())+'</div><div style="font-size:21px;font-weight:800">'+esc(x.local||'')+(x.medico?' · '+esc(x.medico):'')+'</div>'+
+    '<div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button type="button" onclick="rchVoz(\''+x.id+'\')" style="border:2px solid #fff;background:transparent;color:#fff;border-radius:12px;padding:12px 20px;font-size:17px;font-weight:800;cursor:pointer">Chamar com voz</button><button type="button" onclick="rchChamei(\''+x.id+'\')" style="border:0;background:#fff;color:#0a5bb5;border-radius:12px;padding:12px 30px;font-size:19px;font-weight:900;cursor:pointer">Já chamei</button></div></div>').join('')+
+    (window.Notification && Notification.permission==='default' ? '<div style="text-align:center"><button type="button" class="bt g mini" onclick="Notification.requestPermission(()=>rchDesenhar())">Avisar também quando eu estiver fora do MR</button></div>' : ''); }
+function rchTocar(x){ try{ const C = new (window.AudioContext||window.webkitAudioContext)(), g = C.createGain(); g.gain.value = .2; g.connect(C.destination); [0,.28,.56].forEach((t,i)=>{ const o = C.createOscillator(); o.frequency.value = i===1 ? 1100 : 880; o.connect(g); o.start(C.currentTime+t); o.stop(C.currentTime+t+.2); }); setTimeout(()=>{ try{ C.close(); }catch(e){} }, 1500); }catch(e){}
+  try{ if(document.visibilityState!=='visible' || !document.hasFocus()){ if(window.Notification && Notification.permission==='granted'){ const n = new Notification('Chamar paciente', { body:painelNome(x.nome)+' · '+(x.local||'')+(x.medico?' · '+x.medico:''), tag:'mr-'+x.id, requireInteraction:true }); n.onclick = ()=>{ window.focus(); n.close(); }; } } }catch(e){} }
+function rchVoz(id){ const x = _rch.L.find(z=>z.id===id); if(!x) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(x.nome||'').toLowerCase()+', '+String(x.local||'').toLowerCase()+(x.medico?', '+x.medico.toLowerCase():'')); u.lang = 'pt-BR'; u.rate = .9; speechSynthesis.speak(u); }catch(e){} }
+async function rchChamei(id){ _rch.L = _rch.L.filter(x=>x.id!==id); rchDesenhar(); const r = await sb.rpc('recep_chamei', { p_id:id }); if(r.error) aviso('Não marcou a chamada: '+r.error.message,'erro'); }
+setInterval(()=>{ if(!rchPode()){ if(_rch.L.length || _rch.canal){ _rch.L = []; rchDesenhar(); if(_rch.canal){ try{ sb.removeChannel(_rch.canal); }catch(e){} _rch.canal = null; } } return; }
+  if(!_rch.canal || _rch.uid!==S.user.id){ try{ if(_rch.canal) sb.removeChannel(_rch.canal); _rch.uid = S.user.id; _rch.canal = sb.channel('mr-chamada').on('postgres_changes', { event:'*', schema:'public', table:'idad_chamada' }, ()=>rchBuscar()).subscribe(); }catch(e){} }
+  rchBuscar(); }, 5000);
 function painelTela(){ const e = document.documentElement; try{ (e.requestFullscreen||e.webkitRequestFullscreen).call(e); }catch(x){} }
 /* ===== v273 (Renato 03/12/2026): SOLICITAÇÃO DE EXAMES — no Smart o médico pede por código (tabela exs, ~1.500 pedidos em 60 dias).
    Lista exames_smart.json: os exames pedidos de 12/2025 a 12/2026 e os 40 mais pedidos por médico (CRM). ===== */
