@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v351">
+<meta name="rf-versao" content="v352">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v351',
+  versao : 'v352',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14668,8 +14668,8 @@ function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
     (L===undefined ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Carregando…</div>' : !lista.length ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Nenhuma imagem. Capture durante o exame (Espaço ou pedal) ou anexe os arquivos.</div>' :
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">'+lista.map((x,i)=>'<div draggable="true" ondragstart="cmImgPega(event,'+i+')" ondragover="event.preventDefault();this.style.outline=\'3px solid #d97706\'" ondragleave="this.style.outline=\'\'" ondrop="event.preventDefault();this.style.outline=\'\';cmImgMove(_imgDe,'+i+')" style="border:1px solid '+(x.imprimir?'#0a6cf0':'var(--linha)')+';border-radius:8px;padding:4px;background:'+(x.imprimir?'#eef6ff':'transparent')+'">'+
         (x.url?'<img src="'+x.url+'" style="width:100%;border-radius:6px;display:block;aspect-ratio:3/2;object-fit:cover;cursor:grab" draggable="false">':'<div style="aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--fraco)">enviando…</div>')+
-        '<div style="display:flex;align-items:center;gap:4px;margin-top:4px"><label style="margin:0;font-size:12px;display:flex;gap:3px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto" '+(x.imprimir?'checked':'')+' onchange="cmImgMarca(\''+x.id+'\',this.checked)"> '+(i+1)+'</label>'+
-        '<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="flex:1;min-width:0;font-size:12px;padding:3px 5px;margin:0"><button class="bt g mini" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div>'+(lista.length>1 ? '<div style="display:flex;gap:4px;margin-top:4px"><button class="bt g mini" style="flex:1" title="Passar para antes" '+(i?'':'disabled')+' onclick="cmImgMove('+i+','+(i-1)+')">‹ antes</button><button class="bt g mini" style="flex:1" title="Passar para depois" '+(i<lista.length-1?'':'disabled')+' onclick="cmImgMove('+i+','+(i+1)+')">depois ›</button></div>' : '')+'</div>').join('')+'</div>'+(lista.length>1 ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:8px">Para mudar a sequência: arraste a foto até o lugar dela, ou use <b>antes</b> e <b>depois</b>. A ordem vale para o laudo e para a impressão.</div>' : ''))+'</div>'; }
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px"><label style="margin:0;font-size:12px;display:flex;gap:3px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto" '+(x.imprimir?'checked':'')+' onchange="cmImgMarca(\''+x.id+'\',this.checked)" title="Sai no laudo impresso"></label><input value="'+(i+1)+'" inputmode="numeric" maxlength="3" title="Digite a posição desta foto" onfocus="this.select()" onkeydown="if(event.keyCode===13)this.blur()" onchange="cmImgNum('+i+',this.value)" style="width:42px;flex:none;text-align:center;font-weight:800;font-size:16px;color:#0a5bb5;border:2px solid #0a6cf0;padding:3px 2px;margin:0">'+
+        '<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="order:3;flex:1 0 100%;min-width:0;font-size:12px;padding:4px 6px;margin:0"><button class="bt g mini" style="margin-left:auto" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div>'+(lista.length>1 ? '<div style="display:flex;gap:4px;margin-top:4px"><button class="bt g mini" style="flex:1" title="Passar para antes" '+(i?'':'disabled')+' onclick="cmImgMove('+i+','+(i-1)+')">‹ antes</button><button class="bt g mini" style="flex:1" title="Passar para depois" '+(i<lista.length-1?'':'disabled')+' onclick="cmImgMove('+i+','+(i+1)+')">depois ›</button></div>' : '')+'</div>').join('')+'</div>'+(lista.length>1 ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:8px">Para mudar a sequência: <b>digite o número</b> da posição e aperte Enter, arraste a foto, ou use <b>antes</b> e <b>depois</b>. A ordem vale para o laudo e para a impressão.</div>' : ''))+'</div>'; }
 /* v349 (médico na sala, 07/12/2026: "colocar o botão de imprimir as imagens, imprimir todas"): folha A4 só com as fotos do exame, todas, identificadas */
 async function cmImgsImprimir(){ const a = cmAtual(); if(!a) return; const L = ((S.cm.imgs||{})[a.id]||[]).filter(x=>x.url), P = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{};
   if(!L.length) return aviso('Nenhuma imagem para imprimir.','erro'); const c = L.length<=8 ? 2 : 3, h = c===2 ? 56 : 45, por = c===2 ? 8 : 15, pgs = []; for(let i=0;i<L.length;i+=por) pgs.push(L.slice(i,i+por));
@@ -14686,6 +14686,8 @@ async function cmImgsImprimir(){ const a = cmAtual(); if(!a) return; const L = (
 var _imgDe = null;
 function cmImgPega(e, i){ if(/^(INPUT|BUTTON)$/.test((e.target||{}).tagName||'')){ e.preventDefault(); return; } _imgDe = i; try{ e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }catch(x){} }
 var _imgFila = Promise.resolve();
+/* v352 (Renato 07/12/2026): o número da foto é editável; digitou 1, ela vira a primeira e as outras se ajustam. A troca fica na auditoria (cpe_aud_laudo_img) */
+function cmImgNum(de, v){ const L = (S.cm.imgs||{})[S.cm.sel]||[], n = parseInt(v, 10); if(!(n>=1)){ aviso('Digite um número de 1 a '+L.length+'.','erro'); return cmImgsRedesenha(); } const pa = Math.min(n, L.length)-1; if(pa===de) return cmImgsRedesenha(); cmImgMove(de, pa); cmImgsRedesenha(); }
 function cmImgMove(de, pa){ const ag = S.cm.sel, L = (S.cm.imgs||{})[ag]||[]; _imgDe = null; if(de==null || de===pa || !L[de] || pa<0 || pa>=L.length) return; if(_capEnv>0 || L.some(x=>String(x.id).slice(0,3)==='tmp')) return aviso('Espere as fotos terminarem de subir.','erro');
   L.splice(pa, 0, L.splice(de,1)[0]); const mud = []; L.forEach((x,i)=>{ if(+x.ordem!==i+1){ x.ordem = i+1; mud.push([x.id, i+1]); } }); cmImgsRedesenha();
   _imgFila = _imgFila.then(async ()=>{ const r = await Promise.all(mud.map(m=>sb.from('idad_laudo_img').update({ ordem:m[1] }).eq('id', m[0]).select('id').maybeSingle())); if(r.some(x=>x.error || !x.data)){ aviso('A nova sequência não foi gravada. Confira a internet.','erro'); await cmImgsCarregar(ag); cmImgsRedesenha(); } }).catch(e=>aviso('A nova sequência não foi gravada: '+(e.message||e),'erro')); }
