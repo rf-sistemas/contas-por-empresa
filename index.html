@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v372">
+<meta name="rf-versao" content="v373">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v372',
+  versao : 'v373',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6460,8 +6460,19 @@ async function filaAbrir(dia, med){
   _fila.lista = r.data||[];
   const ids = [...new Set(_fila.lista.map(a=>a.paciente_id).filter(Boolean))];
   for(let i=0;i<ids.length;i+=200){ const q = await sb.from('idad_pacientes').select('*').in('id', ids.slice(i,i+200)); if(!q.error){ (q.data||[]).forEach(p=>_fila.pac[p.id]=p); pacGuardar(q.data||[]); } }
-  _fila.carregando = false; filaDesenhar();
+  _fila.carregando = false; filaDesenhar(); filaItens();
 }
+/* v373 (recepção, 07/12/2026: "nesse local tem que aparecer o que o paciente vai fazer, para elas confirmarem"): itens da OS → procedimento do agendamento → texto do Smart → tipo */
+var _filaIt = {};
+function filaItNome(id){ const i = ((S.tiss||{}).itens||[]).find(x=>x.id===id) || _filaIt[id]; return i ? String(i.descricao||'').trim() : ''; }
+function filaItIds(a){ const L = ((a.os||{}).itens||[]).filter(x=>x && x.itemId && !x.pacDe).map(x=>x.itemId); return L.length ? L : a.item_id ? [a.item_id] : []; }
+async function filaItens(){ const f = [...new Set([].concat(..._fila.lista.map(filaItIds)))].filter(id=>!filaItNome(id) && _filaIt[id]===undefined); if(!f.length) return; f.forEach(i=>_filaIt[i]=null);
+  try{ const r = await sb.from('tiss_itens').select('id,codigo,descricao,tipo').in('id', f.slice(0,150)); (r.data||[]).forEach(i=>_filaIt[i.id]=i); if(_fila.aberta && (r.data||[]).length && !_fila.novo && !_fila.nota) filaDesenhar(); }catch(e){} }
+function filaVai(a){ const n = filaItIds(a).filter(id=>{ const i = ((S.tiss||{}).itens||[]).find(x=>x.id===id) || _filaIt[id]; return !i || !i.tipo || i.tipo==='proc'; }).map(filaItNome).filter(Boolean); if(n.length) return [...new Set(n)].join(' + ').toUpperCase();
+  if(/^Smart \d+\/\d+:/.test(a.obs||'')){ const t = capProc(a); if(t) return t.toUpperCase(); } return a.tipo==='consulta' ? 'CONSULTA' : ''; }
+function filaVaiHtml(a){ const v = filaVai(a); let o = /^Smart \d+\/\d+:/.test(a.obs||'') ? String(a.obs).split(' · ').slice(2).join(' · ') : String(a.obs||''); if(!filaVeValor()) o = /^Smart/.test(a.obs||'') ? '' : capProc(a);
+  if(o && v && o.toUpperCase().indexOf(v)>=0) o = '';
+  return (v ? '<b style="color:#0a5bb5">'+esc(v)+'</b>' : '<b style="color:#b91c1c">'+(AG_TIPO[a.tipo]||'Exame').toUpperCase()+' — não informado</b>')+(o ? '<div style="font-size:12px;color:#475569">'+esc(o)+'</div>' : ''); }
 function filaConv(a){ const p = _fila.pac[a.paciente_id]||{}; return (tissOp(a.operadora_id).nome || p.convenio || (a.pagamento && a.pagamento!=='convenio' ? 'PARTICULAR' : '') || '').toUpperCase(); }
 function filaLinhas(){
   const b = String(_fila.busca||'').trim().toUpperCase();
@@ -6493,13 +6504,13 @@ function filaDesenhar(){
     '<div style="display:flex;gap:12px;padding:10px 16px;min-height:0;flex:1">'+
       '<div id="fila-scr" style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:300px">'+
       (_fila.carregando ? '<div style="padding:16px;color:var(--fraco)">Carregando…</div>' : _fila.aba==='fila' && !_fila.erro ? filaTabelaEspera() : _fila.erro ? '<div style="padding:16px;color:var(--vermelho)">'+esc(_fila.erro)+'</div>' :
-      '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th style="'+th+'">Hora</th><th style="'+th+'">Registro</th><th style="'+th+'">Paciente</th><th style="'+th+'">Convênio</th><th style="'+th+'">Id</th><th style="'+th+'">Telefone</th><th style="'+th+'">Médico</th><th style="'+th+'">Situação</th></tr></thead><tbody>'+
+      '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th style="'+th+'">Hora</th><th style="'+th+'">Registro</th><th style="'+th+'">Paciente</th><th style="'+th+'">O que vai fazer</th><th style="'+th+'">Convênio</th><th style="'+th+'">Id</th><th style="'+th+'">Telefone</th><th style="'+th+'">Médico</th><th style="'+th+'">Situação</th></tr></thead><tbody>'+
       (L.length ? L.map(a=>{ const p = _fila.pac[a.paciente_id]||{}, i = p.nascimento ? idadeDe(p.nascimento) : '';
         return '<tr onclick="_fila.sel=\''+a.id+'\';filaClique()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
-          '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td>'+
+          '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="padding:5px 8px;min-width:190px">'+filaVaiHtml(a)+'</td>'+
           '<td style="padding:5px 8px">'+esc(filaConv(a))+'</td><td style="padding:5px 8px">'+(i===''?'':i)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(p.celular||a.telefone||p.telefone||'')+'</td>'+
-          '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a) : ''); }).join('')
-        : '<tr><td colspan="8" style="padding:14px;color:var(--fraco)">Nenhum paciente '+(_fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+'.</td></tr>')+'</tbody></table>')+
+          '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 9) : ''); }).join('')
+        : '<tr><td colspan="9" style="padding:14px;color:var(--fraco)">Nenhum paciente '+(_fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+'.</td></tr>')+'</tbody></table>')+
       '</div>'+
       '<div style="width:190px;display:flex;flex-direction:column;gap:6px"><b style="font-size:12.5px;color:var(--fraco)">Filtro · Convênio</b>'+
         '<div style="border:1px solid var(--linha);border-radius:8px;overflow:auto;max-height:52vh">'+['',...convs].map(c=>'<div onclick="_fila.conv=\''+esc(c)+'\';filaDesenhar()" style="padding:5px 8px;font-size:12.5px;cursor:pointer;'+(_fila.conv===c?'background:#0b8fa8;color:#fff;font-weight:700':'')+'">'+(c?esc(c):'Todos')+'</div>').join('')+'</div></div>'+
@@ -6565,12 +6576,12 @@ function filaTabelaEspera(){
       '<td style="'+td+';'+(atras?'color:#b91c1c;font-weight:700':'')+'">'+(a.chegou_em ? filaMin(a.chegou_em, a.atend_inicio)+' min' : '')+'</td>'+
       '<td style="'+td+'">'+filaHM(a.atend_inicio)+'</td><td style="'+td+'">'+(a.atend_inicio ? filaMin(a.atend_inicio, a.atend_fim)+' min' : '')+'</td>'+
       '<td style="'+td+';font-weight:800;color:#0a5bb5">'+(prev[a.id] ? '~'+filaHM(prev[a.id]) : '')+'</td>'+
-      '<td style="'+td+';font-weight:600;white-space:normal;min-width:200px">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="'+td+'">'+esc(filaConv(a))+'</td>'+
+      '<td style="'+td+';font-weight:600;white-space:normal;min-width:200px">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="'+td+';white-space:normal;min-width:210px">'+filaVaiHtml(a)+'</td><td style="'+td+'">'+esc(filaConv(a))+'</td>'+
       '<td style="'+td+'">'+esc(String(p.prontuario||''))+'</td><td style="'+td+'">'+esc(p.sexo||'')+'</td><td style="'+td+'">'+idade+'</td>'+
-      '<td style="'+td+';white-space:normal;min-width:180px;font-size:12.5px;color:#475569">'+esc(filaVeValor() ? String(a.obs||'').replace(/^Smart \d+\/\d+:\s*/,'') : capProc(a))+'</td><td style="'+td+'">'+esc(agNome(a.profissional_id))+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 14) : ''); };
+      '<td style="'+td+'">'+esc(agNome(a.profissional_id))+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 14) : ''); };
   const bloco = (tit,L,k,cor)=>'<tr><td colspan="14" style="background:'+cor+';color:#fff;font-weight:800;font-size:12.5px;padding:5px 8px">'+tit+' — '+L.length+' paciente(s)</td></tr>'+
     (L.length ? L.map((a,i)=>linha(a,i,k)).join('') : '<tr><td colspan="14" style="padding:8px;color:var(--fraco);font-size:12.5px">—</td></tr>');
-  return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Chegada','Status','Marc.','Espera','Atd.','Tmp atd.','Previsão','Nome','Conv.','Pront.','Sx','Id','Observação / procedimento','Médico'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
+  return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Chegada','Status','Marc.','Espera','Atd.','Tmp atd.','Previsão','Nome','O que vai fazer','Conv.','Pront.','Sx','Id','Médico'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
     bloco('Aguardando', esp, 'esp', '#b45309')+bloco('Em atendimento', em, 'em', '#0a6cf0')+bloco('Atendido', ok, 'ok', '#0e9f6e')+'</tbody></table>'+
     '<div style="padding:6px 8px;font-size:11.5px;color:var(--fraco)">Espera em vermelho: chegou e já passou 15 min do horário marcado. Previsão = tempo médio real do médico hoje (ou a duração marcada) × quem está na frente.</div>';
 }
@@ -6661,7 +6672,7 @@ async function filaTirar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(
 var _fvCar = false;
 async function filaVivo(){ if(_fvCar || !S.user || document.visibilityState!=='visible') return; const at = document.activeElement, dig = at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName); _fvCar = true;
   try{ if(_fila.aberta && !_fila.carregando && !dig && !_fila.novo && !_fila.mover && !_fila.nota){ const dia = _fila.dia||hojeISO(), r = await sb.from('agenda').select('*').eq('data', dia).neq('status','cancelado').order('hora');
-      if(!r.error && _fila.aberta && dia===(_fila.dia||hojeISO()) && !_fila.novo && !_fila.nota && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'') && JSON.stringify(r.data)!==JSON.stringify(_fila.lista)){ const f = [...new Set(r.data.map(x=>x.paciente_id).filter(i=>i && !_fila.pac[i]))]; if(f.length){ const q = await sb.from('idad_pacientes').select('*').in('id', f.slice(0,100)); (q.data||[]).forEach(p=>_fila.pac[p.id]=p); } _fila.lista = r.data; filaDesenhar(); } }
+      if(!r.error && _fila.aberta && dia===(_fila.dia||hojeISO()) && !_fila.novo && !_fila.nota && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'') && JSON.stringify(r.data)!==JSON.stringify(_fila.lista)){ const f = [...new Set(r.data.map(x=>x.paciente_id).filter(i=>i && !_fila.pac[i]))]; if(f.length){ const q = await sb.from('idad_pacientes').select('*').in('id', f.slice(0,100)); (q.data||[]).forEach(p=>_fila.pac[p.id]=p); } _fila.lista = r.data; filaDesenhar(); filaItens(); } }
     else if(!_fila.aberta && S.tela==='idadmed' && S.cm.carregado && S.cm.prof && S.cm.modo!=='pront' && S.cm.modo!=='rec' && !S.cm.recAberto && !S.modal && !dig && !_nvf && !document.getElementById('cm-prt-wrap')){ const C = S.cm, k = C.data+C.prof, r = await sb.from('agenda').select('*').eq('data', C.data).eq('profissional_id', C.prof).order('hora');
       if(!r.error && k===C.data+C.prof && C.modo!=='pront' && S.tela==='idadmed' && !S.modal){ const n = r.data.filter(x=>x.status!=='cancelado'); if(JSON.stringify(n)!==JSON.stringify(C.lista)){ C.lista = n; C.cancel = r.data.filter(x=>x.status==='cancelado'); render(); } } }
   }catch(e){} _fvCar = false; }
