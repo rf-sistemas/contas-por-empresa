@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v344">
+<meta name="rf-versao" content="v345">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v344',
+  versao : 'v345',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4894,7 +4894,7 @@ function telaIdad(){
       ind:()=>{ if(!S.rc.carregado) return null; const sm = e => S.rc.lista.filter(x=>x.etapa===e).reduce((t,x)=>t+(+x.liquido),0); return [L('din', brl(sm('caminho'))+' a caminho'), L('ok', brl(sm('caixa'))+' no caixa')]; } },
     { set:'recepcao', ok:idadVeTela('idadpainel'), go:"irPara('idadpainel')", ico:'tv', t:'Painel de chamada', cap:'Chamada dos pacientes', sub:'abrir na TV da recepção · nome do paciente e consultório, com voz' },
     { set:'gestao', ok:cmAdm(), go:"irPara('idadparam')", ico:'param', t:'Parâmetros do IDAD', cap:'Acessos e permissões', sub:'quem vê cada módulo · liberar ou bloquear por login' },
-    { set:'consultorio', ok:idadVeTela('idadcap'), go:"S.capt.ok=false;irPara('idadcap')", ico:'cap', t:'Captura de imagens', cap:'Fotos do exame na sala', sub:'escolher o paciente · fotografar com o pedal' },   // v342
+    { set:'consultorio', ok:idadVeTela('idadcap'), go:"S.capt.ok=false;S.capt.exa=null;irPara('idadcap')", ico:'cap', t:'Captura de imagens', cap:'Fotos do exame na sala', sub:'escolher o paciente · fotografar com o pedal' },   // v342
     { set:'consultorio', ok:idadVeTela('idadmed'), go:"irPara('idadmed')", ico:'med', t:'Consultório do médico', cap:'Atendimento do médico', sub:'fila do dia · ficha clínica · laudo · receita · atestado · histórico',
       ind:()=>ag ? [L('pes', qt(agHoje(),'paciente hoje','pacientes hoje')), L('doc','ficha, laudo, receita e atestado')] : null },
     { set:'gestao', ok:agPode(), go:"irPara('idadrelsm')", ico:'print', t:'Emissão de relatórios', cap:'Relatórios no formato do Smart', sub:'os relatórios do Smart · agenda, atendimentos, guias e produção' },
@@ -6485,7 +6485,7 @@ function filaDesenhar(){
       (_fila.carregando ? '<div style="padding:16px;color:var(--fraco)">Carregando…</div>' : _fila.aba==='fila' && !_fila.erro ? filaTabelaEspera() : _fila.erro ? '<div style="padding:16px;color:var(--vermelho)">'+esc(_fila.erro)+'</div>' :
       '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th style="'+th+'">Hora</th><th style="'+th+'">Registro</th><th style="'+th+'">Paciente</th><th style="'+th+'">Convênio</th><th style="'+th+'">Id</th><th style="'+th+'">Telefone</th><th style="'+th+'">Médico</th><th style="'+th+'">Situação</th></tr></thead><tbody>'+
       (L.length ? L.map(a=>{ const p = _fila.pac[a.paciente_id]||{}, i = p.nascimento ? idadeDe(p.nascimento) : '';
-        return '<tr onclick="_fila.sel=\''+a.id+'\';filaDesenhar()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
+        return '<tr onclick="_fila.sel=\''+a.id+'\';filaClique()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
           '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</td>'+
           '<td style="padding:5px 8px">'+esc(filaConv(a))+'</td><td style="padding:5px 8px">'+(i===''?'':i)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(p.celular||a.telefone||p.telefone||'')+'</td>'+
           '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+'</td></tr>'; }).join('')
@@ -6501,6 +6501,7 @@ function filaDesenhar(){
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
       (sel && (sel.status==='agendado'||sel.status==='confirmado') ? '<span style="display:flex;gap:6px;align-items:center"><button class="bt g" onclick="filaNaFila()">➕ Adicionar na fila</button>'+filaPosSel(sel.profissional_id, sel.id, 'fa-pos')+'</span>' : '')+
       '<button class="bt" onclick="filaNovoAbrir()">+ Colocar paciente na fila</button>'+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">Abrir ficha (OK)</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
 }
 /* v227 (Renato, 02/12/2026): FILA DE ESPERA no modelo do Smart ("Fila de Espera (RECEPÇÃO IDAD)"): por médico, em três blocos —
@@ -6549,7 +6550,7 @@ function filaTabelaEspera(){
   const ok  = base.filter(a=>a.atend_fim || a.status==='atendido').sort((x,y)=>String(y.atend_fim||y.chegou_em||'').localeCompare(String(x.atend_fim||x.chegou_em||'')));
   const linha = (a,i,bloco)=>{ const p = _fila.pac[a.paciente_id]||{}, idade = p.nascimento ? idadeDe(p.nascimento) : '', marc = agHM(a.hora)||'';
     const atras = bloco==='esp' && a.chegou_em && marc && new Date(hojeISO()+'T'+marc+':00') < new Date(Date.now()-15*60000);
-    return '<tr onclick="_fila.sel=\''+a.id+'\';filaDesenhar()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
+    return '<tr onclick="_fila.sel=\''+a.id+'\';filaClique()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
       '<td style="'+td+';font-weight:700">'+(bloco==='esp'?(i+1)+') ':'')+filaHM(a.chegou_em)+'</td><td style="'+td+'">'+filaStatusBadge(a)+'</td><td style="'+td+'">'+esc(marc)+'</td>'+
       '<td style="'+td+';'+(atras?'color:#b91c1c;font-weight:700':'')+'">'+(a.chegou_em ? filaMin(a.chegou_em, a.atend_inicio)+' min' : '')+'</td>'+
       '<td style="'+td+'">'+filaHM(a.atend_inicio)+'</td><td style="'+td+'">'+(a.atend_inicio ? filaMin(a.atend_inicio, a.atend_fim)+' min' : '')+'</td>'+
@@ -6617,7 +6618,9 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
   if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   Object.assign(a, r.data); const i = (S.ag.lista||[]).findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data;
   aviso('✔ '+(a.paciente_nome||'Paciente')+' na fila de espera.','ok'); filaDesenhar(); }
-async function filaFicha(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
+function filaSala(){ return idadVeTela('idadcap') && !filaVeValor(); }   // v345: login da sala de exame (captura, sem recepção nem médico)
+function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); filaDesenhar(); }
+async function filaFicha(){ if(filaSala()) return exaAbrir(_fila.sel); const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
   if(!a.paciente_id) return aviso('Este agendamento não tem ficha ligada.','erro');
   if(document.getElementById('pc-id') && val('pc-id')!==a.paciente_id && !confirm('Há uma ficha aberta. Abrir a ficha de '+(a.paciente_nome||'outro paciente')+'? O que não foi salvo na ficha atual será perdido.')) return;
   if(!S.idad.pac.find(x=>x.id===a.paciente_id) && _fila.pac[a.paciente_id]) pacGuardar([_fila.pac[a.paciente_id]]);
@@ -14731,16 +14734,17 @@ function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac
     '<div style="font-size:14px">'+[p.prontuario?'Reg. '+esc(String(p.prontuario)):'', p.nascimento?dataBR(p.nascimento)+' · '+idadeDe(p.nascimento)+' anos':'', esc(capProc(a)), esc(agNome(a.profissional_id))].filter(Boolean).join(' · ')+'</div></div>'; }
 async function capCarregar(){ const K = S.capt; if(K.car) return; K.car = true; K.erro = null;
   try{ if(!S.tiss.profs.length){ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error) S.tiss.profs = q.data||[]; }
-    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
+    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
     S.cm.lista = r.data||[]; S.cm.virt = null; S.cm.imgs = {}; S.cm.carregado = false; if(!S.cm.lista.some(a=>a.id===S.cm.sel)) S.cm.sel = null;
     const ids = [...new Set(S.cm.lista.map(a=>a.paciente_id).filter(Boolean))], ag = S.cm.lista.map(a=>a.id);
-    if(ids.length){ const q = await sb.from('idad_pacientes').select('id,nome,prontuario,nascimento').in('id', ids); (q.data||[]).forEach(p=>K.pac[p.id]=p); }
+    if(ids.length){ const q = await sb.from('idad_pacientes').select('id,nome,nome_social,prontuario,nascimento,sexo,convenio,celular,telefone').in('id', ids); (q.data||[]).forEach(p=>K.pac[p.id]=p); }
     K.n = {}; if(ag.length){ const q = await sb.from('idad_laudo_img').select('agenda_id').in('agenda_id', ag).eq('ativo', true); (q.data||[]).forEach(x=>K.n[x.agenda_id]=(K.n[x.agenda_id]||0)+1); }
   }catch(e){ K.erro = e.message||String(e); } K.ok = true; K.car = false; if(S.tela==='idadcap') render(); }
 async function capIniciar(id){ S.cm.sel = id; render(); await cmImgsCarregar(id); render(); await cmCapAbrir(); }
 function telaCaptura(){ const K = S.capt;
   if(!idadVeTela('idadcap')) return '<div class="card">Este login não tem acesso à captura de imagens.</div>';
   if(!K.ok || (S.cm.lista[0] && S.cm.lista[0].data!==hojeISO())){ K.ok = false; capCarregar(); return '<div class="vazio">Carregando os exames de hoje…</div>'; }
+  if(K.exa && S.cm.lista.some(a=>a.id===K.exa)) return exaHtml();   // v345
   const b = K.busca.trim().toUpperCase(), reg = a => String((K.pac[a.paciente_id]||{}).prontuario||''), dia = S.cm.lista.filter(a=>K.todos || a.tipo==='exame');
   const ord = a => a.atend_inicio && !a.atend_fim && a.status!=='atendido' ? 0 : a.status==='chegou' && !a.atend_fim ? 1 : a.status==='atendido' || a.atend_fim ? 3 : 2;
   const L = dia.filter(a=>(!K.med || a.profissional_id===K.med) && (!b || String(a.paciente_nome||'').toUpperCase().indexOf(b)>=0 || reg(a)===b)).sort((x,y)=>ord(x)-ord(y) || String(x.hora||'').localeCompare(String(y.hora||'')));
@@ -14753,10 +14757,35 @@ function telaCaptura(){ const K = S.capt;
   if(s) h += '<div class="card" style="border:2px solid #0a6cf0"><b style="font-size:18px">'+esc(String(s.paciente_nome||'').toUpperCase())+'</b> <span style="color:var(--fraco)">Reg. '+esc(reg(s)||'—')+' · '+esc(capProc(s))+'</span><div id="cm-imgs">'+cmImgsHtml(s)+'</div></div>';
   h += '<div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14.5px"><thead><tr>'+['','Hora','Situação','Paciente','Exame','Médico','Fotos'].map(t=>'<th style="background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;text-align:left;padding:8px 10px;white-space:nowrap">'+t+'</th>').join('')+'</tr></thead><tbody>'+
     (L.length ? L.map(a=>'<tr style="border-top:1px solid var(--linha);'+(S.cm.sel===a.id?'background:#dbeafe':'')+'"><td style="padding:8px 10px;white-space:nowrap"><button class="bt" onclick="capIniciar(\''+a.id+'\')">📷 Capturar</button></td><td style="padding:8px 10px;font-weight:700">'+esc(agHM(a.hora)||'')+'</td><td style="padding:8px 10px">'+filaStatusBadge(a)+'</td>'+
-      '<td style="padding:8px 10px"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br><small style="color:var(--fraco)">Reg. '+esc(reg(a)||'—')+'</small></td><td style="padding:8px 10px;font-size:13px">'+esc(capProc(a))+'</td><td style="padding:8px 10px">'+esc(agNome(a.profissional_id))+'</td>'+
+      '<td style="padding:8px 10px;cursor:pointer" title="Abrir o exame" onclick="exaAbrir(\''+a.id+'\')"><b style="color:#0a5bb5">'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br><small style="color:var(--fraco)">Reg. '+esc(reg(a)||'—')+'</small></td><td style="padding:8px 10px;font-size:13px">'+esc(capProc(a))+'</td><td style="padding:8px 10px">'+esc(agNome(a.profissional_id))+'</td>'+
       '<td style="padding:8px 10px;white-space:nowrap;font-weight:800;color:'+(qt(a)?'#0e9f6e':'var(--fraco)')+'">'+qt(a)+(qt(a)?' <button class="bt g mini" onclick="S.cm.sel=\''+a.id+'\';render();scrollTo(0,0)">Ver</button>':'')+'</td></tr>').join('')
       : '<tr><td colspan="7" style="padding:16px;color:var(--fraco)">Nenhum exame encontrado para hoje.</td></tr>')+'</tbody></table></div>';
   return h; }
+/* ===== v345 (Renato 07/12/2026, foto do Smart "Reg. Clínicos" da sala): clicou no paciente da fila → TELA DO EXAME. À esquerda os registros
+   do paciente por data (hoje no alto), à direita o exame escolhido: iniciar, fotografar, concluir. Não abre laudo, ficha, receita nem diagnóstico. ===== */
+async function exaAbrir(id){ const f = _fila.lista.find(x=>x.id===id); if(f && f.data!==hojeISO()) return aviso('A tela do exame abre só para os pacientes de hoje.','erro'); filaFechar(); S.capt.exa = id; S.capt.reg = null; S.cm.sel = id; S.capt.ok = false; if(S.tela==='idadcap') render(); else irPara('idadcap'); }
+async function exaHist(a){ const K = S.capt, P = K.pac[a.paciente_id]||{}; K.reg = { id:a.paciente_id, L:null }; const L = [];
+  if(P.prontuario){ const r = await sb.from('idad_historico').select('dthr,medico,procedimentos').eq('prontuario', P.prontuario).order('dthr',{ascending:false}).limit(300); (r.data||[]).forEach(h=>String(h.procedimentos||'ATENDIMENTO').split('; ').forEach(t=>L.push({ d:String(h.dthr).replace(' ','T'), t:t.toUpperCase(), m:String(h.medico||'') }))); }
+  if(a.paciente_id){ const r = await sb.from('agenda').select('data,hora,tipo,obs,profissional_id,status').eq('paciente_id', a.paciente_id).lt('data', hojeISO()).eq('status','atendido'); (r.data||[]).forEach(g=>{ if(!L.some(x=>x.d.slice(0,10)===g.data)) L.push({ d:g.data+'T'+(agHM(g.hora)||'00:00'), t:(capProc(g)||(g.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(), m:agNome(g.profissional_id) }); }); }
+  if(K.reg && K.reg.id===a.paciente_id){ K.reg.L = L.sort((x,y)=>y.d.localeCompare(x.d)); if(S.tela==='idadcap' && !_cap) render(); } }
+async function exaUpd(k){ const a = cmAtual(); if(!a) return; const now = new Date().toISOString(), up = {};
+  if(k==='ini'){ if(a.status!=='chegou'){ if(!confirm('A recepção ainda não marcou a chegada de '+(a.paciente_nome||'')+'. Iniciar mesmo assim? A chegada será marcada agora.')) return; up.status = 'chegou'; up.chegou_em = now; } up.atend_inicio = now; }
+  else { const n = ((S.cm.imgs||{})[a.id]||[]).length; if(!confirm(n ? 'Concluir o exame de '+(a.paciente_nome||'')+' com '+n+' foto(s)? O médico faz o laudo.' : 'Este exame está SEM FOTOS. Concluir mesmo assim?')) return; up.atend_fim = now; }
+  up.atualizado_em = now; const r = await sb.from('agenda').update(up).eq('id', a.id).select('id').maybeSingle(); if(r.error || !r.data) return aviso('Não gravou: '+((r.error&&r.error.message)||'sem permissão'),'erro'); Object.assign(a, up); aviso(k==='ini'?'▶ Exame iniciado.':'✔ Exame concluído. Pronto para o médico laudar.','ok'); render(); }
+function exaSel(id){ S.capt.exa = id; S.cm.sel = id; render(); }
+function exaHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm.sel = a.id; const P = K.pac[a.paciente_id]||{}; if(!K.reg || K.reg.id!==a.paciente_id) exaHist(a);
+  const hoje = S.cm.lista.filter(x=>x.id===a.id || (a.paciente_id && x.paciente_id===a.paciente_id)), f = (r,v,w)=>'<div style="display:flex;gap:5px;align-items:center"><b style="font-size:12px;color:var(--fraco)">'+r+'</b><span style="border:1px solid var(--linha);border-radius:6px;padding:4px 8px;min-width:'+(w||50)+'px;min-height:19px;display:inline-block">'+esc(v||'')+'</span></div>';
+  const dia = t => '<div style="background:#dbe7d9;color:#14532d;font-weight:700;font-size:12.5px;padding:4px 8px">'+t+'</div>', nm = x => (capProc(x)||(x.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(); let ult = '', hs = '';
+  ((K.reg||{}).L||[]).forEach(h=>{ const d = h.d.slice(0,10); if(d!==ult){ ult = d; hs += dia(esc(new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))); } hs += '<div style="display:flex;gap:6px;padding:4px 8px;font-size:12.5px"><span>'+h.d.slice(11,16)+'</span><span style="flex:1">'+esc(h.t)+'</span><small style="color:var(--fraco)">'+esc(h.m)+'</small></div>'; });
+  const em = a.atend_inicio && !a.atend_fim && a.status!=='atendido', fim = a.atend_fim || a.status==='atendido';
+  return '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="bt g" onclick="S.capt.exa=null;filaAbrir(hojeISO())">‹ Fila de espera</button><button class="bt g" onclick="S.capt.exa=null;render()">Lista de exames</button></div>'+
+    '<div class="card" style="padding:12px"><div style="display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:13.5px">'+f('Reg.',String(P.prontuario||''),60)+f('Nome',String(a.paciente_nome||P.nome||'').toUpperCase(),260)+f('Id',P.nascimento?idadeDe(P.nascimento)+' anos · '+dataBR(P.nascimento):'',120)+f('Conv.',(a.operadora_id&&tissOp(a.operadora_id).nome)||P.convenio||'',110)+f('Sexo',String(P.sexo||'').slice(0,1),18)+(P.nome_social?f('Nome social',P.nome_social,120):'')+f('Tel.',P.celular||P.telefone||'',100)+'</div></div>'+
+    '<div style="display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:10px" class="exa-g"><div class="card" style="padding:0;overflow:auto;max-height:560px"><div style="background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;font-weight:700;padding:7px 8px;font-size:13px">Registros do paciente</div>'+dia('Hoje')+
+      hoje.map(x=>'<div onclick="exaSel(\''+x.id+'\')" style="cursor:pointer;padding:8px;font-size:13.5px;font-weight:700;'+(x.id===a.id?'background:#1d6fd6;color:#fff':'')+'">'+esc(agHM(x.hora))+' '+esc(nm(x))+'<br><small style="font-weight:400">'+esc(agNome(x.profissional_id))+' · '+filaStatus(x)[0]+'</small></div>').join('')+
+      (!(K.reg||{}).L ? '<div style="padding:10px;color:var(--fraco)">Carregando o histórico…</div>' : hs || '<div style="padding:10px;color:var(--fraco)">Sem registros anteriores.</div>')+'</div>'+
+    '<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b style="font-size:19px;color:#0a5bb5">'+esc(nm(a))+'</b><div style="color:var(--fraco);font-size:13.5px">'+esc(agHM(a.hora))+' · '+esc(agNome(a.profissional_id))+'</div></div>'+filaStatusBadge(a)+'</div>'+
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0">'+(!a.atend_inicio && !fim ? '<button class="bt g" style="font-size:16px;padding:12px 18px" onclick="exaUpd(\'ini\')">▶ Iniciar exame</button>' : '')+'<button class="bt" style="font-size:16px;padding:12px 22px" onclick="capIniciar(\''+a.id+'\')">📷 Capturar imagens</button>'+(em ? '<button class="bt g" style="font-size:16px;padding:12px 18px" onclick="exaUpd(\'fim\')">✔ Concluir exame</button>' : '')+'</div>'+
+      '<div id="cm-imgs">'+cmImgsHtml(a)+'</div></div></div><style>@media(max-width:820px){.exa-g{grid-template-columns:1fr!important}}</style>'; }
 function cmImprimirDoc(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(d) cmImprimir(d.texto, d.tipo, d.prof_crm, d.agenda_id||null); }
 function cmImprimir(texto, tipo, crm, agId){
   if(tipo==='laudo'){ const ag = agId || S.cm.sel; const L = ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url);
