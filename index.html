@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v367">
+<meta name="rf-versao" content="v368">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v367',
+  versao : 'v368',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4878,7 +4878,7 @@ function telaIdad(){
       ind:()=>{ const l = ifinMovs(); if(!l.length) return null; const v = l.filter(ifinVencido).length, c = l.filter(m=>m.conferir).length;
         return [L('doc', qt(l.length,'lançamento','lançamentos')), v && L('cal', qt(v,'vencido','vencidos'), 1), c && L('ok', c+' a conferir')]; } },
     { set:'financeiro', ok:idadVeTela('idadconc'), go:"irPara('idadconc')", ico:'conc', t:'Conciliação do IDAD', cap:'Extrato do banco × lançamentos', sub:iconcResumo() },
-    { set:'recepcao', ok:agPode() && idadVeTela('idadagenda'), go:"S.ag.vista='medico';irPara('idadagenda')", ico:'agenda', t:'Agenda do Médico', cap:'Consultas e exames por médico', sub:'Consultas e exames por médico · igual ao Smart',
+    { set:'recepcao', ok:agPode() && idadVeTela('idadagenda'), go:"S.ag.vista='medico';S.ag.medico='';irPara('idadagenda')", ico:'agenda', t:'Agenda do Médico', cap:'Consultas e exames por médico', sub:'Consultas e exames por médico · igual ao Smart',
       ind:()=>ag ? [L('cal', qt(agHoje(),'agendado hoje','agendados hoje')), L('pes', qt(agHoje('consulta'),'consulta','consultas')+' · '+qt(agHoje('exame'),'exame','exames'))] : null },
     { set:'recepcao', ok:agPode() && idadVeTela('idadexames'), go:"irPara('idadexames')", ico:'exames', t:'Agenda de exames', cap:'Marcação, autorização e preparos', sub:exResumo(),
       ind:()=>{ if(!ag) return null; const p = ag.filter(a=>a.tipo==='exame' && a.status!=='cancelado' && a.data>=hj && a.data<=agSomaDias(hj,7) && exPend(a).length).length;
@@ -6302,7 +6302,7 @@ async function pacAgendar(id){
   if(_pacTela==='ficha' && document.getElementById('pc-nome')){ pacLerTela(); const o = document.getElementById('pc-obs'); if(o) _pacReg.obs = o.value; }
   if(!S.ag.carregado){ aviso('Carregando a agenda…'); await agCarregar(); }
   const p = S.idad.pac.find(x=>x.id===id) || _pacReg || {};
-  S.ag.dia = hojeISO(); agNovo();
+  S.ag.dia = hojeISO(); S.ag.medico = ''; agNovo();
   const op = pacOpDoConv(p.convenio);
   Object.assign(_agEd, { paciente_id:id, paciente_nome:p.nome||'', telefone:p.celular||p.telefone||'', carteira:p.carteirinha||'', operadora_id: op?op.id:'', pagamento: op && op.prepago ? 'prepago' : (_agEd.pagamento||'convenio'), origem:'recepcao' });
   agModal();
@@ -6310,7 +6310,7 @@ async function pacAgendar(id){
 async function pacOsNova(id){
   if(!S.ag.carregado){ aviso('Carregando a agenda…'); await agCarregar(); }
   const p = S.idad.pac.find(x=>x.id===id) || _pacReg || {};
-  S.ag.dia = hojeISO(); agNovo('', '', true); _agEd._semTrava = true;   // v249: atendimento de quem chegou (OS) não passa pela trava de dia lotado
+  S.ag.dia = hojeISO(); S.ag.medico = ''; agNovo('', '', true); _agEd._semTrava = true;   // v249: atendimento de quem chegou (OS) não passa pela trava de dia lotado
   const d = new Date(), hora = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   const op = pacOpDoConv(p.convenio);
   Object.assign(_agEd, { paciente_id:id, paciente_nome:p.nome||'', telefone:p.celular||p.telefone||'', carteira:p.carteirinha||'', operadora_id: op?op.id:'', pagamento: op && op.prepago ? 'prepago' : (_agEd.pagamento||'convenio'), hora, data: hojeISO(), encaixe:true, origem:'recepcao' });
@@ -12845,7 +12845,6 @@ function telaIdadAgenda(){
   if(!agPode()) return '<div class="card">Você não tem acesso à Agenda.</div>';
   if(!S.ag.carregado && !S.ag.carregando) agCarregar();
   let h = '<div class="secao"><b>AGENDA</b><span>Recepção e call center · agendamento por médico · consulta, exame e cirurgia · encaixe e confirmação por WhatsApp</span></div>';
-  h += '<div class="card" style="background:#FFF4CC;border-color:#f3d36b;color:#7a5a00;font-size:13.5px"><b>Modo teste.</b> A agenda do Smart continua valendo até a equipe aprovar.</div>';
   if(S.ag.erro) return h+'<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(S.ag.erro)+'</b></div>';
   if(!S.ag.carregado || !S.tiss.carregado) return h+'<div class="vazio">Carregando…</div>';
   const d = S.ag.dia, dl = S.ag.lista.filter(a=>a.data===d && a.status!=='cancelado');
@@ -12986,7 +12985,9 @@ function telaAgSmartTopo(h, fp){
 }
 function agSmartHtml(){
   const d = S.ag.dia, meds = agPrestadores();
-  if(!S.ag.medico || !meds.some(p=>p.id===S.ag.medico)){ const v = meds.find(p=>p.nome.indexOf('VALDEMIR')===0) || meds[0]; S.ag.medico = v ? v.id : ''; }
+  /* v368 (Renato 07/12/2026: "preciso que na agenda ela escolha o médico"): não abre mais sozinha no Dr. Valdemir */
+  if(S.ag.medico && !meds.some(p=>p.id===S.ag.medico)) S.ag.medico = '';
+  if(!S.ag.medico && meds.length===1) S.ag.medico = meds[0].id;
   const pid = S.ag.medico, med = meds.find(p=>p.id===pid) || {};
   const ags = S.ag.lista.filter(a=>a.data===d && a.profissional_id===pid && a.status!=='cancelado');
   const slots = agSlotsDia(pid, d), usados = new Set(), linhas = [];
@@ -13011,7 +13012,7 @@ function agSmartHtml(){
       '<div class="agsm-data"><input type="date" value="'+d+'" onchange="agIrDia(this.value)"><button onclick="agIrDia(hojeISO())">Hoje</button></div>'+
       agCalHtml(d)+
       '<div class="agsm-prest"><div class="agsm-prest-t">Prestador</div>'+meds.map(p=>'<div class="'+(p.id===pid?'sel':'')+'" onclick="S.ag.medico=\''+p.id+'\';render()">'+esc(agApelido(p))+'</div>').join('')+'</div>'+
-    '</div><div class="agsm-dir">'+
+    '</div>'+(!pid ? agEscolheMed(meds, d)+'</div></div>' : '<div class="agsm-dir">'+
       '<div class="agsm-faixa"><div class="agsm-ft">Agenda do Médico</div><div class="agsm-fl">'+
         '<div><span>Médico:</span><b>'+esc(med.nome? med.nome.split(' ')[0]+' '+med.nome.split(' ').slice(-1)[0] : '—')+'</b></div>'+
         '<div><span>Data:</span><b>'+dBR+'</b></div>'+
@@ -13035,9 +13036,13 @@ function agSmartHtml(){
       '</tbody></table></div>'+
       '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
         '<span style="flex:1"></span><button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="bqAbrir(\''+pid+'\')">🔒 Bloquear agenda</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
-    '</div></div></div>';
+    '</div></div></div>');
   return t;
 }
+function agEscolheMed(meds, d){
+  return '<div class="agsm-dir" style="padding:16px;white-space:normal"><div style="font-size:19px;font-weight:800;margin-bottom:2px">Escolha o médico</div><div style="font-size:13.5px;color:#475569;margin-bottom:12px">Agenda de '+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px">'+meds.map(p=>{ const sl = agSlotsDia(p.id, d), oc = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado'), lv = sl.filter(m=>!oc.some(a=>agMin(a.hora)===m)).length;
+      return '<button type="button" onclick="S.ag.medico=\''+p.id+'\';render()" style="text-align:left;padding:13px 14px;border:1.5px solid '+(sl.length?'#13b981':'#d6dcde')+';border-radius:12px;background:'+(sl.length?'#f0fdf8':'#fff')+';color:#0f172a;cursor:pointer;font-family:inherit"><b style="display:block;font-size:15px">'+esc(agApelido(p))+'</b><span style="font-size:13px;color:'+(lv?'#047857':'#64748b')+'">'+(sl.length ? (lv ? lv+(lv===1?' horário livre':' horários livres') : 'Dia lotado') : 'Sem agenda neste dia')+(oc.length?' · '+oc.length+(oc.length===1?' marcado':' marcados'):'')+'</span></button>'; }).join('')+'</div></div>'; }
 function agSmSel(tr, abrir){ document.querySelectorAll('.agsm-grade tr.sel').forEach(x=>x.classList.remove('sel')); tr.classList.add('sel');
   if(abrir && window.matchMedia && matchMedia('(pointer:coarse)').matches) abrir(); }   // no tablet não há duplo clique: um toque abre
 let _agSmT = null; function agSmRender(){ clearTimeout(_agSmT); _agSmT = setTimeout(()=>{ const el = document.activeElement, id = el && el.tagName==='INPUT' && el.closest('.agsm-top'); render(); if(id){ const i = document.querySelector('.agsm-top input'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }, 250); }
@@ -13110,7 +13115,7 @@ function agProxLivre(pid, d){ // v143: primeiro horário livre da grade do médi
   return agHM(g.inicio);
 }
 async function agNovoSm(pid, hora, encaixe){   // v249: botões da agenda — antes de abrir, confere se o dia está fechado
-  pid = pid || S.ag.medico || (agMedicos()[0]||{}).id || '';
+  pid = pid || S.ag.medico || '';   // v368: sem médico escolhido, a tela pede
   if(pid && agTemGradeSmart(pid) && !hora){ const o = agOcupDia(pid, S.ag.dia), nm = agApelido(S.tiss.profs.find(p=>p.id===pid));   // v249: dia fechado
     const prox = async () => { const x = await agProxDiaVaga(pid, S.ag.dia); return x ? '\n\nPróximo dia com vaga: '+AG_DS[agDiaSemana(x.data)]+', '+dataBR(x.data)+' às '+x.hora+'.' : ''; };
     if(o.semGrade && !encaixe) return alert(nm+' não tem agenda em '+dataBR(S.ag.dia)+'.'+await prox());
@@ -13120,13 +13125,16 @@ async function agNovoSm(pid, hora, encaixe){   // v249: botões da agenda — an
   agNovo(pid, hora, encaixe);
 }
 function agNovo(pid, hora, encaixe){
-  pid = pid || S.ag.medico || (agMedicos()[0]||{}).id || '';
-  if(!hora && !encaixe) hora = agProxLivre(pid, S.ag.dia);
+  pid = pid || S.ag.medico || '';   // v368: sem médico escolhido, a tela pede
+  if(!hora && !encaixe && pid) hora = agProxLivre(pid, S.ag.dia);
   const tpH = ((agGd(pid, S.ag.dia)||{}).tipos||{})[hora||''];   // v250: o tipo vem da escala do horário
-  _agEd = { id:null, profissional_id: pid || S.ag.medico || (agMedicos()[0]||{}).id || '', data: S.ag.dia, hora: hora || '', duracao: agGrade(pid||'').duracao||20, tipo: tpH==='exame' ? 'exame' : 'consulta', encaixe: !!encaixe,
+  _agEd = { id:null, profissional_id: pid, data: S.ag.dia, hora: hora || '', duracao: agGrade(pid||'').duracao||20, tipo: tpH==='exame' ? 'exame' : 'consulta', encaixe: !!encaixe,
     paciente_id:null, paciente_nome:'', telefone:'', carteira:'', operadora_id:'', item_id:'', origem:'recepcao', obs:'', status:'agendado', pagamento:'convenio', valor:null };
   agModal();
 }
+function agMedSel(v){ const a = _agEd, vazio = !a.profissional_id; a.profissional_id = v;
+  if(!a.id && vazio && v){ a.duracao = agGrade(v).duracao||20; if(!a.hora && !a.encaixe && a.data===S.ag.dia) a.hora = agProxLivre(v, a.data); }
+  agModal(); }
 function agEditar(id){ const a = S.ag.lista.find(x=>x.id===id); if(!a) return; _agEd = Object.assign({}, a, { hora: agHM(a.hora) }); agModal(); }
 function agModal(){
   const a = _agEd, ro = a.status==='atendido';
@@ -13152,7 +13160,7 @@ function agModal(){
     '<span id="ag-docst" style="font-size:12.5px;color:var(--fraco);flex:1;min-width:180px">'+(a.paciente_id?'<span style="color:#0e9f6e">✔ Paciente já tem ficha no IDAD.</span>':'Paciente novo? Fotografe a carteirinha e o documento: a IA preenche e a ficha é criada ao salvar.')+'</span></div>';
   h += lin('<label style="flex:2;min-width:220px">Paciente<input list="ag-pacs" value="'+esc(a.paciente_nome)+'" oninput="pacSugerir(this,\'ag-pacs\')" onchange="agPac(this.value)"'+(ro?' disabled':'')+'></label><datalist id="ag-pacs">'+S.ag.pacs.map(p=>'<option value="'+esc(p.nome)+'">').join('')+'</datalist>',
     I('telefone','Celular / WhatsApp','tel'), I('carteira','Carteirinha'));
-  h += lin(Sel('profissional_id','Médico', agMedicos().map(p=>[p.id,p.nome])), I('data','Data','date'), I('hora','Hora','time'), I('duracao','Duração (min)','number'));
+  h += lin('<label style="flex:1 0 100%">Médico<select id="ag-med" onchange="agMedSel(this.value)"'+(ro?' disabled':'')+' style="font-weight:700'+(a.profissional_id?'':';border:2px solid #d97706;background:#fffbeb')+'">'+(a.profissional_id?'':'<option value="">— escolha o médico —</option>')+agMedicos().map(p=>'<option value="'+p.id+'"'+(p.id===a.profissional_id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></label>', I('data','Data','date'), I('hora','Hora','time'), I('duracao','Duração (min)','number'));
   h += lin(Sel('tipo','Tipo', [['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']]),
     '<label style="flex:1;min-width:140px">Convênio / pagamento<select onchange="agConvSel(this.value)"'+(ro?' disabled':'')+'>'+
       [['','— escolha —'],['p:avista','💵 Particular · à vista (dinheiro, Pix ou débito)'],['p:cartao','💳 Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id,'🎫 Pré-pago · '+o.nome]), tissOpsAtivas().map(o=>[o.id,o.nome]))
@@ -13215,7 +13223,8 @@ async function agSalvar(atender){
   const a = _agEd;
   const erro = t => { const e = document.getElementById('ag-erro'); if(e){ e.textContent = '⚠ '+t; e.scrollIntoView({block:'center'}); } else aviso(t,'erro'); };
   if(!String(a.paciente_nome||'').trim()) return erro('Informe o paciente.');
-  if(!a.profissional_id || !a.data) return erro('Informe o médico e a data.');
+  if(!a.profissional_id) return erro('Escolha o MÉDICO.');
+  if(!a.data) return erro('Informe a data.');
   if(!a.hora) return erro('Informe a HORA do agendamento.');
   if(!a.operadora_id && !(a.pagamento && a.pagamento!=='convenio')) return erro('Escolha o convênio ou a forma de pagamento particular.');
   // v249: médico com grade do Smart — dia lotado fecha; fora da grade só EXTRA até o limite do dia
@@ -13234,6 +13243,9 @@ async function agSalvar(atender){
         .select('id,nome,cpf,celular,telefone,convenio,carteirinha,nascimento').maybeSingle();
       if(rp.error) return erro('Não criou a ficha do paciente: '+rp.error.message);
       a.paciente_id = rp.data.id; a._novaFicha = true; S.ag.pacs.push(rp.data); if(S.idad) S.idad.pacOk = false; } }
+  if(!a.id && a.paciente_id){   // v368: duas pessoas marcando o mesmo paciente (confere no banco, não só na tela)
+    const dj = await sb.from('agenda').select('hora,status').eq('paciente_id', a.paciente_id).eq('profissional_id', a.profissional_id).eq('data', a.data).eq('tipo', a.tipo).in('status', ['agendado','confirmado','chegou']);
+    if(!dj.error && (dj.data||[]).length && !confirm(String(a.paciente_nome).trim()+' já está marcado(a) com '+agNome(a.profissional_id)+' em '+dataBR(a.data)+' às '+dj.data.map(x=>agHM(x.hora)).join(' e ')+'.\n\nMarcar outra vez?')) return; }
   const reg = { profissional_id:a.profissional_id, data:a.data, hora:a.hora, duracao: Number(a.duracao)||20, tipo:a.tipo, encaixe:!!a.encaixe, paciente_id:a.paciente_id||null,
     paciente_nome:String(a.paciente_nome).trim().toUpperCase(), telefone: soDig(a.telefone)||null, carteira:a.carteira||null, operadora_id:a.operadora_id||null, item_id:a.item_id||null,
     pagamento: a.pagamento||'convenio', valor: a.pagamento && a.pagamento!=='convenio' && a.valor!=null && a.valor!=='' ? Number(a.valor) : null,
@@ -13245,9 +13257,10 @@ async function agSalvar(atender){
     const k = (S.ag.ppart = S.ag.ppart||[]).find(x=>x.item_id===reg.item_id); if(k) k.valor = reg.valor; else S.ag.ppart.push({ item_id: reg.item_id, valor: reg.valor }); }
   const i = S.ag.lista.findIndex(x=>x.id===r.data.id); if(i>=0) S.ag.lista[i] = r.data; else S.ag.lista.push(r.data);
   S.modal = null;
-  if(atender==='receber'){ S.ag.medico = ''; render(); return agReceber(r.data.id, true); }
+  S.ag.medico = S.ag.vista==='medico' ? reg.profissional_id : '';   // v368: continua na agenda do médico marcado
+  if(atender==='receber'){ render(); return agReceber(r.data.id, true); }
   if(atender) return agAtender(r.data.id);
-  S.ag.medico = ''; aviso('✔ Agendado e '+(a._novaFicha?'ficha criada: ':'')+reg.paciente_nome+' · '+agNome(reg.profissional_id)+' · '+dataBR(reg.data)+' às '+agHM(reg.hora)+'.');
+  aviso('✔ Agendado e '+(a._novaFicha?'ficha criada: ':'')+reg.paciente_nome+' · '+agNome(reg.profissional_id)+' · '+dataBR(reg.data)+' às '+agHM(reg.hora)+'.');
 }
 async function agStatus(id, st){
   const up = { status: st, atualizado_em: new Date().toISOString() };
