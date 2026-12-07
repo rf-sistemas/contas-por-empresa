@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v370">
+<meta name="rf-versao" content="v371">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v370',
+  versao : 'v371',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -436,7 +436,7 @@ async function entrar(){
   render();
   syncLigar();
 }
-async function sair(){ syncDesligar(); await sb.auth.signOut(); S.user=null; S.perfil=null; S.movimentos=[]; S.empresas=[]; S.esc.carregado=false; S.tela='inicio'; render(); }
+async function sair(){ syncDesligar(); try{ await sb.auth.signOut({ scope:'local' }); }catch(e){} S.user=null; S.perfil=null; S.movimentos=[]; S.empresas=[]; S.esc.carregado=false; S.tela='inicio'; render(); setTimeout(()=>location.reload(), 150); }   /* v371: sai só deste aparelho (antes derrubava o mesmo login nos outros) e recarrega, para não sobrar dado do login anterior */
 
 /* ===================== carga ===================== */
 /* v104: o banco entrega no máximo 1000 linhas por consulta — com mais de 1000 movimentos, cada login via só
@@ -4232,7 +4232,8 @@ function syncLigar(){
 function syncDesligar(){ if(_syncCanal){ try{ sb.removeChannel(_syncCanal); }catch(e){} _syncCanal = null; } }
 setInterval(()=>{ if(_renderPend && !cpeOcupado()){ _renderPend = false; render(); } }, 1200);
 setInterval(()=>{ if(S.user && !S.anesTok && !_syncCanal) syncLigar(); }, 10000);
-async function atualizarAgora(){ aviso('Atualizando…','ok'); await checarVersao(); await atualizarSilencioso(true); aviso('Atualizado.','ok'); }
+async function atualizarAgora(){ aviso('Atualizando…','ok'); await checarVersao(); await atualizarSilencioso(true); if((S.tela==='idadagenda' || S.tela==='idadexames') && !S.modal && !S.ag.carregando){ S.tiss.carregado = false; S.ag.carregado = false; await agCarregar(); }   /* v371: o ⟳ também busca a agenda e os exames dos convênios */
+  aviso('Atualizado.','ok'); }
 setInterval(()=>{ if(document.visibilityState==='visible' && S.tela==='vini' && viniDono() && !S.modal) viniCarregar(); }, 8000);   // v119: QR e conversas da Vica ao vivo
 setInterval(()=>{ if(document.visibilityState!=='visible') return; checarVersao(); if(Date.now()-_atuUlt > 120000) atualizarSilencioso(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ checarVersao(); if(Date.now()-_atuUlt > 20000) atualizarSilencioso(); } });
@@ -10741,6 +10742,11 @@ function icoTiss(){
 function tissResumo(){ if(!S.tiss.carregado) return 'Guias e lote XML dos convênios · modo teste';
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'); return ab.length+' guia'+(ab.length===1?'':'s')+' aberta'+(ab.length===1?'':'s')+' · '+S.tiss.ops.filter(o=>o.ativo).length+' convênios · modo teste'; }
 
+async function agConvItens(){ for(let i=0;i<2;i++){ try{ const l = await sb.rpc('agenda_conv_itens'); if(!l.error && Array.isArray(l.data)) return l.data; }catch(e){} } return []; }   // v371: tenta de novo se falhar
+var _agCvT = 0;   // v371: abriu o agendamento e a lista de exames dos convênios está vazia → busca de novo na hora, sem recarregar a tela
+async function agConvFalta(a){ if(S.tiss.precos.length || Date.now()-_agCvT<8000) return; _agCvT = Date.now(); const l = await agConvItens(); if(!l.length) return;
+  if(!S.tiss.itens.length){ const i = await sb.from('tiss_itens').select('*').order('codigo'); if(!i.error) S.tiss.itens = i.data||[]; }
+  if(!S.tiss.precos.length) S.tiss.precos = l; if(_agEd===a && S.modal && document.getElementById('ag-proc') && !a._novo) agModal(); }
 async function tissCarregar(){
   // v331: se já está carregando, espera terminar (antes devolvia na hora e a tela entrava num ciclo de redesenho que travava o tablet)
   if(S.tiss.carregando) return new Promise(r=>{ const t = setInterval(()=>{ if(!S.tiss.carregando){ clearInterval(t); r(); } }, 250); }); S.tiss.carregando = true;
@@ -10756,7 +10762,7 @@ async function tissCarregar(){
       sb.from('tiss_fatura_docs').select('*').eq('ativo',true).order('criado_em',{ascending:false}).limit(2000) ]);
     for(const r of [ops,ct,pr,it,pc,kt,gu,lo,pf,fa,fd]) if(r.error) throw r.error;
     for(let de=1000; pc.data.length && pc.data.length%1000===0 && pc.data.length>=de; de+=1000){ const m = await sb.from('tiss_precos').select('*').order('vigencia_inicio').order('id').range(de, de+999); if(m.error || !m.data.length) break; const ja = new Set(pc.data.map(x=>x.id)); pc.data = pc.data.concat(m.data.filter(x=>!ja.has(x.id))); if(m.data.length<1000) break; }
-    if(!pc.data.length){ const l = await sb.rpc('agenda_conv_itens'); if(!l.error && Array.isArray(l.data)) pc.data = l.data; }   // v357: recepção e marcação não viam os exames de nenhum convênio
+    if(!pc.data.length) pc.data = await agConvItens();   // v357: recepção e marcação não viam os exames de nenhum convênio
     Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, fdocs:fd.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
   S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad' || S.tela==='idadmed') render();
@@ -12659,7 +12665,7 @@ function exLinha(a, extra){ const s = AG_ST[a.status]||AG_ST.agendado, it = a.it
     '<td style="text-align:center" onclick="event.stopPropagation()"><input type="checkbox" style="width:auto;transform:scale(1.3)" '+(pres?'checked':'')+(a.status==='atendido'?' disabled':'')+' onchange="agStatus(\''+a.id+'\', this.checked?\'chegou\':\'confirmado\')" title="Chegou — vai para a fila de espera"></td>'+
     '<td style="white-space:nowrap">'+exChips(a)+'</td><td><small style="color:'+s[1]+';font-weight:800">'+s[0]+'</small></td></tr>'+
     (a.obs?'<tr onclick="exPendAbrir(\''+a.id+'\')" style="cursor:pointer"><td></td><td colspan="7" style="font-size:12px;color:var(--fraco);padding-top:0"><b>Obs:</b> '+esc(a.obs)+'</td></tr>':'') }; }
-function exNovo(pid, hora, encaixe){ agNovo(pid, hora, encaixe); if(_agEd){ _agEd.tipo = 'exame'; agModal(); } }
+function exNovo(pid, hora, encaixe){ agNovo(pid, hora, encaixe); if(_agEd){ if(_agEd.tipo!=='exame') _agEd.item_id = ''; _agEd.tipo = 'exame'; agModal(); } }
 /* ---- pendências de uma marcação ---- */
 var _exp = null;
 function exPendAbrir(id){ const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
@@ -13166,9 +13172,10 @@ function agMedSel(v){ const a = _agEd, vazio = !a.profissional_id; a.profissiona
 function agEditar(id){ const a = S.ag.lista.find(x=>x.id===id); if(!a) return; _agEd = Object.assign({}, a, { hora: agHM(a.hora) }); agModal(); }
 function agModal(){
   const a = _agEd, ro = a.status==='atendido';
+  if(!S.tiss.precos.length) agConvFalta(a);
   if(a.paciente_id && a._nascDe!==a.paciente_id) setTimeout(()=>{ if(_agEd===a && a.paciente_id && a._nascDe!==a.paciente_id) agNascBusca(a); }, 0);
   const I = (k, rot, tipo) => '<label style="flex:1;min-width:140px">'+rot+'<input'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(a[k]==null?'':a[k])+'" onchange="_agEd.'+k+'=this.value"'+(ro?' disabled':'')+'></label>';
-  const Sel = (k, rot, ops) => '<label style="flex:1;min-width:140px">'+rot+'<select onchange="_agEd.'+k+'=this.value;'+(k==='operadora_id'||k==='tipo'||k==='origem'?'agModal()':'')+'"'+(ro?' disabled':'')+'>'+ops.map(o=>'<option value="'+o[0]+'"'+(String(a[k]||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
+  const Sel = (k, rot, ops) => '<label style="flex:1;min-width:140px">'+rot+'<select onchange="_agEd.'+k+'=this.value;'+(k==='tipo'?'_agEd.item_id=\'\';':'')+(k==='operadora_id'||k==='tipo'||k==='origem'?'agModal()':'')+'"'+(ro?' disabled':'')+'>'+ops.map(o=>'<option value="'+o[0]+'"'+(String(a[k]||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
   const lin = (...x) => '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">'+x.join('')+'</div>';
   // v143: a lista aparece mesmo sem convênio; filtra pelo tipo (consulta x exame/cirurgia); com convênio, só o que tem preço nele
   const ehCons = i => /CONSULTA/i.test(i.descricao||'');
@@ -14824,11 +14831,21 @@ function cmComparecimento(){ const C = S.cm, a = cmAtual(); if(!a) return;
   C.txt.atestado = t; if(e) e.value = t; }
 /* ===== v272 (Renato 03/12/2026): IMAGENS DO EXAME NO LAUDO — igual ao Smart (IMG_RCL: 720x480 JPG capturadas da torre de vídeo
    durante o exame, ~12 por laudo). Captura pela placa de vídeo (aparece como câmera), pedal/tecla, ou arquivos. Bucket laudo-img. ===== */
+/* v371 (Renato 07/12/2026: "o tamanho das imagens tem que ficar para cada médico escolher; Dr. Eugênio quer o dobro, Dr. Valdemir o normal"):
+   tamanho das fotos na impressão, gravado por médico (idad_medico_pref); vale no laudo e em Imprimir imagens, em qualquer computador */
+var IMG_TAM = {}, IMG_TAMS = [['normal','Normal'],['grande','Grande (6 por folha)'],['dobro','Dobro (3 por folha)']];
+const imgTam = pid => IMG_TAM[pid]||'normal';
+async function imgTamCarregar(){ try{ const r = await sb.from('idad_medico_pref').select('profissional_id,img_tam'); if(!r.error) (r.data||[]).forEach(x=>IMG_TAM[x.profissional_id]=x.img_tam); }catch(e){} }
+function imgTamSel(pid, id){ return '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;text-transform:none;letter-spacing:0;white-space:nowrap;color:inherit">Tamanho na impressão<select'+(id?' id="'+id+'"':' onchange="imgTamSet(\''+pid+'\',this.value)"')+' style="width:auto;margin:0;padding:5px 8px;font-weight:700">'+IMG_TAMS.map(t=>'<option value="'+t[0]+'"'+(imgTam(pid)===t[0]?' selected':'')+'>'+t[1]+'</option>').join('')+'</select></label>'; }
+async function imgTamSet(pid, v){ const ant = imgTam(pid); IMG_TAM[pid] = v; const r = await sb.rpc('medico_img_tam', { p_prof:pid, p_tam:v }); if(r.error){ IMG_TAM[pid] = ant; aviso(r.error.message,'erro'); cmImgsRedesenha(); return false; }
+  cmImgsRedesenha(); return true; }
+function imgGrade(pid, n){ const t = imgTam(pid); if(t==='dobro') return { c:1, por:3, hl:78, hi:78 }; if(t==='grande') return { c:2, por:6, hl:61, hi:61 };
+  return n<=8 ? { c:2, por:8, hl:54, hi:56 } : { c:3, por:n<=15?15:18, hl:n<=15?42:34, hi:39 }; }
 function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
   if(L===undefined){ cmImgsCarregar(a.id).then(()=>{ const e = document.getElementById('cm-imgs'); if(e) e.innerHTML = cmImgsHtml(a); }); }
   const lista = (L||[]), sel = lista.filter(x=>x.imprimir).length;
   return '<div style="border:1px solid var(--linha);border-radius:10px;padding:10px;margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>📷 Imagens do exame ('+lista.length+')'+(lista.length?' · '+sel+' no laudo impresso':'')+'</b>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+(S.tela==='idadcap' && S.capt.exa && !S.capt.laudo ? '<button class="bt mini" style="background:#b45309" onclick="exlImprimir()">Imprimir laudo</button>' : '')+(lista.length ? '<button class="bt mini" style="background:#0b2a5b" onclick="cmImgsImprimir()">Imprimir imagens ('+lista.length+')</button>' : '')+'<button class="bt mini" onclick="cmCapAbrir()">📷 Capturar da torre de vídeo</button><button class="bt g mini" onclick="document.getElementById(\'cm-img-f\').click()">📁 Anexar imagens</button><input type="file" id="cm-img-f" accept="image/*" multiple hidden onchange="cmImgArquivos(this.files);this.value=\'\'"></div></div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+(lista.length && a.profissional_id ? imgTamSel(a.profissional_id) : '')+(S.tela==='idadcap' && S.capt.exa && !S.capt.laudo ? '<button class="bt mini" style="background:#b45309" onclick="exlImprimir()">Imprimir laudo</button>' : '')+(lista.length ? '<button class="bt mini" style="background:#0b2a5b" onclick="cmImgsImprimir()">Imprimir imagens ('+lista.length+')</button>' : '')+'<button class="bt mini" onclick="cmCapAbrir()">📷 Capturar da torre de vídeo</button><button class="bt g mini" onclick="document.getElementById(\'cm-img-f\').click()">📁 Anexar imagens</button><input type="file" id="cm-img-f" accept="image/*" multiple hidden onchange="cmImgArquivos(this.files);this.value=\'\'"></div></div>'+
     (L===undefined ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Carregando…</div>' : !lista.length ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:6px">Nenhuma imagem. Capture durante o exame (Espaço ou pedal) ou anexe os arquivos.</div>' :
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">'+lista.map((x,i)=>'<div draggable="true" ondragstart="cmImgPega(event,'+i+')" ondragover="event.preventDefault();this.style.outline=\'3px solid #d97706\'" ondragleave="this.style.outline=\'\'" ondrop="event.preventDefault();this.style.outline=\'\';cmImgMove(_imgDe,'+i+')" style="border:1px solid '+(x.imprimir?'#0a6cf0':'var(--linha)')+';border-radius:8px;padding:4px;background:'+(x.imprimir?'#eef6ff':'transparent')+'">'+
         (x.url?'<img src="'+x.url+'" style="width:100%;border-radius:6px;display:block;aspect-ratio:3/2;object-fit:cover;cursor:grab" draggable="false">':'<div style="aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--fraco)">enviando…</div>')+
@@ -14836,14 +14853,14 @@ function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
         '<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="order:3;flex:1 0 100%;min-width:0;font-size:12px;padding:4px 6px;margin:0"><button class="bt g mini" style="margin-left:auto" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div>'+(lista.length>1 ? '<div style="display:flex;gap:4px;margin-top:4px"><button class="bt g mini" style="flex:1" title="Passar para antes" '+(i?'':'disabled')+' onclick="cmImgMove('+i+','+(i-1)+')">‹ antes</button><button class="bt g mini" style="flex:1" title="Passar para depois" '+(i<lista.length-1?'':'disabled')+' onclick="cmImgMove('+i+','+(i+1)+')">depois ›</button></div>' : '')+'</div>').join('')+'</div>'+(lista.length>1 ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:8px">Para mudar a sequência: <b>digite o número</b> da posição e aperte Enter, arraste a foto, ou use <b>antes</b> e <b>depois</b>. A ordem vale para o laudo e para a impressão.</div>' : ''))+'</div>'; }
 /* v349 (médico na sala, 07/12/2026: "colocar o botão de imprimir as imagens, imprimir todas"): folha A4 só com as fotos do exame, todas, identificadas */
 async function cmImgsImprimir(){ const a = cmAtual(); if(!a) return; const L = ((S.cm.imgs||{})[a.id]||[]).filter(x=>x.url), P = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{};
-  if(!L.length) return aviso('Nenhuma imagem para imprimir.','erro'); const c = L.length<=8 ? 2 : 3, h = c===2 ? 56 : 45, por = c===2 ? 8 : 15, pgs = []; for(let i=0;i<L.length;i+=por) pgs.push(L.slice(i,i+por));
+  if(!L.length) return aviso('Nenhuma imagem para imprimir.','erro'); const G = imgGrade(a.profissional_id, L.length), c = G.c, h = G.hi, por = Math.min(G.por, 15), pgs = []; for(let i=0;i<L.length;i+=por) pgs.push(L.slice(i,i+por));
   const old = document.getElementById('cm-prt-wrap'); if(old) old.remove(); const w = document.createElement('div'); w.id = 'cm-prt-wrap'; w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;flex-direction:column;padding:10px';
   w.innerHTML = '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;background:#fff;color:#0f172a;border-radius:12px 12px 0 0;padding:8px 10px"><b style="font-size:15px">Imagens do exame · '+L.length+'</b><span style="display:flex;gap:8px"><button class="bt" id="cm-prt-imp">Imprimir / PDF</button><button class="bt g" id="cm-prt-fec">Fechar</button></span></div>';
   const f = document.createElement('iframe'); f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px'; w.appendChild(f); document.body.appendChild(w);
   const imp = ()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }; document.getElementById('cm-prt-fec').onclick = ()=>w.remove(); document.getElementById('cm-prt-imp').onclick = imp;
   const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br>'+esc((capProc(a)||'EXAME').toUpperCase())+'</div><div style="text-align:right"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dataBR(a.data)+'<br>'+esc(pr.nome||'')+(pr.numero?' · CRM '+esc(pr.numero)+'/BA':'')+(pgs.length>1?' · Folha '+(n+1)+'/'+pgs.length:'')+'</div></div>';
-  const d = f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Imagens do exame</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:12px;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:10mm 12mm;box-sizing:border-box;page-break-after:always}.pg:last-child{page-break-after:auto}.cab{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:10px}.g{display:grid;grid-template-columns:repeat('+c+',1fr);gap:3mm}.i{text-align:center;page-break-inside:avoid}.i img{width:100%;height:'+h+'mm;object-fit:contain;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'+
-    pgs.map((g,n)=>'<div class="pg">'+cab(n)+'<div class="g">'+g.map((x,i)=>'<div class="i"><img src="'+x.url+'"><div style="font-size:9.5px;line-height:1.15"><b>'+(n*por+i+1)+'</b> · '+esc(String(a.paciente_nome||'').toUpperCase())+(x.legenda?'<br>'+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>'); d.close();
+  const d = f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Imagens do exame</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:12px;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:10mm 12mm;box-sizing:border-box;page-break-after:always}.pg:last-child{page-break-after:auto}.cab{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:10px}.g{display:grid;grid-template-columns:repeat('+c+',1fr);gap:3mm}.i{text-align:center;page-break-inside:avoid}.i img{width:'+(c===1?'117mm':'100%')+';height:'+h+'mm;object-fit:contain;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'+
+    pgs.map((g,n)=>'<div class="pg">'+cab(n)+'<div class="g">'+g.map((x,i)=>'<div class="i"><img src="'+x.url+'"><div style="font-size:9.5px;line-height:1.15"><b>'+(n*por+i+1)+'</b> · '+esc(String(a.paciente_nome||'').toUpperCase())+(x.legenda?(c===1?' · ':'<br>')+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>'); d.close();
   const im = Array.from(d.images); await Promise.all(im.map(i=>i.complete ? 1 : new Promise(r=>{ i.onload = i.onerror = r; setTimeout(r, 20000); }))); const ruim = im.filter(i=>!i.naturalWidth).length;
   if(ruim) return aviso(ruim+' imagem(ns) não carregaram. Feche, atualize e tente de novo.','erro'); if(document.body.contains(w)) imp(); }
 /* v351 (médico na sala, 07/12/2026: "ele define a sequência"): ordem das fotos — arrastar ou antes/depois; grava a ordem de cada foto */
@@ -14856,7 +14873,7 @@ function cmImgMove(de, pa){ const ag = S.cm.sel, L = (S.cm.imgs||{})[ag]||[]; _i
   L.splice(pa, 0, L.splice(de,1)[0]); const mud = []; L.forEach((x,i)=>{ if(+x.ordem!==i+1){ x.ordem = i+1; mud.push([x.id, i+1]); } }); cmImgsRedesenha();
   _imgFila = _imgFila.then(async ()=>{ const r = await Promise.all(mud.map(m=>sb.from('idad_laudo_img').update({ ordem:m[1] }).eq('id', m[0]).select('id').maybeSingle())); if(r.some(x=>x.error || !x.data)){ aviso('A nova sequência não foi gravada. Confira a internet.','erro'); await cmImgsCarregar(ag); cmImgsRedesenha(); } }).catch(e=>aviso('A nova sequência não foi gravada: '+(e.message||e),'erro')); }
 async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{}; if(String(ag).slice(0,4)==='pac:'){ C.imgs[ag] = []; return []; }
-  const r = await sb.from('idad_laudo_img').select('id,path,ordem,imprimir,legenda').eq('agenda_id', ag).eq('ativo', true).order('ordem');
+  await imgTamCarregar(); const r = await sb.from('idad_laudo_img').select('id,path,ordem,imprimir,legenda').eq('agenda_id', ag).eq('ativo', true).order('ordem');
   const L = r.data||[]; if(L.length){ const u = await sb.storage.from('laudo-img').createSignedUrls(L.map(x=>x.path), 3600); (u.data||[]).forEach((d,i)=>{ if(L[i]) L[i].url = d.signedUrl; }); }
   C.imgs[ag] = L; return L; }
 function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm-imgs'); if(a && e) e.innerHTML = cmImgsHtml(a); cmCapStrip(); }
@@ -15090,19 +15107,21 @@ function cmImprimirCore(texto, tipo, crm, imgs){
   const old = document.getElementById('cm-prt-wrap'); if(old) old.remove();
   const wrap = document.createElement('div'); wrap.id = 'cm-prt-wrap'; wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;flex-direction:column;padding:10px';
   wrap.innerHTML = '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;background:#fff;border-radius:12px 12px 0 0;padding:8px 10px"><b style="font-size:15px">'+(cmImpSoVer?'👁 Prévia — ainda NÃO foi salvo':'📄 '+esc(CM_NOME[tipo]||'Documento'))+'</b>'+
-    '<span style="display:flex;gap:8px"><button class="bt" id="cm-prt-imp">🖨 Imprimir / PDF</button><button class="bt g" id="cm-prt-fec">✕ Fechar</button></span></div>';
+    '<span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:#0f172a">'+((imgs||[]).length && p.id ? imgTamSel(p.id, 'cm-prt-tam') : '')+'<button class="bt" id="cm-prt-imp">🖨 Imprimir / PDF</button><button class="bt g" id="cm-prt-fec">✕ Fechar</button></span></div>';
   const f = document.createElement('iframe'); f.id = 'cm-prt'; f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px'; wrap.appendChild(f); document.body.appendChild(wrap);
   document.getElementById('cm-prt-fec').onclick = ()=>wrap.remove(); document.getElementById('cm-prt-imp').onclick = ()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } };
   const soVer = cmImpSoVer; cmImpSoVer = false; const w = f.contentWindow;   // v351: prévia impressa sai marcada como rascunho
   /* v366 (Renato 07/12/2026: "são muitos pacientes e exames, as folhas têm que vir com o nome do paciente para todas as fotos"): laudo e assinatura na 1ª folha;
      as fotos vão em folhas próprias, cada uma com paciente, registro, nascimento, exame, data, médico e "Folha x de y", e o nome também embaixo de cada foto */
-  const L = imgs||[], c = L.length<=8 ? 2 : 3, por = c===2 ? 8 : L.length<=15 ? 15 : 18, hf = c===2 ? 54 : por===15 ? 42 : 34, pgs = []; for(let z=0; z<L.length; z+=por) pgs.push(L.slice(z, z+por));
+  const L = imgs||[], G = imgGrade(p.id, L.length), c = G.c, por = G.por, hf = G.hl, dtImp = _cmImpData, pgs = [];
+  const st = document.getElementById('cm-prt-tam'); if(st) st.onchange = async () => { if(await imgTamSet(p.id, st.value)){ cmImpSoVer = soVer; _cmImpData = dtImp; cmImprimirCore(texto, tipo, crm, imgs); } };
+  for(let z=0; z<L.length; z+=por) pgs.push(L.slice(z, z+por));
   const P = (S.capt.pac||{})[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, nome = esc(String(a.paciente_nome||P.nome||'').toUpperCase()), dt = _cmImpData ? new Date(_cmImpData) : new Date(), exa = String(texto||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||''; _cmImpData = null;
   const ras = '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:4px;margin-bottom:8px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>';
   const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>Feira de Santana · BA</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
-  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.pf{page-break-before:always;padding:9mm 12mm 0;box-sizing:border-box}.pf .cab{margin-bottom:8px}.gf{display:grid;grid-template-columns:repeat('+c+',1fr);gap:2mm 3mm}.if{text-align:center;page-break-inside:avoid;font-size:9.5px;line-height:1.15;overflow:hidden}.if div{padding-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.if img{width:100%;height:'+hf+'mm;object-fit:contain;background:#000;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{page-break-inside:avoid;margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
+  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.pf{page-break-before:always;padding:9mm 12mm 0;box-sizing:border-box}.pf .cab{margin-bottom:8px}.gf{display:grid;grid-template-columns:repeat('+c+',1fr);gap:2mm 3mm}.if{text-align:center;page-break-inside:avoid;font-size:9.5px;line-height:1.15;overflow:hidden}.if div{padding-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.if img{width:'+(c===1?'117mm;margin:0 auto':'100%')+';height:'+hf+'mm;object-fit:contain;background:#000;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{page-break-inside:avoid;margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
     cab(1)+'<div class="tx"'+(L.length?' style="min-height:120mm"':'')+'>'+cmTxtFmt(texto)+'</div><div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div>'+
-    pgs.map((g,n)=>'<div class="pg pf">'+(soVer?ras:'')+cab(n+2)+'<div class="gf">'+g.map((x,q)=>'<div class="if"><img src="'+x.url+'"><div><b>'+(n*por+q+1)+'</b> · '+nome+(x.legenda?'<br>'+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>');
+    pgs.map((g,n)=>'<div class="pg pf">'+(soVer?ras:'')+cab(n+2)+'<div class="gf">'+g.map((x,q)=>'<div class="if"><img src="'+x.url+'"><div><b>'+(n*por+q+1)+'</b> · '+nome+(x.legenda?(c===1?' · ':'<br>')+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>');
   w.document.close();
 }
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
