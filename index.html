@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v376">
+<meta name="rf-versao" content="v377">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v376',
+  versao : 'v377',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5892,7 +5892,7 @@ function pacOsHtml(id){
   // v192 (Renato 30/11/2026: "essa tela tem que ficar igual a esse modelo TISS"): a OS segue os blocos e a numeração da guia SP/SADT do papel
   const opOS = convOpId(e.conv), opR = opOS ? tissOp(opOS) : {}, ctOS = opOS ? (S.tiss.contratos.find(c=>c.operadora_id===opOS && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===opOS) || {}) : {};
   const solP = S.tiss.profs.find(x=>x.id===(e.solProfId||e.profId))||{};
-  const itsOS = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsOS.length===1 && /CONSULTA/i.test((tissIt(itsOS[0].itemId)||{}).descricao||''));
+  const itsOS = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsOS.length===1 && tissEhCons(tissIt(itsOS[0].itemId)));
   const senOS = (itsOS.find(x=>!x.pacDe && x.senha)||itsOS.find(x=>x.senha)||{}).senha||'';
   const Ti = (k, tipo, extra, ph) => '<input id="os-f-'+k+'"'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(e[k]==null?'':e[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+' oninput="_osEd.'+k+'=this.value;if(this.value)this.closest(\'.tc\').classList.remove(\'req\')" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>';
   const Ts = (k, ops, extra) => '<select id="os-f-'+k+'" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>'+ops.map(o=>{ const v = Array.isArray(o)?o[0]:o, t = Array.isArray(o)?o[1]:o; return '<option value="'+esc(v)+'"'+(String(e[k]||'')===String(v)?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select>';
@@ -6057,7 +6057,7 @@ function osMedRot(e){ const p = S.tiss.profs.find(x=>x.id===e.profId); return p 
 function osMedDigitado(v){ const e = _osEd, t = String(v||'').trim(), n = permNorm(t), p = S.tiss.profs.find(x=>permNorm(x.nome)===n);
   if(p){ e.profId = p.id; e.medTxt = ''; osProfMudou(); } else { e.profId = ''; e.medTxt = t.toUpperCase(); const el = document.getElementById('os-f-med'); if(el) el.value = e.medTxt; } }
 function osMenuHtml(id, ro){
-  const e = _osEd, itsE = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsE.length===1 && /CONSULTA/i.test((tissIt(itsE[0].itemId)||{}).descricao||''));   // v219: mesma regra do cabeçalho, para pintar a Senha do item
+  const e = _osEd, itsE = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsE.length===1 && tissEhCons(tissIt(itsE[0].itemId)));   // v219: mesma regra do cabeçalho, para pintar a Senha do item
   if(_osMenu==='atend'){ const l = _pacOS.lista; if(!l.length) return '<div class="vazio">Nenhuma OS anterior.</div>';
     return '<table><thead><tr><th>OS</th><th>Data</th><th>Tipo</th><th>Convênio</th><th>Médico</th><th>Situação</th></tr></thead><tbody>'+l.map(x=>{ const s = AG_ST[x.status]||['','#666'];
       return '<tr style="cursor:pointer'+(x.id===e.id?';background:#e8f1ff':'')+'" onclick="osAbrir(\''+x.id+'\',\''+id+'\')"><td>'+(x.os_numero||'—')+'</td><td>'+dataBR(x.data)+' '+agHM(x.hora)+'</td><td>'+(AG_TIPO[x.tipo]||'')+'</td><td>'+esc(agConvRot(x))+'</td><td>'+esc(agNome(x.profissional_id))+'</td><td style="color:'+s[1]+';font-weight:700">'+s[0]+'</td></tr>'; }).join('')+'</tbody></table>'; }
@@ -6136,7 +6136,7 @@ function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')
   if(!it){ aviso('Código não encontrado na tabela. Cadastre em Convênios e preços.','erro'); return pacDesenhar(_pacReg.id); }
   const x = e.itens[i]; x.itemId = it.id; x.auto = true; x.codConv = '';
   x.valor = opId ? tissPreco(opId, it.id, e.data) : (((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor ?? x.valor);
-  if(i===0) e.tipo = /CONSULTA/i.test(it.descricao||'') ? 'consulta' : e.tipo==='consulta' ? 'exame' : e.tipo;
+  if(i===0) e.tipo = tissEhCons(it) ? 'consulta' : e.tipo==='consulta' ? 'exame' : e.tipo;
   if(i===0 && e.tipo==='exame' && e.tpAtd==='04') e.tpAtd = '23';
   if(i===0 && !e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258: OS nova começa com o Tp Atd em branco
   const pcs = osPacotes(i);   // v189: pacote do convênio entra junto
@@ -6264,7 +6264,7 @@ async function osBaixaKit(aid){ try{ const r = await sb.rpc('cpe_os_baixa_kit', 
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   if(osGuiaRegra(e)!=='auto' && !osGuiaNum(e)) f.push('Guia ('+osGuiaPh(e)+')');   // v372
-  const cons = its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||''); if(cons) return f;
+  const cons = its.length===1 && tissEhCons(tissIt(its[0].itemId)); if(cons) return f;
   if(!String(e.goper||'').trim() && osGoperObrig(e)) f.push('7 - Nº da guia atribuído pela operadora');
   if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
   if(!e.dataAut) f.push('4 - Data da autorização');
@@ -6273,6 +6273,7 @@ function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   return f; }
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
+  { const L = e.itens.filter(x=>x.itemId).map(x=>tissIt(x.itemId)); if(L.length && L.every(tissSemCobr) && !confirm(L[0].descricao+' não é cobrada do convênio.\n\nGerar a guia assim mesmo?')) return; }
   const falta = osFaltaAut(e); if(falta.length) return aviso('A guia não foi gerada. Preencha na OS: '+falta.join(' · '),'erro');
   if(!String(e.goper||'').trim() && osGoperRegra(e)==='auto'){ try{ const r = await sb.rpc('cpe_goper_proximo', { p_op: convOpId(e.conv) });   // v211
       if(r.error || r.data==null) return aviso('Numeração automática do G. Oper. não configurada ou esgotada neste convênio (Convênios e procedimentos).','erro');
@@ -6283,7 +6284,7 @@ async function osGuia(){
   const procs = [], desps = [];
   e.itens.forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(convOpId(e.conv), x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
   if(!procs.length) return aviso('A OS precisa de pelo menos um procedimento para gerar a guia.','erro');
-  const cons = procs.length===1 && !desps.length && /CONSULTA/i.test((tissIt(procs[0].itemId)||{}).descricao||'');
+  const cons = procs.length===1 && !desps.length && tissEhCons(tissIt(procs[0].itemId));
   S.tiss.filtro = e.conv; tissGuiaNova(cons ? 'consulta' : 'sadt');
   const f = S.tiss.form, p = _pacReg; let nGuia = osGuiaNum(e, a.os_numero); if(!String(e.guia||'').trim() && osGuiaRegra(e)==='auto' && S.tiss.guias.some(g=>g.operadora_id===f.opId && String(g.numero_guia_prestador)===nGuia)) nGuia = '';   // v372: nº automático já usado em outra guia → segue a sequência
   Object.assign(f, { numeroGuia:nGuia, agendaId:a.id, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
@@ -10834,6 +10835,11 @@ async function osAprenderPacotes(){ const e = _osEd, opId = convOpId(e.conv); if
 const tissOp = id => S.tiss.ops.find(o=>o.id===id) || {};
 const tissCt = id => S.tiss.contratos.find(c=>c.id===id) || {};
 const tissIt = id => S.tiss.itens.find(i=>i.id===id) || null;
+/* v377 (Renato 07/12/2026: "faltou consulta revisão, revisão de cirurgia e outros que tem no Smart"): tiss_itens.cons_ord marca os serviços de consultório do Smart, na ordem de uso.
+   Revisão, receita e relatório não são cobrados (no Smart saíam com R$ 0): não pedem pagamento e não geram guia sozinhos. */
+const tissEhCons = i => !!i && (i.cons_ord!=null || /CONSULTA/i.test(i.descricao||''));
+const tissSemCobr = i => !!i && /REVIS[AÃ]O|^RECEITA|^RELAT[OÓ]RIO/i.test(i.descricao||'');
+function agFree(a){ return !!a && !(+a.valor>0) && tissSemCobr(tissIt(a.item_id)); }
 const tissItCod = (tab, cod) => S.tiss.itens.find(i=>i.tabela===tab && i.codigo===cod) || null;
 function tissPreco(opId, itemId, data){ // valor vigente na data (ou o mais recente)
   const l = S.tiss.precos.filter(p=>p.operadora_id===opId && p.item_id===itemId && (!data || p.vigencia_inicio<=data)).sort((a,b)=>a.vigencia_inicio<b.vigencia_inicio?1:-1);
@@ -10843,7 +10849,7 @@ function tissPreco(opId, itemId, data){ // valor vigente na data (ou o mais rece
    código do convênio (10101012; Planserv 00014302). tiss_depara = o que o Smart cobrou de verdade por convênio; consulta sem registro usa a consulta padrão. Só troca item interno (tabela 00). */
 function tissCobr(opId, itemId){ const it = tissIt(itemId), op = opId && tissOp(opId); if(!it || !opId || !op || op.prepago || it.tipo!=='proc' || String(it.tabela||'')!=='00') return itemId;
   const d = (S.tiss.depara||[]).find(x=>x.operadora_id===opId && x.codigo===String(it.codigo||'').toUpperCase()); if(d && tissIt(d.item_id)) return d.item_id;
-  if(!/CONSULTA/i.test(it.descricao||'') || /REVIS|NUTRI|PSIC[OÓ]L|ANEST|CARLINHOS/i.test(it.descricao||'')) return itemId;
+  if(!/CONSULTA/i.test(it.descricao||'') || /REVIS|NUTRI|PSIC[OÓ]L|ANEST|CARLINHOS|PROGRAMA/i.test(it.descricao||'')) return itemId;
   const c = S.tiss.itens.find(i=>i.codigo===(/^Planserv/i.test(op.nome||'')?'00014302':'10101012') && i.tabela==='22' && S.tiss.precos.some(x=>x.operadora_id===opId && x.item_id===i.id)); return c ? c.id : itemId; }
 function tissItensDoConv(opId, tipo){ // itens com preço neste convênio primeiro, depois o resto
   const com = new Set(S.tiss.precos.filter(p=>p.operadora_id===opId).map(p=>p.item_id));
@@ -10898,7 +10904,7 @@ function convOpId(c){ c = String(c||''); return c.indexOf('pp:')===0 ? c.slice(3
    Regra por convênio em tiss_operadoras.guia_cons / guia_exame, tirada de 2.700 OS do Smart (osm_ctle_cnv): auto = série + nº da OS (Smart 126 00015487);
    goper / senha = o mesmo número que a recepção já digita na OS; digitar = número do convênio. No MR a série é 2 + ano, para nunca repetir número já usado pelo Smart (1 + ano). */
 const GUIA_REGRAS = [['auto','Automática (série + nº da OS)'],['digitar','Digitar o nº do convênio'],['goper','Igual ao G. Oper.'],['senha','Igual à senha']];
-function osEhConsulta(e){ const its = (e.itens||[]).filter(x=>x.itemId); return its.length ? its.length===1 && /CONSULTA/i.test((tissIt(its[0].itemId)||{}).descricao||'') : e.tpAtd==='04' || (!e.tpAtd && e.tipo==='consulta'); }
+function osEhConsulta(e){ const its = (e.itens||[]).filter(x=>x.itemId); return its.length ? its.length===1 && tissEhCons(tissIt(its[0].itemId)) : e.tpAtd==='04' || (!e.tpAtd && e.tipo==='consulta'); }
 function osGuiaRegra(e){ const id = convOpId((e||{}).conv), o = id ? (tissOp(id)||{}) : {}; return (id && !convPP(e.conv) ? (osEhConsulta(e) ? o.guia_cons : o.guia_exame) : '') || 'auto'; }
 function osGuiaNum(e, num){ const t = String(e.guia||'').trim(); if(t) return t; const r = osGuiaRegra(e), n = num || e.os_numero;
   if(r==='goper') return String(e.goper||'').trim(); if(r==='senha') return String(((e.itens||[]).find(x=>String(x.senha||'').trim())||{}).senha||'').trim();
@@ -13123,7 +13129,7 @@ function agCartao(a){
   if(a.status==='atendido' && a.guia_id) acoes.push(bt('tissGuiaAbrir(\''+a.guia_id+'\')','Ver guia'));
   if(a.pago) acoes.push(bt('rcAbrirAgenda(\''+a.id+'\')','💰 Rastrear pagamento'));
   if(agFaltaPagar(a) && a.status!=='chegou' && a.status!=='confirmado' && a.status!=='agendado') acoes.push(bt('agReceber(\''+a.id+'\')','💰 Receber',''));
-  if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago){ const i = acoes.findIndex(x=>x.indexOf('agAtender(')>=0); if(i>=0) acoes[i] = bt('agAtender(\''+a.id+'\')','💰 Receber e atender',''); }
+  if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago && !agFree(a)){ const i = acoes.findIndex(x=>x.indexOf('agAtender(')>=0); if(i>=0) acoes[i] = bt('agAtender(\''+a.id+'\')','💰 Receber e atender',''); }
   return '<div onclick="agEditar(\''+a.id+'\')" style="cursor:pointer;background:'+s[2]+';border-left:4px solid '+s[1]+';border-radius:8px;padding:6px 9px;margin:3px 0">'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(a.paciente_nome)+'</b>'+
     (a.encaixe?'<span style="font-size:11px;font-weight:800;background:#d97706;color:#fff;border-radius:5px;padding:1px 6px">ENCAIXE</span>':'')+
@@ -13238,10 +13244,13 @@ function agModal(){
   const Sel = (k, rot, ops) => '<label style="flex:1;min-width:140px">'+rot+'<select onchange="_agEd.'+k+'=this.value;'+(k==='tipo'?'_agEd.item_id=\'\';':'')+(k==='operadora_id'||k==='tipo'||k==='origem'?'agModal()':'')+'"'+(ro?' disabled':'')+'>'+ops.map(o=>'<option value="'+o[0]+'"'+(String(a[k]||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
   const lin = (...x) => '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">'+x.join('')+'</div>';
   // v143: a lista aparece mesmo sem convênio; filtra pelo tipo (consulta x exame/cirurgia); com convênio, só o que tem preço nele
-  const ehCons = i => /CONSULTA/i.test(i.descricao||'');
+  const ehCons = tissEhCons;
   let procs = (a.operadora_id ? tissItensDoConv(a.operadora_id, 'proc').filter(i=>S.tiss.precos.some(p=>p.operadora_id===a.operadora_id && p.item_id===i.id))
     : S.tiss.itens.filter(i=>i.tipo==='proc' && ((i.usos||0)>=20 || (S.ag.ppart||[]).some(p=>p.item_id===i.id && +p.valor>0))).sort((x,y)=>(y.usos||0)-(x.usos||0) || String(x.descricao||'').localeCompare(y.descricao||''))).filter(i=>a.tipo==='consulta' ? ehCons(i) : !ehCons(i));
   if(!a.operadora_id){ const vist = new Set(); procs = procs.filter(i=>{ const k = (i.descricao||'').replace(/PACOTE|PCT|UNIMED|\s+/g,' ').trim(); if(vist.has(k)) return false; vist.add(k); return true; }); }
+  if(a.tipo==='consulta'){   // v377: a consulta padrão, as revisões, o que tem preço e depois todas as outras do Smart
+    const com = new Set(procs.map(i=>i.id)), pri = procs.filter(i=>!tissSemCobr(i)).slice(0,1), o = i => (i.cons_ord!=null && i.cons_ord<=2 ? 0 : com.has(i.id) ? 1000 : 2000) + (i.cons_ord==null ? 500 : i.cons_ord);
+    procs = pri.concat(procs.concat(S.tiss.itens.filter(i=>i.tipo==='proc' && i.cons_ord!=null && !com.has(i.id))).filter(i=>i!==pri[0]).sort((x,y)=>o(x)-o(y))); }
   if(a.item_id && !procs.some(i=>i.id===a.item_id)){ const it = tissIt(a.item_id); if(it) procs = [it].concat(procs); }
   _agProcs = procs;
   if(a.tipo==='consulta' && !a.item_id && procs[0]) a.item_id = procs[0].id;
@@ -13269,7 +13278,8 @@ function agModal(){
   if(a.pagamento && a.pagamento!=='convenio') h += lin('<label style="flex:1;min-width:140px">'+(a.pagamento==='prepago'?'Valor pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' (R$)':'Valor particular (R$)')+'<input type="number" step="0.01" value="'+(a.valor==null?'':a.valor)+'" onchange="_agEd.valor=this.value===\'\'?null:Number(this.value)"'+(ro?' disabled':'')+'></label>',
     '<div style="flex:2;min-width:220px;font-size:12.5px;color:var(--fraco);margin-top:20px">'+(a.pagamento==='prepago'?'Pré-pago: o paciente já vem autorizado com a guia do pré-pago. Nada é cobrado na recepção — o atendimento entra no Fechamento pré-pago do mês. ':'Particular não gera guia de convênio. O pagamento entra no Financeiro do IDAD e é acompanhado em Dinheiro a caminho.')+'</div>');
   h += lin(Sel('origem','Marcado por', Object.entries(AG_ORIG)), '<label style="flex:1;min-width:140px;display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"'+(a.encaixe?' checked':'')+' onchange="_agEd.encaixe=this.checked" style="width:auto;margin:0"'+(ro?' disabled':'')+'> Encaixe</label>', I('obs','Observação'));
-  if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago) h += agPagaNaHora(a)
+  if(agFree(a)) h += '<div class="rc-prev">✔ <b>Sem cobrança:</b> revisão, receita e relatório não geram pagamento nem guia.</div>';
+  else if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago) h += agPagaNaHora(a)
     ? '<div class="rc-prev">💰 <b>Paciente na recepção:</b> o pagamento é registrado agora, junto com o agendamento.</div>'
     : '<div class="rc-prev" style="background:#FFF4CC;border-color:#f3d36b;color:#7a5a00">📱 Marcado por '+esc(AG_ORIG[a.origem]||'')+': o pagamento fica <b>a receber</b> e é cobrado na chegada (o sistema não deixa atender sem pagar).</div>';
   if(a.pago) h += '<div class="rc-prev">✔ Pago '+brl(+a.valor_pago||0)+' · '+esc(a.forma_pag||'')+'</div>';
@@ -13290,7 +13300,7 @@ function agConvSel(v){ const a = _agEd;
    Grava pela RPC agenda_exame_novo: código que já existe é reaproveitado; convênio exige código TUSS e o preço fica com o faturamento. ===== */
 var _agProcs = [];
 const agN = v => String(v||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function agProcOps(q){ const a = _agEd, pal = agN(q).split(/\s+/).filter(Boolean), bate = i => { const t = agN(i.codigo+' '+(i.descricao||'')); return pal.every(p=>t.indexOf(p)>=0); }, cons = i => /CONSULTA/i.test(i.descricao||'');
+function agProcOps(q){ const a = _agEd, pal = agN(q).split(/\s+/).filter(Boolean), bate = i => { const t = agN(i.codigo+' '+(i.descricao||'')); return pal.every(p=>t.indexOf(p)>=0); }, cons = tissEhCons;
   let L = _agProcs.filter(bate).map(i=>[i.id, i.codigo+' · '+(i.descricao||'')]);
   if(pal.length){ const ja = new Set(_agProcs.map(i=>i.id)); L = L.concat(S.tiss.itens.filter(i=>i.tipo==='proc' && !ja.has(i.id) && (a.tipo==='consulta' ? cons(i) : !cons(i)) && bate(i)).map(i=>[i.id, i.codigo+' · '+(i.descricao||'')+(a.operadora_id ? ' (sem preço neste convênio)' : ' (sem valor cadastrado)')])); }
   return '<option value="">'+(pal.length ? (L.length ? '— '+L.length+' encontrado(s), escolha —' : '— nenhum encontrado —') : '—')+'</option>'+L.map(o=>'<option value="'+o[0]+'"'+(!pal.length && String(a.item_id||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join(''); }
@@ -13310,8 +13320,10 @@ async function agExSalvar(bt){ const a = _agEd, n = a._novo, er = t => { const e
   if(v!=null && !a.operadora_id && !(S.ag.ppart = S.ag.ppart||[]).some(p=>p.item_id===it.id)) S.ag.ppart.push({ item_id:it.id, valor:v });
   a._novo = null; a.item_id = it.id; if(v!=null) a.valor = v; aviso(r.data.novo ? '✔ Exame cadastrado: '+it.codigo+' · '+it.descricao : 'Esse código já existia e foi usado: '+it.codigo+' · '+it.descricao, 'ok'); agModal(); }
 function agItemSel(v){ const a = _agEd; a.item_id = v;
-  if(a.pagamento==='prepago'){ const pv = tissPreco(a.operadora_id, v, a.data); if(pv!=null) a.valor = pv; }
-  else if(a.pagamento && a.pagamento!=='convenio'){ const pp = (S.ag.ppart||[]).find(x=>x.item_id===v); if(pp) a.valor = +pp.valor; }
+  // v377: trocou para um serviço sem preço → não leva o valor do anterior; revisão, receita e relatório entram com R$ 0
+  const free = tissSemCobr(tissIt(v));
+  if(a.pagamento==='prepago'){ const pv = tissPreco(a.operadora_id, v, a.data); a.valor = free ? 0 : pv; }
+  else if(a.pagamento && a.pagamento!=='convenio'){ const pp = (S.ag.ppart||[]).find(x=>x.item_id===v); a.valor = free ? 0 : pp ? +pp.valor : null; }
   agModal(); }
 function agPac(nome){ _agEd.paciente_nome = nome; const p = S.ag.pacs.find(x=>x.nome===nome);
   _agEd.paciente_id = p ? p.id : null;
@@ -13356,7 +13368,7 @@ async function agSalvar(atender){
   if(r.error) return erro('Não salvou: '+r.error.message);
   if(a.paciente_id && a.nascimento && !a._nascFicha && !a._novaFicha){ const n = await sb.from('idad_pacientes').update({ nascimento:a.nascimento }).eq('id', a.paciente_id).is('nascimento', null).select('id'); if(!n.error && (n.data||[]).length){ const f = S.ag.pacs.find(x=>x.id===a.paciente_id); if(f) f.nascimento = a.nascimento; } }
   if(r.data.data !== S.ag.dia) S.ag.dia = r.data.data;
-  if(reg.valor!=null && reg.item_id && reg.pagamento!=='prepago'){ sb.from('particular_precos').upsert({ item_id: reg.item_id, valor: reg.valor, atualizado_em: new Date().toISOString() }).then(()=>{});
+  if(reg.valor!=null && reg.item_id && reg.pagamento!=='prepago' && !tissSemCobr(tissIt(reg.item_id))){ sb.from('particular_precos').upsert({ item_id: reg.item_id, valor: reg.valor, atualizado_em: new Date().toISOString() }).then(()=>{});
     const k = (S.ag.ppart = S.ag.ppart||[]).find(x=>x.item_id===reg.item_id); if(k) k.valor = reg.valor; else S.ag.ppart.push({ item_id: reg.item_id, valor: reg.valor }); }
   const i = S.ag.lista.findIndex(x=>x.id===r.data.id); if(i>=0) S.ag.lista[i] = r.data; else S.ag.lista.push(r.data);
   S.modal = null;
@@ -15196,6 +15208,7 @@ function cmImprimirCore(texto, tipo, crm, imgs){
 /* ---------- ATENDIMENTO EM UMA TELA: do horário para a guia ---------- */
 function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
+  if(agFree(a) && !a.guia_id){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido · '+tissIt(a.item_id).descricao+' (sem cobrança).'); }
   if(a.pagamento==='prepago'){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido · pré-pago '+(tissOp(a.operadora_id).nome||'')+'. Confira a guia do pré-pago na OS (G. Oper.); entra no fechamento do mês.'); }
   if(a.pagamento && a.pagamento!=='convenio'){ if(a.pago){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido (pagamento já registrado: '+brl(+a.valor_pago||0)+').'); } return agReceber(id); }
   if(!a.operadora_id) return aviso('Informe o convênio ou o pagamento particular no agendamento antes de atender.','erro');
@@ -15371,14 +15384,14 @@ async function agReceberSalvar(){
 }
 
 /* ---------- v145 (Renato, 23/11/2026): particular marcado na recepção paga na hora; o que ficar sem pagar fica em vermelho ---------- */
-function agPagaNaHora(a){ return a && a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago && (a.origem||'recepcao')==='recepcao'; }
+function agPagaNaHora(a){ return a && !agFree(a) && a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago && (a.origem||'recepcao')==='recepcao'; }
 function agReceberFechar(){
   const r = _agRec, a = r && S.ag.lista.find(x=>x.id===r.id); fecharModal();
   if(a && !a.pago) aviso('⚠ '+a.paciente_nome+' ficou SEM PAGAMENTO registrado. Fica em vermelho na Agenda até receber.','erro');
 }
 /* particular que já devia estar pago: marcado na recepção, já chegou/foi atendido, ou o dia já passou */
 function agFaltaPagar(a){
-  if(!a || !a.pagamento || a.pagamento==='convenio' || a.pago ||   /* v214: pré-pago também é cobrado na recepção */ a.status==='cancelado' || a.status==='faltou') return false;
+  if(!a || !a.pagamento || a.pagamento==='convenio' || a.pago || agFree(a) ||   /* v214: pré-pago também é cobrado na recepção */ a.status==='cancelado' || a.status==='faltou') return false;
   return (a.origem||'recepcao')==='recepcao' || a.status==='chegou' || a.status==='atendido' || a.data < hojeISO();
 }
 
