@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v373">
+<meta name="rf-versao" content="v374">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v373',
+  versao : 'v374',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5875,6 +5875,7 @@ function pacOsHtml(id){
   if(!S.tiss._pctOk){ S.tiss._pctOk = true; pctCarregar(); }   // v189
   if(p && p.prontuario && _pacCid.pront!==p.prontuario) setTimeout(()=>osCidCarregar(p.prontuario), 0);   // v200
   if(!_osEd || (_osEd._pid!==id)){ const a = _pacOS.lista.find(x=>x.id===_pacOS.sel); _osEd = a ? osDeAgenda(a, p) : osNovaEd(p); _osEd._pid = id; }
+  if(_osEd && !_osEd.guia_id && convOpId(_osEd.conv)) _osEd.itens.forEach(x=>{ if(x.itemId && x.auto!==false && x.valor==null){ const v = tissPreco(convOpId(_osEd.conv), x.itemId, _osEd.data); if(v!=null) x.valor = v; } });   // v374: OS gravada sem o valor recebe o preço do convênio ao abrir
   const e = _osEd, gOS = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null;
   const ro = e.status==='atendido' && e.guia_id && !(gOS && gOS.status==='aberta') ? ' disabled' : '';   // v174: com a guia ainda ABERTA (fora de lote) a OS continua editável
   const In = (k, w, tipo, extra) => '<input id="os-f-'+k+'"'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(e[k]==null?'':e[k])+'" style="width:'+w+'px" oninput="_osEd.'+k+'=this.value" onchange="_osEd.'+k+'=this.value'+(extra||'')+'"'+ro+'>';   // v191: oninput guarda na hora (no Android o redesenho apagava o que foi digitado)
@@ -6072,7 +6073,7 @@ function osMenuHtml(id, ro){
   const selProf = (k, i, x, vazio) => '<select style="width:112px" onchange="_osEd.itens['+i+'].'+k+'=this.value"'+ro+'><option value="">'+vazio+'</option>'+profs.map(p=>'<option value="'+p.id+'"'+(x[k]===p.id?' selected':'')+'>'+pNome(p)+'</option>').join('')+'</select>';
   // v155: mesmas colunas e ordem do Smart: Tp · Código · Descrição · Qtd · Setor · St · Médico · Auxiliar · CH · Valor · Cód. Conv · Tab. · Senha · Status Fat.
   return '<div style="overflow-x:auto"><table class="ostb" style="font-size:13px"><thead><tr><th>Tp</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Setor</th><th>St</th><th>Médico</th><th>Auxiliar</th><th>CH</th><th style="text-align:right">Valor</th><th>Cód. Conv</th><th>Tab.</th><th>Senha</th><th>Status Fat.</th><th></th></tr></thead><tbody>'+
-    e.itens.map((x,i)=>{ const it = tissIt(x.itemId);
+    e.itens.map((x,i)=>{ const it = tissIt(x.itemId), itC = it && convOpId(e.conv) && !convPP(e.conv) ? tissIt(tissCobr(convOpId(e.conv), it.id)) : null;
       return '<tr'+(it?'':' style="background:#cfe6ff"')+'><td>'+(it ? (it.tipo==='proc'?'S':(it.codigo_despesa==='02'?'D':'M')) : 'S')+'</td>'+
         '<td style="white-space:nowrap"><input id="os-cod-'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(it?it.codigo:'')+'" placeholder="código+Enter" style="width:92px" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey||event.metaKey)){event.preventDefault();servAbrir('+i+',this.value);return;} if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="osItemSet('+i+',this.value)"'+ro+'>'+(ro?'':'<button type="button" class="bt g mini" title="Procurar procedimento (Ctrl+Enter)" style="padding:3px 6px;margin-left:2px" onclick="servAbrir('+i+',document.getElementById(\'os-cod-'+i+'\').value)">🔍</button>')+'</td>'+
         '<td style="min-width:130px;font-weight:600;line-height:1.2;font-size:12.5px">'+(x.pacDe?'<span title="Pacote incluído automaticamente com o exame" style="color:#0e8a9a">📦 </span>':'')+esc(it?it.descricao||'':'')+'</td>'+
@@ -6083,8 +6084,8 @@ function osMenuHtml(id, ro){
         '<td>'+selProf('auxId', i, x, '—')+'</td>'+
         '<td><input value="'+esc(x.ch||'')+'" style="width:40px" onchange="_osEd.itens['+i+'].ch=this.value"'+ro+'></td>'+
         '<td style="text-align:right"><input type="number" step="0.01" value="'+(x.valor==null?'':x.valor)+'" style="width:74px;text-align:right" onchange="_osEd.itens['+i+'].valor=this.value===\'\'?null:Number(this.value);_osEd.itens['+i+'].auto=false;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
-        '<td><input value="'+esc(x.codConv!=null&&x.codConv!==''?x.codConv:(it?it.codigo:''))+'" style="width:84px" title="Código do procedimento no convênio" onchange="_osEd.itens['+i+'].codConv=this.value"'+ro+'></td>'+
-        '<td style="white-space:nowrap">'+esc(it?it.tabela||'':'')+'</td>'+
+        '<td><input value="'+esc(x.codConv!=null&&x.codConv!==''?x.codConv:(it?(itC||it).codigo:''))+'" style="width:84px" title="Código do procedimento no convênio" onchange="_osEd.itens['+i+'].codConv=this.value"'+ro+'></td>'+
+        '<td style="white-space:nowrap">'+esc(it?(itC||it).tabela||'':'')+'</td>'+
         '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" placeholder="senha" style="width:76px'+(exame && !x.pacDe && !String(x.senha||'').trim()?';background:#fff4cc':'')+'" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
         '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
@@ -6129,7 +6130,9 @@ function osConvMudou(){ const e = _osEd, opId = convOpId(e.conv); if(!e.guia_id)
 function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')[0].replace(/[\s.\-]/g,'').toUpperCase(), opId = convOpId(e.conv);
   if(!cod){ e.itens[i].itemId = null; return pacDesenhar(_pacReg.id); }
   const lst = (opId ? tissItensDoConv(opId) : S.tiss.itens.slice().sort((a,b)=>((S.ag.ppart||[]).some(p=>p.item_id===b.id)-(S.ag.ppart||[]).some(p=>p.item_id===a.id)) || (b.usos||0)-(a.usos||0))), norm = c => String(c||'').replace(/[\s.\-]/g,'').toUpperCase();
-  const it = lst.find(x=>norm(x.codigo)===cod) || S.tiss.itens.find(x=>norm(x.codigo)===cod);
+  let it = lst.find(x=>norm(x.codigo)===cod) || S.tiss.itens.find(x=>norm(x.codigo)===cod);
+  if(opId && !convPP(e.conv)){ const d = !it ? (S.tiss.depara||[]).find(x=>x.operadora_id===opId && norm(x.codigo)===cod) : null, alvo = d ? tissIt(d.item_id) : it ? tissIt(tissCobr(opId, it.id)) : null;   // v374: exame com código do Smart vira o código do convênio; a consulta mantém o nome (proctologia, psiquiatria…)
+    if(alvo && (!it || !/CONSULTA/i.test(it.descricao||''))) it = alvo; }
   if(!it){ aviso('Código não encontrado na tabela. Cadastre em Convênios e preços.','erro'); return pacDesenhar(_pacReg.id); }
   const x = e.itens[i]; x.itemId = it.id; x.auto = true; x.codConv = '';
   x.valor = opId ? tissPreco(opId, it.id, e.data) : (((S.ag.ppart||[]).find(p=>p.item_id===it.id)||{}).valor ?? x.valor);
@@ -6278,7 +6281,7 @@ async function osGuia(){
     if(pr && op && c && (pr.codigos||{})[op]!==c){ pr.codigos = Object.assign({}, pr.codigos||{}, { [op]:c }); sb.from('tiss_profissionais').update({ codigos: pr.codigos }).eq('id', pr.id).then(()=>{}); } }
   const a = await osGravar(true); if(!a) return;
   const procs = [], desps = [];
-  e.itens.forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:x.itemId, qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
+  e.itens.forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(convOpId(e.conv), x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
   if(!procs.length) return aviso('A OS precisa de pelo menos um procedimento para gerar a guia.','erro');
   const cons = procs.length===1 && !desps.length && /CONSULTA/i.test((tissIt(procs[0].itemId)||{}).descricao||'');
   S.tiss.filtro = e.conv; tissGuiaNova(cons ? 'consulta' : 'sadt');
@@ -10785,7 +10788,7 @@ async function tissCarregar(){
    PACOTE AUTOMÁTICO por convênio. Ex.: Unimed 40202038 (Endoscopia com biópsia, tab. 22) → entra junto o 77982940 (Pacote endoscopia, tab. 98),
    com a mesma senha. Tabela tiss_pacotes (convênio + procedimento → pacote). O sistema aprende: se a recepção lançar o pacote à mão junto
    com o exame, ao gravar a OS ele pergunta se é para incluir sempre. */
-async function pctCarregar(){ try{ const r = await sb.from('tiss_pacotes').select('*').eq('ativo',true); if(!r.error) S.tiss.pacotes = r.data||[]; }catch(e){} }
+async function pctCarregar(){ try{ const d = await sb.from('tiss_depara').select('operadora_id,codigo,item_id').eq('ativo',true); if(!d.error) S.tiss.depara = d.data||[]; }catch(e){} try{ const r = await sb.from('tiss_pacotes').select('*').eq('ativo',true); if(!r.error) S.tiss.pacotes = r.data||[]; }catch(e){} }
 function pctDe(opId, itemId){ return (S.tiss.pacotes||[]).filter(k=>k.operadora_id===opId && k.item_id===itemId && k.ativo!==false); }
 function ehPacote(it){ return !!it && /PACOTE|PCT\b/i.test(it.descricao||''); }
 function osPacotes(i){ const e = _osEd, x = e.itens[i], opId = convOpId(e.conv); if(!x || !x.itemId || !opId) return [];
@@ -10816,7 +10819,14 @@ const tissIt = id => S.tiss.itens.find(i=>i.id===id) || null;
 const tissItCod = (tab, cod) => S.tiss.itens.find(i=>i.tabela===tab && i.codigo===cod) || null;
 function tissPreco(opId, itemId, data){ // valor vigente na data (ou o mais recente)
   const l = S.tiss.precos.filter(p=>p.operadora_id===opId && p.item_id===itemId && (!data || p.vigencia_inicio<=data)).sort((a,b)=>a.vigencia_inicio<b.vigencia_inicio?1:-1);
-  return l.length && l[0].valor!=null ? +l[0].valor : null; }
+  if(l.length && l[0].valor!=null) return +l[0].valor; const c = tissCobr(opId, itemId);   // v374: código interno do Smart sem preço próprio → preço do código que vai para o convênio
+  return c && c!==itemId ? tissPreco(opId, c, data) : null; }
+/* v374 (Renato 07/12/2026: "os valores já estão predefinidos e não estão saindo"): a recepção lança o código interno do Smart (92010008 Consulta proctologia…), mas o preço e a guia são do
+   código do convênio (10101012; Planserv 00014302). tiss_depara = o que o Smart cobrou de verdade por convênio; consulta sem registro usa a consulta padrão. Só troca item interno (tabela 00). */
+function tissCobr(opId, itemId){ const it = tissIt(itemId), op = opId && tissOp(opId); if(!it || !opId || !op || op.prepago || it.tipo!=='proc' || String(it.tabela||'')!=='00') return itemId;
+  const d = (S.tiss.depara||[]).find(x=>x.operadora_id===opId && x.codigo===String(it.codigo||'').toUpperCase()); if(d && tissIt(d.item_id)) return d.item_id;
+  if(!/CONSULTA/i.test(it.descricao||'') || /REVIS|NUTRI|PSIC[OÓ]L|ANEST|CARLINHOS/i.test(it.descricao||'')) return itemId;
+  const c = S.tiss.itens.find(i=>i.codigo===(/^Planserv/i.test(op.nome||'')?'00014302':'10101012') && i.tabela==='22' && S.tiss.precos.some(x=>x.operadora_id===opId && x.item_id===i.id)); return c ? c.id : itemId; }
 function tissItensDoConv(opId, tipo){ // itens com preço neste convênio primeiro, depois o resto
   const com = new Set(S.tiss.precos.filter(p=>p.operadora_id===opId).map(p=>p.item_id));
   return S.tiss.itens.filter(i=>!tipo || i.tipo===tipo).sort((a,b)=>(com.has(b.id)-com.has(a.id)) || (b.usos||0)-(a.usos||0)); }
