@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v379">
+<meta name="rf-versao" content="v380">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v379',
+  versao : 'v380',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6290,6 +6290,8 @@ function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
   { const L = e.itens.filter(x=>x.itemId).map(x=>tissIt(x.itemId)); if(L.length && L.every(tissSemCobr) && !confirm(L[0].descricao+' não é cobrada do convênio.\n\nGerar a guia assim mesmo?')) return; }
+  await osTipoAuto(); if(_osEd!==e) return;
+  if(e._cu && e._cu.dias!=null && e._cu.dias<=30 && e._cuP && osEhConsulta(e) && !e.itens.some(x=>tissSemCobr(tissIt(x.itemId))) && !confirm('Última consulta com '+agNome(e._cuP)+' em '+dataBR(e._cu.ultima)+' (há '+e._cu.dias+' dias).\nAté 30 dias costuma ser Consulta revisão, sem cobrança.\n\nGerar a guia cobrando a consulta?')) return;   // v380
   const falta = osFaltaAut(e); if(falta.length) return aviso('A guia não foi gerada. Preencha na OS: '+falta.join(' · '),'erro');
   if(!String(e.goper||'').trim() && osGoperRegra(e)==='auto'){ try{ const r = await sb.rpc('cpe_goper_proximo', { p_op: convOpId(e.conv) });   // v211
       if(r.error || r.data==null) return aviso('Numeração automática do G. Oper. não configurada ou esgotada neste convênio (Convênios e procedimentos).','erro');
@@ -11097,7 +11099,7 @@ function tissGcCss(){ return '.gc{background:#fff;color:#111;border:1.5px solid 
 function tissGuiaConsultaModal(){
   const f = S.tiss.form, ro = !!(f.status && f.status!=='aberta'), d = tissGcDados(f), v4 = tissGcV4(f), dis = ro?' disabled':'';
   const opsOpt = tissOpsAtivas().map(o=>'<option value="'+o.id+'"'+(f.opId===o.id?' selected':'')+'>'+esc(o.nome)+' · ANS '+o.ans+'</option>').join('');
-  const cts = S.tiss.contratos.filter(c=>c.operadora_id===f.opId);
+  const cts = S.tiss.contratos.filter(c=>c.operadora_id===f.opId); if(!f.ctId && cts.length) f.ctId = (cts.find(c=>c.principal)||cts[0]).id;   // v380
   const profs = S.tiss.profs.slice().sort((a,b)=>(b.ativo-a.ativo)||a.nome.localeCompare(b.nome));
   const pacs = (S.idad && S.idad.pac) || [];
   const B = (n, rot, corpo, w) => '<div class="gcb" style="flex:'+(w||1)+';min-width:'+Math.max(90, Math.round((w||1)*70))+'px"><span>'+n+' - '+rot+'</span>'+corpo+'</div>';
@@ -11268,7 +11270,8 @@ async function tissCtPedirNome(ctId, redesenha){
   ct.nome_contratado = nome; if(redesenha && typeof tissGuiaModal==='function') tissGuiaModal(); return true;
 }
 function tissValidar(f){
-  if(!f.opId || !f.ctId) return 'Escolha o convênio.';
+  if(!f.opId) return 'Escolha o convênio.';
+  if(!f.ctId) return S.tiss.contratos.length ? 'Escolha o código em "Faturar como".' : 'Os dados do IDAD no convênio ("Faturar como") não carregaram. Aperte F5 e abra a OS de novo.';   // v380
   if(!String(f.paciente||'').trim()) return 'Informe o paciente.';
   if(!soDig(f.carteira)) return 'Informe o número da carteirinha.';
   if(!f.data) return 'Informe a data.';
@@ -11293,7 +11296,7 @@ async function tissGuiaSalvar(){
     TISS.montarLote({ padrao: tissOp(f.opId).versao, sequencial: 1, data: f.data, hora: f.hora, origem: { codigo: '1' }, ans: tissOp(f.opId).ans, numeroLote: 1,
       guias: [ f.tipo==='consulta' ? TISS.guiaConsulta(modelo) : f.tipo==='sadt' ? TISS.guiaSADT(modelo) : TISS.guiaHonorarios(modelo) ] }); // testa a montagem antes de gravar
     const reg = { tipo: f.tipo, operadora_id: f.opId, contrato_id: f.ctId, prestador_id: tissCt(f.ctId).prestador_id || null, paciente_id: f.pacienteId || null, paciente_nome: String(f.paciente).trim(),
-      carteira: f.carteira, numero_guia_prestador: num, data_atendimento: f.data, profissional_id: f.profId, valor_total: tissTotais().total,
+      carteira: f.carteira, numero_guia_prestador: num, data_atendimento: f.data, profissional_id: f.profId, valor_total: tissTotais().total, teste: tissOp(f.opId).producao!==true,   // v380: convênio em produção gera guia de verdade (antes nascia como teste e sumia do Fluxo por convênio)
       dados: { form: Object.assign({}, f, { id: undefined, status: undefined }), modelo }, obs: f.obs || null, atualizado_em: new Date().toISOString() };
     const r = f.id ? await sb.from('tiss_guias').update(reg).eq('id', f.id).eq('status','aberta').select().maybeSingle() : await sb.from('tiss_guias').insert(reg).select().maybeSingle();
     if(r.error) throw r.error; if(!r.data) throw new Error('A guia não está mais aberta.');
@@ -11922,7 +11925,7 @@ async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
     const origem = ct.origem==='cnpj' ? { cnpj: ct.cnpj || pr.cnpj } : { codigo: ct.codigo_operadora };
     const out = TISS.montarLote({ padrao: op.versao, sequencial: seq, data, hora, origem, ans: op.ans, numeroLote: seq, guias });
     const total = tissN(l.reduce((s,g)=>s+(+g.valor_total||0),0));
-    const ins = await sb.from('tiss_lotes').insert({ operadora_id: op.id, contrato_id: ctId, prestador_id: ct.prestador_id||null, tipo_guia: tipo, numero_lote: String(seq), sequencial: seq, padrao: op.versao,
+    const ins = await sb.from('tiss_lotes').insert({ teste: l.some(g=>g.teste), operadora_id: op.id, contrato_id: ctId, prestador_id: ct.prestador_id||null, tipo_guia: tipo, numero_lote: String(seq), sequencial: seq, padrao: op.versao,
       qtd_guias: l.length, valor_total: total, hash: out.hash, nome_arquivo: out.nomeArquivo, xml: out.xml }).select('id,operadora_id,contrato_id,tipo_guia,numero_lote,sequencial,padrao,qtd_guias,valor_total,hash,nome_arquivo,status,teste,criado_em').maybeSingle();
     if(ins.error) throw ins.error;
     const up = await sb.from('tiss_guias').update({ status:'no_lote', lote_id: ins.data.id, atualizado_em: new Date().toISOString() }).in('id', l.map(g=>g.id)).select();
@@ -15368,7 +15371,8 @@ async function agDepoisDaGuia(f, guia){
     }
     if(f.agendaId){
       await sb.from('tiss_guias').update({ agenda_id: f.agendaId }).eq('id', guia.id);
-      const r = await sb.from('agenda').update({ status:'atendido', guia_id: guia.id, paciente_id: f.pacienteId||null, atualizado_em:new Date().toISOString() }).eq('id', f.agendaId).select().maybeSingle();
+      const ag = S.ag.lista.find(x=>x.id===f.agendaId) || (await sb.from('agenda').select('data,status,atend_fim').eq('id', f.agendaId).maybeSingle()).data || {}, espera = ag.data>=hojeISO() && !ag.atend_fim && ['agendado','confirmado','chegou'].indexOf(ag.status)>=0;   // v380: guia feita na chegada não tira o paciente da fila do médico
+      const r = await sb.from('agenda').update({ status: espera ? ag.status : 'atendido', guia_id: guia.id, paciente_id: f.pacienteId||null, atualizado_em:new Date().toISOString() }).eq('id', f.agendaId).select().maybeSingle();
       if(!r.error && r.data){ const i = S.ag.lista.findIndex(x=>x.id===r.data.id); if(i>=0) S.ag.lista[i] = r.data; }
     }
   }catch(e){ console.warn('agDepoisDaGuia', e); }
