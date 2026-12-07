@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v361">
+<meta name="rf-versao" content="v362">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v361',
+  versao : 'v362',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6479,6 +6479,7 @@ function filaDesenhar(){
   const n = k => _fila.lista.filter(a=>(!_fila.med || a.profissional_id===_fila.med) && (k==='fila' ? a.status==='chegou' && !a.atend_fim : k==='atendidos' ? (a.status==='atendido' || !!a.atend_fim) : true)).length;
   const th = 'background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;font-size:12.5px;font-weight:700;padding:6px 8px;text-align:left;position:sticky;top:0;white-space:nowrap';
   const sel = _fila.lista.find(a=>a.id===_fila.sel);
+  const rolo = (document.getElementById('fila-scr')||{}).scrollTop||0;   // v362: a lista não volta para o topo ao tocar no paciente
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.25);z-index:9998" onclick="filaFechar()"></div>'+
     '<div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1400px,98vw);max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
     '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;color:#0a5bb5">Pacientes do dia</b><input type="date" value="'+(_fila.dia||hojeISO())+'" onchange="filaAbrir(this.value)" style="width:auto;margin:0;padding:4px 8px"><button class="bt g mini" onclick="filaAbrir(hojeISO())">Hoje</button><span style="flex:1"></span>'+
@@ -6486,7 +6487,7 @@ function filaDesenhar(){
     '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b>'+(_fila.trava ? '<select disabled style="margin:0;padding:5px 8px"><option>'+esc(agNome(_fila.trava))+'</option></select> <small title="Login ligado a este médico">🔒</small>' : '<select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select>')+'</label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
       '<button class="bt mini '+(_fila.aba===k?'':'g')+'" onclick="_fila.aba=\''+k+'\';_fila.sel=null;filaDesenhar()">'+r+' ('+n(k)+')</button>').join('')+'</div>'+
     '<div style="display:flex;gap:12px;padding:10px 16px;min-height:0;flex:1">'+
-      '<div style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:300px">'+
+      '<div id="fila-scr" style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:300px">'+
       (_fila.carregando ? '<div style="padding:16px;color:var(--fraco)">Carregando…</div>' : _fila.aba==='fila' && !_fila.erro ? filaTabelaEspera() : _fila.erro ? '<div style="padding:16px;color:var(--vermelho)">'+esc(_fila.erro)+'</div>' :
       '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th style="'+th+'">Hora</th><th style="'+th+'">Registro</th><th style="'+th+'">Paciente</th><th style="'+th+'">Convênio</th><th style="'+th+'">Id</th><th style="'+th+'">Telefone</th><th style="'+th+'">Médico</th><th style="'+th+'">Situação</th></tr></thead><tbody>'+
       (L.length ? L.map(a=>{ const p = _fila.pac[a.paciente_id]||{}, i = p.nascimento ? idadeDe(p.nascimento) : '';
@@ -6507,6 +6508,7 @@ function filaDesenhar(){
       (ehMedicoRestrito() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button><button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '')+(sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
+  { const e = document.getElementById('fila-scr'), t = document.getElementById('fila-acao'); if(e){ e.scrollTop = rolo; if(t){ const f = t.offsetTop + t.offsetHeight - e.clientHeight + 6; if(f > e.scrollTop) e.scrollTop = f; } } }
 }
 /* v227 (Renato, 02/12/2026): FILA DE ESPERA no modelo do Smart ("Fila de Espera (RECEPÇÃO IDAD)"): por médico, em três blocos —
    Esperando (ordem de chegada) · Em atendimento · Atendimento concluído — com Chegada, Marcação, Tempo de espera, início do
@@ -6625,8 +6627,14 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
   Object.assign(a, r.data); const i = (S.ag.lista||[]).findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data;
   aviso('✔ '+(a.paciente_nome||'Paciente')+' na fila de espera.','ok'); filaDesenhar(); }
 /* v361 (Renato 07/12/2026: "apertar no paciente e já aparecer a opção de colocar na fila de espera"): a ação abre embaixo do próprio paciente */
-function filaAcao(a){ if(!((a.status==='agendado' || a.status==='confirmado') && !a.atend_inicio) || filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return '';
-  return '<tr><td colspan="8" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>'+filaPosSel(a.profissional_id, a.id, 'fa-pos')+'<button type="button" class="bt g" style="padding:13px 16px" onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
+function filaAcao(a){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return ''; const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio && a.status!=='faltou', esp = !fim && !emat && a.status==='chegou';
+  const B = (on, t, g) => '<button type="button" class="bt'+(g?' g':'')+'" style="'+(g?'padding:13px 16px':'font-size:18px;padding:13px 24px')+'" onclick="'+on+'">'+t+'</button>', ficha = B('filaFicha()', ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha', 1);
+  const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'
+    : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
+    : esp ? '<b style="color:#b45309">Já está na fila'+(a.chegou_em?' desde '+filaHM(a.chegou_em):'')+'.</b>'+B('filaChamar(_fila.sel)','Chamar',1)
+    : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos');
+  return '<tr id="fila-acao"><td colspan="8" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+c+ficha+'</div></td></tr>'; }
+async function filaVoltar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(!confirm('Voltar '+(a.paciente_nome||'o paciente')+' para a fila de espera? O início do atendimento será apagado.')) return filaDesenhar(); if(await filaUpd(a, { status:'chegou', chegou_em:a.chegou_em||new Date().toISOString(), atend_inicio:null })) aviso('✔ '+(a.paciente_nome||'Paciente')+' de volta na fila.','ok'); filaDesenhar(); }
 function filaSala(){ return idadVeTela('idadcap') && !filaVeValor(); }   // v345: login da sala de exame (captura, sem recepção nem médico)
 function filaClique(){ if(filaSala()) return exaAbrir(_fila.sel); if(_fila.novo && !_fila.novo.pac) _fila.novo = null; filaDesenhar(); }
 async function filaFicha(){ if(filaSala()) return exaAbrir(_fila.sel); const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
