@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v341">
-<meta name="rf-data" content="2026-12-06">
+<meta name="rf-versao" content="v342">
+<meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -321,8 +321,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v341',
-  data   : '05/12/2026',
+  versao : 'v342',
+  data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -529,7 +529,7 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadfixop:['financeiro'], idadrel:['financeiro','faturamento'],
-  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'], idadjoana:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
+  idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadcap:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'], idadjoana:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
 function idadArea(a){ if(papel()==='mestre') return true; const ab = S.perfil && S.perfil.abas;
   if(!Array.isArray(ab)) return papel()==='dono'; return ab.indexOf('idad')>=0 && ab.indexOf('idad:'+a)>=0; }
 /* v293 (Renato 04/12/2026: "abrir no IDAD parâmetros para todos os módulos, assim decidimos quem vê cada coisa"):
@@ -625,7 +625,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadjoana' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadcap' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadjoana' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -729,6 +729,7 @@ function renderBase(){
   else if(S.tela==='idadrdia')  corpo = telaRelDia();    // v183
   else if(S.tela==='idadrelsm') corpo = telaRelSm();   // v260
   else if(S.tela==='idadmed') corpo = telaMed();   // v267
+  else if(S.tela==='idadcap') corpo = telaCaptura();   // v342
   else if(S.tela==='idadparam') corpo = telaIdadParam();   // v293
   else if(S.tela==='idadpainel') corpo = telaPainel();   // v270
   else if(S.tela==='idadrel')   corpo = telaIdadRel();   // v167
@@ -4262,7 +4263,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadcap:{t:'Captura de imagens', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4893,6 +4894,7 @@ function telaIdad(){
       ind:()=>{ if(!S.rc.carregado) return null; const sm = e => S.rc.lista.filter(x=>x.etapa===e).reduce((t,x)=>t+(+x.liquido),0); return [L('din', brl(sm('caminho'))+' a caminho'), L('ok', brl(sm('caixa'))+' no caixa')]; } },
     { set:'recepcao', ok:idadVeTela('idadpainel'), go:"irPara('idadpainel')", ico:'tv', t:'Painel de chamada', cap:'Chamada dos pacientes', sub:'abrir na TV da recepção · nome do paciente e consultório, com voz' },
     { set:'gestao', ok:cmAdm(), go:"irPara('idadparam')", ico:'param', t:'Parâmetros do IDAD', cap:'Acessos e permissões', sub:'quem vê cada módulo · liberar ou bloquear por login' },
+    { set:'consultorio', ok:idadVeTela('idadcap'), go:"S.capt.ok=false;irPara('idadcap')", ico:'cap', t:'Captura de imagens', cap:'Fotos do exame na sala', sub:'escolher o paciente · fotografar com o pedal' },   // v342
     { set:'consultorio', ok:idadVeTela('idadmed'), go:"irPara('idadmed')", ico:'med', t:'Consultório do médico', cap:'Atendimento do médico', sub:'fila do dia · ficha clínica · laudo · receita · atestado · histórico',
       ind:()=>ag ? [L('pes', qt(agHoje(),'paciente hoje','pacientes hoje')), L('doc','ficha, laudo, receita e atestado')] : null },
     { set:'gestao', ok:agPode(), go:"irPara('idadrelsm')", ico:'print', t:'Emissão de relatórios', cap:'Relatórios no formato do Smart', sub:'os relatórios do Smart · agenda, atendimentos, guias e produção' },
@@ -4927,6 +4929,7 @@ function mrMini(k){ const P = { doc:'<rect x="5" y="3" width="14" height="18" rx
     box:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>', din:'<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.8"/>', dot:'<circle cx="12" cy="12" r="4"/>' };
   return '<svg class="mrc-mi" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(P[k]||P.dot)+'</g></svg>'; }
 const MR_GLIFO = {
+  cap:'<path d="M17 11h14l3 5h5a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4h5z"/><circle cx="24" cy="27" r="8" fill="#fff"/><circle cx="24" cy="27" r="4.5"/>',
   fin:'<circle cx="24" cy="24" r="14"/><path d="M27.5 18.5c-1-1.3-2.4-2-4.2-2-2.6 0-4.3 1.4-4.3 3.4 0 4.7 9 2.7 9 7.4 0 2.1-1.8 3.6-4.6 3.6-2 0-3.6-.8-4.6-2.2M23.5 14v3M23.5 31v3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
   conc:'<path d="M12 20a12 12 0 0 1 21-6l2-3 1 10-10-1 3-2.5A8 8 0 0 0 16 21z"/><path d="M36 28a12 12 0 0 1-21 6l-2 3-1-10 10 1-3 2.5A8 8 0 0 0 32 27z"/>',
   agenda:'<rect x="9" y="12" width="30" height="27" rx="4"/><rect x="9" y="12" width="30" height="8" rx="4" fill="#fff" opacity=".35"/><rect x="15" y="8" width="3" height="8" rx="1.5"/><rect x="30" y="8" width="3" height="8" rx="1.5"/><path d="M15 25h5v5h-5zM22 25h5v5h-5zM29 25h5v5h-5zM15 32h5v4h-5z" fill="#fff"/>',
@@ -8964,9 +8967,9 @@ async function prevGravar(opId){ const v = id => (document.getElementById(id)||{
 const IDAD_SETORES = [['gestao','Gestão','resultado, fechamento, desempenho e relatórios'],['recepcao','Recepção','paciente, agendas, chamada e caixa'],['consultorio','Consultório','atendimento do médico'],
   ['faturamento','Faturamento','convênios, guias TISS e notas fiscais'],['financeiro','Financeiro','entradas e saídas, conciliação, dívidas fixas e obra'],['farmacia','Farmácia e estoque','farmácia, centro cirúrgico e almoxarifado']];
 const IDAD_MOD_SETOR = { idadpac:'recepcao', idadagenda:'recepcao', idadexames:'recepcao', idadpainel:'recepcao', idadreceb:'recepcao', idadrdia:'recepcao', idadimport:'recepcao',
-  idadmed:'consultorio', idadrelsm:'gestao', idadrel:'gestao', idadtiss:'faturamento', idadnfse:'faturamento', idadconv:'faturamento',
+  idadmed:'consultorio', idadcap:'consultorio', idadrelsm:'gestao', idadrel:'gestao', idadtiss:'faturamento', idadnfse:'faturamento', idadconv:'faturamento',
   idadfin:'financeiro', idadconc:'financeiro', idadprev:'financeiro', idadfixop:'financeiro', idadobra:'financeiro', idadfixas:'financeiro', idadfarm:'farmacia', idadalmox:'farmacia', idadcc:'farmacia' };
-const IDAD_MODULOS = [['idadpac','Cadastro do paciente'],['idadagenda','Agenda do médico'],['idadexames','Agenda de exames'],['idadmed','Consultório do médico'],['idadpainel','Painel de chamada'],
+const IDAD_MODULOS = [['idadpac','Cadastro do paciente'],['idadagenda','Agenda do médico'],['idadexames','Agenda de exames'],['idadmed','Consultório do médico'],['idadcap','Captura de imagens do exame'],['idadpainel','Painel de chamada'],
   ['idadreceb','Dinheiro a caminho'],['idadrdia','Relatório do dia'],['idadrelsm','Emissão de relatórios'],['idadrel','Relatórios e repasse'],['idadimport','Importar do Smart'],
   ['idadtiss','Faturamento TISS','faturamento'],['idadnfse','Notas fiscais (NFS-e)'],['idadconv','Convênios e procedimentos'],['idadfin','Financeiro do IDAD','financeiro'],['idadconc','Conciliação','financeiro'],['idadprev','Previsionamento de caixa','faturamento'],
   ['idadfixop','Dívidas fixas','financeiro'],['idadobra','Obra do IDAD','financeiro'],['idadfixas','Despesas fixas da obra','financeiro'],['idadfarm','Farmácia'],['idadalmox','Almoxarifado'],['idadcc','Centro cirúrgico']];
@@ -14622,8 +14625,9 @@ async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{}; if(Strin
 function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm-imgs'); if(a && e) e.innerHTML = cmImgsHtml(a); cmCapStrip(); }
 async function cmImgEnviar(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[];
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, url:URL.createObjectURL(blob), ordem:L.length+1 }; L.push(tmp); cmImgsRedesenha();
-  const path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';
-  const up = await sb.storage.from('laudo-img').upload(path, blob, { contentType: blob.type||'image/jpeg', upsert:false });
+  let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
+    try{ up = await sb.storage.from('laudo-img').upload(path, blob, { contentType: blob.type||'image/jpeg', upsert:false }); }catch(e){ up = { error:e }; }
+    if(!up.error) break; if(k<2) await new Promise(r=>setTimeout(r,1500)); }
   if(up.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return aviso('Imagem não enviada: '+up.error.message,'erro'); }
   const r = await sb.from('idad_laudo_img').insert({ agenda_id:a.id, paciente_id:a.paciente_id||null, path, ordem:tmp.ordem, imprimir:true }).select('id,path,ordem,imprimir,legenda').maybeSingle();
   if(r.error){ L.splice(L.indexOf(tmp),1); cmImgsRedesenha(); return aviso('Imagem não gravada: '+r.error.message,'erro'); }
@@ -14639,11 +14643,11 @@ function cmCapTecla(){ try{ return localStorage.getItem('mr_pedal')||''; }catch(
 async function cmCapAbrir(){ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return aviso('Este navegador não acessa câmera/placa de vídeo.','erro');
   cmCapFechar(); const d = document.createElement('div'); d.id = 'cap-win';
   d.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px;color:#fff';
-  d.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b>📷 Captura do exame</b><select id="cap-dev" style="margin:0;max-width:320px" onchange="try{localStorage.setItem(\'mr_cam_laudo\',this.value)}catch(e){};cmCapLigar()"></select>'+
+  d.innerHTML = capCabec()+'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b>📷 Captura do exame</b><select id="cap-dev" style="margin:0;max-width:320px" onchange="try{localStorage.setItem(\'mr_cam_laudo\',this.value)}catch(e){};cmCapLigar()"></select>'+
     '<button class="bt g mini" onclick="cmCapPedal()">⌨ Tecla do pedal: <span id="cap-tk">'+esc(cmCapTecla()||'Espaço')+'</span></button><button class="bt g mini" onclick="cmCapFechar()">✕ Fechar</button></div>'+
-    '<div style="position:relative;max-width:min(96vw,1100px);width:100%"><video id="cap-v" autoplay playsinline muted style="width:100%;max-height:68vh;background:#000;border-radius:10px;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;border-radius:10px;pointer-events:none;transition:opacity .25s"></div></div>'+
+    '<div style="position:relative;max-width:min(96vw,1100px);width:100%"><video id="cap-v" autoplay playsinline muted style="width:100%;max-height:54vh;background:#000;border-radius:10px;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;border-radius:10px;pointer-events:none;transition:opacity .25s"></div></div>'+
     '<div style="display:flex;gap:10px;align-items:center"><button class="bt" style="font-size:18px;padding:12px 26px" onclick="cmCapFoto()">📸 Capturar</button><span id="cap-n" style="font-size:15px"></span></div>'+
-    '<div id="cap-strip" style="display:flex;gap:6px;overflow-x:auto;max-width:96vw"></div><div id="cap-msg" style="font-size:12.5px;opacity:.85;text-align:center">Escolha a placa de captura da torre de vídeo na lista. Capture com o botão, com a tecla Espaço ou com o pedal.</div>';
+    '<div id="cap-strip" style="display:flex;gap:6px;overflow-x:auto;max-width:96vw;flex-shrink:0;min-height:70px"></div><div id="cap-msg" style="font-size:12.5px;opacity:.85;text-align:center">Escolha a placa de captura da torre de vídeo na lista. Capture com o botão, com a tecla Espaço ou com o pedal.</div>';
   document.body.appendChild(d); _cap = { stream:null };
   document.addEventListener('keydown', cmCapKey, true); await cmCapLigar(); }
 async function cmCapLigar(){ if(!_cap) return; if(_cap.stream){ _cap.stream.getTracks().forEach(t=>t.stop()); _cap.stream = null; }
@@ -14666,7 +14670,43 @@ function cmCapFoto(){ const v = document.getElementById('cap-v'); if(!v || !v.vi
 function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
   s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="height:64px;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('');
   const n = document.getElementById('cap-n'); if(n) n.textContent = L.length+' imagem(ns)'; s.scrollLeft = s.scrollWidth; }
-function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d) d.remove(); cmImgsRedesenha(); }
+function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d) d.remove(); cmImgsRedesenha(); if(d && S.tela==='idadcap') render(); }
+/* ===== v342 (Renato 07/12/2026, sala de endoscopia/Rafaela): CAPTURA DE IMAGENS DO EXAME — no Smart a técnica abre o paciente, escolhe o
+   exame e fotografa em "Imagem Edição"; o médico lauda depois. Aqui: lista dos exames de hoje → Capturar. Sem prontuário, laudo ou valores.
+   Acesso: 'idad+idadcap' (Parâmetros do IDAD). O banco (cpe_captura_exame) só deixa gravar/ver fotos de HOJE para quem não é médico. ===== */
+S.capt = { ok:false, car:false, erro:null, todos:false, busca:'', med:'', n:{}, pac:{} };
+function capProc(a){ return String(a.obs||'').replace(/^Smart \d+\/\d+:\s*/,'').replace(/^[^·]*·\s*/,''); }
+function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {};
+  return '<div style="background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);border-radius:12px;padding:8px 18px;text-align:center;max-width:96vw"><div style="font-size:24px;font-weight:900;line-height:1.15">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</div>'+
+    '<div style="font-size:14px">'+[p.prontuario?'Reg. '+esc(String(p.prontuario)):'', p.nascimento?dataBR(p.nascimento)+' · '+idadeDe(p.nascimento)+' anos':'', esc(capProc(a)), esc(agNome(a.profissional_id))].filter(Boolean).join(' · ')+'</div></div>'; }
+async function capCarregar(){ const K = S.capt; if(K.car) return; K.car = true; K.erro = null;
+  try{ if(!S.tiss.profs.length){ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error) S.tiss.profs = q.data||[]; }
+    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
+    S.cm.lista = r.data||[]; S.cm.virt = null; S.cm.imgs = {}; S.cm.carregado = false; if(!S.cm.lista.some(a=>a.id===S.cm.sel)) S.cm.sel = null;
+    const ids = [...new Set(S.cm.lista.map(a=>a.paciente_id).filter(Boolean))], ag = S.cm.lista.map(a=>a.id);
+    if(ids.length){ const q = await sb.from('idad_pacientes').select('id,nome,prontuario,nascimento').in('id', ids); (q.data||[]).forEach(p=>K.pac[p.id]=p); }
+    K.n = {}; if(ag.length){ const q = await sb.from('idad_laudo_img').select('agenda_id').in('agenda_id', ag).eq('ativo', true); (q.data||[]).forEach(x=>K.n[x.agenda_id]=(K.n[x.agenda_id]||0)+1); }
+  }catch(e){ K.erro = e.message||String(e); } K.ok = true; K.car = false; if(S.tela==='idadcap') render(); }
+async function capIniciar(id){ S.cm.sel = id; render(); await cmImgsCarregar(id); render(); await cmCapAbrir(); }
+function telaCaptura(){ const K = S.capt;
+  if(!idadVeTela('idadcap')) return '<div class="card">Este login não tem acesso à captura de imagens.</div>';
+  if(!K.ok || (S.cm.lista[0] && S.cm.lista[0].data!==hojeISO())){ K.ok = false; capCarregar(); return '<div class="vazio">Carregando os exames de hoje…</div>'; }
+  const b = K.busca.trim().toUpperCase(), reg = a => String((K.pac[a.paciente_id]||{}).prontuario||''), dia = S.cm.lista.filter(a=>K.todos || a.tipo==='exame');
+  const ord = a => a.atend_inicio && !a.atend_fim && a.status!=='atendido' ? 0 : a.status==='chegou' && !a.atend_fim ? 1 : a.status==='atendido' || a.atend_fim ? 3 : 2;
+  const L = dia.filter(a=>(!K.med || a.profissional_id===K.med) && (!b || String(a.paciente_nome||'').toUpperCase().indexOf(b)>=0 || reg(a)===b)).sort((x,y)=>ord(x)-ord(y) || String(x.hora||'').localeCompare(String(y.hora||'')));
+  const s = cmAtual(), qt = a => (S.cm.imgs||{})[a.id] ? S.cm.imgs[a.id].length : (K.n[a.id]||0);
+  let h = '<div class="secao"><b>CAPTURA DE IMAGENS DO EXAME</b><span>toque em Capturar no paciente que está na sala · o médico vê as fotos no laudo</span></div>';
+  h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px"><input id="capt-b" value="'+esc(K.busca)+'" placeholder="nome ou registro do paciente" oninput="S.capt.busca=this.value;render();const e=document.getElementById(\'capt-b\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="margin:0;flex:1;min-width:220px">'+
+    '<select onchange="S.capt.med=this.value;render()" style="margin:0;width:auto"><option value="">Todos os médicos</option>'+[...new Set(dia.map(a=>a.profissional_id).filter(Boolean))].map(i=>'<option value="'+i+'"'+(K.med===i?' selected':'')+'>'+esc(agNome(i))+'</option>').join('')+'</select>'+
+    '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto;margin:0" '+(K.todos?'checked':'')+' onchange="S.capt.todos=this.checked;render()"> mostrar consultas também</label><button class="bt g mini" onclick="S.capt.ok=false;render()">↻ Atualizar</button></div>';
+  if(K.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(K.erro)+'</div>';
+  if(s) h += '<div class="card" style="border:2px solid #0a6cf0"><b style="font-size:18px">'+esc(String(s.paciente_nome||'').toUpperCase())+'</b> <span style="color:var(--fraco)">Reg. '+esc(reg(s)||'—')+' · '+esc(capProc(s))+'</span><div id="cm-imgs">'+cmImgsHtml(s)+'</div></div>';
+  h += '<div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14.5px"><thead><tr>'+['','Hora','Situação','Paciente','Exame','Médico','Fotos'].map(t=>'<th style="background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;text-align:left;padding:8px 10px;white-space:nowrap">'+t+'</th>').join('')+'</tr></thead><tbody>'+
+    (L.length ? L.map(a=>'<tr style="border-top:1px solid var(--linha);'+(S.cm.sel===a.id?'background:#dbeafe':'')+'"><td style="padding:8px 10px;white-space:nowrap"><button class="bt" onclick="capIniciar(\''+a.id+'\')">📷 Capturar</button></td><td style="padding:8px 10px;font-weight:700">'+esc(agHM(a.hora)||'')+'</td><td style="padding:8px 10px">'+filaStatusBadge(a)+'</td>'+
+      '<td style="padding:8px 10px"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br><small style="color:var(--fraco)">Reg. '+esc(reg(a)||'—')+'</small></td><td style="padding:8px 10px;font-size:13px">'+esc(capProc(a))+'</td><td style="padding:8px 10px">'+esc(agNome(a.profissional_id))+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;font-weight:800;color:'+(qt(a)?'#0e9f6e':'var(--fraco)')+'">'+qt(a)+(qt(a)?' <button class="bt g mini" onclick="S.cm.sel=\''+a.id+'\';render();scrollTo(0,0)">Ver</button>':'')+'</td></tr>').join('')
+      : '<tr><td colspan="7" style="padding:16px;color:var(--fraco)">Nenhum exame encontrado para hoje.</td></tr>')+'</tbody></table></div>';
+  return h; }
 function cmImprimirDoc(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(d) cmImprimir(d.texto, d.tipo, d.prof_crm, d.agenda_id||null); }
 function cmImprimir(texto, tipo, crm, agId){
   if(tipo==='laudo'){ const ag = agId || S.cm.sel; const L = ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url);
