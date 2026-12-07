@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v352">
+<meta name="rf-versao" content="v353">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v352',
+  versao : 'v353',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11790,13 +11790,17 @@ function repPerc(div, op, itemId, profId, cons){ const L = (div||[]).filter(r=>(
          || (tp && L.find(r=>!r.item_id && r.tipo===tp && r.profissional_id===profId)) || (tp && L.find(r=>!r.item_id && r.tipo===tp && !r.profissional_id))
          || L.find(r=>!r.item_id && !r.tipo && r.profissional_id===profId) || L.find(r=>!r.item_id && !r.tipo && !r.profissional_id);
   return r ? +r.perc_medico : null; }
+/* v353 (Renato 07/12/2026, tabela do IDAD): "os 20% é do imposto, desconta antes de repassar". Bruto − imposto = base; o % do médico é sobre a base */
+const REP_IMP = 20;
+function repImp(div, op){ const r = (div||[]).find(r=>(r.operadora_id||null)===(op||null)); return r && r.imposto!=null ? +r.imposto : REP_IMP; }
+function repConta(vl, imp, pc){ const med = tissN(vl*(1-imp/100)*pc/100), im = tissN(vl*imp/100); return { med, im, hosp: tissN(vl-im-med) }; }
 function ppPerc(op, itemId, profId){ return repPerc(PP.div, op, itemId, profId, rxEhConsulta(tissIt(itemId))); }
 function ppLinhas(){ const out = [];
   (PP.ag||[]).forEach(a=>{ const o = a.os||{}, its = (o.itens||[]).filter(x=>x.itemId);
     const base = { aid:a.id, data:a.data, guia:o.goper||'', cart:a.carteira||'', benef:a.paciente_nome||'', fech:a.pp_fechamento_id||null };
     const L = its.length ? its.map(x=>({ itemId:x.itemId, qtd:+x.qtd||1, unit:+x.valor||0, prof:x.profId||a.profissional_id })) : (a.item_id ? [{ itemId:a.item_id, qtd:1, unit: a.valor!=null ? +a.valor : (tissPreco(a.operadora_id, a.item_id, a.data)||0), prof:a.profissional_id }] : []);
-    L.forEach(x=>{ const it = tissIt(x.itemId)||{}, vl = tissN(x.unit*x.qtd), pc = ppPerc(PP.op, x.itemId, x.prof);
-      out.push(Object.assign({}, base, { cod:it.codigo||'', desc:it.descricao||'', qtd:x.qtd, vl, prof:x.prof, pc, med: pc==null?null:tissN(vl*pc/100), hosp: pc==null?null:tissN(vl-vl*pc/100) })); }); });
+    L.forEach(x=>{ const it = tissIt(x.itemId)||{}, vl = tissN(x.unit*x.qtd), pc = ppPerc(PP.op, x.itemId, x.prof), ct = pc==null ? {} : repConta(vl, repImp(PP.div, PP.op), pc);
+      out.push(Object.assign({}, base, { cod:it.codigo||'', desc:it.descricao||'', qtd:x.qtd, vl, prof:x.prof, pc, med: pc==null?null:ct.med, imp: pc==null?null:ct.im, hosp: pc==null?null:ct.hosp })); }); });
   return out; }
 function ppProfNome(id){ const p = S.tiss.profs.find(x=>x.id===id); return p ? p.nome : 'Sem médico informado'; }
 function ppTela(){
@@ -11819,12 +11823,12 @@ function ppTela(){
     if(!L.length) h += '<div class="vazio">Nenhum atendimento '+esc(op.nome||'')+' em '+ppMesBR(PP.mes)+'.</div>';
     else {
       const porProf = {}; L.forEach(x=>{ (porProf[x.prof||''] = porProf[x.prof||''] || []).push(x); });
-      h += Object.keys(porProf).sort((a,b)=>ppProfNome(a).localeCompare(ppProfNome(b))).map(pid=>{ const l = porProf[pid], st = l.reduce((s,x)=>s+x.vl,0), sm = l.reduce((s,x)=>s+(x.med||0),0);
+      h += Object.keys(porProf).sort((a,b)=>ppProfNome(a).localeCompare(ppProfNome(b))).map(pid=>{ const l = porProf[pid], st = l.reduce((s,x)=>s+x.vl,0), sm = l.reduce((s,x)=>s+(x.med||0),0), si = l.reduce((s,x)=>s+(x.imp||0),0), sh = l.reduce((s,x)=>s+(x.hosp||0),0);
         return '<div class="card" style="overflow-x:auto;padding:8px 10px"><div style="font-weight:800;margin:2px 4px 6px">Profissional: '+esc(ppProfNome(pid))+' <span style="font-weight:400;color:var(--fraco)">· Convênio: '+esc(op.nome||'')+'</span></div>'+
-          '<table><thead><tr><th>Data</th><th>Nº Guia</th><th>Nº Carteira</th><th>Beneficiário</th><th>Cód.</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Vl. conta</th><th style="text-align:right">% méd.</th><th style="text-align:right">Médico</th><th style="text-align:right">Hospital</th></tr></thead><tbody>'+
-          l.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+(x.guia?esc(x.guia):'<span style="color:#dc2626" title="Informe o nº da guia do pré-pago na OS (G. Oper.)">falta</span>')+'</td><td>'+esc(x.cart||'—')+'</td><td>'+esc(x.benef)+'</td><td>'+esc(x.cod)+'</td><td>'+esc(x.desc)+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td>'+
+          '<table><thead><tr><th>Data</th><th>Nº Guia</th><th>Nº Carteira</th><th>Beneficiário</th><th>Cód.</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Vl. conta</th><th style="text-align:right">Imposto</th><th style="text-align:right">% méd.</th><th style="text-align:right">Médico</th><th style="text-align:right">Hospital</th></tr></thead><tbody>'+
+          l.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+(x.guia?esc(x.guia):'<span style="color:#dc2626" title="Informe o nº da guia do pré-pago na OS (G. Oper.)">falta</span>')+'</td><td>'+esc(x.cart||'—')+'</td><td>'+esc(x.benef)+'</td><td>'+esc(x.cod)+'</td><td>'+esc(x.desc)+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td><td style="text-align:right">'+(x.imp==null?'—':brl(x.imp))+'</td>'+
             '<td style="text-align:right">'+(x.pc==null?'<span style="color:var(--fraco)">—</span>':x.pc+'%')+'</td><td style="text-align:right">'+(x.med==null?'—':brl(x.med))+'</td><td style="text-align:right">'+(x.hosp==null?'—':brl(x.hosp))+'</td></tr>').join('')+
-          '<tr><td colspan="7" style="text-align:right;font-weight:800">Valor total do convênio</td><td style="text-align:right;font-weight:800">'+brl(st)+'</td><td></td><td style="text-align:right;font-weight:800">'+(l.some(x=>x.med!=null)?brl(sm):'—')+'</td><td style="text-align:right;font-weight:800">'+(l.some(x=>x.hosp!=null)?brl(st-sm):'—')+'</td></tr></tbody></table></div>'; }).join('');
+          '<tr><td colspan="7" style="text-align:right;font-weight:800">Valor total do convênio</td><td style="text-align:right;font-weight:800">'+brl(st)+'</td><td style="text-align:right;font-weight:800">'+(l.some(x=>x.imp!=null)?brl(si):'—')+'</td><td></td><td style="text-align:right;font-weight:800">'+(l.some(x=>x.med!=null)?brl(sm):'—')+'</td><td style="text-align:right;font-weight:800">'+(l.some(x=>x.hosp!=null)?brl(sh):'—')+'</td></tr></tbody></table></div>'; }).join('');
       h += '<div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px"><b>Nº total de guias: '+guias+'</b><b>Total geral: '+brl(tot)+'</b>'+
         (semPc?'<span style="color:#B07A00;font-size:12.5px">'+semPc+' linha'+(semPc===1?'':'s')+' sem divisão médico × hospital — defina em ⚖ Divisão.</span>':'')+'</div>';
       h += '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -11923,7 +11927,7 @@ async function ppDivSalvar(){ const op = PP.op, L = _ppDiv.filter(r=>r.perc_medi
    Recibo: por médico, convênio (ou todos), procedimento (ou todos) e período — no modelo "Recibo de Repasse Médico" do IDAD.
    O % do médico vem da Divisão médico × hospital do convênio; sem regra, vale o % padrão digitado na tela (consultas / procedimentos). */
 const RX = { aba:'exp', per:'mes', mes: mesHoje(), de: hojeISO(), ate: hojeISO(), med:'', op:'', item:'', dados:null, chave:'', carregando:false, erro:null,
-  pcC:null, pcP:null, reps:null, repsCar:false };
+  pcC:null, pcP:null, imp:20, reps:null, repsCar:false };
 const RX_HOSP = 'HOSPITAL DEY', RX_INST = 'IDAD – Instituto de Doenças do Aparelho Digestivo';
 function rxPeriodo(){ if(RX.per==='dia') return [RX.de, RX.de]; if(RX.per==='mes') return [RX.mes+'-01', ppFim(RX.mes)]; return [RX.de <= RX.ate ? RX.de : RX.ate, RX.de <= RX.ate ? RX.ate : RX.de]; }
 function rxPerTxt(){ const [a,b] = rxPeriodo(); return a===b ? dataBR(a) : dataBR(a)+' a '+dataBR(b); }
@@ -12057,7 +12061,7 @@ function rgOps(){ const ops = (S.tiss.ops||[]).filter(o=>o.ativo!==false);
   return [RG_PART].concat(ops.filter(o=>!o.prepago).sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>o.id), ops.filter(o=>o.prepago).sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>o.id)); }
 function rgTem(k){ return (RG.div||[]).some(r=>(r.operadora_id||null)===rgOpId(k)); }
 function rgProfs(){ return (S.tiss.profs||[]).filter(p=>RG.inat || p.ativo!==false).slice().sort((a,b)=>a.nome.localeCompare(b.nome)); }
-function rgMontar(k, origem){ const op = rgOpId(origem||k), L = (RG.div||[]).filter(r=>(r.operadora_id||null)===op), ed = { op:k, geral:{c:'',p:''}, meds:{}, exc:[], sujo:!!origem };
+function rgMontar(k, origem){ const op = rgOpId(origem||k), L = (RG.div||[]).filter(r=>(r.operadora_id||null)===op), ed = { op:k, geral:{c:'',p:''}, meds:{}, exc:[], imp:String(repImp(RG.div, op)), sujo:!!origem };
   const cel = pid => pid ? (ed.meds[pid] = ed.meds[pid] || {c:'',p:''}) : ed.geral;
   L.forEach(r=>{ const v = String(+r.perc_medico);
     if(r.item_id) ed.exc.push({ item_id:r.item_id, profissional_id:r.profissional_id||'', perc:v });
@@ -12066,6 +12070,7 @@ function rgMontar(k, origem){ const op = rgOpId(origem||k), L = (RG.div||[]).fil
 function rgEscolher(k){ if(RG.ed && RG.ed.sujo && !confirm('Há mudanças não salvas em '+rgOpNome(RG.op)+'. Descartar?')) return; RG.op = k; RG.ed = null; RG.copiar = ''; render(); }
 function rgSet(pid, campo, v){ const e = RG.ed; if(!e) return; const c = pid ? (e.meds[pid] = e.meds[pid] || {c:'',p:''}) : e.geral; v = String(v).replace(',','.').trim();
   if(v!=='' && (isNaN(+v) || +v<0 || +v>100)){ aviso('Use um número de 0 a 100.','erro'); render(); return; } c[campo] = v===''?'':String(+v); e.sujo = true; render(); }
+function rgImp(v){ const e = RG.ed; if(!e) return; v = String(v).replace(',','.').trim(); if(v==='' || isNaN(+v) || +v<0 || +v>=100){ aviso('Imposto: use um número de 0 a 99.','erro'); render(); return; } e.imp = String(+v); e.sujo = true; render(); }
 function rgExc(i, campo, v){ const e = RG.ed; if(!e) return; if(campo==='perc'){ v = String(v).replace(',','.').trim(); if(v!=='' && (isNaN(+v) || +v<0 || +v>100)){ aviso('Use um número de 0 a 100.','erro'); render(); return; } }
   e.exc[i][campo] = v; e.sujo = true; render(); }
 function rgCopiar(){ if(!RG.copiar) return; if(!confirm('Trocar as regras de '+rgOpNome(RG.op)+' pelas de '+rgOpNome(RG.copiar)+'? (só grava quando você clicar em Salvar)')) return;
@@ -12075,6 +12080,8 @@ async function rgSalvar(){ const e = RG.ed; if(!e || !repPodeEditar()) return; c
     else { if(c.c!=='') out.push({ profissional_id:pid||'', tipo:'consulta', perc:c.c }); if(c.p!=='') out.push({ profissional_id:pid||'', tipo:'proced', perc:c.p }); } };
   par('', e.geral); Object.keys(e.meds).forEach(pid=>par(pid, e.meds[pid]));
   for(const x of e.exc){ if(!x.item_id && x.perc!=='') return aviso('Escolha o procedimento da exceção.','erro'); if(x.item_id && x.perc!=='') out.push({ item_id:x.item_id, profissional_id:x.profissional_id||'', tipo:'', perc:x.perc }); }
+  if(!out.length && (RG.div||[]).every(r=>(r.operadora_id||null)!==rgOpId(e.op))) return aviso('Preencha pelo menos um % do médico. O imposto é gravado junto com as regras.','erro');
+  out.forEach(x=>{ x.imposto = e.imp; });
   const r = await sb.rpc('rep_regras_salvar', { p_op: rgOpId(e.op), p_regras: out }); if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
   aviso('✔ Regras de '+rgOpNome(e.op)+' salvas ('+r.data+').'); RG.ed = null; RX.dados = null; RX.chave = ''; await rgCarregar(); }
 function telaRegras(){
@@ -12086,7 +12093,7 @@ function telaRegras(){
   if(!RG.ed || RG.ed.op!==RG.op) RG.ed = rgMontar(RG.op);
   const E = RG.ed, profs = rgProfs(), fmt = v => v===''||v==null ? '' : v;
   let h = '<div class="card"><div class="kpis">'+kpi('Convênios com regra', feitos+' de '+ops.length)+kpi('Faltam', String(ops.length-feitos))+'</div>'+
-    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">O <b>% do médico</b> é o quanto do valor do atendimento vai para ele; o resto fica com o IDAD. A regra mais específica vale: <b>exceção do procedimento</b> › <b>médico</b> › <b>regra geral do convênio</b>. '+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">Primeiro sai o <b>imposto</b>; o <b>% do médico</b> é sobre o que sobra, e o resto fica com o IDAD. A regra mais específica vale: <b>exceção do procedimento</b> › <b>médico</b> › <b>regra geral do convênio</b>. '+
     'Campo em branco no médico = usa a regra geral. É daqui que saem o <b>Recibo de repasse médico</b> e o fechamento dos pré-pagos.'+(ed?'':' <b>Só o Financeiro altera.</b>')+'</div></div>';
   const chip = k => '<button class="bt mini'+(RG.op===k?'':' g')+'" style="margin:2px" onclick="rgEscolher(\''+k+'\')">'+(rgTem(k)?'✓ ':'<span style="color:#dc2626">●</span> ')+esc(rgOpNome(k))+'</button>';
   const tiss = ops.filter(k=>k!==RG_PART && !(tissOp(k)||{}).prepago), pre = ops.filter(k=>k!==RG_PART && (tissOp(k)||{}).prepago);
@@ -12101,7 +12108,9 @@ function telaRegras(){
   const inp = (pid, campo, v, ph) => '<input type="number" min="0" max="100" step="0.5" style="width:90px" value="'+fmt(v)+'" placeholder="'+esc(ph||'')+'" onchange="rgSet(\''+(pid||'')+'\',\''+campo+'\',this.value)"'+ro+'>';
   const hosp = v => v===''||v==null ? '—' : (Math.round((100-Number(v))*10)/10)+'%';
   const med = m => m ? '<span title="'+m.n+' atendimento(s) no caixa do Pixeon">'+m.pc+'% <small style="color:var(--fraco)">('+m.n+')</small></span>' : '<span style="color:var(--fraco)">—</span>';
-  h += '<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Médico</th><th>% médico · consultas</th><th>% médico · procedimentos</th><th>IDAD fica (proc.)</th><th>Medido no caixa (Smart)</th></tr></thead><tbody>'+
+  const ex = (t,v) => { if(v==='' || v==null) return ''; const c = repConta(100, +E.imp, +v); return '<div>'+t+' de R$ 100: imposto '+brl(c.im)+' · <b style="color:#0a5bb5">médico '+brl(c.med)+'</b> · IDAD '+brl(c.hosp)+'</div>'; };
+  h += '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fff8eb;color:#7c2d12;border:1px solid #f0c27b;border-radius:10px;padding:10px 12px;margin-top:10px"><label style="margin:0;display:flex;gap:8px;align-items:center;font-weight:800">Imposto descontado antes (%)<input id="rg-imp" type="number" min="0" max="99" step="0.5" style="width:80px;margin:0" value="'+esc(E.imp)+'" onchange="rgImp(this.value)"'+ro+'></label><div style="font-size:13.5px">'+(ex('Consulta',E.geral.c)+ex('Procedimento',E.geral.p) || 'Preencha a regra geral para ver o exemplo da conta.')+'</div></div>';
+  h += '<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Médico</th><th>% médico · consultas</th><th>% médico · procedimentos</th><th>IDAD fica (proc., após imposto)</th><th>Medido no caixa (Smart)</th></tr></thead><tbody>'+
     '<tr style="background:var(--suave,#f1f5f9)"><td><b>Regra geral do convênio</b><div style="font-size:12px;color:var(--fraco)">vale para todos os médicos sem regra própria</div></td><td>'+inp('', 'c', E.geral.c)+'</td><td>'+inp('', 'p', E.geral.p)+'</td><td>'+hosp(E.geral.p)+'</td><td>'+med(mg)+'</td></tr>'+
     profs.map(p=>{ const c = E.meds[p.id]||{c:'',p:''}, ef = c.p!=='' ? c.p : E.geral.p;
       return '<tr><td>'+esc(p.nome)+(p.ativo===false?' <small style="color:var(--fraco)">(inativo)</small>':'')+'</td><td>'+inp(p.id,'c',c.c, E.geral.c!==''?'geral '+E.geral.c:'')+'</td><td>'+inp(p.id,'p',c.p, E.geral.p!==''?'geral '+E.geral.p:'')+'</td><td>'+hosp(ef)+'</td><td>'+med(rgMedido(RG.op, p.nome))+'</td></tr>'; }).join('')+
@@ -12129,12 +12138,12 @@ function rxRecLinhas(){
   if(P.rows==null) return null;
   const opn = RX.op ? String(tissOp(RX.op).nome||'').toUpperCase().split(/\s+/)[0] : '', itc = RX.item ? String((tissIt(RX.item)||{}).codigo||'') : '';
   return P.rows.filter(x=>(!opn || String(x.convenio||'').toUpperCase().indexOf(opn)>=0) && (!itc || String(x.cod||'')===itc)).map((x,k)=>{
-    const cons = x.tipo==='consulta', pad = cons ? RX.pcC : RX.pcP, regra = x.perc!=null, pc = regra ? +x.perc : (pad==null || pad==='' ? null : +pad), vl = +x.valor||0, q = +x.qtd||1;
-    return { cons, pc, regra, vl, qtd:q, unit: q ? tissN(vl/q) : vl, liq: pc==null ? null : tissN(vl*pc/100), conv: x.convenio||'', origem: x.origem,
+    const cons = x.tipo==='consulta', pad = cons ? RX.pcC : RX.pcP, regra = x.perc!=null, pc = regra ? +x.perc : (pad==null || pad==='' ? null : +pad), vl = +x.valor||0, q = +x.qtd||1, imp = regra ? (x.imposto==null ? 0 : +x.imposto) : +RX.imp||0;
+    return { cons, pc, regra, vl, qtd:q, unit: q ? tissN(vl/q) : vl, imp, vimp: pc==null ? null : repConta(vl, imp, pc).im, liq: pc==null ? null : repConta(vl, imp, pc).med, conv: x.convenio||'', origem: x.origem,
       a:{ data:x.data, os_numero:'', id:x.origem+':'+k, paciente_nome:x.paciente||'' }, it:{ codigo:x.cod||'', descricao:x.procedimento||'' } }; }); }
 function rxRecTot(L){ const c = L.filter(x=>x.cons), p = L.filter(x=>!x.cons), s = (l,k)=>tissN(l.reduce((t,x)=>t+(+x[k]||0),0));
   return { cq: c.reduce((t,x)=>t+x.qtd,0), cv: s(c,'vl'), cl: s(c,'liq'), pq: p.reduce((t,x)=>t+x.qtd,0), pv: s(p,'vl'), pl: s(p,'liq'), os: new Set(L.map(x=>x.a.id)).size,
-    tot: s(L,'vl'), liq: s(L,'liq'), semPc: L.filter(x=>x.pc==null).length,
+    tot: s(L,'vl'), imp: s(L,'vimp'), liq: s(L,'liq'), semPc: L.filter(x=>x.pc==null).length,
     pcC: Array.from(new Set(c.map(x=>x.pc))).filter(v=>v!=null), pcP: Array.from(new Set(p.map(x=>x.pc))).filter(v=>v!=null),
     unitC: Array.from(new Set(c.map(x=>x.unit))) }; }
 function rxTelaRec(){
@@ -12150,14 +12159,15 @@ function rxTelaRec(){
       '<div style="flex:2;min-width:220px"><b style="font-size:16px">'+esc(pf.nome||'')+'</b><div style="font-size:13px;color:var(--fraco)">CPF '+(pf.cpf?esc(mascaraCPF(pf.cpf)):'—')+' · '+esc((pf.conselho||'CRM')+' '+(pf.numero||'—')+(pf.uf?'/'+pf.uf:''))+'</div></div>'+
       '<label style="flex:1;min-width:180px">Especialidade<input value="'+esc(pf.especialidade||'')+'" onchange="rxEspSalvar(this.value)" placeholder="ex.: Coloproctologista"></label>'+
       '<label style="width:150px">% padrão consultas<input type="number" min="0" max="100" step="0.5" value="'+(RX.pcC==null?'':RX.pcC)+'" onchange="RX.pcC=this.value===\'\'?null:+this.value;render()"></label>'+
-      '<label style="width:170px">% padrão procedimentos<input type="number" min="0" max="100" step="0.5" value="'+(RX.pcP==null?'':RX.pcP)+'" onchange="RX.pcP=this.value===\'\'?null:+this.value;render()"></label></div>';
+      '<label style="width:170px">% padrão procedimentos<input type="number" min="0" max="100" step="0.5" value="'+(RX.pcP==null?'':RX.pcP)+'" onchange="RX.pcP=this.value===\'\'?null:+this.value;render()"></label>'+
+      '<label style="width:130px">Imposto padrão %<input type="number" min="0" max="99" step="0.5" value="'+RX.imp+'" onchange="RX.imp=Math.min(99,Math.max(0,+this.value||0));render()"></label></div>';
     h += '<div class="card"><div class="kpis">'+kpi('Itens', String(T.os))+kpi('Consultas', T.cq+' · '+brl(T.cv))+kpi('Procedimentos', T.pq+' · '+brl(T.pv))+
-      kpi('Produção', brl(T.tot))+kpi('Líquido do médico', T.semPc ? '<span style="color:#dc2626">falta %</span>' : brl(T.liq))+'</div>'+
-      '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">É a mesma produção que o médico vê em "Minha produção": procedimentos do Smart e atendimentos do MR no período. O % vem das <b>Regras de repasse</b> (marcado "regra"); sem regra, vale o % padrão acima. Materiais e medicamentos não entram.'+(T.semPc?' <b style="color:#dc2626">'+T.semPc+' item(ns) sem % — preencha o % padrão ou crie a regra.</b>':'')+'</div></div>';
-    h += '<div class="card" style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Origem</th><th>Paciente</th><th>Convênio</th><th>Código</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Médico</th></tr></thead><tbody>'+
-      (L0==null ? '<tr><td colspan="10" class="vazio">Carregando a produção…</td></tr>' : L.length ? L.map(x=>'<tr><td>'+dataBR(x.a.data)+'</td><td><small>'+esc(x.origem||x.a.os_numero||'')+'</small></td><td>'+esc(x.a.paciente_nome||'')+'</td><td>'+esc(x.conv||rxConv(x.a))+'</td><td>'+esc(x.it.codigo||'')+'</td><td>'+esc(x.it.descricao||'')+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td>'+
+      kpi('Produção', brl(T.tot))+kpi('Imposto', T.semPc ? '—' : brl(T.imp))+kpi('Líquido do médico', T.semPc ? '<span style="color:#dc2626">falta %</span>' : brl(T.liq))+'</div>'+
+      '<div style="font-size:12.5px;color:var(--fraco);margin-top:6px">É a mesma produção que o médico vê em "Minha produção": procedimentos do Smart e atendimentos do MR no período. O % vem das <b>Regras de repasse</b> (marcado "regra"); sem regra, vale o % padrão acima. O imposto sai antes da divisão. Materiais e medicamentos não entram.'+(T.semPc?' <b style="color:#dc2626">'+T.semPc+' item(ns) sem % — preencha o % padrão ou crie a regra.</b>':'')+'</div></div>';
+    h += '<div class="card" style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Origem</th><th>Paciente</th><th>Convênio</th><th>Código</th><th>Descrição</th><th>Qtd</th><th style="text-align:right">Valor</th><th style="text-align:right">Imposto</th><th>%</th><th style="text-align:right">Médico</th></tr></thead><tbody>'+
+      (L0==null ? '<tr><td colspan="11" class="vazio">Carregando a produção…</td></tr>' : L.length ? L.map(x=>'<tr><td>'+dataBR(x.a.data)+'</td><td><small>'+esc(x.origem||x.a.os_numero||'')+'</small></td><td>'+esc(x.a.paciente_nome||'')+'</td><td>'+esc(x.conv||rxConv(x.a))+'</td><td>'+esc(x.it.codigo||'')+'</td><td>'+esc(x.it.descricao||'')+'</td><td>'+x.qtd+'</td><td style="text-align:right">'+brl(x.vl)+'</td><td style="text-align:right">'+(x.vimp==null?'—':brl(x.vimp))+'</td>'+
         '<td>'+(x.pc==null?'<span style="color:#dc2626">—</span>':x.pc+'%'+(x.regra?' <small style="color:var(--fraco)">regra</small>':''))+'</td><td style="text-align:right">'+(x.liq==null?'—':brl(x.liq))+'</td></tr>').join('')
-        : '<tr><td colspan="10" style="color:var(--fraco)">Nenhum atendimento deste médico no período.</td></tr>')+'</tbody></table></div>';
+        : '<tr><td colspan="11" style="color:var(--fraco)">Nenhum atendimento deste médico no período.</td></tr>')+'</tbody></table></div>';
     h += '<div class="card" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="bt" onclick="rxRecEmitir()"'+(L.length&&!T.semPc?'':' disabled')+'>🧾 Emitir recibo (PDF)</button></div>';
   }
   const R = (RX.reps||[]).filter(r=>!RX.med || r.profissional_id===RX.med);
@@ -12176,7 +12186,7 @@ async function rxRecEmitir(){
   if(dup && !confirm('Já existe o recibo nº '+dup.numero+' deste médico para '+dataBR(dup.periodo_ini)+' a '+dataBR(dup.periodo_fim)+'. Emitir outro mesmo assim?')) return;
   const reg = { profissional_id: RX.med, operadora_id: RX.op||null, item_id: RX.item||null, periodo_ini:a, periodo_fim:b, qtd_os:T.os, valor_producao:T.tot, valor_liquido:T.liq,
     perc_consulta: RX.pcC, perc_proced: RX.pcP,
-    linhas: L.map(x=>({ data:x.a.data, os:x.a.os_numero||'', aid:x.a.id, paciente:x.a.paciente_nome||'', conv:x.conv||rxConv(x.a), origem:x.origem||'', cod:x.it.codigo||'', desc:x.it.descricao||'', qtd:x.qtd, unit:x.unit, vl:x.vl, pc:x.pc, liq:x.liq, cons:x.cons })) };
+    linhas: L.map(x=>({ data:x.a.data, os:x.a.os_numero||'', aid:x.a.id, paciente:x.a.paciente_nome||'', conv:x.conv||rxConv(x.a), origem:x.origem||'', cod:x.it.codigo||'', desc:x.it.descricao||'', qtd:x.qtd, unit:x.unit, vl:x.vl, pc:x.pc, imp:x.imp, vimp:x.vimp, liq:x.liq, cons:x.cons })) };
   const r = await sb.from('repasses_medicos').insert(reg).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   (RX.reps = RX.reps||[]).unshift(r.data); render(); rxRecPdf(r.data.id);
 }
@@ -12210,12 +12220,12 @@ async function rxRecPdf(id, rec){   // v325: rec = recibo vindo de "Meus recibos
   ln('Período de produção: '+dataBR(r.periodo_ini)+' a '+dataBR(r.periodo_fim)+(r.item_id ? '   ·   Procedimento: '+((tissIt(r.item_id)||{}).codigo||'')+' '+((tissIt(r.item_id)||{}).descricao||'') : '')); y += 3;
   tit('3. DEMONSTRATIVO FINANCEIRO');
   doc.autoTable({ startY:y, theme:'grid', styles:{ fontSize:9.5, cellPadding:1.8 }, headStyles:{ fillColor:[235,240,248], textColor:[20,30,45], fontStyle:'bold' },
-    head:[['Descrição','Qtd','Valor da produção','% repasse','Valor líquido']],
-    body:[['Consultas'+(units.length===1&&c.length?' (R$ '+n(units[0])+' cada)':''), String(c.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(c,'vl')), pcs(c), 'R$ '+n(sm(c,'liq'))],
-          ['Procedimentos', String(p.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(p,'vl')), pcs(p), 'R$ '+n(sm(p,'liq'))]],
-    foot:[['Valor total da produção médica','', 'R$ '+n(r.valor_producao), '', 'R$ '+n(r.valor_liquido)]], footStyles:{ fillColor:[245,247,250], textColor:[20,30,45], fontStyle:'bold' },
-    columnStyles:{ 1:{halign:'center'}, 2:{halign:'right'}, 3:{halign:'center'}, 4:{halign:'right'} } });
-  y = doc.lastAutoTable.finalY + 6; doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('Valor líquido a receber: R$ '+n(r.valor_liquido), 14, y); y += 10;
+    head:[['Descrição','Qtd','Valor da produção','Imposto','% repasse','Valor líquido']],
+    body:[['Consultas'+(units.length===1&&c.length?' (R$ '+n(units[0])+' cada)':''), String(c.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(c,'vl')), 'R$ '+n(sm(c,'vimp')), pcs(c), 'R$ '+n(sm(c,'liq'))],
+          ['Procedimentos', String(p.reduce((t,x)=>t+x.qtd,0)), 'R$ '+n(sm(p,'vl')), 'R$ '+n(sm(p,'vimp')), pcs(p), 'R$ '+n(sm(p,'liq'))]],
+    foot:[['Valor total da produção médica','', 'R$ '+n(r.valor_producao), 'R$ '+n(sm(L,'vimp')), '', 'R$ '+n(r.valor_liquido)]], footStyles:{ fillColor:[245,247,250], textColor:[20,30,45], fontStyle:'bold' },
+    columnStyles:{ 1:{halign:'center'}, 2:{halign:'right'}, 3:{halign:'right'}, 4:{halign:'center'}, 5:{halign:'right'} } });
+  y = doc.lastAutoTable.finalY + 5; doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('O % de repasse é aplicado sobre o valor da produção já descontado o imposto.', 14, y); y += 6; doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('Valor líquido a receber: R$ '+n(r.valor_liquido), 14, y); y += 10;
   tit('4. DADOS DO PAGAMENTO');
   ln('Data do pagamento: '+(r.pago_em ? dataBR(r.pago_em) : '____/____/______'));
   const fm = f => '('+(r.forma===f?'X':'  ')+') '+f; ln('Forma de pagamento:  '+[fm('PIX'),fm('Transferência'),fm('Dinheiro')].join('    ')); y += 3;
@@ -12230,9 +12240,9 @@ async function rxRecPdf(id, rec){   // v325: rec = recibo vindo de "Meus recibos
   if(r.assinado_em){ y += 9; doc.setFont('helvetica','bold'); doc.setTextColor(4,120,87); doc.text('Assinado eletronicamente no Sistema MR por '+(r.assinado_por||'')+' em '+new Date(r.assinado_em).toLocaleString('pt-BR').slice(0,17)+'.', W/2, y, { align:'center' }); doc.setTextColor(20,30,45); doc.setFont('helvetica','normal'); }
   doc.addPage(); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text('DETALHAMENTO · Recibo nº '+r.numero+' · '+(pf.nome||''), 14, 16);
   doc.autoTable({ startY:22, theme:'plain', styles:{ fontSize:8, cellPadding:1.2 }, headStyles:{ fontStyle:'bold', lineWidth:{bottom:0.3}, lineColor:[60,60,60] },
-    head:[['Data','OS','Paciente','Convênio','Código','Descrição','Qtd','Valor','%','Líquido']],
-    body: L.map(x=>[dataBR(x.data), x.os||'', x.paciente, x.conv, x.cod, x.desc, String(x.qtd), n(x.vl), x.pc+'%', n(x.liq)]),
-    columnStyles:{ 6:{halign:'center'}, 7:{halign:'right'}, 8:{halign:'center'}, 9:{halign:'right'} }, didParseCell:d=>{ if(d.section==='body') d.cell.styles.lineWidth={bottom:0.1}; } });
+    head:[['Data','OS','Paciente','Convênio','Código','Descrição','Qtd','Valor','Imposto','%','Líquido']],
+    body: L.map(x=>[dataBR(x.data), x.os||'', x.paciente, x.conv, x.cod, x.desc, String(x.qtd), n(x.vl), n(x.vimp), x.pc+'%', n(x.liq)]),
+    columnStyles:{ 6:{halign:'center'}, 7:{halign:'right'}, 8:{halign:'right'}, 9:{halign:'center'}, 10:{halign:'right'} }, didParseCell:d=>{ if(d.section==='body') d.cell.styles.lineWidth={bottom:0.1}; } });
   relPdfRodape(doc);
   try{ await relEntregar('Recibo repasse '+r.numero+' '+(pf.nome||''), doc.output('blob'), 'pdf', 'Líquido R$ '+n(r.valor_liquido)); }catch(e){ aviso('Não gerou: '+e.message,'erro'); }
 }
@@ -13971,7 +13981,7 @@ function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
       '<b style="font-size:20px;min-width:70px;text-align:center">'+ano+'</b><button class="bt g"'+(ano>=Number(hj.slice(0,4))?' disabled':'')+' onclick="cmProdSet(\''+(ano+1)+(mesSel?'-'+String(mesSel).padStart(2,'0'):'')+'\')">›</button>'+
       '<span style="flex:1"></span><button class="bt'+(mesSel?' g':'')+'" onclick="cmProdSet(\''+ano+'\')">📅 Ano todo</button><button class="bt g" onclick="cmProdExport(\'xlsx\')" title="Baixar em Excel">⬇ Excel</button><button class="bt g" onclick="cmProdExport(\'pdf\')" title="Baixar em PDF">⬇ PDF</button></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(mb).join('')+'</div>'+
-    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px"><b>'+(mesSel?ppMesBR(m):'Ano '+ano)+'</b> · tudo o que você fez (Smart e MR). "Você recebe" é a estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.</div></div>';
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px"><b>'+(mesSel?ppMesBR(m):'Ano '+ano)+'</b> · tudo o que você fez (Smart e MR). "Você recebe" é a estimativa pela regra de repasse, já sem o imposto; o valor oficial é o do recibo emitido pelo financeiro.</div></div>';
   if(C.prod==null) return h+'<div class="vazio">Carregando a sua produção…</div>';
   if(C.prodErro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(C.prodErro)+'</div>';
   h += '<div class="card"><div class="kpis">'+kpi('Atendimentos / itens', L.length)+kpi('Produção', brl(tot))+kpi('Você recebe (estimado)', brl(rec))+(sem.length?kpi('Sem regra ainda', '<span style="color:#b45309">'+sem.length+' item(ns)</span>'):'')+'</div>'+
@@ -13979,7 +13989,7 @@ function cmProdHtml(){ const C = S.cm, m = C.prodMes || hojeISO().slice(0,7);
   h += '<div class="card" style="overflow-x:auto"><b>Por convênio</b><table class="tab" style="margin-top:6px"><thead><tr><th>Convênio</th><th>Itens</th><th style="text-align:right">Produção</th><th style="text-align:right">Você recebe</th></tr></thead><tbody>'+
     Object.keys(g).sort((a,b)=>g[b].v-g[a].v).map(k=>'<tr><td>'+esc(k)+'</td><td>'+g[k].n+'</td><td style="text-align:right">'+brl(g[k].v)+'</td><td style="text-align:right">'+(g[k].s===g[k].n?'<span style="color:#b45309">a definir</span>':brl(g[k].r)+(g[k].s?' <small style="color:#b45309">+'+g[k].s+' a definir</small>':''))+'</td></tr>').join('')+'</tbody></table></div>';
   h += '<div class="card" style="overflow-x:auto;max-height:48vh"><b>Item a item</b><table class="tab" style="margin-top:6px;font-size:12.5px"><thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Procedimento</th><th style="text-align:right">Valor</th><th>%</th><th style="text-align:right">Você recebe</th><th>Situação</th></tr></thead><tbody>'+
-    (L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente||'')+'</td><td>'+esc(x.convenio||'')+'</td><td>'+esc(x.procedimento||'')+'</td><td style="text-align:right">'+brl(+x.valor)+'</td><td>'+(x.perc==null?'—':(+x.perc)+'%')+'</td><td style="text-align:right">'+(x.recebe==null?'<span style="color:#b45309">a definir</span>':brl(+x.recebe))+'</td><td><small>'+esc(x.situacao||'')+'</small></td></tr>').join('') || '<tr><td colspan="8" class="vazio">Nada neste mês.</td></tr>')+'</tbody></table></div>';
+    (L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td>'+esc(x.paciente||'')+'</td><td>'+esc(x.convenio||'')+'</td><td>'+esc(x.procedimento||'')+'</td><td style="text-align:right">'+brl(+x.valor)+'</td><td>'+(x.perc==null?'—':(+x.perc)+'%'+(+x.imposto?' <small style="color:var(--fraco)">após '+(+x.imposto)+'% imp.</small>':''))+'</td><td style="text-align:right">'+(x.recebe==null?'<span style="color:#b45309">a definir</span>':brl(+x.recebe))+'</td><td><small>'+esc(x.situacao||'')+'</small></td></tr>').join('') || '<tr><td colspan="8" class="vazio">Nada neste mês.</td></tr>')+'</tbody></table></div>';
   return h; }
 /* v333 (Renato 06/12: "falta um botão para o médico extrair do sistema os dados dos valores, em Excel e PDF") */
 async function cmProdExport(tipo){ const C = S.cm, L = C.prod||[]; if(C.prod==null) return aviso('Aguarde carregar a produção.','erro'); if(!L.length) return aviso('Nada neste período para baixar.','erro');
@@ -13987,7 +13997,7 @@ async function cmProdExport(tipo){ const C = S.cm, L = C.prod||[]; if(C.prod==nu
   const tot = L.reduce((t,x)=>t+(+x.valor||0),0), rec = L.reduce((t,x)=>t+(+x.recebe||0),0), sem = L.filter(x=>x.perc==null).length;
   const g = {}; L.forEach(x=>{ const k = x.convenio||'—'; g[k] = g[k] || { n:0, v:0, r:0, s:0 }; g[k].n++; g[k].v += +x.valor||0; if(x.perc==null) g[k].s++; else g[k].r += +x.recebe||0; });
   const ks = Object.keys(g).sort((a,b)=>g[b].v-g[a].v), nome = 'Producao - '+cmCurto(med)+' - '+per.replace(/\//g,'-');
-  const nota = '"Você recebe" é estimativa pela regra de repasse; o valor oficial é o do recibo emitido pelo financeiro.';
+  const nota = '"Você recebe" é estimativa pela regra de repasse, já sem o imposto; o valor oficial é o do recibo emitido pelo financeiro.';
   aviso('Preparando o '+(tipo==='pdf'?'PDF':'Excel')+'…','ok'); let blob;
   try{
     if(tipo==='xlsx'){ await fichXlsxLib(); const dt = d=>{ const q = String(d||'').slice(0,10).split('-').map(Number); return q.length===3 ? (Date.UTC(q[0],q[1]-1,q[2]) - Date.UTC(1899,11,30))/86400000 : ''; };
