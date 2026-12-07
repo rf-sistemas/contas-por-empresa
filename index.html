@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v358">
+<meta name="rf-versao" content="v359">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v358',
+  versao : 'v359',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11934,7 +11934,7 @@ async function ppDivSalvar(){ const op = PP.op, L = _ppDiv.filter(r=>r.perc_medi
    O % do médico vem da Divisão médico × hospital do convênio; sem regra, vale o % padrão digitado na tela (consultas / procedimentos). */
 const RX = { aba:'exp', per:'mes', mes: mesHoje(), de: hojeISO(), ate: hojeISO(), med:'', op:'', item:'', dados:null, chave:'', carregando:false, erro:null,
   pcC:null, pcP:null, imp:20, reps:null, repsCar:false };
-const RX_HOSP = 'HOSPITAL DEY', RX_INST = 'IDAD – Instituto de Doenças do Aparelho Digestivo';
+const RX_HOSP = 'HOSPITAL DAY', RX_INST = 'IDAD – Instituto de Doenças do Aparelho Digestivo';
 function rxPeriodo(){ if(RX.per==='dia') return [RX.de, RX.de]; if(RX.per==='mes') return [RX.mes+'-01', ppFim(RX.mes)]; return [RX.de <= RX.ate ? RX.de : RX.ate, RX.de <= RX.ate ? RX.ate : RX.de]; }
 function rxPerTxt(){ const [a,b] = rxPeriodo(); return a===b ? dataBR(a) : dataBR(a)+' a '+dataBR(b); }
 async function rxTudo(fq){ let out = []; for(let de=0; de<60000; de+=1000){ const r = await fq().range(de, de+999); if(r.error) throw r.error; out = out.concat(r.data||[]); if(!r.data || r.data.length<1000) break; } return out; }
@@ -13856,7 +13856,7 @@ function rsmCorpo(res){
   // v283 (Renato 04/12/2026: "no Smart imprime todos de uma vez mas cada plano sai em uma folha, não se mistura — vai para os planos"):
   // relatório separado por convênio → na impressão cada convênio começa numa folha nova, com o cabeçalho completo (IDAD, relatório, período, convênio).
   const porConv = res.grupos && res.grupos.length && res.grupos.every(g=>!g.rows.length || g.rows[0]['Convênio']===g.titulo);
-  const F = res.F||{}, cabPrt = g => porConv ? '<div class="rsm-cab-prt" style="display:none"><div style="display:flex;justify-content:space-between"><b>IDAD · Clínica Médica Nascimento Cruz</b><span>Emitido em '+new Date().toLocaleString('pt-BR')+'</span></div>'+
+  const F = res.F||{}, cabPrt = g => porConv ? '<div class="rsm-cab-prt" style="display:none"><div style="display:flex;justify-content:space-between"><b>IDAD Hospital Day</b><span>Emitido em '+new Date().toLocaleString('pt-BR')+'</span></div>'+
     '<div style="font-size:14px;font-weight:800;margin-top:4px">'+String(res.n).padStart(2,'0')+') '+esc(res.nome||'')+'</div><div>Período: '+dataBR(F.de)+' a '+dataBR(F.ate)+(F.med?' · Médico: '+esc(rsmMed(F.med)):'')+'</div></div>' : '';
   const pag = porConv ? ' class="rsm-pag"' : '';
   if(res.grupos) return filtro + (v.grupos.length ? v.grupos.map(g=>'<div'+pag+'>'+cabPrt(g)+'<div style="font-weight:800;margin:12px 0 4px;color:#0a5bb5">'+esc(g.titulo)+' <small style="color:var(--fraco);font-weight:600">('+g.rows.length+')</small></div>'+rsmTabela(res.cols, g.rows, res.soma)+'</div>').join('') +
@@ -13946,7 +13946,7 @@ function rsmResHtml(res){
 }
 function rsmJanela(titulo, corpo){ const old = document.getElementById('rsm-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'rsm-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w = f.contentWindow;
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:15px;margin:0 0 2px}table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #999;padding:3px 5px;text-align:left}th{background:#e6f2f1}button{display:none}.tb{width:100%}@media print{@page{size:A4 portrait;margin:52mm 14mm 38mm 14mm}body{margin:0;font-size:10px}th,td{padding:2px 4px}}.rsm-pag{break-after:page;page-break-after:always}.rsm-pag:last-child{break-after:auto;page-break-after:auto}.rsm-cab-prt{display:block!important;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px}body:has(.rsm-cab-prt) .rsm-cab-geral,body:has(.rsm-cab-prt) .rsm-tit{display:none}</style></head><body>'+
-    '<div class="rsm-cab-geral" style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD · Clínica Médica Nascimento Cruz</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
+    '<div class="rsm-cab-geral" style="display:flex;justify-content:space-between;border-bottom:2px solid #0e9f8a;margin-bottom:8px;padding-bottom:4px"><div><b>IDAD Hospital Day</b></div><div>Emitido em '+new Date().toLocaleString('pt-BR')+'</div></div>'+corpo+'</body></html>');
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
 function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'').replace(/<div class="rsm-nopr"[\s\S]*?<\/select><\/div>/g,'')); }   // v277: o filtro não sai na impressão
 function rsmCsv(){ const res = S.rsm.res; if(!res) return; const vis = (res.smg||res.caixa||res.atestado) ? res : rsmGrpVis(res); const rows = vis.grupos ? vis.grupos.flatMap(g=>g.rows) : (vis.rows||[]);   // v282: Excel sai só com o convênio escolhido const cols = res.grupos && res.cols.indexOf('Data')<0 && rows.length && rows[0].Data!==undefined ? ['Data'].concat(res.cols) : res.cols;
@@ -14726,8 +14726,8 @@ async function cmImgsImprimir(){ const a = cmAtual(); if(!a) return; const L = (
   w.innerHTML = '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;background:#fff;color:#0f172a;border-radius:12px 12px 0 0;padding:8px 10px"><b style="font-size:15px">Imagens do exame · '+L.length+'</b><span style="display:flex;gap:8px"><button class="bt" id="cm-prt-imp">Imprimir / PDF</button><button class="bt g" id="cm-prt-fec">Fechar</button></span></div>';
   const f = document.createElement('iframe'); f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px'; w.appendChild(f); document.body.appendChild(w);
   const imp = ()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }; document.getElementById('cm-prt-fec').onclick = ()=>w.remove(); document.getElementById('cm-prt-imp').onclick = imp;
-  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD · Clínica Médica Nascimento Cruz</b><br>'+esc((capProc(a)||'EXAME').toUpperCase())+'</div><div style="text-align:right"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dataBR(a.data)+'<br>'+esc(pr.nome||'')+(pr.numero?' · CRM '+esc(pr.numero)+'/BA':'')+(pgs.length>1?' · Folha '+(n+1)+'/'+pgs.length:'')+'</div></div>';
-  const d = f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Imagens do exame</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:12px;color:#111}.pg{padding:10mm 12mm;box-sizing:border-box;page-break-after:always}.pg:last-child{page-break-after:auto}.cab{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:10px}.g{display:grid;grid-template-columns:repeat('+c+',1fr);gap:3mm}.i{text-align:center;page-break-inside:avoid}.i img{width:100%;height:'+h+'mm;object-fit:contain;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'+
+  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br>'+esc((capProc(a)||'EXAME').toUpperCase())+'</div><div style="text-align:right"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dataBR(a.data)+'<br>'+esc(pr.nome||'')+(pr.numero?' · CRM '+esc(pr.numero)+'/BA':'')+(pgs.length>1?' · Folha '+(n+1)+'/'+pgs.length:'')+'</div></div>';
+  const d = f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Imagens do exame</title><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;font-size:12px;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:10mm 12mm;box-sizing:border-box;page-break-after:always}.pg:last-child{page-break-after:auto}.cab{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:10px}.g{display:grid;grid-template-columns:repeat('+c+',1fr);gap:3mm}.i{text-align:center;page-break-inside:avoid}.i img{width:100%;height:'+h+'mm;object-fit:contain;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'+
     pgs.map((g,n)=>'<div class="pg">'+cab(n)+'<div class="g">'+g.map((x,i)=>'<div class="i"><img src="'+x.url+'"><div>'+(n*por+i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>'); d.close();
   const im = Array.from(d.images); await Promise.all(im.map(i=>i.complete ? 1 : new Promise(r=>{ i.onload = i.onerror = r; setTimeout(r, 20000); }))); const ruim = im.filter(i=>!i.naturalWidth).length;
   if(ruim) return aviso(ruim+' imagem(ns) não carregaram. Feche, atualize e tente de novo.','erro'); if(document.body.contains(w)) imp(); }
@@ -14978,8 +14978,8 @@ function cmImprimirCore(texto, tipo, crm, imgs){
   const f = document.createElement('iframe'); f.id = 'cm-prt'; f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;border-radius:0 0 12px 12px'; wrap.appendChild(f); document.body.appendChild(wrap);
   document.getElementById('cm-prt-fec').onclick = ()=>wrap.remove(); document.getElementById('cm-prt-imp').onclick = ()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } };
   const soVer = cmImpSoVer; cmImpSoVer = false; const w = f.contentWindow;   // v351: prévia impressa sai marcada como rascunho
-  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.ass{margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
-    '<div class="cab"><div><b style="font-size:16px">IDAD · Clínica Médica Nascimento Cruz</b><br><small>Feira de Santana · BA</small></div><div style="text-align:right;font-size:12px">'+esc(a.paciente_nome||'')+'<br>'+new Date().toLocaleDateString('pt-BR')+'</div></div>'+
+  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.ass{margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
+    '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>Feira de Santana · BA</small></div><div style="text-align:right;font-size:12px">'+esc(a.paciente_nome||'')+'<br>'+new Date().toLocaleDateString('pt-BR')+'</div></div>'+
     '<div class="tx">'+cmTxtFmt(texto)+'</div>'+((imgs||[]).length ? '<div style="display:grid;grid-template-columns:repeat('+((imgs.length<=4)?2:3)+',1fr);gap:6px;margin-top:12px;page-break-inside:auto">'+imgs.map((x,i)=>'<div style="text-align:center;page-break-inside:avoid"><img src="'+x.url+'" style="width:100%;border:1px solid #ccc;border-radius:4px"><div style="font-size:10.5px;color:#333">'+(i+1)+(x.legenda?' · '+esc(x.legenda):'')+'</div></div>').join('')+'</div>' : '')+
     '<div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div></body></html>');
   w.document.close();
