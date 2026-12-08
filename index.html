@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v414">
+<meta name="rf-versao" content="v415">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v414',
+  versao : 'v415',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14182,6 +14182,7 @@ async function rsmGerar(n, F){
     const convSel = F.conv && F.conv!=='part' ? F.conv : '';
     const opOk = id => { if(convSel) return id===convSel; const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; return true; };
     const d2 = d => { const x = String(d||'').slice(0,10).split('-'); return x.length===3 ? x[2]+'/'+x[1]+'/'+x[0].slice(2) : ''; };
+    if(n===11) return rsmPlsGerar(F, opOk, convSel, d2);   // v415
     const L = [];   // { setor, conv, sub, ord, linhas:[...] }
     const subDe = (opId, cart, nome) => { const nm = (tissOp(opId).nome||'').toUpperCase(); if(/UNIMED/.test(nm) && !/COOPASE/.test(nm)) return /^0865/.test(soDig(cart||'')) ? 'UNIMED-LOCAL CNU' : 'UNIMED INTERCÂMB CNU'; return nome || nm; };   // v277
     // v276: dados por RPC (idad_rel_guias) — a recepção também gera o relatório; sem valores para quem não é do faturamento; guias de teste ficam fora
@@ -14296,6 +14297,39 @@ function rsmSobHtml(res){ const F = res.F, G = rsmGrpVis(res).grupos, op = rsmGr
       G.map(g=>'<tr><td colspan="5" style="border:0;padding:6px 6px 2px">Convênio: '+esc(g.titulo)+'</td></tr>'+g.rows.map(r=>'<tr>'+C.map((c,i)=>td(r[c],i)).join('')+'</tr>').join('')+tot('SubTotal da Quebra 1:', q(g))).join('')+tot('<span style="padding-left:34px">Total:</span>', G.reduce((s,g)=>s+q(g),0))+'</tbody></table>' : '<div style="padding:14px 0">Nenhum exame sob anestesia '+(res.st?'realizado':'marcado')+' no período.</div>')+
     '<div style="border-top:1px solid #111;margin-top:8px;padding-top:6px">Sistema MR - '+new Date().toLocaleString('pt-BR').slice(0,17).replace(',','')+'</div></div>'; }
 /* v275: relatórios 11/12 no desenho do Smart ("Relatório Guias UNIMED CNU"): Setor Solicitante › Convênio › uma linha por procedimento › Total de atendimento. */
+/* v415 (Renato 08/12/2026, foto do Smart: "tem que sair igual ao do smart, e acrescentar o responsável"): 11) FAT - Relatório Guias MAIDA PLANSERV.
+   OS · Dt. OS · Paciente · Rótulo · Valor · Qtd · Cód. Conv. · Senha · Guia · Matrícula + Responsável. Uma linha por item da OS (taxas e materiais também), A4 deitado.
+   OS, data, paciente e responsável só na primeira linha; Senha só no item que tem; Guia e Matrícula em todas. */
+const RSM_ROT = { '17235':'XYLOCAINA GEL 10 GS','40201171':'RETOSSIGMOIDOSCO FLE','43010202':'PH-METRIA ESOFAGICA','77033031':'TX SALA ENDOSCOPICA','77036021':'APARELHO PHMETRIA','77036371':'TX VIDEO COLONOSCOPI','82301037':'PAC ENDOSCOPIA(BIOP)','82301927':'PAC COLONOSCOPIA /BI','84301357':'PAC MANOMETRIA PLANS','84304237':'PAC MAN ANO RETAL',
+  '00010251':'CONS SUB GASTRO','00011123':'CONS INI GASTRO','92010008':'CONS SUB PROCTO','7012292':'CONS INI PROCTO','C0010014':'CONS CLINICA MEDICA','47852':'CONS INI HEPATO','00010413':'CONS SUB HEPATO' };
+async function rsmPlsGerar(F, opOk, convSel, d2){
+  if(!S.tiss.depara) await pctCarregar();   // Cód. Conv. = o código que vai na guia
+  const rr = await sb.rpc('idad_rel_guias', { p_de:F.de, p_ate:F.ate }); if(rr.error) throw rr.error; const RD = rr.data||{}, L = [], nmOp = id => { const x = (tissOp(id).nome||'').toUpperCase(); return /^PLANSERV$/.test(x.trim()) ? 'PLANSERV IDAD' : x; };
+  const quem = v => String(v||'').split('@')[0].replace(/\./g,' ').toUpperCase(), ult = (x, k) => k ? '' : x;
+  const todas = (await rsmAgenda(F)).filter(a=>a.status!=='cancelado' && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !agAdm(a)), agId = {}; todas.forEach(a=>agId[a.id] = a);
+  const resp = {}; try{ const ids = [...new Set(todas.map(a=>a.criado_por).filter(Boolean))]; if(ids.length){ const pr = await sb.from('perfis').select('id,nome,email').in('id', ids); (pr.data||[]).forEach(p=>resp[p.id] = p.nome||p.email||''); } }catch(e){}
+  const gs = (RD.guias||[]).filter(g=>opOk(g.operadora_id) && (!F.med || g.profissional_id===F.med)), gIds = new Set(gs.map(g=>g.id)), gAg = {}; gs.forEach(g=>{ if(g.agenda_id) gAg[g.agenda_id] = g; });
+  const noSmart = new Set();
+  (RD.pend||[]).filter(x=>opOk(x.operadora_id) && (!F.med || x.profissional_id===F.med) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{ noSmart.add(x.data+pacNm(x.paciente_nome)); const c = (x.cnv_nome||nmOp(x.operadora_id)).toUpperCase();
+    L.push({ setor:x.setor||'RECEPÇÃO IDAD', conv:c, sub:c, ord:x.data+' 0'+String(x.smart_num).padStart(8,'0'), linhas:(x.itens||[]).filter(i=>i.valor!=null ? (+i.valor||0)>0 : !!i.temValor).map((i,k)=>({ OS:ult(x.smart_num,k), 'Dt. OS':ult(d2(x.data),k), Paciente:ult(x.paciente_nome||('Reg. '+(x.paciente_reg||'')),k),
+      'Rótulo':i.rot||i.desc||i.cod||'', Valor: i.valor!=null ? rc2((+i.valor||0)*(+i.qtd||1)) : null, Qtd:+i.qtd||1, 'Cód. Conv.':(i.itemId && (tissIt(i.itemId)||{}).codigo) || i.cod || '', Senha:ult(x.senha||'',k), Guia:x.guia_smart||x.goper||'', 'Matrícula':soDig(x.carteira||''), 'Responsável':ult(quem(i.resp),k) })) }); });
+  const daAg = (a, g) => { const o = a.os||{}, its = (o.itens||[]).filter(i=>i.itemId), c = nmOp(a.operadora_id), guia = o.goper || (g&&g.goper) || a.aut_numero || '', mat = soDig(a.carteira||(g&&g.carteira)||(a._p||{}).carteirinha||''), dono = quem(o.resp || (/^Smart /.test(a.obs||'') ? '' : resp[a.criado_por])), sOS = a.aut_senha||(g&&g.senha)||'', sIt = its.some(i=>i.senha);
+    L.push({ setor:'RECEPÇÃO IDAD', conv:c, sub:c, ord:a.data+' 1'+String(a.os_numero||'').padStart(8,'0'), linhas:(its.length ? its : [null]).map((i,k)=>{ const t = i ? tissIt(i.itemId)||{} : {}, q = i ? +i.qtd||1 : 1, v = !i ? rsmVal(a) : i.valor!=null && i.valor!=='' ? +i.valor : tissPreco(a.operadora_id, i.itemId, a.data);
+      return { OS:ult(a.os_numero ? 'MR '+a.os_numero : 'MR',k), 'Dt. OS':ult(d2(a.data),k), Paciente:ult(a.paciente_nome||'',k), 'Rótulo': i ? RSM_ROT[t.codigo]||(t.descricao||'').toUpperCase() : String(rsmProc(a)||'').toUpperCase(), Valor: v==null ? 0 : rc2(v*q), Qtd:q, 'Cód. Conv.': i ? i.codConv || (tissIt(tissCobr(a.operadora_id, i.itemId))||t).codigo || '' : '', Senha: i && i.senha ? i.senha : (k || sIt ? '' : sOS), Guia:guia, 'Matrícula':mat, 'Responsável':ult(dono,k) }; }) }); };
+  todas.filter(a=>gAg[a.id] || ((a.status==='chegou'||a.status==='atendido') && !a.guia_id && (((a.os||{}).itens||[]).some(i=>i.itemId) || !noSmart.has(a.data+pacNm(a.paciente_nome))))).forEach(a=>daAg(a, gAg[a.id]));   // atendimento já trazido do Smart não repete
+  gs.filter(g=>!g.agenda_id || !agId[g.agenda_id]).forEach(g=>{ const c = nmOp(g.operadora_id); L.push({ setor:'RECEPÇÃO IDAD', conv:c, sub:c, ord:g.data_atendimento+' 2'+(g.numero_guia_prestador||''), linhas:[{ OS:'MR', 'Dt. OS':d2(g.data_atendimento), Paciente:g.paciente_nome||'', 'Rótulo':g.tipo==='consulta'?'CONSULTA':'SP/SADT', Valor:g.valor_total!=null?+g.valor_total:null, Qtd:1, 'Cód. Conv.':'', Senha:g.senha||'', Guia:g.goper||'', 'Matrícula':soDig(g.carteira||''), 'Responsável':'' }] }); });
+  const out = { smg:true, pls:true, blocos:L, subs:[...new Set(L.map(o=>o.sub))].sort(), sub:'', convTodos: convSel ? nmOp(convSel) : 'PLANSERV IDAD', convCod: convSel && !/PLANSERV/.test(nmOp(convSel)) ? nmOp(convSel) : '', cols:['OS','Dt. OS','Paciente','Rótulo','Valor','Qtd','Cód. Conv.','Senha','Guia','Matrícula','Responsável'], soma:['Valor','Qtd'] };
+  return rsmSmgAgrupa(out); }
+function rsmPlsHtml(res){ const F = res.F, C = res.cols, G = res.grupos||[], W = { OS:6,'Dt. OS':6.5,Paciente:21,'Rótulo':14,Valor:6.5,Qtd:3.5,'Cód. Conv.':7.5,Senha:7.5,Guia:7.5,'Matrícula':10,'Responsável':10 }, dir = c => c==='Valor'||c==='Qtd', ctr = c => c==='Senha'||c==='Guia'||c==='Matrícula';
+  const S0 = 'border:0;padding:2px 4px;background:none;color:#111;', al = c => 'text-align:'+(dir(c)?'right':ctr(c)?'center':'left')+';', nv = v => (+v||0).toLocaleString('pt-BR',{ minimumFractionDigits:2, maximumFractionDigits:2 }), nc = C.length, iv = C.indexOf('Valor')>=0 ? C.indexOf('Valor') : C.indexOf('Qtd');
+  const tot = (t, rows) => '<tr>'+'<td colspan="'+iv+'" style="'+S0+'padding-top:8px">'+t+'</td>'+C.slice(iv).map(c=>'<td style="'+S0+al(c)+'padding-top:8px;white-space:nowrap">'+(c==='Valor'?nv(rows.reduce((s,r)=>s+(+r.Valor||0),0)):c==='Qtd'?rows.reduce((s,r)=>s+(+r.Qtd||0),0):'')+'</td>').join('')+'</tr>', lin = (t,x) => '<tr><td colspan="'+nc+'" style="'+S0+x+'">'+t+'</td></tr>';
+  let setor = null, b = ''; G.forEach(g=>{ if(g.setor!==setor){ setor = g.setor; b += lin('Setor Solicitante: '+esc(setor),'padding-top:8px'); } b += lin('Convênio: '+esc(g.conv),'')+g.rows.map(r=>'<tr style="break-inside:avoid">'+C.map(c=>'<td style="'+S0+al(c)+'white-space:nowrap;overflow:hidden">'+(r[c]==null?'':c==='Valor'?nv(r[c]):esc(String(r[c])))+'</td>').join('')+'</tr>').join('')+tot('SubTotal de atendimento:', g.rows); });
+  const op = res.subs||[], o = (v,t) => '<option value="'+esc(v)+'"'+((res.sub||'')===v?' selected':'')+'>'+esc(t)+'</option>';
+  return (op.length>1 ? '<div class="rsm-nopr" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><b style="font-size:13px">Convênio:</b><select onchange="rsmSmgFiltro(this.value)" style="margin:0;width:auto;min-width:220px">'+o('','Todos juntos')+op.map(x=>o(x,'Só '+x)).join('')+'</select></div>' : '')+
+    '<style>@media print{@page{size:A4 landscape;margin:10mm 8mm 13mm;@bottom-right{content:"Página " counter(page) " / " counter(pages);font:10px Arial}}.rsm-cab-geral{display:none!important}.rsm-pls{border:0!important;padding:0!important;overflow:visible!important;font-size:10.5px!important}}</style>'+
+    '<div class="rsm-pls" style="font-family:Arial,sans-serif;font-size:12px;color:#111;background:#fff;border:1px solid #64748b;padding:12px;overflow:auto"><b>IDAD HOSPITAL DAY</b><div style="margin-top:6px">'+esc(res.nome)+'</div><div style="margin:6px 0 14px">OS - Data/Hora: '+dataBR(F.de)+' 00:00 a '+dataBR(F.ate)+' 23:59 &nbsp;&nbsp;&nbsp; Convênio'+(res.convCod?': '+esc(res.convCod):' - Código: (lista) 91')+(F.med?' &nbsp;&nbsp;&nbsp; Médico: '+esc(rsmMed(F.med)):'')+'</div>'+
+    (G.length ? '<table style="width:100%;min-width:1060px;border-collapse:collapse;table-layout:fixed;font-size:inherit"><thead><tr>'+C.map(c=>'<th style="'+S0+al(c)+'width:'+W[c]+'%;font-weight:400;font-size:inherit;text-transform:none;letter-spacing:0;border-top:1px solid #111;border-bottom:1px solid #111;padding:5px 4px;white-space:nowrap">'+c.replace('Rótulo','Rotulo')+'</th>').join('')+'</tr></thead><tbody>'+b+tot('Total:', G.flatMap(g=>g.rows))+'</tbody></table>' : '<div style="padding:14px 0">Nenhum atendimento no período.</div>')+
+    '<div style="border-top:1px solid #111;margin-top:12px;padding-top:5px">Sistema MR - '+new Date().toLocaleString('pt-BR').slice(0,17).replace(',','')+'</div></div>'; }
 function rsmSmgAgrupa(res){   // v277: junta tudo (sub vazio) ou só o convênio escolhido no filtro
   const sel = res.sub||'', grp = {};
   (res.blocos||[]).filter(b=>!sel || b.sub===sel).slice().sort((a,b)=>a.ord.localeCompare(b.ord)).forEach(o=>{ const conv = sel || (res.subs.length>1 ? res.convTodos : (o.sub||o.conv)), k = o.setor+'|'+conv;
@@ -14409,14 +14443,15 @@ function rsmCaixaHtml(res){
 }
 function rsmResHtml(res){
   const F = res.F, filt = 'Período: '+dataBR(F.de)+' a '+dataBR(F.ate)+(F.med?' · Médico: '+rsmMed(F.med):'')+(F.conv?' · Convênio: '+(F.conv==='part'?'PARTICULAR':tissOp(F.conv).nome||''):'');
-  let h = '<div class="card" id="rsm-res"><div class="rsm-tit"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px;flex:1">'+(res.sob?'':String(res.n).padStart(2,'0')+') '+esc(res.nome))+'</b>'+
+  let h = '<div class="card" id="rsm-res"><div class="rsm-tit"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px;flex:1">'+(res.sob||res.pls?'':String(res.n).padStart(2,'0')+') '+esc(res.nome))+'</b>'+
     '<button class="bt g mini" onclick="rsmImprimir()">🖨 Imprimir / PDF</button><button class="bt g mini" onclick="rsmCsv()">📊 Excel</button></div>'+
-    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+(res.sob?'':esc(filt))+'</div></div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 8px">'+(res.sob||res.pls?'':esc(filt))+'</div></div>'+
     (res.prov?'<div style="font-size:12.5px;background:#fff7e6;border:1px solid #f3d36b;border-radius:8px;padding:6px 10px;margin-bottom:8px">Modelo provisório: <b>'+esc(res.prov)+'</b>. Será ajustado ao modelo do Smart quando a tabela de relatórios (RPT) for exportada.</div>':'')+
     (res.nota?'<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(res.nota)+'</div>':'');
   if(res.caixa) h += rsmCaixaHtml(res);
   else if(res.sob) h += rsmSobHtml(res);   // v390
   else if(res.atestado) h += (res.rows.length ? '<table class="tb"><thead><tr>'+res.cols.map(c=>'<th>'+c+'</th>').join('')+'<th></th></tr></thead><tbody>'+res.rows.map((r,i)=>'<tr>'+res.cols.map(c=>'<td>'+esc(r[c]==null?'':String(r[c]))+'</td>').join('')+'<td><button class="bt mini" onclick="rsmAtestado('+i+')">📄 Atestado</button></td></tr>').join('')+'</tbody></table>' : '<div class="vazio">Nenhum paciente atendido no período.</div>');
+  else if(res.pls) h += rsmPlsHtml(res);   // v415
   else if(res.smg) h += rsmSmgHtml(res);   // v275
   else h += rsmCorpo(res);
   if(res.protocolo && (res.rows||[]).length) h += '<div style="margin-top:30px;display:flex;gap:40px;flex-wrap:wrap"><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Entregue por (IDAD)</div><div style="flex:1;min-width:220px;border-top:1px solid #333;padding-top:4px;text-align:center">Recebido por (convênio) · data</div></div>';
