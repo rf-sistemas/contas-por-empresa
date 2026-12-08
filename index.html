@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v404">
+<meta name="rf-versao" content="v405">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v404',
+  versao : 'v405',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5998,6 +5998,7 @@ function pacOsHtml(id){
       (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt g" onclick="osGuiaImprimir()" title="Imprime o papel da guia, sem gerar a guia do faturamento">🖨 Imprimir guia TISS</button><button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
       (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
       ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
+      (e.pago ? '<button class="bt g" onclick="rcbAbrir(\''+e.id+'\')">🧾 Recibo</button>' : '')+
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; if(agResta(ag)) return '<span style="align-self:center;background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;font-weight:800;border-radius:8px;padding:8px 12px">Recebido '+brl(+ag.valor_pago)+' · '+esc(ag.forma_pag||'')+' · FALTA '+brl(agResta(ag))+'</span>'; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ Pago'+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
 }
@@ -15774,8 +15775,37 @@ async function agReceberSalvar(){
     if(S.rc.agPend) S.rc.agPend = S.rc.agPend.filter(x=>x.id!==a.id).concat(agResta(up.data) ? [up.data] : []);
     S.modal = null; aviso('✔ Pagamento de '+brl(v)+' ('+r.pags.map(x=>(r.pags.length>1?brl(+x.valor)+' ':'')+x.forma+(x.forma==='Cartão de crédito'?' '+x.parcelas+'x':'')).join(' + ')+') registrado'+(movs.length?' e lançado no Financeiro do IDAD':'')+'. '+(agResta(up.data) ? '⚠ FALTA receber '+brl(agResta(up.data))+'.' : 'Acompanhe em Dinheiro a caminho.'));
     if(typeof _osEd!=='undefined' && _osEd && _osEd.id===a.id && _osEd._pid){ try{ pacDesenhar(_osEd._pid); }catch(x){} }
+    rcbAbrir(a.id, (ins.data[0]||{}).recibo).catch(()=>{});   // v405
   }catch(e){ r._salvando = false; erro('Não registrou: '+(e.message||e)); }
 }
+
+/* ===== v405 (Renato 08/12/2026: "sempre que é no pix tem que gerar um recibo, não está gerando"): RECIBO DE PAGAMENTO numerado (idad_receb.recibo, dado pelo banco).
+   Abre sozinho depois de registrar o pagamento, em qualquer forma; reimprime pelo botão Recibo da OS e pelo rastreio. Duas vias na mesma folha. ===== */
+let _rcb = null;
+async function rcbAbrir(agId, num){
+  const [q, g] = await Promise.all([sb.from('idad_receb').select('*').eq('agenda_id', agId).is('cancel_id', null).order('recebido_em').order('parcela'), sb.from('agenda').select('*').eq('id', agId).maybeSingle()]), L = q.data||[], a = g.data;
+  if(q.error || !a || !L.length) return aviso(q.error ? 'Não abriu o recibo: '+q.error.message : 'Não há pagamento registrado neste atendimento.','erro');
+  const P = a.paciente_id ? (await sb.from('idad_pacientes').select('nome,cpf,prontuario').eq('id', a.paciente_id).maybeSingle()).data||{} : {};
+  const N = [...new Set(L.map(x=>x.recibo).filter(x=>x!=null))];
+  _rcb = { a, L, P, N, sel: num || N[N.length-1] || 'todos', nome:String(a.paciente_nome||P.nome||'').toUpperCase(), cpf:P.cpf||'' }; rcbModal(); }
+function rcbDados(){ const R = _rcb, L = R.sel==='todos' ? R.L : R.L.filter(x=>String(x.recibo)===String(R.sel)), F = [], a = R.a;
+  L.forEach(x=>{ const k = [x.recibo, x.forma, x.bandeira, x.parcelas].join('|'), seguido = +x.parcela>1 && F.find(z=>z.k===k && !z.fim); let f = seguido; if(!f){ f = { k, t:x.forma+(x.bandeira?' '+x.bandeira:'')+(x.forma==='Cartão de crédito'?' em '+(+x.parcelas||1)+'x':''), v:0 }; F.push(f); } f.v = rc2(f.v + +x.bruto); if(+x.parcela>=+x.parcelas) f.fim = true; });
+  const it = ((a.os||{}).itens||[]).filter(x=>x && x.itemId).map(x=>(tissIt(x.itemId)||{}).descricao).filter(Boolean), um = a.item_id && tissIt(a.item_id);
+  return { L, F, tot: rc2(L.reduce((t,x)=>t+ +x.bruto,0)), em: L.length ? L[L.length-1].recebido_em : new Date().toISOString(), por: L.length ? L[L.length-1].recebido_por : '', serv: [...new Set(it.length ? it : [um ? um.descricao : AG_TIPO[a.tipo]])].join(' + '), num: R.sel==='todos' ? R.N.join(' e ') : R.sel }; }
+function rcbCorpo(){ const R = _rcb, a = R.a, D = rcbDados(), dt = new Date(D.em), falta = agResta(a);
+  const via = t => '<div class="rb"><div class="hd"><div><b>IDAD Hospital Day</b><small>Instituto de Doenças do Aparelho Digestivo · CNPJ '+mascaraCNPJ(IDAD_CNPJ)+'<br>'+IDAD_CONT.end+' · WhatsApp '+IDAD_CONT.zap+'</small></div><div class="n"><b>RECIBO Nº '+esc(String(D.num||''))+'</b><span>'+brl(D.tot)+'</span></div></div>'+
+    '<p>Recebemos de <b>'+esc(R.nome||'')+'</b>'+(String(R.cpf||'').trim()?', CPF <b>'+esc(mascaraCPF(R.cpf))+'</b>':'')+', a importância de <b>'+brl(D.tot)+'</b> ('+esc(rxExtenso(D.tot))+'), referente a <b>'+esc(D.serv||'')+'</b>, atendimento de '+dataBR(a.data)+(String(R.nome).trim().toUpperCase()!==String(a.paciente_nome||'').trim().toUpperCase()?' do(a) paciente <b>'+esc(a.paciente_nome||'')+'</b>':'')+', com '+esc(agNome(a.profissional_id))+'.</p>'+
+    '<p><b>Forma de pagamento:</b> '+D.F.map(f=>esc(f.t)+(D.F.length>1?' '+brl(f.v):'')).join(' + ')+'</p>'+(falta ? '<p>Total do atendimento '+brl(+a.valor)+' · recebido até agora '+brl(+a.valor_pago)+' · falta '+brl(falta)+'.</p>' : '')+
+    '<p>Feira de Santana - BA, '+dt.toLocaleDateString('pt-BR')+'.</p><div class="as">IDAD Hospital Day · Recepção</div><div class="rd">'+(R.P.prontuario?'Reg. '+R.P.prontuario+' · ':'')+(a.os_numero?'OS '+a.os_numero+' · ':'')+'recebido por '+esc(D.por||'')+' em '+dt.toLocaleString('pt-BR').slice(0,17)+' · '+t+'</div></div>';
+  return via('via do paciente')+'<div class="ct"></div>'+via('via do IDAD'); }
+const RCB_CSS = '@page{size:A4;margin:12mm}.rb{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:14px;line-height:1.5}.rb .hd{display:flex;justify-content:space-between;gap:14px;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:8px;margin-bottom:12px}.rb .hd b{font-size:17px}.rb .hd small{display:block;font-size:10.5px;line-height:1.4}.rb .n{text-align:right;white-space:nowrap}.rb .n span{display:block;font-size:20px;font-weight:800}.rb p{margin:0 0 9px}.rb .as{margin:44px auto 0;width:62%;border-top:1px solid #000;text-align:center;font-size:12px;padding-top:3px}.rb .rd{font-size:10px;margin-top:10px;color:#333}.ct{border-top:1px dashed #777;margin:26px 0}';
+function rcbModal(){ const R = _rcb; abrirModal('<style>.modal{max-width:760px}'+RCB_CSS.replace(/@page\{[^}]*\}/,'')+'</style><h2>Recibo de pagamento</h2><div style="display:flex;gap:10px;flex-wrap:wrap">'+
+    (R.N.length>1 ? '<label style="flex:1;min-width:150px">Recibo<select onchange="_rcb.sel=this.value;rcbVer()">'+R.N.map(n=>'<option value="'+n+'"'+(String(R.sel)===String(n)?' selected':'')+'>Nº '+n+' · '+brl(R.L.filter(x=>x.recibo===n).reduce((t,x)=>t+ +x.bruto,0))+'</option>').join('')+'<option value="todos"'+(R.sel==='todos'?' selected':'')+'>Um só com o total</option></select></label>' : '')+
+    '<label style="flex:3;min-width:220px">Em nome de<input value="'+esc(R.nome)+'" oninput="_rcb.nome=this.value.toUpperCase();rcbVer()"></label><label style="flex:1;min-width:140px">CPF<input inputmode="numeric" value="'+esc(R.cpf?mascaraCPF(R.cpf):'')+'" oninput="_rcb.cpf=this.value;rcbVer()"></label></div>'+
+    '<div id="rcb-v" style="border:1px solid var(--linha);border-radius:10px;background:#fff;padding:16px;margin:10px 0;max-height:46vh;overflow:auto">'+rcbCorpo()+'</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt" onclick="rcbImprimir()">🖨 Imprimir recibo</button></div>'); }
+function rcbVer(){ const e = document.getElementById('rcb-v'); if(e) e.innerHTML = rcbCorpo(); }
+function rcbImprimir(){ osPrintHtml('Recibo '+rcbDados().num, RCB_CSS, rcbCorpo()); }
 
 /* ---------- v145 (Renato, 23/11/2026): particular marcado na recepção paga na hora; o que ficar sem pagar fica em vermelho ---------- */
 function agPagaNaHora(a){ return a && !agFree(a) && a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago && (a.origem||'recepcao')==='recepcao'; }
@@ -16135,7 +16165,7 @@ async function rcDetalhe(key){
     '<b>Caminho do dinheiro</b><div class="rc-tl">'+ev.map(e=>'<div class="rc-ev '+e[0]+'"><b>'+esc(e[1])+'</b><small>'+esc(e[2])+'</small></div>').join('')+'</div>'+
     '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;margin-top:6px"><tr><th style="text-align:left">'+(n>1?'Parcela':'Pagamento')+'</th><th style="text-align:left">Previsto</th><th style="text-align:right">Líquido</th><th style="text-align:left">Situação</th></tr>'+
     g.rows.map(x=>'<tr><td>'+(n>1?x.parcela+'/'+n:esc(x.forma))+'</td><td>'+(x.previsto?dataBR(x.previsto):'—')+'</td><td style="text-align:right">'+brl(+x.liquido)+'</td><td>'+sit(x)+'</td></tr>').join('')+'</table></div>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="bt g" onclick="fecharModal()">Fechar</button>'+(g.agenda_id?'<button class="bt" onclick="rcbAbrir(\''+g.agenda_id+'\')">🧾 Recibo</button>':'')+'</div>');
 }
 
 function rcCfgModal(){
