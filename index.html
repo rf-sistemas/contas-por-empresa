@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v388">
+<meta name="rf-versao" content="v389">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v388',
+  versao : 'v389',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14610,7 +14610,7 @@ function cmTxtEscolhe(v){ const C = S.cm, a = cmAtual()||{}; if(!v) return;
    Acompanhante, Fibras, Orientação Valdemir, Orientação Valdemir/fibra, Receita…). Tabela idad_modelos_texto: gerais (prof_crm vazio) e
    do médico. Campos automáticos: {PACIENTE}, {IDADE}, {DATA}. O médico grava os próprios modelos (melhor que o Smart). */
 function cmLaudoMods(){ const p = cmProf()||{}; return mdlDed(((S.cm.modTx||{})[p.numero]||[]).filter(m=>m.tipo==='laudo')).sort((a,b)=>(a.ordem||99)-(b.ordem||99) || String(a.nome).localeCompare(String(b.nome),'pt-BR')); }   // v344
-function cmTxtMods(){ const p = cmProf()||{}; return ((S.cm.modTx||{})[p.numero]||[]).filter(m=>m.tipo!=='laudo').slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR')); }
+function cmTxtMods(){ const p = cmProf()||{}; return ((S.cm.modTx||{})[p.numero]||[]).filter(m=>m.tipo!=='laudo' && m.tipo!=='word').slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR')); }
 function cmTxtIdade(){ const n = (S.cm.pac||{}).nascimento; if(!n) return '__'; const d = new Date(String(n).slice(0,10)+'T12:00:00'), h = new Date(); let i = h.getFullYear()-d.getFullYear(); if(h.getMonth()<d.getMonth() || (h.getMonth()===d.getMonth() && h.getDate()<d.getDate())) i--; return String(i); }
 const cmEhHoje = d => new Date(d).toLocaleDateString('pt-BR')===new Date().toLocaleDateString('pt-BR');
 function cmTxtPreenche(t, a){ return String(t||'').split('{PACIENTE}').join(a.paciente_nome||'________________').split('{IDADE}').join(cmTxtIdade()).split('{DATA}').join(new Date().toLocaleDateString('pt-BR')); }
@@ -14738,7 +14738,7 @@ function cmDocHtml(a, tipo){
       '<button type="button" class="bt mini" style="width:100%;margin:8px 0 12px" onclick="mdlAbrir(\'receita\')">Salvar esta receita como meu modelo</button>'+
       '<b style="font-size:13px">Medicamentos que você mais receita</b><input id="cm-fq" placeholder="procurar" oninput="cmFavFiltra(this.value)" style="margin:6px 0"><div id="cm-favs">'+cmFavsHtml(F.slice(0,60))+'</div>'; }
   if(tipo==='laudo') h += '<b style="font-size:13px;display:block">Modelos de laudo</b><div style="font-size:11.5px;color:var(--fraco);margin-bottom:6px">Texto padrão, sem dados de paciente. Toque para usar e ajuste os achados.</div>'+
-    cmLaudoMods().map(m=>'<button type="button" class="bt g" style="width:100%;margin-bottom:6px;text-align:left" onclick="nvfAbrirForm(\'laudo:'+m.id+'\')">🔬 '+esc(m.nome)+(m.prof_crm?' <small>('+(m.pad?'seu padrão':'seu')+')</small>':'')+'</button>'+mdlTirarBt(m)).join('')+
+    lwPainel(a)+
     '<button class="bt g mini" style="width:100%;margin-top:4px" onclick="mdlAbrir(\'laudo\')">Salvar o texto atual como meu modelo</button>';   // v344
   else if(M.length) h += '<b style="font-size:13px;display:block;margin-top:6px">Seus modelos</b>'+M.map((m,i)=>'<div onclick="cmUsarModelo(\''+tipo+'\','+i+')" style="cursor:pointer;padding:5px 6px;border-bottom:1px solid var(--linha);font-size:12.5px"><b>'+esc(m.t||'(sem título)')+'</b></div>').join('');
   return h+'</div></div><style>@media(max-width:900px){.cm-doc{grid-template-columns:1fr!important}}</style>';
@@ -14767,6 +14767,35 @@ async function nvfFavTog(k){ const p = cmProf(); if(!p) return; const L = nvfFav
    Nunca é automático: achado ou dose de um paciente não pode ir sozinho para o próximo. Na sala de exame grava com o login e a senha do médico. Pedido de exame já guarda em pasta. ===== */
 var _mdl = null;
 function mdlDed(L){ const g = L.filter(m=>!m.prof_crm).map(m=>pacNm(m.nome)), me = L.filter(m=>m.prof_crm).map(m=>pacNm(m.nome)); return L.filter(m=>m.prof_crm || me.indexOf(pacNm(m.nome))<0).map(m=>m.prof_crm && g.indexOf(pacNm(m.nome))>=0 ? Object.assign({}, m, { pad:true }) : m); }
+/* ===== v389 (Dr. Valdemir, 08/12/2026): LAUDO EM WORD. Manometria, pH-metria e outros exames têm o laudo feito no Word. Toca no exame → abre o texto parametrizado e,
+   embaixo do botão, o Word: "deste paciente" (busca no computador e fica no prontuário, idad_registros tipo arquivo) e "seus modelos em Word" (idad_modelos_texto tipo word).
+   Arquivos no bucket privado laudo-doc: pac/<paciente>/… e modelo/<crm>/… ===== */
+const LAU_EXTRA = ['MANOMETRIA ESOFÁGICA','MANOMETRIA ANORRETAL','PHMETRIA'];
+function lwDe(a){ const T = pacNm(String(capProc(a)||'')+' '+String(rsmProc(a)||'')), ph = /PH ?METRI/.test(T), ma = /MANOMETRI/.test(T); return ph ? LAU_EXTRA[2] : ma ? (/ANOR|ANAL/.test(T) ? LAU_EXTRA[1] : LAU_EXTRA[0]) : /RETOSSIG|RETO ?FLEX/.test(T) ? 'RETO FLEXIVEL IDAD' : /COLONOSCOPIA/.test(T) ? 'COLONOSCOPIA' : /ENDOSCOPIA DIG|ENDOSC DIG/.test(T) ? 'ENDOSC DIGEST ALTA' : ''; }
+function lwSel(a){ const C = S.cm; if(!C.lw || C.lw.a!==a.id) C.lw = { a:a.id, ex:lwDe(a) }; return C.lw.ex; }
+const lwMods = ex => ((S.cm.modTx||{})[(cmProf()||{}).numero]||[]).filter(m=>m.tipo==='word').map(m=>{ let d = {}; try{ d = JSON.parse(m.texto); }catch(e){} return Object.assign({ id:m.id, titulo:m.nome }, d); }).filter(m=>m.exame===ex);
+function lwPainel(a){ const ex = lwSel(a), L = cmLaudoMods(), E = LAU_EXTRA.filter(n=>!L.some(m=>pacNm(m.nome)===pacNm(n))), J = k => JSON.stringify(k).replace(/"/g,'&quot;'), on = 'background:#0a6cf0;color:#fff;border-color:#0a6cf0;';
+  const bt = (nome, id, ext) => '<button type="button" class="bt g" style="width:100%;margin-bottom:6px;text-align:left;'+(ex===nome?on:'')+'" onclick="lwToca('+J(nome)+','+J(id||'')+')">'+esc(nome)+(ext||'')+'</button>'+(ex===nome ? lwWord(a, nome) : '');
+  return L.map(m=>bt(m.nome, m.id, m.prof_crm?' <small>('+(m.pad?'seu padrão':'seu')+')</small>':'')+mdlTirarBt(m)).join('')+E.map(n=>bt(n)).join(''); }
+function lwWord(a, ex){ const A = cmRegs('arquivo').filter(x=>(x.dados||{}).exame===ex), M = lwMods(ex), b = 'display:block;width:100%;box-sizing:border-box;text-align:center;cursor:pointer;margin:6px 0 0;padding:9px 8px', ac = '.doc,.docx,.rtf,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const lin = (nome, sub, abre, tira) => '<div style="border-top:1px solid #dbe3ee;padding:7px 0;font-size:13px;overflow-wrap:anywhere"><b>'+esc(nome)+'</b>'+(sub?'<div style="color:#475569;font-size:12px">'+esc(sub)+'</div>':'<br>')+'<a href="#" onclick="'+abre+';return false" style="font-weight:700">Abrir</a> · <a href="#" style="color:#b91c1c" onclick="'+tira+';return false">tirar</a></div>';
+  const tit = (t, st) => '<b style="display:block;font-size:13.5px;color:#0a5bb5;'+(st||'')+'">'+t+'</b>', vz = t => '<div style="font-size:12.5px;color:#475569">'+t+'</div>', bt = (g, t, fn) => '<button type="button" class="bt'+g+'" style="'+b+'" onclick="this.nextElementSibling.click()">'+t+'</button><input type="file" multiple accept="'+ac+'" style="display:none" onchange="'+fn+'(this)">';
+  return '<div style="margin:0 0 10px;border:2px solid #0a6cf0;border-radius:10px;padding:10px;background:#f5f9ff;color:#0f172a">'+tit('Meus documentos em Word')+vz('Guardados no MR: abrem em qualquer computador.')+M.map(m=>lin(m.titulo, '', 'lwModAbrir(\''+m.id+'\')', 'mdlTirar(\''+m.id+'\')')).join('')+bt(' g', 'Guardar Word no sistema', 'lwModGuardar')+
+    tit('Word deste paciente', 'margin-top:14px')+(A.length ? A.map(x=>lin((x.dados||{}).nome||x.texto, cmDH(x.data), 'cmArqAbrir(\''+x.id+'\')', 'lwTiraPac(\''+x.id+'\')')).join('') : vz('Nenhum no prontuário.'))+bt('', 'Pôr no prontuário', 'lwAnexar')+'</div>'; }
+function lwToca(nome, id){ const C = S.cm, a = cmAtual(); if(!a) return; lwSel(a); C.lw.ex = nome; if(id) return nvfAbrirForm('laudo:'+id); cmGuardar(); const at = String(C.txt.laudo||'').trim();
+  if((!at || at===cmPadrao(a,'laudo').trim() || LAU_EXTRA.indexOf(at)>=0 || cmLaudoMods().some(m=>cmTxtPreenche(m.texto, a).trim()===at))) C.txt.laudo = nome+'\n\n'; cmAtRedesenha(); }
+/* envio comum (prontuário e modelos): até 20 MB; o tipo vem da extensão, porque no Windows 7 o navegador manda o Word sem tipo */
+const DOC_MIME = { '.doc':'application/msword', '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.rtf':'application/rtf', '.pdf':'application/pdf', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.png':'image/png', '.webp':'image/webp' };
+async function docEnviar(f, pasta){ const ext = (String(f.name).match(/\.[a-z0-9]{2,5}$/i)||[''])[0].toLowerCase(), mime = DOC_MIME[ext]; if(!mime){ aviso(f.name+': envie Word, PDF ou foto.','erro'); return null; } if(f.size>20*1024*1024){ aviso(f.name+': maior que 20 MB.','erro'); return null; }
+  const path = pasta+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+ext; let up; try{ up = await sb.storage.from('laudo-doc').upload(path, new Blob([f], { type:mime }), { contentType:mime, upsert:false }); }catch(e){ up = { error:e }; } if(up.error){ aviso(f.name+' não enviado: '+up.error.message,'erro'); return null; } return { path, nome:f.name, mime, tam:f.size, bucket:'laudo-doc' }; }
+async function docAbrir(d){ const w = /pdf|image/.test(d.mime||'') ? window.open('', '_blank') : null, r = await sb.storage.from(d.bucket||'laudo-img').createSignedUrl(d.path, 600, w ? undefined : { download:String(d.nome||'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g,'') }); if(r.error){ if(w) w.close(); return aviso('Não abriu: '+r.error.message,'erro'); } if(w) w.location = r.data.signedUrl; else { const l = document.createElement('a'); l.href = r.data.signedUrl; l.download = d.nome||''; document.body.appendChild(l); l.click(); l.remove(); aviso('Word baixado. Abra pelo aviso do navegador.','ok'); } }
+async function lwAnexar(inp){ const a = cmAtual(), ex = a && lwSel(a), fs = Array.from(inp.files||[]); inp.value = ''; if(!a || !a.paciente_id) return aviso('Paciente sem cadastro ligado.','erro'); cmGuardar(); aviso('Enviando…');
+  for(const f of fs){ if(!confirm('Anexar "'+f.name+'" no prontuário de '+(a.paciente_nome||'')+'?')) continue; const d = await docEnviar(f, 'pac/'+a.paciente_id); if(!d) continue; if((cmAtual()||{}).id!==a.id){ aviso('O paciente foi trocado durante o envio. Anexe de novo.','erro'); return; } cmGuardar(); await cmRegGravar('arquivo', Object.assign(d, { exame:ex }), ex+' · '+f.name); } }
+async function lwTiraPac(id){ if(!confirm('Tirar este arquivo do prontuário do paciente?')) return; cmGuardar(); await cmRegMuda(id, { ativo:false }); }
+async function lwModGuardar(inp){ const p = cmProf(), a = cmAtual(), ex = a && lwSel(a), fs = Array.from(inp.files||[]); inp.value = ''; if(!fs.length || !p || !ex) return; if(!confirm('Guardar no sistema, em '+ex+':\n\n'+fs.map(f=>'• '+f.name).join('\n')+'\n\nEstes documentos servem para todos os pacientes. Eles estão sem nome e sem dados de paciente?')) return;
+  cmGuardar(); aviso('Enviando…'); let n = 0; for(const f of fs){ const d = await docEnviar(f, 'modelo/'+p.numero); if(!d) continue; const r = await sb.from('idad_modelos_texto').insert({ prof_crm:String(p.numero), nome:f.name.replace(/\.[a-z0-9]+$/i,''), tipo:'word', texto:JSON.stringify(Object.assign(d, { exame:ex })) }); if(r.error) aviso(f.name+' não gravado: '+r.error.message,'erro'); else n++; }
+  if(!n) return; cmGuardar(); S.cm.modelos[p.numero] = null; await cmModelosCarregar(); cmAtRedesenha(); if(n===fs.length) aviso('✔ '+n+(n>1?' documentos guardados':' documento guardado')+' no sistema, em '+ex+'.','ok'); }
+function lwModAbrir(id){ const m = lwMods(S.cm.lw.ex).find(x=>x.id===id); if(m) docAbrir(m); }
 function mdlTirarBt(m){ return m.prof_crm ? '<div style="text-align:right;margin:-2px 0 6px"><a href="#" style="font-size:12px;color:#b91c1c" onclick="mdlTirar(\''+m.id+'\');return false">tirar da lista</a></div>' : ''; }
 async function mdlTirar(id){ const p = cmProf(), m = ((S.cm.modTx||{})[(p||{}).numero]||[]).find(x=>x.id===id); if(!m || !m.prof_crm || !confirm('Tirar o modelo "'+m.nome+'" da lista?')) return; cmGuardar(); const r = await sb.from('idad_modelos_texto').update({ ativo:false, updated_at:new Date().toISOString() }).eq('id', id).select('id').maybeSingle(); if(r.error || !r.data) return aviso('Não tirou: '+((r.error&&r.error.message)||'sem permissão'),'erro'); S.cm.modelos[p.numero] = null; await cmModelosCarregar(); aviso('✔ Modelo tirado da lista.'); cmAtRedesenha(); }
 function mdlReceita(id){ cmGuardar(); const C = S.cm, a = cmAtual()||{}, m = cmTxtMods().find(x=>x.id===id); if(!m) return; const at = String(C.txt.receita||'').trim(); if(at && at!==cmPadrao(a,'receita').trim() && !confirm('Trocar a receita que está escrita pelo modelo "'+m.nome+'"?')) return; C.txt.receita = cmTxtPreenche(m.texto, a); cmAtRedesenha(); aviso('Modelo "'+m.nome+'" aberto. Confira as doses para este paciente.'); }
@@ -14973,14 +15002,11 @@ function cmNotasHtml(a){ const L = cmRegs('nota');
 async function cmNotaGravar(){ const t = cmV('cm-nt-tx'); if(!t) return aviso('Escreva a nota.','erro'); await cmRegGravar('nota', { compartilhar: !!(document.getElementById('cm-nt-co')||{}).checked }, t); }
 /* ---- Arquivos (exames externos, fotos, PDF) — armazenamento privado, link temporário ---- */
 function cmArqHtml(a){ const L = cmRegs('arquivo');
-  return cmCaixa('Anexar arquivo', '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:220px">Descrição<input id="cm-aq-tx" placeholder="ex.: exame externo, termo assinado" style="margin:2px 0 0"></label><label class="bt" style="cursor:pointer;margin:0">📎 Escolher arquivos<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="cmArqEnviar(this)"></label></div><small style="color:var(--fraco)">Fotos e PDF. Ficam guardados de forma privada; só quem tem acesso ao prontuário abre.</small>')+
+  return cmCaixa('Anexar arquivo', '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:220px">Descrição<input id="cm-aq-tx" placeholder="ex.: exame externo, termo assinado" style="margin:2px 0 0"></label><label class="bt" style="cursor:pointer;margin:0">📎 Escolher arquivos<input type="file" multiple accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.rtf" style="display:none" onchange="cmArqEnviar(this)"></label></div><small style="color:var(--fraco)">Fotos, PDF e Word. Ficam guardados de forma privada; só quem tem acesso ao prontuário abre.</small>')+
     cmCaixa('Arquivos ('+L.length+')', L.length ? L.map(x=>{ const d = x.dados||{}; return '<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--linha);padding:6px 0;font-size:13px"><span>'+(/pdf/.test(d.mime||'')?'📄':'🖼')+'</span><div style="flex:1"><b>'+esc(x.texto||d.nome||'arquivo')+'</b><br><small style="color:var(--fraco)">'+cmDH(x.data)+' · '+esc(d.nome||'')+' · '+esc(x.autor_nome||cmQuem(x.prof_crm))+'</small></div><button class="bt g mini" onclick="cmArqAbrir(\''+x.id+'\')">Abrir</button></div>'; }).join('') : '<div style="color:var(--fraco);font-size:13px">Nenhum arquivo.</div>'); }
 async function cmArqEnviar(inp){ const C = S.cm, a = cmAtual(); if(!a || !a.paciente_id) return aviso('Paciente sem cadastro ligado.','erro'); const fs = Array.from(inp.files||[]); inp.value = ''; const desc = cmV('cm-aq-tx');
-  for(const f of fs){ if(f.size>20*1024*1024){ aviso(f.name+': maior que 20 MB.','erro'); continue; }
-    const ext = (String(f.name).match(/\.[a-z0-9]{2,5}$/i)||[''])[0].toLowerCase(), path = 'laudo/arq/'+a.paciente_id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+ext;
-    const up = await sb.storage.from('laudo-img').upload(path, f, { contentType:f.type||'application/octet-stream', upsert:false }); if(up.error){ aviso(f.name+' não enviado: '+up.error.message,'erro'); continue; }
-    await cmRegGravar('arquivo', { path, nome:f.name, mime:f.type, tam:f.size }, desc || f.name); } }
-async function cmArqAbrir(id){ const x = (S.cm.regs||[]).find(z=>z.id===id); if(!x) return; const w = window.open('', '_blank'); const r = await sb.storage.from('laudo-img').createSignedUrl((x.dados||{}).path, 600); if(r.error){ if(w) w.close(); return aviso('Não abriu: '+r.error.message,'erro'); } if(w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl; }
+  for(const f of fs){ const d = await docEnviar(f, 'pac/'+a.paciente_id); if(!d) continue; if((cmAtual()||{}).id!==a.id) return aviso('O paciente foi trocado durante o envio. Anexe de novo.','erro'); await cmRegGravar('arquivo', d, desc || f.name); } }
+function cmArqAbrir(id){ const x = (S.cm.regs||[]).find(z=>z.id===id); if(x) return docAbrir(x.dados||{}); }
 /* ---- Reg. Clínicos no formato do Smart ---- */
 function cmRcItens(){ const C = S.cm, l = [];
   (C.hist||[]).forEach(d=>l.push({ k:'d:'+d.id, f:'doc', data:d.data, desc:(d.titulo||CM_NOME[d.tipo]||d.tipo).toUpperCase(), resp:cmCurto(cmQuem(d.prof_crm)), crm:String(d.prof_crm||''), os:'', ic:d.origem==='smart'?'':'✓', d }));
