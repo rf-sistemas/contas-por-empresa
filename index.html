@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v409">
+<meta name="rf-versao" content="v410">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v409',
+  versao : 'v410',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -436,7 +436,7 @@ async function entrar(){
   render();
   syncLigar();
 }
-async function sair(){ syncDesligar(); try{ await sb.auth.signOut({ scope:'local' }); }catch(e){} S.user=null; S.perfil=null; S.movimentos=[]; S.empresas=[]; S.esc.carregado=false; S.tela='inicio'; render(); setTimeout(()=>location.reload(), 150); }   /* v371: sai só deste aparelho (antes derrubava o mesmo login nos outros) e recarrega, para não sobrar dado do login anterior */
+async function sair(){ syncDesligar(); try{ rsSai(); await new Promise(k=>setTimeout(k, 400)); }catch(e){} RS.mem = {}; S.cm._ch = null; Object.keys(EXL).forEach(k=>delete EXL[k]); try{ await sb.auth.signOut({ scope:'local' }); }catch(e){} S.user=null; S.perfil=null; S.movimentos=[]; S.empresas=[]; S.esc.carregado=false; S.tela='inicio'; render(); setTimeout(()=>location.reload(), 150); }   /* v371: sai só deste aparelho (antes derrubava o mesmo login nos outros) e recarrega, para não sobrar dado do login anterior */
 
 /* ===================== carga ===================== */
 /* v104: o banco entrega no máximo 1000 linhas por consulta — com mais de 1000 movimentos, cada login via só
@@ -14592,6 +14592,7 @@ function telaMed(){
   // (Esperando · Em atendimento · Atendimento concluído · Cancelado, com Chamar próximo / Chamar selecionado / Encerrar atendimento / Detalhe).
   // Ao abrir o paciente, vai para o prontuário; "‹ Fila" volta.
   if(C.modo==='rec') return h+'<div style="margin-bottom:8px"><button class="bt g" onclick="S.cm.modo=\'fila\';render()">‹ Fila de espera</button></div>'+cmRecHtml();
+  if(C.modo==='pront' && C.sel) setTimeout(rsCampos, 0);
   if(C.modo==='pront' && C.sel) return h+'<div style="margin-bottom:8px"><button class="bt g" onclick="S.cm.modo=\'fila\';render()">‹ Fila de espera</button></div><div id="cm-at">'+cmAtHtml()+'</div>';
   return h+cmFilaHtml();
 }
@@ -14669,9 +14670,72 @@ async function cmEncerrar(){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.
   if(!confirm('Encerrar o atendimento de '+(a.paciente_nome||'')+'?')) return; return cmFinalizar(); }
 function cmFilaImprimir(){ const t = document.getElementById('cm-fila'); if(!t) return; const p = cmProf();
   rsmJanela('Fila de espera · '+(p?agApelido(p):''), '<b style="font-size:14px">Fila de espera · '+esc(p?agApelido(p):'')+' · '+dataBR(S.cm.data||hojeISO())+'</b>'+t.outerHTML.replace(/ on(click|dblclick)="[^"]*"/g,'')); }
+/* ===== v410 (Dr. Valdemir 08/12/2026: "quando sai de uma tela e volta, o que escreveu e não salvou se perdeu"): RASCUNHO AUTOMÁTICO do Consultório e do laudo da sala.
+   Tudo o que é digitado ou escolhido fica guardado na hora (memória) e ~1 s depois no banco (idad_rasc_auto, só o próprio login lê), por médico + paciente, até ele salvar. Não é documento: não entra no prontuário.
+   Mesmo dia volta sozinho; de outro dia pergunta antes. */
+const RS = { mem:{}, t:null, limpo:false };
+function rsIgual(a, b){ return JSON.stringify(a)===JSON.stringify(b); }
+function rsFoto(){ const C = S.cm, a = C._a; if(!a || !C._ch) return null; const D = {}, sv = C._sv||{}, F = C.ficha||{}; let L = C._laus ? Object.assign({}, C._laus) : null; if(L && !C._lau) delete L[a.id];   // laudo de outro exame do mesmo paciente continua guardado
+  if(['an','ex','dg','cid','co'].some(k=>String(F[k]||'').trim()) && !rsIgual(F, sv.ficha)) D.ficha = Object.assign({}, F);
+  Object.keys(C.txt||{}).forEach(k=>{ const t = String(C.txt[k]||'').trim(); if(!t || t===String(sv['t:'+k]||'').trim() || t===cmPadrao(a, k==='textos'?'atestado':k).trim()) return;
+    if(k==='laudo' && !C.corrige && (t===String(C.rasc||'').trim() || cmLaudoMods().some(m=>cmTxtPreenche(m.texto,a).trim()===t))) return; if(k==='laudo' && C.corrige && t===lauLimpo(C.corrige.texto).trim()) return;
+    if(k==='laudo'){ (L = L||{})[a.id] = { t:C.txt.laudo, cor: C.corrige ? C.corrige.id : null }; return; } (D.txt = D.txt||{})[k] = C.txt[k]; });
+  if(L && Object.keys(L).length) D.laus = L;
+  if(D.txt && D.txt.textos) D.txtTipo = C.txtTipo||'atestado';
+  const P = C.ped; if(P && ((P.itens||[]).length || String(P.ind||'').trim() || (P.cids||[]).some(Boolean))) D.ped = { itens:P.itens, ind:P.ind, cids:P.cids };
+  const K = {}; Object.keys(C._cp||{}).forEach(k=>{ if(Object.values(C._cp[k]).some(v=>v===true || (typeof v==='string' && v.trim()))) K[k] = C._cp[k]; }); if(Object.keys(K).length) D.campos = K;
+  return Object.keys(D).length ? JSON.parse(JSON.stringify(D)) : null; }
+function rsSt(t){ const e = document.getElementById('rs-st'); if(e) e.textContent = t; }
+function rsHM(d){ return String(new Date(d).toTimeString()).slice(0,5); }
+/* guarda já na memória e manda para o banco; erro de rede fica para a próxima tentativa */
+function rsAgora(){ clearTimeout(RS.t); RS.t = null; const C = S.cm, ch = C._ch; if(!ch || (!C._pronto && !C._tocou)) return; const D = rsFoto(), m = RS.mem[ch];
+  if(!D){ if(m){ delete RS.mem[ch]; rsSt(''); rsApaga(ch); } return; }
+  if(m && rsIgual(m.d, D) && m.ok) return; const n = RS.mem[ch] = { d:D, em: m && rsIgual(m.d, D) ? m.em : new Date().toISOString(), ok:false }; rsManda(ch, n); }
+async function rsManda(ch, n){ if(!S.user) return; try{ const r = await sb.from('idad_rasc_auto').upsert({ perfil_id:S.user.id, chave:ch, dados:Object.assign({ em:n.em }, n.d), atualizado_em:n.em }, { onConflict:'perfil_id,chave' }); if(RS.mem[ch]!==n){ if(!RS.mem[ch]) rsApaga(ch); return; } if(r.error) throw r.error; n.ok = true; if(S.cm._ch===ch) rsSt('✔ Guardado automaticamente às '+rsHM(new Date())); }
+  catch(e){ if(RS.mem[ch]===n){ if(S.cm._ch===ch) rsSt('Sem conexão: guardado só nesta tela. Tentando de novo…'); clearTimeout(n.t); n.t = setTimeout(()=>{ if(RS.mem[ch]===n && !n.ok) rsManda(ch, n); }, 8000); } } }
+async function rsApaga(ch){ if(!S.user) return; try{ await sb.from('idad_rasc_auto').delete().eq('perfil_id', S.user.id).eq('chave', ch); }catch(e){} }
+function rsMarca(){ if(!S.cm._ch) return; clearTimeout(RS.t); RS.t = setTimeout(()=>{ if(S.tela==='idadmed' && S.cm._ch && document.getElementById('cm-at')) cmGuardar(); rsAgora(); }, 1000); }
+function rsPoe(D){ const C = S.cm; if(D.ficha) C.ficha = Object.assign({}, D.ficha); Object.keys(D.txt||{}).forEach(k=>{ C.txt[k] = D.txt[k]; }); if(D.txtTipo) C.txtTipo = D.txtTipo;
+  if(D.ped) C.ped = Object.assign({ pasta:'fav', itens:[], ind:'', cids:['','',''], busca:'', abertas:{} }, JSON.parse(JSON.stringify(D.ped))); C._cp = JSON.parse(JSON.stringify(D.campos||{})); C._laus = D.laus||null; C._lau = (D.laus||{})[C.sel]||null; C._rec = D.em; rsLaudo(); }
+/* o laudo só volta depois do histórico: se já foi assinado depois do rascunho, não volta */
+function rsLaudo(){ const C = S.cm, L = C._lau; if(!L || !C.hist) return; C._lau = null; const ult = C.hist.find(h=>h.tipo==='laudo' && h.agenda_id===C.sel && !(h.dados||{}).substituido_por);
+  if(L.cor){ const c = C.hist.find(h=>h.id===L.cor && !(h.dados||{}).substituido_por); if(!c) return; C.corrige = c; } else if(ult) return;
+  C.txt.laudo = L.t; C.lauAuto = C.sel; }
+function rsZera(){ const C = S.cm; C.ficha = {}; C.txt = {}; C.ped = null; C._cp = {}; C._lau = null; C._laus = null; C._rec = null; C._velho = null; C.corrige = null; C.lauAuto = null; C.rascAg = null; }
+async function rsAbre(ch){ const C = S.cm, m = RS.mem[ch]; let r = null; try{ r = await sb.from('idad_rasc_auto').select('dados').eq('perfil_id', S.user.id).eq('chave', ch).maybeSingle(); if(!RS.limpo){ RS.limpo = true; sb.from('idad_rasc_auto').delete().eq('perfil_id', S.user.id).lt('atualizado_em', new Date(Date.now()-30*864e5).toISOString()).then(()=>{}); } }catch(e){}
+  if(C._ch!==ch) return; C._pronto = true; if(!r || r.error || C._tocou){ rsMarca(); return; } const D = (r.data||{}).dados||null;
+  if(!D){ if(m && m.ok){ delete RS.mem[ch]; rsZera(); cmAtRedesenha(); } return; }   // salvo em outro aparelho
+  if(m && m.em>=D.em) return; const em = D.em;
+  if(!cmEhHoje(em)){ C._velho = D; cmAtRedesenha(); return; }
+  rsZera(); rsPoe(D); const d = Object.assign({}, D); delete d.em; RS.mem[ch] = { d, em, ok:true }; cmAtRedesenha(); }
+function rsVolta(){ const C = S.cm, D = C._velho; if(!D) return; cmGuardar(); C._velho = null; rsPoe(D); cmAtRedesenha(); rsAgora(); }
+function rsDescarta(){ const C = S.cm; if(!confirm('Apagar o que estava escrito e não foi salvo?')) return; const ch = C._ch; rsZera(); delete RS.mem[ch]; rsApaga(ch); cmAtRedesenha(); }
+function rsBarra(){ const C = S.cm, b = 'border-radius:8px;padding:7px 10px;margin:0 0 8px;font-size:13.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;';
+  return C._velho ? '<div style="'+b+'background:#fff8eb;color:#7c2d12;border:1px solid #f0c27b"><span>Há um texto não salvo de <b>'+cmDH(C._velho.em)+'</b> deste paciente.</span><button class="bt mini" onclick="rsVolta()">Recuperar</button><button class="bt g mini" onclick="rsDescarta()">Apagar</button></div>'
+    : C._rec ? '<div style="'+b+'background:#eef6ff;color:#0b2a5b;border:1px solid #93c5fd"><span>Recuperado o que você tinha escrito às <b>'+rsHM(C._rec)+'</b>. Ainda falta salvar.</span><button class="bt g mini" onclick="rsDescarta()">Apagar</button></div>' : ''; }
+function rsCampos(){ const K = (S.cm._cp||{})[S.cm.aba]; if(K) Object.keys(K).forEach(id=>{ const e = document.getElementById(id); if(!e) return; if(e.type==='checkbox') e.checked = !!K[id]; else e.value = K[id]; }); const m = RS.mem[S.cm._ch]; if(m && m.ok) rsSt('✔ Guardado automaticamente às '+rsHM(m.em)); }
+const RS_CP = /^cm-(en|ap|ct|nt|dg)-/;
+function rsEv(ev){ const t = ev.target; if(!t || !t.closest) return; if(t.id==='exl-tx' || t.closest('#exl-win')) return rsSalaMarca(); if(S.tela!=='idadmed' || !S.cm._ch || !t.closest('#cm-at')) return;
+  if(ev.type==='click'){ setTimeout(()=>{ if(S.cm._ch) rsMarca(); }, 30); return; } const C = S.cm; if(!t.id || ev.type!=='input') return rsMarca();   // 'change' também dispara quando a aba troca: só o que está sendo digitado vale
+  if(/^cm-f-/.test(t.id) || t.id==='cm-txt'){ C._tocou = true; cmGuardar(); } else if(RS_CP.test(t.id)){ C._tocou = true; C._cp = C._cp||{}; (C._cp[C.aba] = C._cp[C.aba]||{})[t.id] = t.type==='checkbox' ? t.checked : t.value; } else if(/^cm-pd-ind/.test(t.id)) C._tocou = true; rsMarca(); }
+['input','change','click'].forEach(e=>document.addEventListener(e, rsEv, true));
+function rsSai(){ try{ if(RS.t){ if(document.getElementById('cm-at')) cmGuardar(); rsAgora(); } if(RS.ts) rsSalaAgora(); }catch(e){} }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') rsSai(); }); window.addEventListener('pagehide', rsSai);
+/* sala de exames: laudo e pedido de biópsia */
+function rsSalaMarca(){ RS.sala = S.capt.exa; clearTimeout(RS.ts); RS.ts = setTimeout(rsSalaAgora, 1000); }
+function rsSalaAgora(){ clearTimeout(RS.ts); RS.ts = null; const id = RS.sala, E = EXL[id]; if(!E) return; if(S.capt.exa===id) exlGuardar(); const D = {}, B = E.bio; if(!E.ass && String(E.tx||'').trim() && E.tx.trim()!==String(E.ini||'').trim()){ D.tx = E.tx; if(E.cor) D.cor = E.cor.id; } if(B && !B.id && ((B.itens||[]).length || B.ind || B.cid)) D.bio = B;
+  const ch = 'exl|'+id; if(!Object.keys(D).length){ if(RS.mem[ch]){ delete RS.mem[ch]; rsApaga(ch); } return; } const n = RS.mem[ch] = { d:JSON.parse(JSON.stringify(D)), em:new Date().toISOString(), ok:false }; rsManda(ch, n); }
+async function rsSalaLe(a){ const E = EXL[a.id], ch = 'exl|'+a.id; if(!E || RS.mem[ch]) return; try{ const r = await sb.from('idad_rasc_auto').select('dados').eq('perfil_id', S.user.id).eq('chave', ch).maybeSingle(), D = (r.data||{}).dados; if(!D) return; exlGuardar(); if(D.bio && !E.bio) E.bio = D.bio;
+    if(D.tx && !D.cor && !E.ass && !E.cor && E.tx.trim()===E.ini.trim() && !(E.rasc && E.rasc>D.em)){ E.tx = D.tx; E.auto = true; E.mod = false; aviso('Recuperado o laudo que estava sendo escrito às '+rsHM(D.em)+'. Ainda falta salvar.','ok'); }
+    RS.mem[ch] = { d:D, em:D.em, ok:true }; if(S.capt.laudo) render(); }catch(e){} }
+function rsSalaFim(id){ const ch = 'exl|'+id; delete RS.mem[ch]; clearTimeout(RS.ts); RS.ts = null; rsApaga(ch); }
 async function cmAbrir(id){
-  const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.regs = null; C.ags = null; C.hsm = null; C.rcSel = null; C.ped = null; C.pac = null; C.txt = {}; C.lauAuto = null; C.rascAg = null; C.corrige = null; C.ficha = {}; C.abertos = {}; render();
-  const a = C.lista.find(x=>x.id===id) || (C.virt && C.virt.id===id ? C.virt : null); if(!a) return;
+  { const C = S.cm; if(C._ch){ if(S.tela==='idadmed' && document.getElementById('cm-at')) cmGuardar(); rsAgora(); } { const e = document.getElementById('cm-at'); if(e) e.innerHTML = ''; }   /* o redesenho da tela devolve campo digitado pelo id: sem isso o texto de um paciente aparecia no outro ao trocar direto */
+    C._ch = null; C._pronto = false; C._tocou = false; C._sv = {}; C._cp = {}; C._lau = null; C._laus = null; C._rec = null; C._velho = null; }   // v410
+  const C = S.cm; C.sel = id; C.aba = 'ficha'; C.hist = null; C.regs = null; C.ags = null; C.hsm = null; C.rcSel = null; C.ped = null; C.pac = null; C.txt = {}; C.lauAuto = null; C.rascAg = null; C.corrige = null; C.ficha = {}; C.abertos = {};
+  const a = C.lista.find(x=>x.id===id) || (C.virt && C.virt.id===id ? C.virt : null);
+  if(a && S.user){ const ch = 'cm|'+((cmProf()||{}).id||'')+'|'+(a.paciente_id||a.id); C._a = a; C._ch = ch; const m = RS.mem[ch]; if(m) rsPoe(Object.assign({ em:m.em }, m.d)); rsAbre(ch); }   // v410
+  render(); if(!a) return;
   if(a.paciente_id){ const r = await sb.from('idad_pacientes').select('id,prontuario,nome,nome_social,nascimento,sexo,convenio,plano,carteirinha,cpf,estado_civil,profissao,telefone,celular,peso,altura,obs').eq('id', a.paciente_id).maybeSingle(); C.pac = r.data||null; }
   cmHistCarregar(); cmRegCarregar(); cmModelosCarregar(); render();
 }
@@ -14679,7 +14743,7 @@ async function cmHistCarregar(){
   const C = S.cm, a = cmAtual(); if(!a) return;
   let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').order('data',{ascending:false}).limit(300);
   q = C.pac && C.pac.prontuario ? q.or('paciente_id.eq.'+a.paciente_id+',paciente_reg.eq.'+C.pac.prontuario) : q.eq('paciente_id', a.paciente_id||'00000000-0000-0000-0000-000000000000');
-  const r = await q; C.hist = r.error ? [] : (r.data||[]); if(S.tela==='idadmed') cmAtRedesenha();
+  const r = await q; if((cmAtual()||{}).id!==a.id) return; C.hist = r.error ? [] : (r.data||[]); rsLaudo(); if(S.tela==='idadmed') cmAtRedesenha();
 }
 async function cmModelosCarregar(){
   const C = S.cm, p = cmProf(); if(!p || C.modelos[p.numero]) return;
@@ -14781,7 +14845,7 @@ function cmCabPacHtml(a){ const P = S.cm.pac||{}, [imc, sc] = cmImc(P), f = (r, 
     (P.obs?'<div style="flex-basis:100%;font-size:12.5px"><b style="color:var(--fraco)">Obs.</b> '+esc(P.obs)+'</div>':'')+'</div>'; }
 async function cmPacGravar(k, v){ const P = S.cm.pac; if(!P || !P.id) return; v = String(v||'').trim().replace(',','.'); const up = {}; up[k] = v ? +v : null;
   if(v && !(+v>0)) return aviso('Valor inválido.','erro'); const r = await sb.from('idad_pacientes').update(up).eq('id', P.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); P[k] = up[k]; cmAtRedesenha(); }
-function cmAtRedesenha(){ const e = document.getElementById('cm-at'); if(e) e.innerHTML = cmAtHtml(); }
+function cmAtRedesenha(){ const e = document.getElementById('cm-at'); if(e){ e.innerHTML = cmAtHtml(); rsCampos(); } }
 function cmIdade(n){ if(!n) return ''; const d = new Date(n+'T12:00:00'), h = new Date(); let i = h.getFullYear()-d.getFullYear(); if(h.getMonth()<d.getMonth() || (h.getMonth()===d.getMonth() && h.getDate()<d.getDate())) i--; return i+' anos'; }
 function cmAtHtml(){
   const C = S.cm, a = cmAtual();
@@ -14794,6 +14858,7 @@ function cmAtHtml(){
     (a.atend_inicio && a.status!=='atendido' ? '<button class="bt g mini" onclick="chamarPainel(cmAtual(),true)">📣 Chamar de novo</button>' : '')+
     (a.atend_inicio && a.status!=='atendido' ? '<button class="bt mini" onclick="cmFinalizar()">✓ Finalizar</button>' : '')+'</div></div>'+
     cmCabPacHtml(a)+'<div style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linha);margin:10px 0"><button type="button" class="bt mini" style="margin-right:6px" onclick="nvfAbrir()">➕ Novo</button>'+CM_TIPOS.map(t=>'<button type="button" onclick="cmAba(\''+t[0]+'\')" style="background:none;border:0;border-bottom:3px solid '+(C.aba===t[0]?'#0a6cf0':'transparent')+';color:'+(C.aba===t[0]?'#0a6cf0':'var(--fraco)')+';font-weight:800;padding:6px 8px;cursor:pointer;font-size:13px">'+t[1]+(t[0]==='hist'&&C.hist&&C.regs?' ('+cmRcItens().length+')':'')+'</button>').join('')+'</div>';
+  h += rsBarra()+'<div id="rs-st" style="font-size:11.5px;color:var(--fraco);text-align:right;min-height:15px;margin-top:-6px"></div>';   // v410
   if(C.aba==='hist') h += cmHistHtml();
   else if(C.aba==='pac') h += cmPacTabHtml(a);
   else if(C.aba==='resumo') h += cmResumoHtml(a);
@@ -15061,12 +15126,12 @@ async function cmPedSalvar(imprimir){ const C = S.cm, a = cmAtual(), p = cmProf(
   const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id:a.virt?null:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo:'solicitacao', titulo:'EXAMES SOLICITADOS', texto, dados:{ itens:P.itens, cids, ind:P.ind }, procedimento:rsmProc(a)||null, origem:'mr' };
   const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').maybeSingle();
   if(r.error) return aviso('Não salvou: '+r.error.message,'erro'); (C.hist = C.hist||[]).unshift(r.data); aviso('Pedido de exames salvo ('+P.itens.length+' exame(s)).');
-  if(imprimir) cmImprimir(texto, 'solicitacao'); C.ped = null; cmAtRedesenha(); }
+  if(imprimir) cmImprimir(texto, 'solicitacao'); C.ped = null; C._rec = null; cmAtRedesenha(); rsAgora(); }
 
 function cmCurto(n){ const w = String(n||'').trim().toUpperCase().split(/\s+/).filter(x=>x && ['DE','DA','DO','DAS','DOS','E','FILHO','JUNIOR','NETO'].indexOf(x)<0); return w.length>1 ? w[0]+' '+w[w.length-1] : (w[0]||''); }
 async function cmRegGravar(tipo, dados, texto){ const C = S.cm, a = cmAtual(), p = cmProf()||{}; if(!a || !a.paciente_id) return aviso('Paciente sem cadastro ligado.','erro');
   const r = await sb.from('idad_registros').insert({ paciente_id:a.paciente_id, paciente_reg:(C.pac||{}).prontuario||null, agenda_id:a.virt?null:a.id, tipo, dados:dados||{}, texto:texto||null, prof_crm:p.numero?String(p.numero):null, autor_nome:(S.perfil||{}).nome||null }).select('*').maybeSingle();
-  if(r.error){ aviso('Não gravou: '+r.error.message,'erro'); return null; } C.regs = [r.data].concat(C.regs||[]); cmAtRedesenha(); aviso('✔ '+(CM_REG_NOME[tipo]||'Registro')+' gravado.'); return r.data; }
+  if(r.error){ aviso('Não gravou: '+r.error.message,'erro'); return null; } C.regs = [r.data].concat(C.regs||[]); if(C._cp) delete C._cp[tipo==='problema'?'diag':tipo]; cmAtRedesenha(); rsMarca(); aviso('✔ '+(CM_REG_NOME[tipo]||'Registro')+' gravado.'); return r.data; }
 async function cmRegMuda(id, campos){ const x = (S.cm.regs||[]).find(z=>z.id===id); if(!x) return; const r = await sb.from('idad_registros').update(campos).eq('id', id); if(r.error) return aviso('Não alterou: '+r.error.message,'erro'); Object.assign(x, campos); if(campos.ativo===false) S.cm.regs = S.cm.regs.filter(z=>z.id!==id); cmAtRedesenha(); }
 const cmV = id => { const e = document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
 const cmDH = d => { const x = new Date(d); return x.toLocaleDateString('pt-BR')+' '+x.toTimeString().slice(0,5); };
@@ -15167,7 +15232,7 @@ async function cmIniciar(chamar){ const a = cmAtual(); if(!a || (chamar && !fila
 async function cmFinalizar(){ const a = cmAtual(); if(!a) return; const now = new Date().toISOString();
   const r = await sb.from('agenda').update({ atend_fim: now, status:'atendido' }).eq('id', a.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); a.atend_fim = now; a.status = 'atendido'; aviso('Atendimento finalizado.'); render(); }
 async function cmSalvar(tipo, imprimir){
-  cmGuardar(); const C = S.cm, a = cmAtual(), p = cmProf(); if(!a || !p) return;
+  cmGuardar(); const _t0 = tipo, _f0 = JSON.parse(JSON.stringify(S.cm.ficha||{})), _x0 = S.cm.txt[tipo], C = S.cm, a = cmAtual(), p = cmProf(); if(!a || !p) return;
   let texto = '', dados = {};
   if(tipo==='ficha'){ const F = C.ficha; if(!['an','ex','dg','co'].some(k=>String(F[k]||'').trim())) return aviso('Preencha a ficha clínica.','erro');
     texto = 'FICHA CLÍNICA\n\nAnamnese: '+(F.an||'')+'\n\nExame Físico: '+(F.ex||'')+'\n\nDiagnóstico: '+(F.dg||'')+(F.cid?' (CID '+F.cid+')':'')+'\n\nConduta: '+(F.co||''); dados = Object.assign({}, F); }
@@ -15183,9 +15248,10 @@ async function cmSalvar(tipo, imprimir){
   const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id: cor ? cor.agenda_id : a.virt?null:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo, titulo:titulo.slice(0,120), texto, dados, procedimento:rsmProc(a)||null, origem:'mr' };
   const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').maybeSingle();
   if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
-  if(cor){ cor.dados = Object.assign({}, cor.dados, { substituido_por:r.data.id }); cor.titulo = 'SUBSTITUÍDO · '+(cor.titulo||'LAUDO'); C.corrige = null; C.txt.laudo = r.data.texto; }
+  if((C._a||{}).id===a.id){ C._sv = C._sv||{}; if(_t0==='ficha') C._sv.ficha = _f0; else C._sv['t:'+_t0] = _x0; C._rec = null; }   // v410
+  if(cor){ cor.dados = Object.assign({}, cor.dados, { substituido_por:r.data.id }); cor.titulo = 'SUBSTITUÍDO · '+(cor.titulo||'LAUDO'); C.corrige = null; C.txt.laudo = r.data.texto; C._sv['t:laudo'] = r.data.texto; }
   (C.hist = C.hist||[]).unshift(r.data); aviso((CM_NOME[tipo]||'Documento')+(cor?' corrigido e salvo.':' salvo.'));
-  if(imprimir) cmImprimir(r.data.texto, r.data.tipo, r.data.prof_crm, cor ? cor.agenda_id : undefined); cmAtRedesenha();
+  if(imprimir) cmImprimir(r.data.texto, r.data.tipo, r.data.prof_crm, cor ? cor.agenda_id : undefined); cmAtRedesenha(); rsAgora();
 }
 /* ===== v270 (Renato 03/12/2026): Chamar paciente → Painel de chamada na TV; busca de CID; declaração de comparecimento ===== */
 function painelNome(n){ const w = String(n||'').trim().toUpperCase().split(/\s+/).filter(Boolean), lig = ['DA','DE','DO','DAS','DOS','E'];
@@ -15485,9 +15551,9 @@ async function exlAbrir(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa
   if(!EXL[a.id].ass && !EXL[a.id].cor && !EXL[a.id].viu && a.paciente_id && idadVeTela('idadficha')){ EXL[a.id].viu = true; const r = await sb.rpc('sala_ficha', { p_pac:a.paciente_id }), d = ((r.data||{}).docs||[]).find(x=>x.tipo==='laudo' && x.agenda_id===a.id && !x.subst);
     if(d){ EXL[a.id].ass = { id:d.id, texto:d.texto, crm:d.crm, nome:cmQuem(d.crm), data:d.data }; if(K.laudo) render(); } } }
 /* v351 (Renato 07/12/2026): laudo SALVO SEM ASSINAR — fica em idad_laudo_rascunho (não é laudo, não entra no histórico); o médico abre, confere e assina depois */
-async function exlRascLer(a){ const E = EXL[a.id]; if(!E || E.ass || E.cor || E.rLido) return; E.rLido = true; const r = await sb.from('idad_laudo_rascunho').select('texto,atualizado_em').eq('agenda_id', a.id).maybeSingle(); exlGuardar(); if(r.data && E.tx.trim()===E.ini.trim()){ E.tx = E.ini = r.data.texto; E.auto = true; E.rasc = r.data.atualizado_em; if(S.capt.laudo) render(); } }
+async function exlRascLer(a){ const E = EXL[a.id]; if(!E || E.ass || E.cor || E.rLido) return; E.rLido = true; const r = await sb.from('idad_laudo_rascunho').select('texto,atualizado_em').eq('agenda_id', a.id).maybeSingle(); exlGuardar(); if(r.data && E.tx.trim()===E.ini.trim()){ E.tx = E.ini = r.data.texto; E.auto = true; E.rasc = r.data.atualizado_em; if(S.capt.laudo) render(); } await rsSalaLe(a); }
 async function exlRasc(){ exlGuardar(); const a = cmAtual(), E = EXL[a.id]; if(!E.tx.trim()) return aviso('O texto está vazio.','erro'); const now = new Date().toISOString(), r = await sb.from('idad_laudo_rascunho').upsert({ agenda_id:a.id, texto:E.tx, atualizado_em:now }, { onConflict:'agenda_id' }).select('agenda_id').maybeSingle();
-  if(r.error || !r.data) return aviso('Não salvou: '+((r.error&&r.error.message)||'sem permissão'),'erro'); E.ini = E.tx; E.rasc = now; E.mod = false; aviso('Salvo SEM assinatura. O médico ainda precisa assinar.','ok'); render(); }
+  if(r.error || !r.data) return aviso('Não salvou: '+((r.error&&r.error.message)||'sem permissão'),'erro'); E.ini = E.tx; E.rasc = now; E.mod = false; rsSalaFim(a.id); aviso('Salvo SEM assinatura. O médico ainda precisa assinar.','ok'); render(); }
 function exlGuardar(){ const t = document.getElementById('exl-tx'), E = EXL[S.capt.exa]; if(t && E) E.tx = t.value; }
 function exlModelo(id){ exlGuardar(); const a = cmAtual(), E = EXL[a.id], m = (S.capt.mod||[]).find(x=>x.id===id); if(!m) return; if(E.tx.trim() && E.tx.trim()!==E.ini.trim() && !confirm('Trocar o texto que está escrito pelo modelo "'+m.nome+'"?')) return;
   E.tx = String(m.texto||'').split('{PACIENTE}').join(a.paciente_nome||'').split('{DATA}').join(new Date().toLocaleDateString('pt-BR')); render(); }
@@ -15522,7 +15588,7 @@ async function exlGravar(){ const a = cmAtual(), E = EXL[a.id], meu = ehMedicoRe
     const tx = E.cor ? lauCorrigido(E.tx, E.cor.data) : E.tx.trim(), P = S.capt.pac[a.paciente_id]||{};
     const r = await c.from('idad_prontuario').insert({ paciente_id:a.paciente_id||null, paciente_reg:P.prontuario||null, agenda_id:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo:'laudo', titulo:(tx.split('\n').map(x=>x.trim()).filter(Boolean)[0]||'LAUDO').slice(0,120), texto:tx, dados: E.cor ? { sala:true, corrige:E.cor.id } : { sala:true }, procedimento:capProc(a)||null, origem:'mr' }).select('id,data').maybeSingle();
     if(r.error || !r.data) return er('Não gravou: '+((r.error&&r.error.message)||'sem retorno'));
-    const cor = !!E.cor; E.cor = null; E.ass = { id:r.data.id, texto:tx, crm:String(p.numero), nome:p.nome, data:r.data.data }; exlFechar(); aviso((cor?'Correção assinada por ':'Laudo assinado por ')+p.nome+' e gravado.','ok');
+    rsSalaFim(a.id); const cor = !!E.cor; E.cor = null; E.ass = { id:r.data.id, texto:tx, crm:String(p.numero), nome:p.nome, data:r.data.data }; exlFechar(); aviso((cor?'Correção assinada por ':'Laudo assinado por ')+p.nome+' e gravado.','ok');
     if(!a.atend_fim && a.status!=='atendido'){ const now = new Date().toISOString(), up = { atend_fim:now, atualizado_em:now }; if(!a.atend_inicio) up.atend_inicio = now; if(a.status!=='chegou'){ up.status = 'chegou'; up.chegou_em = a.chegou_em||now; } const u = await sb.from('agenda').update(up).eq('id', a.id).select('id').maybeSingle(); if(!u.error && u.data) Object.assign(a, up); }
     render();
   }catch(e){ er('Não gravou: '+(e.message||e)); } finally{ if(c && !meu) try{ await c.auth.signOut({ scope:'local' }); }catch(e){} } }
@@ -15545,7 +15611,7 @@ async function exlBioGravar(){ const a = cmAtual(), B = EXL[a.id].bio, bt = docu
   if(!B.itens.length) return er('Toque em pelo menos um exame.'); if(B.itens.some(x=>x.n.length<4)) return er('Escreva o nome do exame.'); bt.disabled = true;
   const tx = exlBioTxt(a, B), cid = String(B.cid||'').trim();
   try{ const r = await sb.rpc('sala_biopsia', { p_agenda:a.id, p_id:B.id||null, p_texto:tx, p_dados:{ itens:B.itens.map(x=>({ c:'', n:x.n, qt:1, urg:false, obs:[x.loc, x.fr?x.fr+' frasco(s)':''].filter(Boolean).join(', ') })), cids:cid?[cid]:[], ind:B.ind||'' } }); if(r.error) return er('Não salvou: '+r.error.message);
-    B.id = r.data.id; exlFechar(); if(S.capt.laudo) render(); aviso('✔ Pedido de biópsia salvo. O médico assina no papel.','ok'); cmImprimir(tx, 'solicitacao', (S.tiss.profs.find(x=>x.id===a.profissional_id)||{}).numero, a.id);
+    B.id = r.data.id; rsSalaMarca(); exlFechar(); if(S.capt.laudo) render(); aviso('✔ Pedido de biópsia salvo. O médico assina no papel.','ok'); cmImprimir(tx, 'solicitacao', (S.tiss.profs.find(x=>x.id===a.profissional_id)||{}).numero, a.id);
   }catch(e){ er('Não salvou: '+(e.message||e)); } }
 function exlHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm.sel = a.id; const P = K.pac[a.paciente_id]||{}, E = EXL[a.id]||(EXL[a.id]={ tx:exlPad(a), ini:exlPad(a) }), pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{}, M = mdlDed((K.mod||[]).filter(m=>!m.prof_crm || String(m.prof_crm)===String(pr.numero)));
   const bio = '<button class="bt mini" style="background:#0a6cf0" onclick="exlBio()">'+(E.bio && E.bio.id ? '✔ Pedido de biópsia' : 'Pedido de biópsia')+'</button>';   // v403
