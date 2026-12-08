@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v400">
+<meta name="rf-versao" content="v401">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v400',
+  versao : 'v401',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6634,7 +6634,7 @@ async function filaVaiSalvar(){ const v = _fila.vai, a = v && _fila.lista.find(x
   v._s = true; const ok = await filaUpd(a, up); v._s = false; if(!ok) return; _fila.vai = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': '+up.fila_vai+(a.tipo!==tipo ? '. A OS já lançada não mudou, confira.' : '.'),'ok'); filaDesenhar(); }
 function filaVai(a){ if(a.fila_vai) return String(a.fila_vai).toUpperCase(); const n = filaItIds(a).filter(id=>{ const i = ((S.tiss||{}).itens||[]).find(x=>x.id===id) || _filaIt[id]; return !i || !i.tipo || i.tipo==='proc'; }).map(filaItNome).filter(Boolean); if(n.length) return [...new Set(n)].join(' + ').toUpperCase();
   if(/^Smart \d+\/\d+:/.test(a.obs||'')){ const t = capProc(a); if(t) return t.toUpperCase(); } return a.tipo==='consulta' ? 'CONSULTA' : ''; }
-function filaVaiHtml(a){ const v = filaVai(a); let o = /^Smart \d+\/\d+:/.test(a.obs||'') ? String(a.obs).split(' · ').slice(2).join(' · ') : String(a.obs||''); if(!filaVeValor()) o = /^Smart/.test(a.obs||'') ? '' : capProc(a);
+function filaVaiHtml(a){ const v = filaVai(a); let o = /^Smart \d+\/\d+:/.test(a.obs||'') ? String(a.obs).split(' · ').slice(2).join(' · ') : String(a.obs||''); if(!filaVeValor()) o = /^Smart/.test(a.obs||'') ? '' : capObs(a);
   if(o && v && o.toUpperCase().indexOf(v)>=0) o = '';
   const ed = filaPoe() ? '<button type="button" class="bt g mini" style="margin-left:6px;padding:4px 9px" onclick="event.stopPropagation();filaVaiAbrir(\''+a.id+'\')" ondblclick="event.stopPropagation()">✎ Mudar</button>' : '';
   return (v ? '<b style="color:#0a5bb5">'+esc(v)+'</b>' : '<b style="color:#b91c1c">'+(AG_TIPO[a.tipo]||'Exame').toUpperCase()+' — não informado</b>')+ed+(o ? '<div style="font-size:12px;color:#475569">'+esc(o)+'</div>' : ''); }
@@ -15382,16 +15382,23 @@ function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true);
    Acesso: 'idad+idadcap' (Parâmetros do IDAD). O banco (cpe_captura_exame) só deixa gravar/ver fotos de HOJE para quem não é médico. ===== */
 S.capt = { ok:false, car:false, erro:null, todos:false, busca:'', med:'', n:{}, pac:{} };
 /* v343: só o nome do procedimento. A anotação da marcação traz valores ("300,00 em espécie") e a sala de exame não pode ver valor */
-function capProc(a){ if(a.fila_vai) return a.fila_vai; const t = String(a.obs||''), sm = /^Smart \d+\/\d+:\s*/.test(t); if(sm) return (t.replace(/^Smart \d+\/\d+:\s*/,'').split(' · ')[1]||'').trim();
-  return /\d,\s?\d\d|R\$|valor|reais|pix|esp[eé]cie/i.test(t) ? '' : t; }
+/* v401 (Renato 08/12/2026, Nazilda na sala: aparecia "SOLI A AUT NA PASTA" no lugar do exame): o nome do exame vem do que a recepção escolheu na fila, depois dos códigos
+   da OS/agendamento e depois do Smart. O recado da marcação (guia, senha, pasta) não é exame: só vale quando não há código e o texto tem nome de exame. */
+const EXA_NOME = /(SCOPI|METRIA|BI[OÓ]PSIA|LIGADURA|ECTOMI|POLIP|\bEDA\b|\bCOLONO\b|\bRETO\b|PROCEDIMENTO|CONSULTA|REVIS[AÃ]O)/i;
+function capItens(a){ return [...new Set(filaItIds(a).map(id=>((S.tiss||{}).itens||[]).find(x=>x.id===id) || _filaIt[id]).filter(i=>i && (!i.tipo || i.tipo==='proc') && !/^(TAXA|TX)\b/i.test(i.descricao||'')).map(i=>String(i.descricao||'').trim().replace(/\s+/g,' ')).filter(Boolean))].join(' + '); }
+function capObs(a){ const t = String(a.obs||''); return /\d,\s?\d\d|R\$|valor|reais|pix|esp[eé]cie/i.test(t) ? '' : t; }
+function capProc(a){ if(a.fila_vai) return a.fila_vai; const c = capItens(a); if(c) return c; const t = String(a.obs||''); if(/^Smart \d+\/\d+:\s*/.test(t)) return (t.replace(/^Smart \d+\/\d+:\s*/,'').split(' · ')[1]||'').trim();
+  const o = capObs(a); return EXA_NOME.test(o) ? o : ''; }
 function filaVeValor(){ return ['mestre','dono'].indexOf(papel())>=0 || ['recepcao','medico','financeiro','faturamento'].some(idadArea) || idadVeTela('idadexames'); }
 function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {};
   return '<div style="background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0);border-radius:12px;padding:10px 8px;text-align:center"><div style="font-size:18px;font-weight:900;line-height:1.15;overflow-wrap:anywhere">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+'</div>'+
     '<div style="font-size:12.5px;line-height:1.35;margin-top:6px">'+[p.prontuario?'Reg. '+esc(String(p.prontuario)):'', p.nascimento?dataBR(p.nascimento)+' · '+idadeDe(p.nascimento)+' anos':'', esc(capProc(a)), esc(agNome(a.profissional_id))].filter(Boolean).join('<br>')+'</div></div>'; }
+async function capItensCar(L){ const f = [...new Set([].concat(...L.map(filaItIds)))].filter(id=>!filaItNome(id)); if(!f.length) return; try{ const r = await sb.from('tiss_itens').select('id,codigo,descricao,tipo').in('id', f.slice(0,150)); (r.data||[]).forEach(i=>_filaIt[i.id]=i); }catch(e){} }
 async function capCarregar(){ const K = S.capt; if(K.car) return; K.car = true; K.erro = null;
   try{ if(!S.tiss.profs.length){ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error) S.tiss.profs = q.data||[]; }
-    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,fila_vai,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
+    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,fila_vai,item_id,os,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
     if(ehMedicoRestrito()){ if(!S.mi.pid){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', S.user.id).maybeSingle(); S.mi.pid = (v.data||{}).profissional_id||null; } r.data = (r.data||[]).filter(x=>S.mi.pid && x.profissional_id===S.mi.pid); }   // v356: só os exames dele
+    await capItensCar(r.data||[]);   // v401
     S.cm.lista = r.data||[]; S.cm.virt = null; S.cm.imgs = {}; S.cm.carregado = false; if(!S.cm.lista.some(a=>a.id===S.cm.sel)) S.cm.sel = null;
     const ids = [...new Set(S.cm.lista.map(a=>a.paciente_id).filter(Boolean))], ag = S.cm.lista.map(a=>a.id);
     if(ids.length){ const q = await sb.from('idad_pacientes').select('id,nome,nome_social,prontuario,nascimento,sexo,convenio,celular,telefone').in('id', ids); (q.data||[]).forEach(p=>K.pac[p.id]=p); }
@@ -15423,7 +15430,7 @@ function telaCaptura(){ const K = S.capt;
 async function exaAbrir(id){ const f = _fila.lista.find(x=>x.id===id); if(f && f.data!==hojeISO()) return aviso('A tela do exame abre só para os pacientes de hoje.','erro'); filaFechar(); S.capt.exa = id; S.capt.reg = null; S.capt.laudo = false; S.cm.sel = id; S.capt.ok = false; if(S.tela==='idadcap') render(); else irPara('idadcap'); }
 async function exaHist(a){ const K = S.capt, P = K.pac[a.paciente_id]||{}; K.reg = { id:a.paciente_id, L:null }; const L = [];
   if(P.prontuario){ const r = await sb.from('idad_historico').select('dthr,medico,procedimentos').eq('prontuario', P.prontuario).order('dthr',{ascending:false}).limit(300); (r.data||[]).forEach(h=>String(h.procedimentos||'ATENDIMENTO').split('; ').forEach(t=>L.push({ d:String(h.dthr).replace(' ','T'), t:t.toUpperCase(), m:String(h.medico||'') }))); }
-  if(a.paciente_id){ const r = await sb.from('agenda').select('data,hora,tipo,obs,profissional_id,status').eq('paciente_id', a.paciente_id).lt('data', hojeISO()).eq('status','atendido'); (r.data||[]).forEach(g=>{ if(!L.some(x=>x.d.slice(0,10)===g.data)) L.push({ d:g.data+'T'+(agHM(g.hora)||'00:00'), t:(capProc(g)||(g.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(), m:agNome(g.profissional_id) }); }); }
+  if(a.paciente_id){ const r = await sb.from('agenda').select('data,hora,tipo,obs,fila_vai,item_id,os,profissional_id,status').eq('paciente_id', a.paciente_id).lt('data', hojeISO()).eq('status','atendido'); await capItensCar(r.data||[]); (r.data||[]).forEach(g=>{ if(!L.some(x=>x.d.slice(0,10)===g.data)) L.push({ d:g.data+'T'+(agHM(g.hora)||'00:00'), t:(capProc(g)||(g.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(), m:agNome(g.profissional_id) }); }); }
   if(K.reg && K.reg.id===a.paciente_id){ K.reg.L = L.sort((x,y)=>y.d.localeCompare(x.d)); if(S.tela==='idadcap' && !_cap) render(); } }
 async function exaUpd(k){ const a = cmAtual(); if(!a) return; const now = new Date().toISOString(), up = {};
   if(k==='ini'){ if(a.status!=='chegou'){ if(!confirm('A recepção ainda não marcou a chegada de '+(a.paciente_nome||'')+'. Iniciar mesmo assim? A chegada será marcada agora.')) return; up.status = 'chegou'; up.chegou_em = now; } up.atend_inicio = now; }
