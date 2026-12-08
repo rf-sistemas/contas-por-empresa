@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v408">
+<meta name="rf-versao" content="v409">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v408',
+  versao : 'v409',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15535,12 +15535,12 @@ function exlBioTela(){ const a = cmAtual(), B = EXL[a.id].bio; let w = document.
     '<b style="font-size:19px;color:#0a5bb5">Pedido de biópsia</b><div style="font-size:14px;color:#475569;margin:4px 0 12px"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b> · '+esc(agNome(a.profissional_id))+'</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+BIO_MAT.map((n,i)=>'<button type="button" class="bt'+(B.itens.some(x=>x.n===n)?'':' g')+'" style="padding:10px 12px;font-size:13.5px" onclick="exlBioPoe('+i+')">'+esc(n)+'</button>').join('')+'<button type="button" class="bt g" style="padding:10px 12px;font-size:13.5px" onclick="exlBioPoe(-1)">+ Outro</button></div>'+
     (B.itens.length ? '<div style="margin-top:12px">'+B.itens.map((x,i)=>'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid #e2e8f0;padding:8px 0">'+(outros.indexOf(x)>=0 ? '<label style="flex:2;min-width:200px;margin:0">Exame<input value="'+esc(x.n)+'" placeholder="escreva o exame" oninput="'+P+'.itens['+i+'].n=this.value.toUpperCase()"></label>' : '<b style="flex:2;min-width:200px;font-size:13.5px">'+esc(x.n)+'</b>')+
-      '<label style="flex:2;min-width:180px;margin:0">Material / local<input value="'+esc(x.loc)+'" placeholder="ex.: sigmoide, 5 mm" oninput="'+P+'.itens['+i+'].loc=this.value"></label><label style="width:90px;margin:0">Frascos<input inputmode="numeric" value="'+esc(x.fr)+'" oninput="'+P+'.itens['+i+'].fr=this.value"></label><button type="button" class="bt g mini" onclick="'+P+'.itens.splice('+i+',1);exlBioTela()">✕</button></div>').join('')+'</div>' : '<div style="font-size:14px;color:#64748b;margin:14px 0">Toque no exame para incluir.</div>')+
+      '<label style="flex:2;min-width:180px;margin:0">Anatomopatológico / local<input value="'+esc(x.loc)+'" placeholder="ex.: sigmoide, 5 mm" oninput="'+P+'.itens['+i+'].loc=this.value"></label><label style="width:90px;margin:0">Frascos<input inputmode="numeric" value="'+esc(x.fr)+'" oninput="'+P+'.itens['+i+'].fr=this.value"></label><button type="button" class="bt g mini" onclick="'+P+'.itens.splice('+i+',1);exlBioTela()">✕</button></div>').join('')+'</div>' : '<div style="font-size:14px;color:#64748b;margin:14px 0">Toque no exame para incluir.</div>')+
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><label style="flex:3;min-width:240px;margin:0">Indicação clínica / achado<input value="'+esc(B.ind)+'" oninput="'+P+'.ind=this.value"></label><label style="width:110px;margin:0">CID<input value="'+esc(B.cid)+'" oninput="'+P+'.cid=this.value.toUpperCase()"></label></div>'+
     '<div id="exl-er" style="color:#b91c1c;font-size:14px;min-height:20px;margin:8px 0"></div><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="bt g" style="padding:12px 16px" onclick="exlFechar();render()">Fechar</button><button type="button" class="bt" id="exl-ok" style="padding:12px 20px;font-size:16px" onclick="exlBioGravar()">Salvar e imprimir</button></div></div>'; }
 function exlBioPoe(i){ const B = EXL[cmAtual().id].bio; if(i<0) B.itens.push({ n:'', loc:'', fr:'' }); else { const k = B.itens.findIndex(x=>x.n===BIO_MAT[i]); if(k>=0){ if((B.itens[k].loc || B.itens[k].fr) && !confirm('Tirar este exame do pedido?')) return; B.itens.splice(k,1); } else B.itens.push({ n:BIO_MAT[i], loc:'', fr:'' }); } exlBioTela(); }
 function exlBioTxt(a, B){ return 'PEDIDO DE BIÓPSIA\n\nPaciente: '+(a.paciente_nome||'')+'\nData da Solicitação: '+new Date().toLocaleDateString('pt-BR')+(capProc(a)?'\nProcedimento: '+capProc(a):'')+'\nCID: '+String(B.cid||'').trim()+(String(B.ind||'').trim()?'\nIndicação clínica: '+B.ind.trim():'')+'\n\nSolicito o(s) seguinte(s) EXAME(S):\n\n'+
-  B.itens.map((x,i)=>(i+1)+') '+x.n.trim()+(String(x.loc||'').trim()?'\n    Material / local: '+x.loc.trim():'')+(String(x.fr||'').trim()?'\n    Frascos: '+String(x.fr).trim():'')).join('\n\n'); }
+  B.itens.map((x,i)=>(i+1)+') '+x.n.trim()+'\n    Anatomopatológico'+(String(x.loc||'').trim()?' / local: '+x.loc.trim():'')+(String(x.fr||'').trim()?'\n    Frascos: '+String(x.fr).trim():'')).join('\n\n'); }
 async function exlBioGravar(){ const a = cmAtual(), B = EXL[a.id].bio, bt = document.getElementById('exl-ok'), er = t => { const e = document.getElementById('exl-er'); if(e) e.textContent = t; bt.disabled = false; }; B.itens.forEach(x=>{ x.n = String(x.n||'').trim(); });
   if(!B.itens.length) return er('Toque em pelo menos um exame.'); if(B.itens.some(x=>x.n.length<4)) return er('Escreva o nome do exame.'); bt.disabled = true;
   const tx = exlBioTxt(a, B), cid = String(B.cid||'').trim();
