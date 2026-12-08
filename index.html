@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v403">
+<meta name="rf-versao" content="v404">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v403',
+  versao : 'v404',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5838,7 +5838,7 @@ function pacOsItens(a){ // itens da OS: os da guia, se já tem guia; senão o pr
   if(!a.item_id) return [];
   const it = tissIt(a.item_id)||{}, part = a.pagamento && a.pagamento!=='convenio';
   const v = part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data);
-  return [{ cod: it.codigo, desc: it.descricao, qtd:1, tab: it.tabela, valor: v, st: part ? (a.pago?'Pago':'A receber') : 'A faturar', cor: part ? (a.pago?'#047857':'#dc2626') : '#d97706' }];
+  return [{ cod: it.codigo, desc: it.descricao, qtd:1, tab: it.tabela, valor: v, st: part ? (agResta(a)?'Pago em parte':a.pago?'Pago':'A receber') : 'A faturar', cor: part ? (a.pago && !agResta(a)?'#047857':'#dc2626') : '#d97706' }];
 }
 /* ---------- v152 (Renato/Sandra, 24/11/2026): a OS vira FORMULÁRIO igual à "Ordem de Serviços" do Smart — lança e grava ali mesmo.
    Campos extras da OS ficam em agenda.os (jsonb); nº da OS em agenda.os_numero (sequência no banco). ---------- */
@@ -5857,7 +5857,7 @@ function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_
       return [Object.assign({ itemId:a.item_id, qtd:1, valor:v, auto:v===tissN(n-t) }, b)].concat(tx.map(x=>Object.assign({ itemId:x.k.pacote_id, qtd:+x.k.qtd||1, valor:x.v, auto:true, pacDe:a.item_id }, b))); } }
   return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
-  return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, data:a.data, hora:agHM(a.hora),
+  return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, resta:agResta(a), data:a.data, hora:agHM(a.hora),
     urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', tipoConsM:!!o.tipoConsM, solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
     profId:a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
@@ -5997,8 +5997,8 @@ function pacOsHtml(id){
       (ro?'':'<button class="bt g" id="os-gravar" onclick="osGravar()" title="Atalho: F5">Gravar OS (F5)</button>')+'<button class="bt g" onclick="osImprimirAbrir()">🖨 Imprimir (F8)</button>'+
       (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt g" onclick="osGuiaImprimir()" title="Imprime o papel da guia, sem gerar a guia do faturamento">🖨 Imprimir guia TISS</button><button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
       (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
-      ((convBalcao(e.conv) || convPP(e.conv)) && !e.pago ? '<button class="bt" onclick="osDeposito()">💰 Receber</button>' : '')+
-      (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ Pago'+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
+      ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
+      (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; if(agResta(ag)) return '<span style="align-self:center;background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;font-weight:800;border-radius:8px;padding:8px 12px">Recebido '+brl(+ag.valor_pago)+' · '+esc(ag.forma_pag||'')+' · FALTA '+brl(agResta(ag))+'</span>'; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ Pago'+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
 }
 
@@ -6100,7 +6100,7 @@ function osMenuHtml(id, ro){
   const opId = convOpId(e.conv);
   const profs = S.tiss.profs.slice().sort((a,b)=>(b.ativo-a.ativo)||a.nome.localeCompare(b.nome));
   const tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
-  const stFat = e.guia_id ? ((TISS_ST[(S.tiss.guias.find(g=>g.id===e.guia_id)||{}).status]||['Faturado'])[0]) : (convBalcao(e.conv) ? (e.pago?'Pago':'A receber') : convPP(e.conv) ? (e.ppFech?'No fechamento do pré-pago':'A faturar · pré-pago') : 'A faturar');
+  const stFat = e.guia_id ? ((TISS_ST[(S.tiss.guias.find(g=>g.id===e.guia_id)||{}).status]||['Faturado'])[0]) : (convBalcao(e.conv) ? (e.resta?'Pago em parte':e.pago?'Pago':'A receber') : convPP(e.conv) ? (e.ppFech?'No fechamento do pré-pago':'A faturar · pré-pago') : 'A faturar');
   const pNome = p => esc(p.nome.split(' ').slice(0,2).join(' '));
   const selProf = (k, i, x, vazio) => '<select style="width:112px" onchange="_osEd.itens['+i+'].'+k+'=this.value;'+(k==='auxId' ? '_osEd.itens['+i+'].auxM=true' : 'pacDesenhar(\''+id+'\')')+'"'+ro+'><option value="">'+vazio+'</option>'+profs.map(p=>'<option value="'+p.id+'"'+(x[k]===p.id?' selected':'')+'>'+pNome(p)+'</option>').join('')+'</select>';
   // v155: mesmas colunas e ordem do Smart: Tp · Código · Descrição · Qtd · Setor · St · Médico · Auxiliar · CH · Valor · Cód. Conv · Tab. · Senha · Status Fat.
@@ -6397,9 +6397,9 @@ async function osDeposito(){ const e = _osEd;
   if(!e.itens.some(x=>x.itemId)) return aviso('Lance o procedimento na OS antes de receber.','erro');
   if(honVazio(e.itens, e.conv)) return aviso('Digite o valor do médico na linha em laranja (0 se não houver).','erro');   // v401
   const g = await osGravar(true); if(!g) return;   // v213: grava a OS e já abre o recebimento, como no Smart
-  const a = S.ag.lista.find(x=>x.id===(g.id||e.id)); if(!a) return; if(a.pago) return rcAbrirAgenda(a.id); agReceber(a.id); }
+  const a = S.ag.lista.find(x=>x.id===(g.id||e.id)); if(!a) return; if(a.pago && !agResta(a)) return rcAbrirAgenda(a.id); agReceber(a.id); }
 function pacOsGuia(aid){ const a = S.ag.lista.find(x=>x.id===aid); if(!a) return; if(a.guia_id) return tissGuiaAbrir(a.guia_id); agAtender(aid); }
-function pacOsPagar(aid){ const a = S.ag.lista.find(x=>x.id===aid); if(!a) return; if(a.pago) return rcAbrirAgenda(aid); agReceber(aid); }
+function pacOsPagar(aid){ const a = S.ag.lista.find(x=>x.id===aid); if(!a) return; if(a.pago && !agResta(a)) return rcAbrirAgenda(aid); agReceber(aid); }
 function pacOsEditar(aid){ if(!S.ag.carregado && !S.ag.carregando) agCarregar(); agEditar(aid); }
 /* v165 (Renato, 26/11/2026): quem mais marca é a RECEPÇÃO — agendar direto da ficha do paciente, para qualquer dia. */
 async function pacAgendar(id){
@@ -13163,7 +13163,7 @@ function telaIdadAgenda(){
     kpi('Atendidos', String(cnt('atendido')))+kpi('Faltas', '<span style="color:'+(cnt('faltou')?'#dc2626':'inherit')+'">'+cnt('faltou')+'</span>')+kpi('Encaixes', String(dl.filter(a=>a.encaixe).length))+'</div></div>';
   const fp = S.ag.lista.filter(agFaltaPagar).sort((x,y)=>(x.data+x.hora).localeCompare(y.data+y.hora));
   if(fp.length) h += '<div class="card" style="background:var(--er-bg);border-color:var(--er-bd);color:var(--er-tx)"><b>⚠ '+fp.length+' atendimento'+(fp.length>1?'s':'')+' a cobrar na recepção (particular e pré-pago) · '+brl(fp.reduce((s,a)=>s+(+a.valor||0),0))+'</b>'+
-    fp.slice(0,8).map(a=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span style="flex:1;min-width:180px">'+esc(a.paciente_nome)+' · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+(AG_PAG[a.pagamento]||'')+(a.valor!=null?' · '+brl(+a.valor):'')+'</span>'+
+    fp.slice(0,8).map(a=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span style="flex:1;min-width:180px">'+esc(a.paciente_nome)+' · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+(AG_PAG[a.pagamento]||'')+(a.valor!=null?' · '+(agResta(a)?'falta '+brl(agResta(a)):brl(+a.valor)):'')+'</span>'+
       '<button class="bt mini" onclick="agReceber(\''+a.id+'\', '+(a.status==='agendado'||a.status==='confirmado'?'true':'false')+')">💰 Receber</button>'+
       '<button class="bt g mini" onclick="agCancelar(\''+a.id+'\')">Cancelar</button></div>').join('')+
     (fp.length>8?'<div style="margin-top:6px">e mais '+(fp.length-8)+'…</div>':'')+'</div>';
@@ -13360,7 +13360,7 @@ let _agSmT = null; function agSmRender(){ clearTimeout(_agSmT); _agSmT = setTime
 const AG_PAG = { avista:'Particular · à vista', cartao:'Particular · cartão de crédito', prepago:'Pré-pago' };
 function agConvRot(a){ return a.pagamento && a.pagamento!=='convenio' ? AG_PAG[a.pagamento] + (a.pagamento==='prepago' ? ' · '+(tissOp(a.operadora_id).nome||'') : '') + (a.valor!=null?' · '+brl(+a.valor):'') : (tissOp(a.operadora_id).nome||'Convênio não informado'); }
 function agCartao(a){
-  const s = AG_ST[a.status]||AG_ST.agendado, op = agConvRot(a) + (a.pago ? ' · ✔ pago '+brl(+a.valor_pago||0) : '');
+  const s = AG_ST[a.status]||AG_ST.agendado, op = agConvRot(a) + (a.pago ? ' · ✔ pago '+brl(+a.valor_pago||0)+(agResta(a)?' · FALTA '+brl(agResta(a)):'') : '');
   const bt = (f, t, cls) => '<button class="bt '+(cls||'g')+' mini" onclick="event.stopPropagation();'+f+'">'+t+'</button>';
   const acoes = [];
   if(a.status==='agendado') acoes.push(bt('agStatus(\''+a.id+'\',\'confirmado\')','Confirmar'));
@@ -13370,7 +13370,7 @@ function agCartao(a){
   if(a.status==='atendido' && a.guia_id) acoes.push(bt('tissGuiaAbrir(\''+a.guia_id+'\')','Ver guia'));
   if(a.pago) acoes.push(bt('rcAbrirAgenda(\''+a.id+'\')','💰 Rastrear pagamento'));
   if(agFaltaPagar(a) && a.status!=='chegou' && a.status!=='confirmado' && a.status!=='agendado') acoes.push(bt('agReceber(\''+a.id+'\')','💰 Receber',''));
-  if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago && !agFree(a)){ const i = acoes.findIndex(x=>x.indexOf('agAtender(')>=0); if(i>=0) acoes[i] = bt('agAtender(\''+a.id+'\')','💰 Receber e atender',''); }
+  if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && (!a.pago || agResta(a)) && !agFree(a)){ const i = acoes.findIndex(x=>x.indexOf('agAtender(')>=0); if(i>=0) acoes[i] = bt('agAtender(\''+a.id+'\')','💰 Receber e atender',''); }
   return '<div onclick="agEditar(\''+a.id+'\')" style="cursor:pointer;background:'+s[2]+';border-left:4px solid '+s[1]+';border-radius:8px;padding:6px 9px;margin:3px 0">'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(a.paciente_nome)+'</b>'+
     (a.encaixe?'<span style="font-size:11px;font-weight:800;background:#d97706;color:#fff;border-radius:5px;padding:1px 6px">ENCAIXE</span>':'')+
@@ -13527,7 +13527,7 @@ function agModal(){
   else if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago) h += agPagaNaHora(a)
     ? '<div class="rc-prev">💰 <b>Paciente na recepção:</b> o pagamento é registrado agora, junto com o agendamento.</div>'
     : '<div class="rc-prev" style="background:#FFF4CC;border-color:#f3d36b;color:#7a5a00">📱 Marcado por '+esc(AG_ORIG[a.origem]||'')+': o pagamento fica <b>a receber</b> e é cobrado na chegada (o sistema não deixa atender sem pagar).</div>';
-  if(a.pago) h += '<div class="rc-prev">✔ Pago '+brl(+a.valor_pago||0)+' · '+esc(a.forma_pag||'')+'</div>';
+  if(a.pago) h += '<div class="rc-prev">✔ Pago '+brl(+a.valor_pago||0)+' · '+esc(a.forma_pag||'')+(agResta(a)?' · <b style="color:#b91c1c">FALTA '+brl(agResta(a))+'</b>':'')+'</div>';
   h += '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>';
   if(a.id) h += '<div style="font-size:13px;margin-bottom:8px">Situação: <b style="color:'+(AG_ST[a.status]||[])[1]+'">'+(AG_ST[a.status]||[''])[0]+'</b></div>';
   h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+
@@ -15604,7 +15604,7 @@ function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
   if(agFree(a) && !a.guia_id){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido · '+tissIt(a.item_id).descricao+' (sem cobrança).'); }
   if(a.pagamento==='prepago'){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido · pré-pago '+(tissOp(a.operadora_id).nome||'')+'. Confira a guia do pré-pago na OS (G. Oper.); entra no fechamento do mês.'); }
-  if(a.pagamento && a.pagamento!=='convenio'){ if(a.pago){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido (pagamento já registrado: '+brl(+a.valor_pago||0)+').'); } return agReceber(id, false, true); }
+  if(a.pagamento && a.pagamento!=='convenio'){ if(a.pago && !agResta(a)){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido (pagamento já registrado: '+brl(+a.valor_pago||0)+').'); } return agReceber(id, false, true); }
   if(!a.operadora_id) return aviso('Informe o convênio ou o pagamento particular no agendamento antes de atender.','erro');
   if(a.guia_id) return tissGuiaAbrir(a.guia_id);
   const tipo = a.tipo==='consulta' ? 'consulta' : 'sadt';
@@ -15709,12 +15709,14 @@ async function agDepoisDaGuia(f, guia){
 let _agRec = null;
 function agReceber(id, agendando, fim){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
-  if(a.pago) return aviso('Pagamento já registrado: '+brl(+a.valor_pago)+' ('+(a.forma_pag||'')+').');
+  const resta = agResta(a); if(a.pago && !resta) return aviso('Pagamento já registrado: '+brl(+a.valor_pago)+' ('+(a.forma_pag||'')+').');
   { const L = ((a.os||{}).itens||[]).some(x=>x && x.itemId) ? a.os.itens : osItensDe(a); if(honVazio(L, agConvCod(a))) return aviso('Abra a OS de '+a.paciente_nome+' e digite o valor do médico antes de receber (0 se não houver).','erro'); }   // v401
   /* v402: recebe em mais de uma forma no mesmo atendimento (ex.: R$ 1.000 em Pix + R$ 800 no cartão em 6x). Antes o segundo pagamento era recusado. */
-  _agRec = { id, total: a.valor!=null ? +a.valor : null, pags:[{ valor: a.valor!=null ? +a.valor : '', forma: a.pagamento==='cartao' ? 'Cartão de crédito' : 'Pix', parcelas: 1, bandeira: '' }], lancar: true, agendando: !!agendando, fim: !!fim };
+  _agRec = { id, ja: resta ? +a.valor_pago : 0, quitar:false, total: resta || (a.valor!=null ? +a.valor : null), pags:[{ valor: resta || (a.valor!=null ? +a.valor : ''), forma: a.pagamento==='cartao' || (resta && !/crédito/.test(a.forma_pag||'')) ? 'Cartão de crédito' : 'Pix', parcelas: 1, bandeira: '' }], lancar: true, agendando: !!agendando, fim: !!fim };
   agReceberModal();
 }
+/* v404 (Renato 08/12/2026: "quando pagou o primeiro já fechou os dois; não pode fechar como pago"): pagamento em partes. agenda.pago_parcial = entrou dinheiro, mas falta; o resto continua em aberto (valor − valor_pago) */
+function agResta(a){ return a && a.pago && a.pago_parcial ? Math.max(0, rc2((+a.valor||0)-(+a.valor_pago||0))) : 0; }
 const agRecSoma = r => rc2(r.pags.reduce((t,x)=>t+(+x.valor||0),0));
 function agRecMais(){ const r = _agRec, f = r.total!=null ? rc2(r.total-agRecSoma(r)) : 0; r.pags.push({ valor: f>0 ? f : '', forma: r.pags.some(x=>x.forma==='Cartão de crédito') ? 'Pix' : 'Cartão de crédito', parcelas:1, bandeira:'' }); agReceberModal(); }
 function agRecTira(i){ _agRec.pags.splice(i,1); agReceberModal(); }
@@ -15733,9 +15735,10 @@ function agReceberModal(){
       (varios ? '<button type="button" class="bt g mini" title="Tirar esta forma" onclick="agRecTira('+i+')">✕</button>' : '')+'</div>'+(prev ? '<div class="rc-prev">'+prev+'</div>' : '')+'</div>'; };
   abrirModal('<h2>'+(r.agendando?'✔ Agendado · receber agora':a.pagamento==='prepago'?'Pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' · receber':'Atendimento particular · receber')+'</h2>'+
     '<div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome)+'</b> · '+esc(agNome(a.profissional_id))+' · '+AG_TIPO[a.tipo]+(it?' · '+esc(it.descricao||''):'')+'<br><small style="color:var(--fraco)">'+dataBR(a.data)+' às '+agHM(a.hora)+'</small>'+
-      (hon ? '<br><b>Médico '+brl(vH)+' + Hospital '+brl(vT-vH)+' = '+brl(vT)+'</b>' : '')+'</div>'+
+      (hon ? '<br><b>Médico '+brl(vH)+' + Hospital '+brl(vT-vH)+' = '+brl(vT)+'</b>' : '')+(r.ja ? '<div style="background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-top:6px">Já recebido: <b>'+brl(r.ja)+' · '+esc(a.forma_pag||'')+'</b>. Falta <b>'+brl(r.total)+'</b>.</div>' : '')+'</div>'+
     r.pags.map(lin).join('')+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="bt g mini" onclick="agRecMais()">+ Outra forma de pagamento</button>'+(r.total!=null && (varios || dif) ? '<span style="font-size:14px">Total '+brl(r.total)+' · recebendo <b>'+brl(soma)+'</b>'+(dif ? ' · <b style="color:#b91c1c">'+(dif>0?'falta '+brl(dif):'passou '+brl(-dif))+'</b>' : ' <b style="color:#0e9f6e">✔</b>')+'</span>' : '')+'</div>'+
+    (r.total>0 && dif>0 && soma>0 ? '<div style="background:#fff8eb;border:1px solid #f0c27b;color:#7c2d12;border-radius:10px;padding:10px;margin-bottom:10px;font-size:14px"><b>Os '+brl(dif)+' que faltam ficam em aberto</b> e a OS não fecha como paga. Receba depois no mesmo botão.<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;text-transform:none;letter-spacing:0;color:#7c2d12;font-size:13.5px"><input type="checkbox"'+(r.quitar?' checked':'')+' onchange="_agRec.quitar=this.checked" style="width:auto;margin:0"> Foi desconto: fechar como pago mesmo assim</label></div>' : '')+
     '<label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox"'+(r.lancar?' checked':'')+' onchange="_agRec.lancar=this.checked" style="width:auto;margin:0"> Lançar a entrada no Financeiro do IDAD</label>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:10px">O pagamento entra em <b>Dinheiro a caminho</b> e é acompanhado até chegar na conta.</div>'+
     '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>'+
@@ -15747,17 +15750,19 @@ async function agReceberSalvar(){
   if(r.pags.some(x=>!(rc2(x.valor)>0))) return erro('Informe o valor recebido'+(r.pags.length>1?' em cada forma de pagamento.':'.'));
   if(r.pags.some(x=>RC_BAND[x.forma] && !x.bandeira)) return erro('Escolha a bandeira do cartão.');
   if(r._salvando) return;
-  if(r.total>0 && v!==rc2(r.total) && !confirm('O total é '+brl(r.total)+' e você está recebendo '+brl(v)+'.\n\nDepois de registrar, não dá para receber o resto neste atendimento.\nRegistrar assim mesmo?')) return;
+  if(r.ja && v>rc2(r.total)) return erro('Falta só '+brl(r.total)+'. Confira o valor.');
+  if(r.total>0 && v>rc2(r.total) && !confirm('O total é '+brl(r.total)+' e você está recebendo '+brl(v)+'.\n\nRegistrar assim mesmo?')) return;
+  const quita = !(r.total>0) || v>=rc2(r.total) || r.quitar;   // v404
   r._salvando = true;   // v220: um clique só
   try{
-    const ja = await sb.from('agenda').select('pago,valor_pago,forma_pag').eq('id', a.id).maybeSingle();   // v220: confere no banco antes de lançar (evita pagamento em dobro)
-    if(ja.data && ja.data.pago){ r._salvando = false; return erro('Este atendimento já foi pago ('+brl(+ja.data.valor_pago||0)+' · '+(ja.data.forma_pag||'')+'). Não lancei de novo.'); }
+    const ja = await sb.from('agenda').select('pago,pago_parcial,valor,valor_pago,forma_pag').eq('id', a.id).maybeSingle();   // v220: confere no banco antes de lançar (evita pagamento em dobro)
+    if(ja.data && ja.data.pago && (!agResta(ja.data) || rc2(ja.data.valor_pago)!==rc2(r.ja))){ r._salvando = false; return erro('Este atendimento já foi pago ('+brl(+ja.data.valor_pago||0)+' · '+(ja.data.forma_pag||'')+'). Não lancei de novo.'); }
     await rcCfgCarregar();
     const hoje = hojeISO(), it = a.item_id ? tissIt(a.item_id) : null;
-    const stNovo = r.fim ? 'atendido' : a.status==='agendado' ? 'confirmado' : a.status;   // v399: pagar na recepção não tira o paciente da fila do médico
+    const stNovo = r.fim && quita ? 'atendido' : a.status==='agendado' ? 'confirmado' : a.status;   // v399: pagar na recepção não tira o paciente da fila do médico
     const pags = r.pags.map(x=>{ const b = rc2(x.valor), pl = rcPlano(x.forma, b, x.parcelas, hoje); return { forma:x.forma, bandeira: RC_BAND[x.forma] ? x.bandeira : null, parcelas: x.forma==='Cartão de crédito' ? x.parcelas : 1, linhas:pl,
       obs: '[Agenda MR · '+agNome(a.profissional_id)+' · '+x.forma+(RC_BAND[x.forma]&&x.bandeira?' '+x.bandeira:'')+(x.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(b)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+(r.pags.length>1?' · parte de '+brl(v):'')+']' }; });
-    const q = await sb.rpc('agenda_receber_formas', { p_agenda:a.id, p_pags:pags, p_lancar:!!r.lancar, p_status:stNovo,
+    const q = await sb.rpc('agenda_receber_formas', { p_agenda:a.id, p_pags:pags, p_lancar:!!r.lancar, p_status:stNovo, p_quitar:quita, p_ja:r.ja||0,
       p_descricao: (a.pagamento==='prepago' ? 'Pré-pago '+(tissOp(a.operadora_id).nome||'')+' · ' : 'Particular · ')+AG_TIPO[a.tipo]+(it?' ('+(it.descricao||'')+')':'')+' · '+a.paciente_nome });
     if(q.error) throw q.error;
     const up = { data:q.data.agenda }, ins = { data:q.data.receb||[] }, movs = q.data.lancado ? [1] : [];
@@ -15766,8 +15771,8 @@ async function agReceberSalvar(){
       _osEd = osDeAgenda(up.data, _pacReg); _osEd._pid = pid; _osMenu = men;
       const k = (_pacOS.lista||[]).findIndex(x=>x.id===a.id); if(k>=0) _pacOS.lista[k] = up.data; }
     if(S.rc.carregado) S.rc.lista = S.rc.lista.concat(ins.data||[]);
-    if(S.rc.agPend) S.rc.agPend = S.rc.agPend.filter(x=>x.id!==a.id);
-    S.modal = null; aviso('✔ Pagamento de '+brl(v)+' ('+r.pags.map(x=>(r.pags.length>1?brl(+x.valor)+' ':'')+x.forma+(x.forma==='Cartão de crédito'?' '+x.parcelas+'x':'')).join(' + ')+') registrado'+(movs.length?' e lançado no Financeiro do IDAD':'')+'. Acompanhe em Dinheiro a caminho.');
+    if(S.rc.agPend) S.rc.agPend = S.rc.agPend.filter(x=>x.id!==a.id).concat(agResta(up.data) ? [up.data] : []);
+    S.modal = null; aviso('✔ Pagamento de '+brl(v)+' ('+r.pags.map(x=>(r.pags.length>1?brl(+x.valor)+' ':'')+x.forma+(x.forma==='Cartão de crédito'?' '+x.parcelas+'x':'')).join(' + ')+') registrado'+(movs.length?' e lançado no Financeiro do IDAD':'')+'. '+(agResta(up.data) ? '⚠ FALTA receber '+brl(agResta(up.data))+'.' : 'Acompanhe em Dinheiro a caminho.'));
     if(typeof _osEd!=='undefined' && _osEd && _osEd.id===a.id && _osEd._pid){ try{ pacDesenhar(_osEd._pid); }catch(x){} }
   }catch(e){ r._salvando = false; erro('Não registrou: '+(e.message||e)); }
 }
@@ -15776,11 +15781,11 @@ async function agReceberSalvar(){
 function agPagaNaHora(a){ return a && !agFree(a) && a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago && (a.origem||'recepcao')==='recepcao'; }
 function agReceberFechar(){
   const r = _agRec, a = r && S.ag.lista.find(x=>x.id===r.id); fecharModal();
-  if(a && !a.pago) aviso('⚠ '+a.paciente_nome+' ficou SEM PAGAMENTO registrado. Fica em vermelho na Agenda até receber.','erro');
+  if(a && agResta(a)) aviso('⚠ '+a.paciente_nome+': ainda falta receber '+brl(agResta(a))+'.','erro'); else if(a && !a.pago) aviso('⚠ '+a.paciente_nome+' ficou SEM PAGAMENTO registrado. Fica em vermelho na Agenda até receber.','erro');
 }
 /* particular que já devia estar pago: marcado na recepção, já chegou/foi atendido, ou o dia já passou */
 function agFaltaPagar(a){
-  if(!a || !a.pagamento || a.pagamento==='convenio' || a.pago || agFree(a) ||   /* v214: pré-pago também é cobrado na recepção */ a.status==='cancelado' || a.status==='faltou') return false;
+  if(!a || !a.pagamento || a.pagamento==='convenio' || (a.pago && !agResta(a)) || agFree(a) ||   /* v214: pré-pago também é cobrado na recepção */ a.status==='cancelado' || a.status==='faltou') return false;
   return (a.origem||'recepcao')==='recepcao' || a.status==='chegou' || a.status==='atendido' || a.data < hojeISO();
 }
 
@@ -15944,11 +15949,11 @@ async function rcCarregar(){
   const [l, f, ap] = await Promise.all([
     sb.from('idad_receb').select('*').eq('empresa_id', e.id).or('etapa.neq.conta,recebido_em.gte.'+ini).order('recebido_em',{ascending:false}),
     sb.from('idad_caixa_fech').select('*').eq('empresa_id', e.id).gte('data', agSomaDias(ini,-40)).order('data',{ascending:false}),
-    sb.from('agenda').select('*').in('pagamento',['avista','cartao']).eq('pago',false).not('status','in','("cancelado","faltou")').gte('data', agSomaDias(ini,-31)).lt('data', fimMes).order('data').order('hora') ]);
+    sb.from('agenda').select('*').in('pagamento',['avista','cartao']).or('pago.eq.false,pago_parcial.eq.true').not('status','in','("cancelado","faltou")').gte('data', agSomaDias(ini,-31)).lt('data', fimMes).order('data').order('hora') ]);
   S.rc.cfg = null; await rcCfgCarregar();
   S.rc.carregando = false;
   if(l.error){ S.rc.erro = l.error.message; render(); return; }
-  S.rc.lista = l.data||[]; S.rc.fech = f.data||[]; S.rc.agPend = ap.data||[]; S.rc.erro = null; S.rc.carregado = true; render();
+  S.rc.lista = l.data||[]; S.rc.fech = f.data||[]; S.rc.agPend = (ap.data||[]).filter(a=>!a.pago || agResta(a)); S.rc.erro = null; S.rc.carregado = true; render();
 }
 function rcResumo(){
   if(!S.rc.carregado) return 'do pagamento particular até a conta';
@@ -16007,7 +16012,7 @@ function telaIdadReceb(){
     '</div><div class="rc-seta">agenda → recepção → caixa → maquininha / Pix / depósito → extrato do banco</div></div>';
   if(AP.length) h += '<div class="card"><b style="display:block;margin-bottom:4px">Agendados particulares · a receber</b>'+AP.map(a=>{ const atr = agFaltaPagar(a);
       return '<div class="rc-lin" style="cursor:default"><div class="rc-ic">📅</div><div class="m"><b>'+esc(a.paciente_nome)+'</b><small>'+(AG_PAG[a.pagamento]||'')+' · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+esc(AG_ORIG[a.origem]||'')+'</small></div>'+
-        '<div class="r">'+(a.valor!=null?brl(+a.valor):'<span class="rc-er">sem valor</span>')+'<small class="'+(atr?'rc-er':'rc-wa')+'">'+(atr?'⚠ falta pagar':'● paga na chegada')+'</small>'+
+        '<div class="r">'+(a.valor!=null?brl(agResta(a)||+a.valor):'<span class="rc-er">sem valor</span>')+'<small class="'+(atr?'rc-er':'rc-wa')+'">'+(atr?'⚠ falta pagar':'● paga na chegada')+'</small>'+
         '<button class="bt mini" style="margin-top:4px" onclick="rcReceberAgenda(\''+a.id+'\')">💰 Receber</button></div></div>'; }).join('')+'</div>';
   const grupos = rcGrupos(L.filter(x=>String(x.recebido_em).slice(0,7)===mes || x.etapa!=='conta'));
   h += '<div class="card"><b style="display:block;margin-bottom:4px">Pacientes particulares</b>'+(grupos.length ? grupos.map(g=>{ const s = rcSituacao(g, sug);
