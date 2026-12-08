@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v381">
-<meta name="rf-data" content="2026-12-07">
+<meta name="rf-versao" content="v382">
+<meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -321,8 +321,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v381',
-  data   : '07/12/2026',
+  versao : 'v382',
+  data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -6760,7 +6760,7 @@ async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; 
   if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   _fila.lista.push(r.data); (S.ag.lista = S.ag.lista||[]).push(r.data); _fila.novo = null; _fila.aba = 'fila'; _fila.sel = r.data.id;
   aviso('✔ '+reg.paciente_nome+' na fila de '+agNome(n.med)+'.','ok'); filaDesenhar(); }
-async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return;
+async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(!filaMexe() && !filaPoeExame(a)) return aviso('Só a recepção coloca este paciente na fila.','erro');
   const up = { status:'chegou', atualizado_em:new Date().toISOString() }; up.chegou_em = up.atualizado_em;
   { const ant = val('fa-pos'); if(ant) up.fila_ordem = filaOrdemAntes(a.profissional_id, ant, a.id); }   // v245
   const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
@@ -6771,9 +6771,12 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
 /* v367 (Renato 07/12/2026: "a fila para manipular tem que ser só para a recepção, não pode aparecer para outras áreas, inclusive os médicos"):
    só recepção, mestre e dono mexem; os outros veem a fila, as observações e abrem o paciente. O médico continua podendo CHAMAR. */
 function filaMexe(){ const ab = (S.perfil||{}).abas; return ['mestre','dono'].indexOf(papel())>=0 || (Array.isArray(ab) && ab.indexOf('idad')>=0 && ab.indexOf('idad:recepcao')>=0); }
+/* v382 (Renato 08/12/2026: "ela pode colocar na fila os pacientes de exames", Sandra Perazzo): quem marca exame (área Exames com a Agenda de exames)
+   coloca na fila só o paciente de EXAME. Consulta, encaixe, posição, chamar e tirar da fila continuam só com a recepção (v367). A sala de exame não entra. */
+function filaPoeExame(a){ return !!a && a.tipo==='exame' && !ehMedicoRestrito() && !filaSala() && podeEditar() && idadArea('exames') && idadVeTela('idadexames'); }
 function filaAcaoVer(a, cols){ const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio, esp = !fim && !emat && a.status==='chegou', med = ehMedicoRestrito();
   return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+(fim ? 'Já atendido' : emat ? 'Em atendimento desde '+filaHM(a.atend_inicio) : esp ? 'Aguardando desde '+filaHM(a.chegou_em) : filaStatus(a)[0])+'</b>'+
-    (esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
+    (esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+(!fim && !emat && !esp && filaPoeExame(a) ? '<button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
 function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return ''; if(!filaMexe()) return filaAcaoVer(a, cols); const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio && a.status!=='faltou', esp = !fim && !emat && a.status==='chegou';
   const B = (on, t, g) => '<button type="button" class="bt'+(g?' g':'')+'" style="'+(g?'padding:12px 15px'+(g===2?';background:#0a6cf0;color:#fff;border-color:#0a6cf0':''):'font-size:18px;padding:13px 24px')+'" onclick="'+on+'">'+t+'</button>', ficha = B('filaFicha()', ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha', 1), E = esp ? filaEsperando(a.profissional_id, null) : [], k = E.findIndex(x=>x.id===a.id);
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'
