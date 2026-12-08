@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v411">
+<meta name="rf-versao" content="v412">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v411',
+  versao : 'v412',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -781,7 +781,7 @@ function trocarTema(){ const novo = temaAtual()==='escuro'?'claro':'escuro';
   try{ localStorage.setItem('cpe_tema',novo); }catch(e){} aplicarTema(); render(); }
 
 function aba(id,rot){ return '<button class="'+(S.tela===id?'on':'')+'" onclick="irPara(\''+id+'\')">'+rot+'</button>'; }
-function irPara(t){ if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
+function irPara(t){ if(S.rob) S.rob.ver = S.rob.verC = false; if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
   if(t==='pessoais' && S.tela!=='pessoais' && !/^fin(hub|ent|sai|deb|cred|obr)$/.test(S.tela) && pesMinhas().length>1){   // v161: voltando das caixas do financeiro pessoal, fica na mesma pessoa
   S.pesDono=null; S.pesCat=''; }   // v100: ao entrar, mostra as áreas de todos (não fica preso na última aberta)
   S.tela=t; S.msg=null; render(); }
@@ -4703,6 +4703,7 @@ async function robCarregar(){
     sb.from('excecoes').select('*').or('status.neq.resolvida,resolvida_em.gte.'+d7).order('aberta_em',{ascending:false}).limit(2000),
     sb.from('robos_config').select('*').eq('id',1).maybeSingle(),
     sb.from('uso_ia').select('robo,tokens_in,tokens_out').gte('em', m1.toISOString()).limit(20000) ]);
+  const vm = await sb.from('robos_pulso').select('id',{ count:'exact', head:true }).gte('em', m1.toISOString()); S.rob.verif = vm.error ? null : vm.count;   // v412
   const [un, ud, ct] = await Promise.all([ sb.from('mr_unidades').select('*').order('ordem'), sb.from('mr_unidade_destinos').select('*'), sb.from('vini_contatos').select('id,nome,ativo').order('nome') ]);
   S.rob.un = un.data||[]; S.rob.ud = ud.data||[]; S.rob.ct = ct.data||[];
   S.rob.robos = r.data||[]; S.rob.pulso = p.data||[]; S.rob.exc = e.data||[]; S.rob.cfg = c.data||{}; S.rob.ia = ia.data||[]; S.rob.carregando = false; render();
@@ -4712,6 +4713,13 @@ function robMinutos(t){ return t ? Math.round((Date.now()-new Date(t).getTime())
 function robQuando(t){ const m = robMinutos(t); if(m==null) return 'nunca'; if(m<1) return 'agora'; if(m<60) return 'há '+m+' min'; if(m<1440) return 'há '+Math.round(m/60)+' h'; return 'há '+Math.round(m/1440)+' dia(s)'; }
 function robCustoMes(robo){ const c = S.rob.cfg||{}, l = S.rob.ia.filter(x=>!robo || x.robo===robo);
   const usd = l.reduce((a,x)=>a+(+x.tokens_in||0)*(+c.preco_in_1m||0)/1e6+(+x.tokens_out||0)*(+c.preco_out_1m||0)/1e6,0); return { chamadas:l.length, brl: usd*(+c.dolar||0) }; }
+/* v412 (Renato 08/12/2026): valores ocultos, só aparecem quando ele aperta. "Valor do serviço" = o preço dele, ele digita; o custo real de IA é medido e fica em outro botão. Fecha ao sair da tela. */
+function robValKpi(cm){ const R = S.rob, v = R.cfg.valor_servico, b = (t,f)=>'<button class="bt g mini" onclick="'+f+'">'+t+'</button>';
+  if(!R.ver) return '<div class="kpi"><small>Valores</small><b>••••</b><div style="margin-top:6px">'+b('👁 Ver','S.rob.ver=true;render()')+'</div></div>';
+  return '<div class="kpi"><small>Valor do serviço (mensal)</small><b>'+(v==null?'não informado':brl(+v))+'</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'+b('✏️ Mudar','robValMuda()')+b('🙈 Ocultar','S.rob.ver=S.rob.verC=false;render()')+b('Meu custo','S.rob.verC=!S.rob.verC;render()')+'</div>'+
+    (R.verC ? '<div style="font-size:12px;color:var(--fraco);margin-top:6px">Custo real de IA no mês: '+(cm.chamadas?brl(cm.brl)+' (estimado, '+cm.chamadas+' chamadas)':'sem medição')+'</div>' : '')+'</div>'; }
+async function robValMuda(){ const a = S.rob.cfg.valor_servico, t = prompt('Valor do serviço por mês (R$):', a==null?'':String(a).replace('.',',')); if(t==null) return; const x = t.replace(/[^\d,.]/g,''), n = !x ? null : +(x.includes(',') ? x.replace(/\./g,'').replace(',','.') : /^\d{1,3}(\.\d{3})+$/.test(x) ? x.replace(/\./g,'') : x);
+  if((n!=null && !isFinite(n)) || (t.trim() && n==null)) return aviso('Valor inválido.','erro'); const q = await sb.from('robos_config').update({ valor_servico:n }).eq('id',1).select('valor_servico').maybeSingle(); if(q.error || !q.data) return aviso('Não gravou'+(q.error?': '+q.error.message:'.'),'erro'); S.rob.cfg.valor_servico = q.data.valor_servico; aviso('Valor do serviço gravado.','ok'); render(); }
 function telaRobos(){
   let h = '<div class="secao"><b>FUNCIONÁRIOS CIBERNÉTICOS</b><span>agentes de cada sistema do ecossistema MR · cada unidade com os seus · só exceções</span></div>';
   if(!viniDono()) return h+'<div class="vazio">Você não tem acesso a esta aba.</div>';
@@ -4723,7 +4731,7 @@ function telaRobos(){
   h += '<div class="card"><div class="kpis">'+kpi('Exceções abertas', '<span style="color:'+(ab.length?'#d97706':'var(--verde)')+'">'+ab.length+'</span>')+
     kpi('Prioridade (≥ '+brl(+S.rob.cfg.limite_dono||1000)+' ou crítico)', '<span style="color:'+(cr.length?'var(--vermelho)':'var(--verde)')+'">'+cr.length+'</span>')+
     kpi('Em tratamento', tr.length)+kpi('Resolvidas hoje', '<span style="color:var(--verde)">'+resH+'</span>')+
-    kpi('Robôs rodando', ok+' de '+fiscais.length)+kpi('Custo de IA no mês', cm.chamadas?brl(cm.brl)+' <small style="font-size:11px;color:var(--fraco)">estimado</small>':'<span style="font-size:13px;color:var(--fraco)">medição na próxima versão da Vica</span>')+'</div>'+
+    kpi('Robôs rodando', ok+' de '+fiscais.length)+kpi('Verificações no mês', S.rob.verif==null ? '—' : S.rob.verif.toLocaleString('pt-BR'))+robValKpi(cm)+'</div>'+
     '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Fluxo: dado → robô da área → divergência vira exceção → (cobrança, quando os números da equipe entrarem) → quando o problema some, a exceção fecha sozinha. A Vica recebe só as exceções.</div></div>';
   // v311: o MR é o ecossistema; cada unidade (IDAD, NAFS, MR) tem os seus agentes, quem recebe e regras próprias
   const robCard = r=>{
@@ -4731,11 +4739,10 @@ function telaRobos(){
     let st, cor;
     if(r.id==='vini'){ const v = S.vini.st||{}; const vivo = v.visto_em && robMinutos(v.visto_em)<=2; st = vivo&&v.conectado ? (v.pausado?'Pausado':'Ligado') : 'Desligado'; cor = vivo&&v.conectado&&!v.pausado ? 'ok' : 'falta'; }
     else { st = !r.ativo ? 'Pausado' : !u ? 'Nunca rodou' : robMinutos(u.em) > r.intervalo_min*3 ? 'Atrasado' : 'Rodando'; cor = !r.ativo ? 'parc' : st==='Rodando' ? 'ok' : 'falta'; }
-    const cia = robCustoMes(r.id);
     return '<div class="cc-fonte '+cor+'" style="flex-direction:column;gap:6px"><div style="display:flex;gap:10px;align-items:center"><div style="width:38px;height:38px">'+(r.id==='vini'?icoVini():icoRobos()).replace(/46/g,'38')+'</div>'+
       '<div style="flex:1"><b>'+esc(r.nome)+'</b><small>'+esc(r.setor)+'</small></div><b style="font-size:12px;color:'+(cor==='ok'?'var(--verde)':cor==='parc'?'#d97706':'var(--vermelho)')+'">● '+st+'</b></div>'+
       '<div style="font-size:12px;color:var(--fraco)">'+esc(r.descricao||'')+'</div>'+
-      (r.id==='vini' ? '<div style="font-size:12.5px">Recebe as exceções · relatório 7h/19h: <b>'+(S.rob.cfg.relatorio_ativo?'ligado':'desligado')+'</b>'+(cia.chamadas?' · IA no mês: '+cia.chamadas+' chamadas ≈ '+brl(cia.brl):'')+'</div>'
+      (r.id==='vini' ? '<div style="font-size:12.5px">Recebe as exceções · relatório 7h/19h: <b>'+(S.rob.cfg.relatorio_ativo?'ligado':'desligado')+'</b>'+'</div>'
         : '<div style="font-size:12.5px">Última rodada '+robQuando(u&&u.em)+(u?' · '+u.processados+' registros vistos · '+u.divergencias+' divergência(s)':'')+'</div>'+
           '<div style="font-size:12.5px"><b style="color:'+(abr?'#d97706':'var(--verde)')+'">'+abr+' aberta(s)</b> · '+res7+' resolvida(s) em 7 dias · '+ps.length+' rodadas em 7 dias</div>'+
           '<div><button class="bt g mini" onclick="robPausar(\''+r.id+'\','+(!r.ativo)+')">'+(r.ativo?'⏸ Pausar':'▶ Retomar')+'</button> <button class="bt g mini" onclick="S.rob.robo=\''+r.id+'\';S.rob.f=\'abertas\';render()">Ver exceções</button></div>')+
