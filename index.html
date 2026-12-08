@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v412">
+<meta name="rf-versao" content="v413">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v412',
+  versao : 'v413',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -781,7 +781,7 @@ function trocarTema(){ const novo = temaAtual()==='escuro'?'claro':'escuro';
   try{ localStorage.setItem('cpe_tema',novo); }catch(e){} aplicarTema(); render(); }
 
 function aba(id,rot){ return '<button class="'+(S.tela===id?'on':'')+'" onclick="irPara(\''+id+'\')">'+rot+'</button>'; }
-function irPara(t){ if(S.rob) S.rob.ver = S.rob.verC = false; if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
+function irPara(t){ if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
   if(t==='pessoais' && S.tela!=='pessoais' && !/^fin(hub|ent|sai|deb|cred|obr)$/.test(S.tela) && pesMinhas().length>1){   // v161: voltando das caixas do financeiro pessoal, fica na mesma pessoa
   S.pesDono=null; S.pesCat=''; }   // v100: ao entrar, mostra as áreas de todos (não fica preso na última aberta)
   S.tela=t; S.msg=null; render(); }
@@ -4713,13 +4713,13 @@ function robMinutos(t){ return t ? Math.round((Date.now()-new Date(t).getTime())
 function robQuando(t){ const m = robMinutos(t); if(m==null) return 'nunca'; if(m<1) return 'agora'; if(m<60) return 'há '+m+' min'; if(m<1440) return 'há '+Math.round(m/60)+' h'; return 'há '+Math.round(m/1440)+' dia(s)'; }
 function robCustoMes(robo){ const c = S.rob.cfg||{}, l = S.rob.ia.filter(x=>!robo || x.robo===robo);
   const usd = l.reduce((a,x)=>a+(+x.tokens_in||0)*(+c.preco_in_1m||0)/1e6+(+x.tokens_out||0)*(+c.preco_out_1m||0)/1e6,0); return { chamadas:l.length, brl: usd*(+c.dolar||0) }; }
-/* v412 (Renato 08/12/2026): valores ocultos, só aparecem quando ele aperta. "Valor do serviço" = o preço dele, ele digita; o custo real de IA é medido e fica em outro botão. Fecha ao sair da tela. */
-function robValKpi(cm){ const R = S.rob, v = R.cfg.valor_servico, b = (t,f)=>'<button class="bt g mini" onclick="'+f+'">'+t+'</button>';
-  if(!R.ver) return '<div class="kpi"><small>Valores</small><b>••••</b><div style="margin-top:6px">'+b('👁 Ver','S.rob.ver=true;render()')+'</div></div>';
-  return '<div class="kpi"><small>Valor do serviço (mensal)</small><b>'+(v==null?'não informado':brl(+v))+'</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'+b('✏️ Mudar','robValMuda()')+b('🙈 Ocultar','S.rob.ver=S.rob.verC=false;render()')+b('Meu custo','S.rob.verC=!S.rob.verC;render()')+'</div>'+
-    (R.verC ? '<div style="font-size:12px;color:var(--fraco);margin-top:6px">Custo real de IA no mês: '+(cm.chamadas?brl(cm.brl)+' (estimado, '+cm.chamadas+' chamadas)':'sem medição')+'</div>' : '')+'</div>'; }
-async function robValMuda(){ const a = S.rob.cfg.valor_servico, t = prompt('Valor do serviço por mês (R$):', a==null?'':String(a).replace('.',',')); if(t==null) return; const x = t.replace(/[^\d,.]/g,''), n = !x ? null : +(x.includes(',') ? x.replace(/\./g,'').replace(',','.') : /^\d{1,3}(\.\d{3})+$/.test(x) ? x.replace(/\./g,'') : x);
-  if((n!=null && !isFinite(n)) || (t.trim() && n==null)) return aviso('Valor inválido.','erro'); const q = await sb.from('robos_config').update({ valor_servico:n }).eq('id',1).select('valor_servico').maybeSingle(); if(q.error || !q.data) return aviso('Não gravou'+(q.error?': '+q.error.message:'.'),'erro'); S.rob.cfg.valor_servico = q.data.valor_servico; aviso('Valor do serviço gravado.','ok'); render(); }
+/* v412-v413 (Renato 08/12/2026: "isso não pode ficar aí, só o valor"): na caixa aparece só o "Valor do serviço" (o preço dele, ele digita). Tocar na caixa abre a janela para mudar; o custo real de IA, medido, fica fechado lá dentro. */
+function robValKpi(){ const v = S.rob.cfg.valor_servico; return '<div class="kpi" onclick="robValAbre()"><small>Valor do serviço (mensal)</small><b>'+(v==null?'—':brl(+v))+'</b></div>'; }
+function robValAbre(){ const v = S.rob.cfg.valor_servico, cm = robCustoMes(); abrirModal('<h2>Valor do serviço</h2><form onsubmit="event.preventDefault();robValGrava()"><label>Valor por mês (R$)<input id="rob-val" inputmode="decimal" autocomplete="off" value="'+(v==null?'':(+v).toLocaleString('pt-BR',{ minimumFractionDigits:2 }))+'"></label>'+
+    '<details style="margin-top:14px;font-size:13px;color:var(--fraco)"><summary style="cursor:pointer">Meu custo</summary><div style="margin-top:6px">Custo real de IA no mês: '+(cm.chamadas?brl(cm.brl)+' (estimado, '+cm.chamadas+' chamada(s))':'sem medição')+'</div></details>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="bt g" onclick="fecharModal()">Fechar</button><button class="bt">Gravar</button></div></form>'); }
+async function robValGrava(){ const t = document.getElementById('rob-val').value.trim(), x = t.replace(/[^\d,.]/g,''), n = !x ? null : +(x.includes(',') ? x.replace(/\./g,'').replace(',','.') : /^\d{1,3}(\.\d{3})+$/.test(x) ? x.replace(/\./g,'') : x);
+  if((n!=null && !isFinite(n)) || (t && n==null)) return aviso('Valor inválido.','erro'); const q = await sb.from('robos_config').update({ valor_servico:n }).eq('id',1).select('valor_servico').maybeSingle(); if(q.error || !q.data) return aviso('Não gravou'+(q.error?': '+q.error.message:'.'),'erro'); S.rob.cfg.valor_servico = q.data.valor_servico; fecharModal(); aviso('Valor do serviço gravado.','ok'); render(); }
 function telaRobos(){
   let h = '<div class="secao"><b>FUNCIONÁRIOS CIBERNÉTICOS</b><span>agentes de cada sistema do ecossistema MR · cada unidade com os seus · só exceções</span></div>';
   if(!viniDono()) return h+'<div class="vazio">Você não tem acesso a esta aba.</div>';
@@ -4727,11 +4727,10 @@ function telaRobos(){
   const ex = S.rob.exc, ab = ex.filter(x=>x.status==='aberta'), tr = ex.filter(x=>x.status==='tratamento'), cr = ab.filter(x=>x.critico);
   const hoje = new Date(); hoje.setHours(0,0,0,0); const resH = ex.filter(x=>x.status==='resolvida' && new Date(x.resolvida_em)>=hoje).length;
   const fiscais = S.rob.robos.filter(r=>r.id!=='vini'), ok = fiscais.filter(r=>{ const u = S.rob.pulso.find(p=>p.robo===r.id); return r.ativo && u && robMinutos(u.em) <= r.intervalo_min*3; }).length;
-  const cm = robCustoMes();
   h += '<div class="card"><div class="kpis">'+kpi('Exceções abertas', '<span style="color:'+(ab.length?'#d97706':'var(--verde)')+'">'+ab.length+'</span>')+
     kpi('Prioridade (≥ '+brl(+S.rob.cfg.limite_dono||1000)+' ou crítico)', '<span style="color:'+(cr.length?'var(--vermelho)':'var(--verde)')+'">'+cr.length+'</span>')+
     kpi('Em tratamento', tr.length)+kpi('Resolvidas hoje', '<span style="color:var(--verde)">'+resH+'</span>')+
-    kpi('Robôs rodando', ok+' de '+fiscais.length)+kpi('Verificações no mês', S.rob.verif==null ? '—' : S.rob.verif.toLocaleString('pt-BR'))+robValKpi(cm)+'</div>'+
+    kpi('Robôs rodando', ok+' de '+fiscais.length)+kpi('Verificações no mês', S.rob.verif==null ? '—' : S.rob.verif.toLocaleString('pt-BR'))+robValKpi()+'</div>'+
     '<div style="font-size:12px;color:var(--fraco);margin-top:8px">Fluxo: dado → robô da área → divergência vira exceção → (cobrança, quando os números da equipe entrarem) → quando o problema some, a exceção fecha sozinha. A Vica recebe só as exceções.</div></div>';
   // v311: o MR é o ecossistema; cada unidade (IDAD, NAFS, MR) tem os seus agentes, quem recebe e regras próprias
   const robCard = r=>{
