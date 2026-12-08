@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v393">
+<meta name="rf-versao" content="v394">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v393',
+  versao : 'v394',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6152,11 +6152,12 @@ document.addEventListener('keydown', e=>{ if(e.key!=='F3' || !document.getElemen
 function osAbrir(aid, pid){ const a = _pacOS.lista.find(x=>x.id===aid); if(!a) return; _pacOS.sel = aid; _osEd = osDeAgenda(a, _pacReg); _osEd._pid = pid; _osMenu = 'itens'; pacDesenhar(pid); }
 function osConvMudou(){ const e = _osEd, opId = convOpId(e.conv); if(!e.guia_id) e.guia = '';
   e.itens.forEach(x=>{ if(x.auto!==false && opId){ const v = tissPreco(opId, x.itemId, e.data); x.valor = v; } }); pacDesenhar(_pacReg.id); }
+/* v394 (Renato 08/12/2026: "Unimed não apareceu o pacote"): 43010202 é o código do Planserv; na Unimed o mesmo exame é 40102092. Código sem preço no convênio vira o código certo dele (tiss_depara), e o pacote entra junto. */
 function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')[0].replace(/[\s.\-]/g,'').toUpperCase(), opId = convOpId(e.conv);
   if(!cod){ e.itens[i].itemId = null; return pacDesenhar(_pacReg.id); }
   const lst = (opId ? tissItensDoConv(opId) : S.tiss.itens.slice().sort((a,b)=>((S.ag.ppart||[]).some(p=>p.item_id===b.id)-(S.ag.ppart||[]).some(p=>p.item_id===a.id)) || (b.usos||0)-(a.usos||0))), norm = c => String(c||'').replace(/[\s.\-]/g,'').toUpperCase();
   let it = lst.find(x=>norm(x.codigo)===cod) || S.tiss.itens.find(x=>norm(x.codigo)===cod);
-  if(opId && !convPP(e.conv)){ const d = !it ? (S.tiss.depara||[]).find(x=>x.operadora_id===opId && norm(x.codigo)===cod) : null, alvo = d ? tissIt(d.item_id) : it ? tissIt(tissCobr(opId, it.id)) : null;   // v374: exame com código do Smart vira o código do convênio; a consulta mantém o nome (proctologia, psiquiatria…)
+  if(opId && !convPP(e.conv)){ const d = !it || !S.tiss.precos.some(q=>q.operadora_id===opId && q.item_id===it.id) ? (S.tiss.depara||[]).find(x=>x.operadora_id===opId && norm(x.codigo)===cod) : null, alvo = d ? tissIt(d.item_id) : it ? tissIt(tissCobr(opId, it.id)) : null;   // v374: exame com código do Smart vira o código do convênio; a consulta mantém o nome (proctologia, psiquiatria…)
     if(alvo && (!it || !/CONSULTA/i.test(it.descricao||''))) it = alvo; }
   if(!it){ aviso('Código não encontrado na tabela. Cadastre em Convênios e preços.','erro'); return pacDesenhar(_pacReg.id); }
   const x = e.itens[i]; x.itemId = it.id; x.auto = true; x.codConv = '';
@@ -10973,10 +10974,13 @@ function osPctFalta(){ const e = _osEd, opId = e && convOpId(e.conv), r = []; if
   e.itens.forEach((x,i)=>{ if(!x.itemId || (tissIt(x.itemId)||{}).tipo!=='proc') return;   // lançou só o pacote: oferece o conjunto completo do exame
     (S.tiss.pacotes||[]).filter(k=>k.operadora_id===opId && k.pacote_id===x.itemId && k.ativo!==false && !tem.has(k.item_id) && tissIt(k.item_id)).forEach(k=>{ const g = pctDe(opId, k.item_id); if(g.length>=3) r.push({ i, pai:tissIt(k.item_id), de:tissIt(x.itemId), f:g.filter(q=>!tem.has(q.pacote_id) && tissIt(q.pacote_id)) }); }); });
   return r; }
-function osPctHtml(){ const e = _osEd; if(!e || e.guia_id || e._pctOk) return ''; const L = osPctFalta(); if(!L.length) return ''; const n = k => esc(tissIt(k.pacote_id).descricao)+(+k.qtd>1 ? ' ×'+(+k.qtd) : '');
-  return L.map((r,j)=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3d36b;background:#fff4cc;color:#7a5a00;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px">'+
+function osPctHtml(){ const e = _osEd; if(!e || e.guia_id || e._pctOk) return ''; const L = osPctFalta(), tr = osTrocas().map(r=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3a3a3;background:#fee2e2;color:#991b1b;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px"><b>'+esc(r.it.codigo)+'</b> não é código da '+esc(tissOp(convOpId(e.conv)).nome||'operadora')+'. O certo é <b>'+esc(r.para.codigo)+' · '+esc(r.para.descricao)+'</b>.</span><button type="button" class="bt" onclick="osTroca('+r.i+')">Trocar e incluir o pacote</button></div>').join(''); if(!L.length) return tr; const n = k => esc(tissIt(k.pacote_id).descricao)+(+k.qtd>1 ? ' ×'+(+k.qtd) : '');
+  return tr+L.map((r,j)=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3d36b;background:#fff4cc;color:#7a5a00;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px">'+
     (r.pai ? '<b>'+esc(r.de.descricao)+'</b> está sozinho. Fez também <b>'+esc(r.pai.descricao)+'</b>? Entram juntos: '+[esc(r.pai.codigo)].concat(r.f.map(n)).join(' · ') : 'Falta do pacote de <b>'+esc(r.de.descricao)+'</b>: '+r.f.map(n).join(' · '))+'</span>'+
     '<button type="button" class="bt" onclick="osPctInclui('+j+')">'+(r.pai ? 'Sim, incluir tudo' : 'Incluir o pacote')+'</button><button type="button" class="bt g mini" onclick="_osEd._pctOk=1;document.getElementById(\'os-pct\').innerHTML=\'\'">Não</button></div>').join(''); }
+function osTrocas(){ const e = _osEd, opId = e && convOpId(e.conv), n = c => String(c||'').replace(/[\s.\-]/g,'').toUpperCase(); if(!opId || convPP(e.conv) || e.guia_id) return [];
+  return e.itens.map((x,i)=>{ const it = x.itemId && tissIt(x.itemId); if(!it || it.tipo!=='proc' || /CONSULTA|REVIS/i.test(it.descricao||'') || S.tiss.precos.some(q=>q.operadora_id===opId && q.item_id===it.id)) return null; const d = (S.tiss.depara||[]).find(q=>q.operadora_id===opId && n(q.codigo)===n(it.codigo)), para = d && d.item_id!==it.id && tissIt(d.item_id); return para ? { i, it, para } : null; }).filter(Boolean); }
+function osTroca(i){ const r = osTrocas().find(q=>q.i===i); if(!r) return; const e = _osEd, j = e.itens.findIndex(x=>x.itemId===r.para.id); if(j>=0){ e.itens.splice(i, 1); return pacDesenhar(_pacReg.id); } const x = e.itens[i]; x.itemId = r.para.id; x.codConv = ''; x.auto = true; x.valor = tissPreco(convOpId(e.conv), r.para.id, e.data); const p = osPacotes(i); pacDesenhar(_pacReg.id); aviso('✔ Trocado para '+r.para.codigo+(p.length ? ' com o pacote '+p.map(q=>q.codigo).join(', ') : '')+'. Grave a OS.'); }
 function osPctInclui(j){ const e = _osEd, r = osPctFalta()[j]; if(!r) return; let i = r.i;
   if(r.pai){ const x = e.itens[i], opId = convOpId(e.conv); e.itens.splice(i+1, 0, { itemId:r.pai.id, qtd:1, valor:tissPreco(opId, r.pai.id, e.data), stExe:x.stExe||'Pendente', setor:x.setor||'CON', profId:x.profId||'', auxId:'', ch:'', codConv:'', senha:x.senha||'', auto:true }); i++; }
   const p = osPacotes(i); pacDesenhar(_pacReg.id); aviso('📦 Pacote incluído: '+(r.pai ? [r.pai] : []).concat(p).map(q=>q.descricao).join(' · ')+'. Grave a OS.'); }
