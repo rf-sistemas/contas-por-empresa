@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v416">
+<meta name="rf-versao" content="v417">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v416',
+  versao : 'v417',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12973,7 +12973,7 @@ function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) 
   const ocup = slots.filter(m=>ags.some(a=>agMin(a.hora)>=m && agMin(a.hora)<m+g.duracao)).length, extras = ags.filter(a=>a.encaixe || !usados.has(a.id)).length;
   return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
       '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
-      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EXLIM]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
+      '<button class="bt mini" style="align-self:center" onclick="agImpAbrir(S.ex.med,\'exame\')">🖨 Imprimir</button> <div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EXLIM]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
     '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EXLIM?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="hmAbrir(\''+p.id+'\')">⚙ Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button>'+
       '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(sm ? (trabalha?slots.length+' horários de exame (grade do dia)':'sem agenda neste dia') : (trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia'))+'</small></div>'+
     (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th></th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
@@ -13334,7 +13334,7 @@ function agSmartHtml(){
     '<div class="agsm-top"><label>Paciente:</label><input value="'+esc(S.ag.busca||'')+'" oninput="S.ag.busca=this.value;agSmRender()" placeholder="">'+
     '<span style="flex:1"></span><label>Convênio:</label><select onchange="S.ag.conv=this.value;agSmRender()"><option value="">[Não especificado]</option>'+
     S.tiss.ops.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')).map(o=>'<option value="'+o.id+'"'+(cv===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select>'+
-    '<button class="bt g mini" onclick="S.ag.vista=\'dia\';render()">Outras visões</button></div>'+
+    '<button class="bt mini" onclick="agImpAbrir()">🖨 Imprimir agenda</button> <button class="bt g mini" onclick="S.ag.vista=\'dia\';render()">Outras visões</button></div>'+
     '<div class="agsm-corpo"><div class="agsm-esq">'+
       '<div class="agsm-data"><input type="date" value="'+d+'" onchange="agIrDia(this.value)"><button onclick="agIrDia(hojeISO())">Hoje</button></div>'+
       agCalHtml(d)+
@@ -13342,7 +13342,7 @@ function agSmartHtml(){
     '</div>'+(!pid ? agEscolheMed(meds, d)+'</div></div>' : '<div class="agsm-dir">'+
       '<div class="agsm-faixa"><div class="agsm-ft">Agenda do Médico</div><div class="agsm-fl">'+
         '<div><span>Médico:</span><b>'+esc(med.nome? med.nome.split(' ')[0]+' '+med.nome.split(' ').slice(-1)[0] : '—')+'</b></div>'+
-        '<div><span>Data:</span><b>'+dBR+'</b></div>'+
+        '<div><span>Data:</span><b>'+dBR+'</b></div><button type="button" onclick="agImpAbrir()" style="background:#fff;color:#0b6f6a;border:0;border-radius:8px;padding:6px 14px;font-weight:800;font-size:13.5px;cursor:pointer;font-family:inherit">🖨 Imprimir</button>'+
         (agBloqDia(pid, d).length ? '<div class="agsm-fech" style="color:#6b4e00">🔒 Bloqueio: '+agBloqDia(pid, d).map(b=>(agHM(b.hora_ini)==='00:00'&&agHM(b.hora_fim)==='23:59'?'dia todo':agHM(b.hora_ini)+'–'+agHM(b.hora_fim))+(b.motivo?' ('+esc(b.motivo)+')':'')).join(' · ')+'</div>' : '')+
         (agTemGradeSmart(pid) && agOcupDia(pid, d).lotado ? '<div class="agsm-fech">🔒 AGENDA FECHADA — dia lotado'+(agOcupDia(pid, d).limite ? ' · extras '+agOcupDia(pid, d).extras+' de '+agOcupDia(pid, d).limite : ' · sem extra')+'</div>' : '')+
         '<div class="agsm-cont"><span>Horários:</span><b>'+slots.length+'</b><span>Marcações:</span><b>'+marc+'</b><span>Disponíveis:</span><b>'+disp+'</b><span>Extras:</span><b>'+extras+(agGd(pid, d) ? '/'+(+agGd(pid, d).limite_extra||0) : '')+'</b></div>'+
@@ -13366,6 +13366,39 @@ function agSmartHtml(){
     '</div></div></div>');
   return t;
 }
+/* v417 (Renato 08/12/2026: "precisamos imprimir a agenda igual ou melhor que a do Smart, não vi botão de imprimir"): agenda do dia em A4 deitado, uma folha por médico.
+   Horários livres, telefone, observação e serviços administrativos são opcionais. Valor não sai no papel (regra de 03/12): o que estiver escrito na observação vira "(valor)". */
+let _agp = null;
+async function agImpAbrir(med, tipo){ const d = S.ag.dia; _agp = { d, med: med!=null ? med : S.ag.medico||'', livres:false, tel:true, obs:true, adm:true, tipo:tipo||'', pac:{} }; agImpModal();
+  const ids = [...new Set(S.ag.lista.filter(a=>a.data===d && a.status!=='cancelado').map(a=>a.paciente_id).filter(Boolean))], P = _agp;
+  try{ for(let i=0;i<ids.length;i+=200){ const x = await sb.from('idad_pacientes').select('id,prontuario,celular,telefone,nascimento').in('id', ids.slice(i,i+200)); if(x.error) throw x.error; (x.data||[]).forEach(p=>P.pac[p.id] = p); } }catch(e){ aviso('Não carregou registro e nascimento dos pacientes: '+(e.message||e),'erro'); }
+  P.ok = true; if(_agp===P) agImpVer(); }
+function agImpObs(a, serv){ let o = String(a.obs||'').trim(); if(rsmSmTx(a).length) o = rsmSmTx(a).slice(2).join(' · '); if(pacNm(o)===pacNm(serv)) o = '';
+  return o.replace(/R\$\s*\d[\d.,]*|\b\d{1,2}\.?\d{3},\s?\d{2}\b|\b\d{2,3},\s?\d{2}\b|\+\s*\d{3,4}\b(?:,\d{2}\b|,(?!\d))?|\b\d{3,4}(?=,?\s*\+)/g, x=>(x[0]==='+'?'+ ':'')+'(valor)').replace(/\(valor\)(,?\s*\+\s*\(valor\))+/g,'(valor)').replace(/\bVALOR(\s+DE)?\s+\(valor\)/gi,'(valor)').replace(/\s+/g,' ').trim(); }
+function agImpServ(a){ const sm = (rsmSmTx(a)[1]||'').trim(), it = a.item_id && tissIt(a.item_id); if(agAdm(a)) return String(a.fila_vai||agImpObsCru(a)||'SERVIÇO ADMINISTRATIVO').toUpperCase(); return String(a.fila_vai || (it&&it.descricao) || sm || AG_TIPO[a.tipo] || '').toUpperCase(); }
+function agImpObsCru(a){ return rsmSmTx(a).length ? '' : String(a.obs||'').trim(); }
+function agImpFolha(p){ const O = _agp, d = O.d, todos = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado').sort((x,y)=>agMin(x.hora)-agMin(y.hora)), slots = agSlotsDia(p.id, d), tps = ((agGd(p.id, d)||{}).tipos)||{};
+  const adm = todos.filter(a=>agAdm(a)), L = todos.filter(a=>!agAdm(a) && (!O.tipo || (O.tipo==='consulta' ? a.tipo==='consulta' : a.tipo!=='consulta'))), livres = slots.filter(m=>!todos.some(a=>agMin(a.hora)===m)), lv = livres.filter(m=>!O.tipo || !tps[agHora(m)] || tps[agHora(m)]==='ambos' || tps[agHora(m)]===O.tipo);
+  const C = [['Nº',3,'c'],['Hora',5,'c'],['Paciente',24],['Nascimento',10.5],['Reg.',6],['Telefone',11,'',O.tel],['Serviço',O.obs?20:30],['Convênio',11.5],['Situação',8.5],['Observação',O.obs?20:0,'',O.obs]].filter(c=>c[3]!==false), W = C.reduce((t,c)=>t+c[1],0);
+  const id = n => { if(!n) return ''; const h = new Date(d+'T12:00:00'), b = new Date(n+'T12:00:00'); let a = h.getFullYear()-b.getFullYear(); if(h.getMonth()<b.getMonth() || (h.getMonth()===b.getMonth() && h.getDate()<b.getDate())) a--; return dataBR(n)+' ('+a+')'; };
+  const tr = (a, n) => { const q = O.pac[a.paciente_id]||agSmPac(a)||{}, sv = agImpServ(a), tl = soDig(a.telefone||q.celular||q.telefone||''), v = { 'Nº':n, Hora:'<b>'+agHM(a.hora)+'</b>', Paciente:'<b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b>'+(a.encaixe && !agAdm(a)?' <i>ENCAIXE</i>':''), Nascimento:id(q.nascimento), 'Reg.':esc(q.prontuario!=null?String(q.prontuario):''), Telefone: tl ? mascaraTel(tl) : '', 'Serviço':esc(sv),
+      'Convênio':esc(a.pagamento && a.pagamento!=='convenio' ? (a.pagamento==='prepago' ? 'Pré-pago'+(tissOp(a.operadora_id).nome?' · '+tissOp(a.operadora_id).nome:'') : 'Particular') : (tissOp(a.operadora_id).nome||'')), 'Situação':a.status==='atendido'?'☑ Atendido':a.status==='chegou'?'☑ Chegou':a.status==='faltou'?'✕ Faltou':a.status==='confirmado'?'☐ Confirmado':'☐', 'Observação':esc(agImpObs(a, sv)) };
+    return '<tr>'+C.map(c=>'<td'+(c[2]?' class="c"':'')+'>'+v[c[0]]+'</td>').join('')+'</tr>'; };
+  let lin = L.map(a=>({ m:agMin(a.hora), a })).concat(O.livres ? lv.map(m=>({ m })) : []).sort((x,y)=>x.m-y.m), n = 0;
+  const tit = t => '<tr><td colspan="'+C.length+'" class="st">'+t+'</td></tr>', pl = (k,t,tt) => '<span><b>'+k+'</b> '+(k===1?t:tt)+'</span>', cs = L.filter(a=>a.tipo==='consulta').length, ds = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][agDiaSemana(d)];
+  return '<section class="agp"><table><colgroup>'+C.map(c=>'<col style="width:'+(c[1]*100/W).toFixed(2)+'%">').join('')+'</colgroup><thead><tr><th colspan="'+C.length+'" class="cb"><div><img src="'+IDAD_LG+'" alt="IDAD Hospital Day"><div class="md"><small>AGENDA DO MÉDICO</small><b>'+esc(String(p.nome||'').toUpperCase())+'</b></div><div class="dt"><b>'+dataBR(d)+'</b><br>'+ds+'</div></div>'+
+    '<div class="rs">'+pl(L.length,'paciente','pacientes')+(O.tipo?'':pl(cs,'consulta','consultas')+pl(L.length-cs,'exame/procedimento','exames/procedimentos'))+pl(L.filter(a=>a.encaixe).length,'encaixe','encaixes')+pl(lv.length,'horário livre','horários livres')+'</div></th></tr><tr>'+C.map(c=>'<th'+(c[2]?' class="c"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+
+    (lin.map(x=>x.a ? tr(x.a, ++n) : '<tr class="lv"><td></td><td class="c">'+agHora(x.m)+'</td><td colspan="'+(C.length-2)+'">livre</td></tr>').join('') || tit('Nenhum paciente marcado.'))+(O.adm && adm.length ? tit('SEM COBRANÇA (SERVIÇO ADMINISTRATIVO) · '+adm.length)+adm.map(a=>tr(a,'')).join('') : '')+'</tbody></table><div class="pe">Impresso em '+new Date().toLocaleString('pt-BR').slice(0,17).replace(',','')+' por '+esc(String((S.perfil&&(S.perfil.nome||S.perfil.email))||'').split('@')[0])+' · Sistema MR</div></section>'; }
+function agImpMeds(){ const O = _agp, M = agPrestadores(), tem = p => S.ag.lista.some(a=>a.data===O.d && a.profissional_id===p.id && a.status!=='cancelado'), x = S.tiss.profs.filter(p=>tem(p) && !M.some(q=>q.id===p.id)); return O.med ? M.concat(x).filter(p=>p.id===O.med) : M.concat(x).filter(p=>tem(p) || (O.livres && agSlotsDia(p.id, O.d).length)); }
+function agImpCorpo(){ return agImpMeds().map(agImpFolha).join('') || '<div style="padding:20px;color:#475569">Nenhum médico com paciente marcado neste dia.</div>'; }
+const AGP_CSS = '@page{size:A4 landscape;margin:8mm 8mm 11mm;@bottom-right{content:"Página " counter(page) " / " counter(pages);font:9px Arial}}.agp{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5px;line-height:1.25;background:#fff;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}.agp:last-child{break-after:auto;page-break-after:auto}.agp table{width:100%;border-collapse:collapse;table-layout:fixed}.agp th,.agp td{border:0;border-bottom:1px solid #b6c2c4;padding:4px 4px;text-align:left;vertical-align:top;color:#111;background:none;font-size:10.5px;text-transform:none;letter-spacing:0;overflow-wrap:anywhere;white-space:normal}.agp tr{break-inside:avoid;page-break-inside:avoid}.agp thead tr+tr th{background:#e3f3f1;border-top:1.5px solid #0f8f8a;border-bottom:1.5px solid #0f8f8a;font-weight:700;overflow-wrap:normal}'+
+  '.agp .c{text-align:center}.agp th.cb{border:0;padding:0 0 6px;font-weight:400}.agp .cb>div:first-child{display:flex;align-items:center;gap:18px}.agp .cb img{height:44px}.agp .md{flex:1}.agp .md small{display:block;font-size:9.5px;letter-spacing:1px;color:#0f7f7a;font-weight:700}.agp .md b{font-size:17px}.agp .dt{text-align:right;font-size:12px}.agp .dt b{font-size:17px}.agp .rs{display:flex;gap:20px;margin-top:7px;font-size:11.5px}.agp i{font-style:normal;font-size:8px;font-weight:700;border:1px solid #111;border-radius:3px;padding:0 3px;white-space:nowrap}.agp .lv td{color:#6b7280;font-style:italic}.agp td.st{font-weight:700;padding-top:10px;border-bottom:1.5px solid #0f8f8a}.agp .pe{margin-top:8px;font-size:9px;color:#475569}';
+function agImpModal(){ const O = _agp, ck = (k,t) => '<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;margin:0"'+(O[k]?' checked':'')+' onchange="_agp.'+k+'=this.checked;agImpVer()">'+t+'</label>', M = agPrestadores().concat(S.tiss.profs.filter(p=>p.id===O.med && !agPrestadores().some(q=>q.id===p.id)));
+  abrirModal('<style>.modal{max-width:1180px}'+AGP_CSS.replace(/@page\{.*?\}\}/,'')+'#agp-v .agp+.agp{margin-top:26px;border-top:2px dashed #94a3b8;padding-top:20px}</style><h2>Imprimir agenda · '+dataBR(O.d)+'</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:2;min-width:220px">Médico<select onchange="_agp.med=this.value;agImpVer()"><option value="">Todos os médicos do dia (uma folha para cada)</option>'+M.map(p=>'<option value="'+p.id+'"'+(O.med===p.id?' selected':'')+'>'+esc(agApelido(p))+'</option>').join('')+'</select></label>'+
+    '<label style="flex:1;min-width:180px">Mostrar<select onchange="_agp.tipo=this.value;agImpVer()"><option value="">Consultas e exames</option><option value="consulta"'+(O.tipo==='consulta'?' selected':'')+'>Só consultas</option><option value="exame"'+(O.tipo==='exame'?' selected':'')+'>Só exames</option></select></label></div><div style="display:flex;gap:8px 20px;flex-wrap:wrap;margin:10px 0">'+ck('livres','Horários livres')+ck('tel','Telefone')+ck('obs','Observação')+ck('adm','Serviços sem cobrança')+'</div>'+
+    '<div style="border:1px solid var(--linha);border-radius:10px;background:#fff;padding:14px;max-height:54vh;overflow:auto"><div id="agp-v" style="min-width:1040px">'+agImpCorpo()+'</div></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt" onclick="agImpPrint()">🖨 Imprimir</button></div>'); }
+function agImpVer(){ if(document.getElementById('agp-v')) agImpModal(); }   // redesenha a janela inteira: a tela atualiza sozinha e não pode voltar ao estado antigo
+function agImpPrint(){ if(!_agp.ok) return aviso('Aguarde um instante: ainda carregando os pacientes.','erro'); osPrintHtml('Agenda '+dataBR(_agp.d), 'body{margin:0}'+AGP_CSS, agImpCorpo()); }
 function agEscolheMed(meds, d){
   return '<div class="agsm-dir" style="padding:16px;white-space:normal"><div style="font-size:19px;font-weight:800;margin-bottom:2px">Escolha o médico</div><div style="font-size:13.5px;color:#475569;margin-bottom:12px">Agenda de '+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px">'+meds.map(p=>{ const sl = agSlotsDia(p.id, d), oc = S.ag.lista.filter(a=>a.data===d && a.profissional_id===p.id && a.status!=='cancelado'), lv = sl.filter(m=>!oc.some(a=>agMin(a.hora)===m)).length;
