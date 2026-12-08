@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v391">
+<meta name="rf-versao" content="v392">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v391',
+  versao : 'v392',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5948,9 +5948,9 @@ function pacOsHtml(id){
   // ---- modelo TISS ----
   h += '<div class="tg"><div class="tgtop"><span class="tgtit">'+(exame?'GUIA DE SERVIÇO PROFISSIONAL / SERVIÇO AUXILIAR DE DIAGNÓSTICO E TERAPIA - SP/SADT':'GUIA DE CONSULTA')+(exame?' <span style="font-weight:600;font-size:12px;color:#8a6d00">· em amarelo: obrigatório para gerar a guia</span>':'')+'</span>'+
     '<span style="text-align:right"><span class="tl" style="display:block">2 - Nº Guia no Prestador</span>'+osGuiaInput(170, ro)+'</span></div><div class="tgg">'+
-    T(1,'Registro ANS', RO(opR.ans||''), 2)+T(3,'Nº Guia Principal', Ti('guiaPrinc'), 2)+T(4,'Data da Autorização', Ti('dataAut','date'), 2, exame&&vazio('dataAut'))+
-    T(5,'Senha', '<input id="os-f-senha" value="'+esc(senOS)+'" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', 2, exame&&!senOS)+
-    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha'))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper')&&osGoperObrig(e))+'</div>';
+    T(1,'Registro ANS', RO(opR.ans||''), 2)+T(3,'Nº Guia Principal', Ti('guiaPrinc'), 2)+T(4,'Data da Autorização', Ti('dataAut','date'), 2, exame&&vazio('dataAut')&&osAutPede(e))+
+    T(5,'Senha', '<input id="os-f-senha" value="'+esc(senOS)+'" oninput="osSenhaOS(this.value)" onchange="osSenhaOS(this.value)"'+ro+'>', 2, exame&&!senOS&&osAutPede(e))+
+    T(6,'Data de Validade da Senha', Ti('valSenha','date'), 2, exame&&vazio('valSenha')&&osAutPede(e))+T(7,'Nº da Guia Atribuído pela Operadora', Ti('goper'), 2, exame&&vazio('goper')&&osGoperObrig(e))+'</div>';
   h += '<div class="tgh">Dados do Beneficiário</div><div class="tgg">'+
     T(8,'Número da Carteira', Ti('matric'), 4)+T(9,'Validade da Carteira', Ti('valCart','date'), 3)+T(89,'Nome Social', RO(String((_pacReg||{}).nome_social||'').toUpperCase()), 5)+
     T(10,'Nome', RO(String((_pacReg||{}).nome||'').toUpperCase()), 10)+T(12,'Atendimento a RN', Ts('rn',[['N','Não'],['S','Sim']]), 2)+'</div>';
@@ -6052,8 +6052,8 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
     L('G. Oper.:', In('goper',190,'','',osGoperPh(e)), exame && vz('goper') && osGoperObrig(e))+
     L('Origem:', In('origem',190))+
     /* v219 (Renato): a Senha fica só na linha de cada item da OS (campo do cabeçalho retirado) */
-    L('Dt. Aut.:', In('dataAut',150,'date'), exame && vz('dataAut'))+
-    L('Valid. senha:', In('valSenha',150,'date'), exame && vz('valSenha'))+
+    L('Dt. Aut.:', In('dataAut',150,'date'), exame && vz('dataAut') && osAutPede(e))+
+    L('Valid. senha:', In('valSenha',150,'date'), exame && vz('valSenha') && osAutPede(e))+
     L('Obs.:', '<textarea rows="2" style="width:100%;max-width:330px;margin:0" oninput="_osEd.obs=this.value" onchange="_osEd.obs=this.value"'+ro+'>'+esc(e.obs||'')+'</textarea>')+
     L('Tp Atd:', Se('tpAtd',OS_TPATD,220))+
     L('Saída:', Se('saida',OS_SAIDA,220))+
@@ -6111,7 +6111,7 @@ function osMenuHtml(id, ro){
         '<td style="text-align:right"><input type="number" step="0.01" value="'+(x.valor==null?'':x.valor)+'" style="width:74px;text-align:right" onchange="_osEd.itens['+i+'].valor=this.value===\'\'?null:Number(this.value);_osEd.itens['+i+'].auto=false;pacDesenhar(\''+id+'\')"'+ro+'></td>'+
         '<td><input value="'+esc(x.codConv!=null&&x.codConv!==''?x.codConv:(it?(itC||it).codigo:''))+'" style="width:84px" title="Código do procedimento no convênio" onchange="_osEd.itens['+i+'].codConv=this.value"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(it?(itC||it).tabela||'':'')+'</td>'+
-        '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" placeholder="senha" style="width:76px'+(exame && !x.pacDe && !String(x.senha||'').trim()?';background:#fff4cc':'')+'" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
+        '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" placeholder="senha" style="width:76px'+(exame && osSenhaPede(e, x) && !String(x.senha||'').trim()?';background:#fff4cc':'')+'" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
         '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
     '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
@@ -6294,12 +6294,13 @@ async function osBaixaKit(aid){ try{ const r = await sb.rpc('cpe_os_baixa_kit', 
     if(S.idad && S.idad.carregado!==undefined){ try{ const b = await sb.from('idad_movs').select('*').order('data'); if(!b.error) S.idad.movs = b.data||[]; }catch(e){} } }catch(e){ console.warn('kit OS', e); } }
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
-  if(osGuiaRegra(e)!=='auto' && !osGuiaNum(e)) f.push('Guia ('+osGuiaPh(e)+')');   // v372
+  if(osGuiaObrig(e) && !osGuiaNum(e)) f.push('Guia ('+osGuiaPh(e)+')');   // v372
   const cons = its.length===1 && tissEhCons(tissIt(its[0].itemId)); if(cons) return f;
   if(!String(e.goper||'').trim() && osGoperObrig(e)) f.push('7 - Nº da guia atribuído pela operadora');
-  if(!its.filter(x=>!x.pacDe).every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
-  if(!e.dataAut) f.push('4 - Data da autorização');
-  if(!e.valSenha) f.push('6 - Data de validade da senha');
+  const pede = its.filter(x=>osSenhaPede(e, x));   // v392
+  if(!pede.every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
+  if(pede.length && !e.dataAut) f.push('4 - Data da autorização');
+  if(pede.length && !e.valSenha) f.push('6 - Data de validade da senha');
   if(!String(e.indClin||'').trim() && !String(e.cid||'').trim()) f.push('23 - Indicação clínica (CID)');
   return f; }
 function osFormDe(e, p, aid, nGuia, procs, desps){ return { numeroGuia:nGuia, agendaId:aid, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
@@ -6367,7 +6368,7 @@ async function osGuia(){
   if(!procs.length) return aviso('A OS precisa de pelo menos um procedimento para gerar a guia.','erro');
   const cons = procs.length===1 && !desps.length && tissEhCons(tissIt(procs[0].itemId));
   S.tiss.filtro = e.conv; tissGuiaNova(cons ? 'consulta' : 'sadt');
-  const f = S.tiss.form, p = _pacReg; let nGuia = osGuiaNum(e, a.os_numero); if(!String(e.guia||'').trim() && osGuiaRegra(e)==='auto' && S.tiss.guias.some(g=>g.operadora_id===f.opId && String(g.numero_guia_prestador)===nGuia)) nGuia = '';   // v372: nº automático já usado em outra guia → segue a sequência
+  const f = S.tiss.form, p = _pacReg; let nGuia = osGuiaNum(e, a.os_numero); if(!String(e.guia||'').trim() && !osGuiaObrig(e) && nGuia!==String(e.goper||'').trim() && !e.itens.some(x=>String(x.senha||'').trim()===nGuia) && S.tiss.guias.some(g=>g.operadora_id===f.opId && String(g.numero_guia_prestador)===nGuia)) nGuia = '';   // v372: nº automático já usado em outra guia → segue a sequência
   Object.assign(f, osFormDe(e, p, a.id, nGuia, procs, desps));
   tissGuiaModal();
 }
@@ -11059,15 +11060,24 @@ function convOpId(c){ c = String(c||''); return c.indexOf('pp:')===0 ? c.slice(3
 /* v372 (Renato/Polyana 07/12/2026: "em alguns planos a Guia já vem preenchida, em outros temos que preencher"): campo Guia da OS (nº da guia no prestador).
    Regra por convênio em tiss_operadoras.guia_cons / guia_exame, tirada de 2.700 OS do Smart (osm_ctle_cnv): auto = série + nº da OS (Smart 126 00015487);
    goper / senha = o mesmo número que a recepção já digita na OS; digitar = número do convênio. No MR a série é 2 + ano, para nunca repetir número já usado pelo Smart (1 + ano). */
-const GUIA_REGRAS = [['auto','Automática (série + nº da OS)'],['digitar','Digitar o nº do convênio'],['goper','Igual ao G. Oper.'],['senha','Igual à senha']];
+const GUIA_REGRAS = [['auto','Automática (série + nº da OS)'],['digitar','Digitar o nº do convênio'],['goper','Igual ao G. Oper.'],['senha','Igual à senha'],['serie','Numeração do convênio (automática)']];
 function osEhConsulta(e){ const its = (e.itens||[]).filter(x=>x.itemId); return its.length ? its.length===1 && tissEhCons(tissIt(its[0].itemId)) : e.tpAtd==='04' || (!e.tpAtd && e.tipo==='consulta'); }
 function osGuiaRegra(e){ const id = convOpId((e||{}).conv), o = id ? (tissOp(id)||{}) : {}; return (id && !convPP(e.conv) ? (osEhConsulta(e) ? o.guia_cons : o.guia_exame) : '') || 'auto'; }
-function osGuiaNum(e, num){ const t = String(e.guia||'').trim(); if(t) return t; const r = osGuiaRegra(e), n = num || e.os_numero;
-  if(r==='goper') return String(e.goper||'').trim(); if(r==='senha') return String(((e.itens||[]).find(x=>String(x.senha||'').trim())||{}).senha||'').trim();
-  return r==='auto' && n ? '2'+String(e.data||hojeISO()).slice(2,4)+String(n).padStart(8,'0') : ''; }
-function osGuiaPh(e){ return { auto:'automática ao gravar', digitar:'nº do convênio', goper:'igual ao G. Oper.', senha:'igual à senha' }[osGuiaRegra(e)]; }
-function osGuiaInput(w, ro){ const e = _osEd, v = osGuiaNum(e), falta = !v && osGuiaRegra(e)!=='auto'; return '<input id="os-f-guia" autocomplete="off" value="'+esc(v)+'" placeholder="'+osGuiaPh(e)+'" oninput="_osEd.guia=this.value.trim();osGuiaCor()" style="width:'+w+'px;background:'+(falta?'#fff4cc':'#fff')+'"'+(e.guia_id?' disabled':ro||'')+'>'; }
-function osGuiaCor(){ const el = document.getElementById('os-f-guia'); if(el) el.style.background = !el.value.trim() && osGuiaRegra(_osEd)!=='auto' ? '#fff4cc' : '#fff'; }
+/* v392 (Renato 08/12/2026: "só para os planos que exigem, como está no Smart"): parâmetros do Smart por convênio.
+   guia_obrig = letra G de cnv_campos_obrig_os (Unimed, Coopase, Planserv, União Médica, Vitallis); nos outros, guia vazia sai com número automático.
+   serie = contador do Smart (Bradesco e Mediservice): base + nº da OS, com guia_dig dígitos, longe do número em que o Smart parou.
+   senha_regra / senha_sem = uso real das OS de 2026: SulAmérica e Saúde Caixa não usam senha; no Bradesco, reto, anuscopia e manometria anorretal não usam, colono, EDA, manometria esofágica e pHmetria usam. */
+function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig; }
+function osGuiaNum(e, num){ const t = String(e.guia||'').trim(); if(t) return t; const r = osGuiaRegra(e), n = num || e.os_numero, o = tissOp(convOpId(e.conv))||{};
+  const v = r==='goper' ? String(e.goper||'').trim() : r==='senha' ? String(((e.itens||[]).find(x=>String(x.senha||'').trim())||{}).senha||'').trim() : ''; if(v) return v; if(!n || osGuiaObrig(e)) return '';
+  const b = r==='serie' ? +(osEhConsulta(e) ? (o.guia_base_cons||o.guia_base_exame) : o.guia_base_exame) : 0;
+  return b ? String(b+Number(n)).padStart(o.guia_dig||0,'0') : '2'+String(e.data||hojeISO()).slice(2,4)+String(n).padStart(8,'0'); }
+function osGuiaPh(e){ return !osGuiaObrig(e) ? 'automática ao gravar' : { digitar:'nº do convênio', goper:'igual ao G. Oper.', senha:'igual à senha' }[osGuiaRegra(e)]; }
+function osGuiaInput(w, ro){ const e = _osEd, v = osGuiaNum(e), falta = !v && osGuiaObrig(e); return '<input id="os-f-guia" autocomplete="off" value="'+esc(v)+'" placeholder="'+osGuiaPh(e)+'" oninput="_osEd.guia=this.value.trim();osGuiaCor()" style="width:'+w+'px;background:'+(falta?'#fff4cc':'#fff')+'"'+(e.guia_id?' disabled':ro||'')+'>'; }
+function osGuiaCor(){ const el = document.getElementById('os-f-guia'); if(el) el.style.background = !el.value.trim() && osGuiaObrig(_osEd) ? '#fff4cc' : '#fff'; }
+function tissSenhaItem(opId, itemId){ const o = tissOp(opId)||{}, it = tissIt(itemId); if(!opId || !it || it.tipo!=='proc' || tissEhCons(it) || tissSemCobr(it) || o.senha_regra==='nao') return false; const c = (tissIt(tissCobr(opId, itemId))||it).codigo; return !(o.senha_sem||[]).some(x=>x===c || x===it.codigo); }
+function osSenhaPede(e, x){ return !!x && !!x.itemId && !x.pacDe && !convBalcao(e.conv) && !convPP(e.conv) && tissSenhaItem(convOpId(e.conv), x.itemId); }
+function osAutPede(e){ return (e.itens||[]).some(x=>osSenhaPede(e, x)); }
 function osGuiaRef(){ const el = document.getElementById('os-f-guia'); if(el && _osEd && !_osEd.guia && document.activeElement!==el){ el.value = osGuiaNum(_osEd); osGuiaCor(); } }
 document.addEventListener('input', ev=>{ const i = (ev.target||{}).id||''; if(i==='os-f-goper' || i.indexOf('os-sen-')===0 || i==='os-f-senha') setTimeout(osGuiaRef, 0); });
 const GOPER_REGRAS = [['obrigatoria','Obrigatória'],['exame','Só em exame (consulta não)'],['opcional','Opcional'],['nao','Não usa'],['auto','Automática (numeração)']];
@@ -11346,7 +11356,7 @@ function tissModelo(f, numeroGuia){
   const desps = f.desps.map(x=>{ const it = tissIt(x.itemId), vu = tissN(+x.valor||0);
     return { codigoDespesa: it.codigo_despesa||'03', data: f.data, horaInicial: hora, horaFinal: hora, tabela: it.tabela, codigo: it.codigo, quantidade: x.qtd||1, unidade: it.unidade||'036',
       reducao: 1, valorUnitario: vu, valorTotal: tissN(vu*(x.qtd||1)), descricao: it.descricao }; });
-  return Object.assign(base, { versao: op.versao, guiaPrincipal: f.guiaPrincipal||undefined, autorizacao: { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, data: f.dataAut||undefined, senha: f.senha||undefined, validade: f.validadeSenha||undefined },
+  return Object.assign(base, { versao: op.versao, guiaPrincipal: f.guiaPrincipal||undefined, autorizacao: { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, data: f.dataAut||undefined, senha: f.senha||undefined, validade: f.senha && f.validadeSenha||undefined },
     solicitante: { contratado: ct.executante==='cnpj' ? { cnpj: ct.cnpj||pr.cnpj } : { codigo: ct.codigo_operadora }, nomeContratado: (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70) || undefined,   // v199: obrigatório no TISS 4 (SAW: "esperado profissionalSolicitante")
       profissional: sol ? pf(sol) : { nome: f.solNome, conselho:'06', numero: f.solCrm||'0', uf: f.solUf||'29', cbo:'225125' } },
     dataSolicitacao: f.data, carater: f.carater||'1', indicacaoClinica: f.indicacao||undefined, contratado, cnes,
@@ -11374,8 +11384,9 @@ function tissValidar(f){
   if([...f.procs, ...f.desps].some(x=>!x.itemId || x.valor==null || !(x.qtd>0))) return 'Há item sem código, quantidade ou valor.';
   if(f.tipo==='sadt' && !f.solProfId && !String(f.solNome||'').trim()) return 'Informe o médico solicitante.';
   if(f.tipo==='sadt'){ const fl = [];   // v190: exame só com a autorização completa
-    if(!String(f.numeroGuiaOperadora||'').trim()) fl.push('Nº guia na operadora'); if(!String(f.senha||'').trim()) fl.push('Senha de autorização');
-    if(!f.dataAut) fl.push('Data da autorização'); if(!f.validadeSenha) fl.push('Validade da senha'); if(!String(f.indicacao||'').trim()) fl.push('Indicação clínica');
+    const gr = tissOp(f.opId).goper_regra, sn = f.procs.some(x=>tissSenhaItem(f.opId, x.itemId));   // v392: só o que o convênio exige
+    if((gr==='obrigatoria' || gr==='exame') && !String(f.numeroGuiaOperadora||'').trim()) fl.push('Nº guia na operadora'); if(sn && !String(f.senha||'').trim()) fl.push('Senha de autorização');
+    if(sn && !f.dataAut) fl.push('Data da autorização'); if(sn && !f.validadeSenha) fl.push('Validade da senha'); if(!String(f.indicacao||'').trim()) fl.push('Indicação clínica');
     if(fl.length) return 'A guia não foi gravada. Falta: '+fl.join(' · '); }
   return null;
 }
@@ -12569,6 +12580,9 @@ function tissConvAbrir(id){
     '<label style="flex:1;min-width:180px">G. Oper. (guia da operadora)<select id="tc-go" onchange="tissConvGoperMudou(this.value)">'+GOPER_REGRAS.map(r=>'<option value="'+r[0]+'"'+((o.goper_regra||'opcional')===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>'+
     '<label style="flex:1;min-width:180px">Guia da OS · consulta<select id="tc-gc">'+GUIA_REGRAS.map(r=>'<option value="'+r[0]+'"'+((o.guia_cons||'auto')===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>'+
     '<label style="flex:1;min-width:180px">Guia da OS · exame<select id="tc-ge">'+GUIA_REGRAS.map(r=>'<option value="'+r[0]+'"'+((o.guia_exame||'auto')===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>'+
+    '<label style="flex:1;min-width:180px">Guia da OS<select id="tc-gob"><option value="1"'+(o.guia_obrig?' selected':'')+'>Obrigatória</option><option value="0"'+(o.guia_obrig?'':' selected')+'>Vazia = automática</option></select></label>'+
+    '<label style="flex:1;min-width:180px">Senha no exame<select id="tc-sr"><option value="exame"'+(o.senha_regra==='nao'?'':' selected')+'>Obrigatória</option><option value="nao"'+(o.senha_regra==='nao'?' selected':'')+'>Não usa</option></select></label>'+
+    '<label style="flex:1;min-width:180px">Exames sem senha (códigos)<input id="tc-ss" value="'+esc((o.senha_sem||[]).join(', '))+'"></label>'+
     '<label style="flex:1;min-width:140px">Situação<select id="tc-at"><option value="1"'+(o.ativo?' selected':'')+'>Ativo</option><option value="0"'+(o.ativo?'':' selected')+'>Inativo</option></select></label></div>';
   h += '<div id="tc-gonum" style="display:'+(o.goper_regra==='auto'?'flex':'none')+';gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="flex:1;min-width:120px">Numeração: início<input id="tc-goi" type="number" value="'+(o.goper_ini==null?'':o.goper_ini)+'"></label>'+
     '<label style="flex:1;min-width:120px">Fim<input id="tc-gof" type="number" value="'+(o.goper_fim==null?'':o.goper_fim)+'"></label><label style="flex:1;min-width:120px">Próximo número<input id="tc-gop" type="number" value="'+(o.goper_prox==null?'':o.goper_prox)+'"></label></div>';
@@ -12583,7 +12597,7 @@ function tissConvAbrir(id){
 async function tissConvSalvar(id){
   try{
     const nb = k => { const v = String(val(k)||'').trim(); return v==='' ? null : Math.trunc(Number(v)); };
-    const r = await sb.from('tiss_operadoras').update({ versao: val('tc-ver'), ativo: val('tc-at')==='1', goper_regra: val('tc-go')||'opcional', guia_cons: val('tc-gc')||'auto', guia_exame: val('tc-ge')||'auto', goper_ini: nb('tc-goi'), goper_fim: nb('tc-gof'), goper_prox: nb('tc-gop') }).eq('id', id); if(r.error) throw r.error;
+    const r = await sb.from('tiss_operadoras').update({ versao: val('tc-ver'), ativo: val('tc-at')==='1', goper_regra: val('tc-go')||'opcional', guia_cons: val('tc-gc')||'auto', guia_exame: val('tc-ge')||'auto', guia_obrig: val('tc-gob')==='1', senha_regra: val('tc-sr')||'exame', senha_sem: String(val('tc-ss')||'').split(/[\s,;]+/).filter(Boolean), goper_ini: nb('tc-goi'), goper_fim: nb('tc-gof'), goper_prox: nb('tc-gop') }).eq('id', id); if(r.error) throw r.error;
     const novos = Array.from(document.querySelectorAll('.tc-pr')).filter(e=>e.value!=='' && Number(e.value)!==Number(e.dataset.orig))
       .map(e=>({ operadora_id:id, item_id:e.dataset.item, valor: tissN(e.value), vigencia_inicio: hojeISO(), origem:'manual' }));
     if(novos.length){ const p = await sb.from('tiss_precos').upsert(novos, { onConflict:'operadora_id,item_id,vigencia_inicio' }); if(p.error) throw p.error; }
