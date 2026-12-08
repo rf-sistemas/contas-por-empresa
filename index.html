@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v386">
+<meta name="rf-versao" content="v387">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v386',
+  versao : 'v387',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7557,6 +7557,8 @@ function fpFolhaHtml(p){
 }
 /* v287 (Polyana/Renato 04/12/2026): DIÁRIO DE ACOMPANHAMENTO da pH-metria — o paciente leva para casa e anota refeições, repouso e sintomas.
    Igual ao Smart; sai com paciente, nascimento e data. O resto é preenchido à mão. */
+/* v387 (Renato 08/12/2026, cartão novo do IDAD Hospital Day): endereço e contatos que saem nos impressos. Mudou? Trocar só aqui. */
+const IDAD_CONT = { end:'Rua Geminiano Costa, 168 – Centro – Feira de Santana/BA', zap:'(75) 99130-1198', insta:'@idadhospitalday', site:'www.idad.com.br' };
 function fpDiarioHtml(p){
   const L = n => '<span style="display:inline-block;border-bottom:1px solid #000;width:'+n+'mm;vertical-align:bottom"></span>';
   const grade = (c1, c2, t1, t2, n) => '<table style="width:100%;border-collapse:collapse;font-size:11px"><tr><th colspan="2" style="text-align:left;border:1px solid #000;padding:2px 4px">'+t1+'</th><th colspan="2" style="text-align:left;border:1px solid #000;padding:2px 4px">'+t2+'</th></tr>'+
@@ -7577,11 +7579,11 @@ function fpDiarioHtml(p){
     '• Em caso de dor tomar: <b>Anador, Dipirona, Dorflex, Tylenol ou Paracetamol</b>;<br>'+
     '• Em caso de náuseas e vômitos tomar: <b>MECLIN</b> — não pode tomar outros, pois pode alterar o exame;<br>'+
     '• Manter a roupa aberta na frente, para não descolar o eletrodo elevando os braços para o alto;<br>'+
-    '• Em caso de dúvidas ligar para a Clínica IDAD: <b>(75) 3603-5800</b>.</div>'+
-    '<div style="border-top:1px solid #000;margin-top:8px;padding-top:3px;font-size:9.5px">IDAD · Instituto de Doenças do Aparelho Digestivo Ltda · CNPJ 33.231.594/0001-09 · Av. Getúlio Vargas, 854 – Edf. Medical Service, 5º andar – Centro – Feira de Santana/BA</div></div>';
+    '• Em caso de dúvidas, fale com o IDAD pelo WhatsApp: <b>'+IDAD_CONT.zap+'</b>.</div>'+
+    '<div style="border-top:1px solid #000;margin-top:8px;padding-top:3px;font-size:9.5px">IDAD · Instituto de Doenças do Aparelho Digestivo Ltda · CNPJ 33.231.594/0001-09<br>'+IDAD_CONT.end+' · WhatsApp '+IDAD_CONT.zap+' · '+IDAD_CONT.site+' · Instagram '+IDAD_CONT.insta+'</div></div>';
 }
 function fpDoc(n, nd){ const p = _pacReg; let c = ''; for(let i=0;i<n;i++) c += fpFolhaHtml(p); for(let i=0;i<(nd||0);i++) c += fpDiarioHtml(p);
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>IDAD · '+esc(p.nome||'')+'</title><style>@page{size:A4 portrait;margin:12mm 14mm}body{font-family:"Times New Roman",serif;font-size:12.2px;color:#000;margin:0;line-height:1.5}.fp-folha{break-after:page;page-break-after:always}.fp-folha:last-child{break-after:auto;page-break-after:auto}</style></head><body>'+c+'</body></html>'; }
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>IDAD · '+esc(p.nome||'')+'</title><style>@page{size:A4 portrait;margin:0}body{font-family:"Times New Roman",serif;font-size:12.2px;color:#000;margin:0;line-height:1.5}.fp-folha{box-sizing:border-box;padding:12mm 14mm 8mm;break-after:page;page-break-after:always}.fp-folha:last-child{break-after:auto;page-break-after:auto}</style></head><body>'+c+'</body></html>'; }
 function fpQtd(id){ return Math.max(0, Math.min(9, +((document.getElementById(id)||{}).value)||0)); }
 function fpImprimir(){ const n = fpQtd('fp-q4'), nd = fpQtd('fp-q5'); if(!n && !nd) return aviso('Informe a quantidade de pelo menos um item.','erro');
   const old = document.getElementById('fp-prt'); if(old) old.remove(); const f = document.createElement('iframe'); f.id = 'fp-prt'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
@@ -13978,14 +13980,18 @@ function telaRelSm(){
   h += '<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>Descrição:</b><input value="'+esc(R.busca)+'" oninput="S.rsm.busca=this.value;rsmLista()" placeholder="procurar o relatório" style="margin:0;flex:1;min-width:220px"></div>'+
     '<div id="rsm-lista" style="border:1px solid var(--linha);border-radius:8px;max-height:300px;overflow:auto">'+rsmListaHtml(lista)+'</div>'+
     '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:10px"><label>De<input type="date" value="'+R.de+'" onchange="S.rsm.de=this.value" style="margin:0"></label><label>Até<input type="date" value="'+R.ate+'" onchange="S.rsm.ate=this.value" style="margin:0"></label>'+
+    (R.sel===14 ? '<button class="bt g" onclick="rsmCaixaHoje()">Caixa de hoje</button><button class="bt g" onclick="rsmCaixaHoje(agSomaDias(hojeISO(),-1))">Caixa de ontem</button><small style="color:var(--fraco);font-size:13px">Dinheiro, Pix, cartões e todos os convênios.</small>' :
     '<label>Médico<select onchange="S.rsm.med=this.value" style="margin:0;min-width:200px;display:block"><option value="">Todos</option>'+meds.map(m=>'<option value="'+m.id+'"'+(R.med===m.id?' selected':'')+'>'+esc(agApelido(m))+'</option>').join('')+'</select></label>'+
-    '<label>Convênio<select onchange="S.rsm.conv=this.value" style="margin:0;min-width:200px;display:block"><option value="">Todos</option><option value="part"'+(R.conv==='part'?' selected':'')+'>PARTICULAR</option>'+ops.map(o=>'<option value="'+o.id+'"'+(R.conv===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select></label>'+
+    '<label>Convênio<select onchange="S.rsm.conv=this.value" style="margin:0;min-width:200px;display:block"><option value="">Todos</option><option value="part"'+(R.conv==='part'?' selected':'')+'>PARTICULAR</option>'+ops.map(o=>'<option value="'+o.id+'"'+(R.conv===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select></label>')+
     '<span style="flex:1"></span><button class="bt" '+(R.sel&&!R.rodando?'':'disabled')+' onclick="rsmRodar()">'+(R.rodando?'Gerando…':'OK · Gerar relatório')+'</button></div></div>';
   if(R.erro) h += '<div class="card" style="color:var(--vermelho)">Não gerou: '+esc(R.erro)+'</div>';
   return h;
 }
-function rsmListaHtml(lista){ const R = S.rsm; return lista.map(r=>'<div onclick="S.rsm.sel='+r[0]+';S.rsm.res=null;if('+r[0]+'===14){S.rsm.de=S.rsm.ate=hojeISO();}render()" ondblclick="S.rsm.sel='+r[0]+';rsmRodar()" style="display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--linha);'+(R.sel===r[0]?'background:#e0f2fe;font-weight:700':'')+'">'+
+function rsmListaHtml(lista){ const R = S.rsm; return lista.map(r=>'<div onclick="S.rsm.sel='+r[0]+';S.rsm.res=null;if('+r[0]+'===14) return rsmCaixaHoje();render()" ondblclick="if('+r[0]+'===14) return;S.rsm.sel='+r[0]+';rsmRodar()" style="display:flex;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--linha);'+(R.sel===r[0]?'background:#e0f2fe;font-weight:700':'')+'">'+
   '<span style="width:30px;color:var(--fraco)">'+String(r[0]).padStart(2,'0')+')</span><span style="flex:1;color:#0e7a4f">'+esc(r[1])+'</span>'+(r[2]==='prov'?'<small style="color:#b45309">modelo provisório</small>':'')+'</div>').join('') || '<div style="padding:10px;color:var(--fraco)">Nenhum relatório com esse nome.</div>'; }
+/* v387 (Renato 08/12/2026: "nesta área não era para pedir, era para gerar"): o Repasse de Caixa (14) já abre pronto com o dia de hoje e TODAS as formas e convênios.
+   Médico e Convênio não aparecem nele (filtro deixaria o caixa incompleto). Para outro dia: Ontem ou trocar a data. */
+function rsmCaixaHoje(d){ const R = S.rsm; if(R.rodando) return; R.sel = 14; R.de = R.ate = d || hojeISO(); rsmRodar(); }
 function rsmLista(){ const q = (S.rsm.busca||'').toUpperCase(), e = document.getElementById('rsm-lista'); if(e) e.innerHTML = rsmListaHtml(RSM_LISTA.filter(r=>rsmPodeRel(r[0])).filter(r=>!q || r[1].toUpperCase().indexOf(q)>=0 || String(r[0]).indexOf(q)>=0)); }
 /* ---- dados ---- */
 async function rsmAgenda(F, extra){   // agenda/OS do período, com paciente
@@ -14007,7 +14013,7 @@ function rsmAgrupa(rows, chave){ const g = {}; rows.forEach(r=>{ (g[r[chave]] = 
 async function rsmRodar(){
   const R = S.rsm; if(!R.sel) return; if(!R.de || !R.ate || R.ate < R.de) return aviso('Confira o período (de / até).','erro');
   R.rodando = true; R.erro = null; R.res = null; render();
-  const F = { de:R.de, ate:R.ate, med:R.med, conv:R.conv }, n = R.sel, nome = (RSM_LISTA.find(x=>x[0]===n)||[])[1];
+  const F = { de:R.de, ate:R.ate, med: R.sel===14 ? '' : R.med, conv: R.sel===14 ? '' : R.conv }, n = R.sel, nome = (RSM_LISTA.find(x=>x[0]===n)||[])[1];
   if(!rsmPodeRel(n)){ R.rodando=false; render(); return aviso('Este relatório tem valores e é só do financeiro.','erro'); }
   try{ const out0 = await rsmGerar(n, F); const out = (n===14 && rsmCaixaPode()) ? rsmCaixaSemPl(out0) : rsmSemValor(out0); R.res = Object.assign({ n, nome, prov: RSM_PROV[n]||'', F }, out); }catch(e){ R.erro = e.message||String(e); }
   R.rodando = false; render();
@@ -14210,7 +14216,7 @@ function rsmGrpFiltro(v){ const r = S.rsm.res; if(!r) return; r.gsel = v; rsmMos
 function rsmFormaCx(f){ f = String(f||'').toLowerCase(); if(/pix/.test(f)) return 'pix'; if(/d[eé]bito/.test(f)) return 'debito'; if(/cr[eé]dito|cart/.test(f)) return 'credito'; if(/dinheiro|esp[eé]cie|avista|à vista/.test(f)) return 'dinheiro'; return 'outros'; }
 const RSM_CX = { dinheiro:['💵','Dinheiro'], pix:['⚡','Pix'], debito:['💳','Cartão de débito'], credito:['💳','Cartão de crédito'], outros:['•','Outras formas'] };
 async function rsmCaixaDia(F){
-  const ini = F.de+'T00:00:00', fim = F.ate+'T23:59:59';
+  const ini = F.de+'T00:00:00-03:00', fim = F.ate+'T23:59:59-03:00';   // v387: dia da Bahia (antes, pagamento depois das 21h caía no dia seguinte)
   const r = await sb.from('idad_receb').select('*').or('and(recebido_em.gte.'+ini+',recebido_em.lte.'+fim+'),and(recebido_em.is.null,criado_em.gte.'+ini+',criado_em.lte.'+fim+')').limit(20000);
   if(r.error) throw r.error;
   const ag = await rsmAgenda(F), agId = {}; ag.forEach(a=>agId[a.id]=a);
@@ -14220,7 +14226,7 @@ async function rsmCaixaDia(F){
   const formas = {}, recAg = {};
   (r.data||[]).forEach(x=>{ const a = agId[x.agenda_id] || null; if(F.med && (!a || a.profissional_id!==F.med)) return; if(x.agenda_id) recAg[x.agenda_id] = 1;
     const k = rsmFormaCx(x.forma), b = +x.bruto||0, l = x.liquido!=null ? +x.liquido : b;
-    (formas[k] = formas[k] || []).push({ Data:dataBR(String(x.recebido_em||x.criado_em).slice(0,10)), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': a ? rsmMed(a.profissional_id) : '',
+    (formas[k] = formas[k] || []).push({ Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') }); });
   const planos = {}, semRec = [];
   ag.filter(a=>['chegou','atendido'].indexOf(a.status)>=0).forEach(a=>{
@@ -15396,7 +15402,7 @@ function cmImprimirCore(texto, tipo, crm, imgs){
   for(let z=0; z<L.length; z+=por) pgs.push(L.slice(z, z+por));
   const P = (S.capt.pac||{})[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, nome = esc(String(a.paciente_nome||P.nome||'').toUpperCase()), dt = _cmImpData ? new Date(_cmImpData) : new Date(), exa = String(texto||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||''; _cmImpData = null;
   const ras = '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:4px;margin-bottom:8px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>';
-  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>Feira de Santana · BA</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
+  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>'+(n>1 ? 'Feira de Santana · BA' : IDAD_CONT.end+'<br>WhatsApp '+IDAD_CONT.zap+' · '+IDAD_CONT.site)+'</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.pf{page-break-before:always;padding:9mm 12mm 0;box-sizing:border-box}.pf .cab{margin-bottom:8px}.gf{display:grid;grid-template-columns:repeat('+c+',1fr);gap:2mm 3mm}.if{text-align:center;page-break-inside:avoid;font-size:9.5px;line-height:1.15;overflow:hidden}.if div{padding-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.if img{width:'+(c===1?'117mm;margin:0 auto':'100%')+';height:'+hf+'mm;object-fit:contain;background:#000;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{page-break-inside:avoid;margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
     cab(1)+'<div class="tx"'+(L.length?' style="min-height:120mm"':'')+'>'+cmTxtFmt(texto)+'</div><div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div>'+
     pgs.map((g,n)=>'<div class="pg pf">'+(soVer?ras:'')+cab(n+2)+'<div class="gf">'+g.map((x,q)=>'<div class="if"><img src="'+x.url+'"><div><b>'+(n*por+q+1)+'</b> · '+nome+(x.legenda?(c===1?' · ':'<br>')+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>');
