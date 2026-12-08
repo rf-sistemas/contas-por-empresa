@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v382">
+<meta name="rf-versao" content="v383">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v382',
+  versao : 'v383',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5056,8 +5056,14 @@ function pacFiltroOr(t){
 async function pacBuscarDB(t, lim){
   const f = pacFiltroOr(t); if(!f) return [];
   S.idad.buscaErro = null;   // v170: erro na busca não pode virar "nenhum paciente encontrado"
-  try{ const r = await sb.from('idad_pacientes').select('*').or(f).order('nome').limit(lim||60); if(r.error){ S.idad.buscaErro = r.error.message||'erro'; return []; } return r.data||[]; }catch(e){ S.idad.buscaErro = e.message||String(e); return []; }
+  try{ const r = await sb.from('idad_pacientes').select('*').or(f).order('nome').limit(lim||60); if(r.error){ S.idad.buscaErro = r.error.message||'erro'; return []; } return (r.data||[]).length ? r.data : await pacBuscarAcento(t, lim); }catch(e){ S.idad.buscaErro = e.message||String(e); return []; }
 }
+/* v383 (Sandra Perazzo 08/12/2026: "aparece que o paciente não tem cadastro"): 487 fichas do Smart têm acento ou Ç no nome e a busca sem acento não achava.
+   Só quando a busca normal não acha ninguém: A, E, I, O, U e C aceitam acento, e o resultado é conferido sem acento. */
+function pacNm(t){ return String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9 ]/g,' ').trim().replace(/\s+/g,' '); }
+async function pacBuscarAcento(t, lim){ const n = pacNm(t); if(/\d/.test(n) || n.replace(/ /g,'').length<5) return [];
+  const r = await sb.from('idad_pacientes').select('*').ilike('nome', '%'+n.replace(/[AEIOUC]/g,'_').replace(/ /g,'%')+'%').order('nome').limit(300); if(r.error){ S.idad.buscaErro = r.error.message||'erro'; return []; }
+  const re = new RegExp(n.replace(/ /g,'.*')); return (r.data||[]).filter(p=>re.test(pacNm(p.nome))).slice(0, lim||60); }
 function pacGuardar(lista){
   (lista||[]).forEach(p=>{ [S.idad && S.idad.pac, S.ag && S.ag.pacs].forEach(arr=>{ if(!Array.isArray(arr)) return;
     const i = arr.findIndex(x=>x.id===p.id); if(i>=0) Object.assign(arr[i], p); else arr.push(p); }); });
@@ -13371,9 +13377,10 @@ function agModal(){
     '<button type="button" class="bt g mini" onclick="document.getElementById(\'ag-docarq\').click()">Buscar na galeria / PDF</button>'+
     '<input type="file" id="ag-docfoto" accept="image/*" capture="environment" hidden onchange="agLerAgendamento(this)">'+
     '<input type="file" id="ag-docarq" accept="image/*,application/pdf" multiple hidden onchange="agLerAgendamento(this)">'+
-    '<span id="ag-docst" style="font-size:12.5px;color:var(--fraco);flex:1;min-width:180px">'+(a.paciente_id?'<span style="color:#0e9f6e">✔ Paciente já tem ficha no IDAD.</span>':'Paciente novo? Fotografe a carteirinha e o documento: a IA preenche e a ficha é criada ao salvar.')+'</span></div>';
-  h += lin('<label style="flex:2;min-width:220px">Paciente<input list="ag-pacs" value="'+esc(a.paciente_nome)+'" oninput="pacSugerir(this,\'ag-pacs\')" onchange="agPac(this.value)"'+(ro?' disabled':'')+'></label><datalist id="ag-pacs">'+S.ag.pacs.map(p=>'<option value="'+esc(p.nome)+'">').join('')+'</datalist>',
+    '<span id="ag-docst" style="font-size:12.5px;color:var(--fraco);flex:1;min-width:180px">'+agPacDoc(a)+'</span></div>';
+  h += lin('<label style="flex:2;min-width:220px">Paciente<input id="ag-pac" autocomplete="off" placeholder="nome, Reg., CPF ou carteirinha" value="'+esc(a.paciente_nome)+'" oninput="agPacDig(this.value)" onkeydown="if(event.keyCode===13){ event.preventDefault(); if((_agEd._pres||[]).length===1) agPacEsc(_agEd._pres[0].id); }"'+(ro?' disabled':'')+'></label>',
     I('telefone','Celular / WhatsApp','tel'), I('carteira','Carteirinha'));
+  if(!ro) h += '<div id="ag-pacbox">'+agPacBox(a)+'</div>';
   h += lin('<label style="flex:3;min-width:230px">Médico<select id="ag-med" onchange="agMedSel(this.value)"'+(ro?' disabled':'')+' style="font-weight:700'+(a.profissional_id?'':';border:2px solid #d97706;background:#fffbeb')+'">'+(a.profissional_id?'':'<option value="">— escolha o médico —</option>')+agMedicos().map(p=>'<option value="'+p.id+'"'+(p.id===a.profissional_id?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></label>',
     '<label style="flex:1;min-width:150px">Data de nascimento<input id="ag-nasc" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="dd/mm/aaaa" value="'+esc(a._nascTxt!=null ? a._nascTxt : a.nascimento ? dataBR(a.nascimento) : '')+'" oninput="agNascDig(this)"'+(ro||a._nascFicha?' readonly style="background:#f1f5f9"':'')+'><small id="ag-nasc-i" style="display:block;min-height:15px;font-size:12px;text-transform:none;letter-spacing:0;color:var(--fraco)">'+agNascInfo(a)+'</small></label>');
   h += lin(I('data','Data','date'), I('hora','Hora','time'), I('duracao','Duração (min)','number'));
@@ -13438,16 +13445,39 @@ function agItemSel(v){ const a = _agEd; a.item_id = v;
   if(a.pagamento==='prepago'){ const pv = tissPreco(a.operadora_id, v, a.data); a.valor = free ? 0 : pv; }
   else if(a.pagamento && a.pagamento!=='convenio'){ const pp = (S.ag.ppart||[]).find(x=>x.item_id===v); a.valor = free ? 0 : pp ? +pp.valor : null; }
   agModal(); }
-function agPac(nome){ _agEd.paciente_nome = nome; const p = S.ag.pacs.find(x=>x.nome===nome);
-  _agEd.paciente_id = p ? p.id : null;
-  if(!p || _agEd._nascDe!==p.id){ if(_agEd._nascFicha){ _agEd.nascimento = ''; _agEd._nascTxt = null; _agEd._nascFicha = false; } _agEd._nascDe = null; if(!p){ const n = document.getElementById('ag-nasc'); if(n && n.readOnly){ n.readOnly = false; n.value = ''; n.style.background = ''; const i = document.getElementById('ag-nasc-i'); if(i) i.textContent = ''; } } }
-  if(p){ if(!_agEd.telefone) _agEd.telefone = p.celular||p.telefone||''; if(!_agEd.carteira) _agEd.carteira = p.carteirinha||'';
-    if(!_agEd.operadora_id && p.convenio){ const o = pacOpDoConv(p.convenio); if(o){ _agEd.operadora_id = o.id; if(o.prepago){ _agEd.pagamento = 'prepago'; _agEd.valor = null; } } }
-    agModal(); } }
+/* v383 (Sandra Perazzo 08/12/2026): a tela dizia "Paciente novo?" para quem já tinha ficha, porque só ligava pelo nome idêntico dos pacientes já carregados no aparelho.
+   Agora procura na base toda enquanto digita e mostra a lista com Reg., nascimento e convênio; a pessoa toca no paciente certo (homônimo não é ligado sozinho). */
+var _agPacT = null;
+function agPacDoc(a){ return a.paciente_id ? '<span style="color:#0e9f6e">✔ Paciente já tem ficha no IDAD.</span>' : 'Foto da carteirinha ou do documento: a IA preenche os dados.'; }
+function agPacBox(a){ const t = String(a.paciente_nome||'').trim(), m = (c, x) => '<div style="margin:0 0 10px;padding:9px 12px;border-radius:10px;font-size:14px;'+c+'">'+x+'</div>';
+  if(a.paciente_id || t.length<3) return '';
+  if(a._perr) return m('background:#fee2e2;color:#991b1b;font-weight:700','A busca não respondeu. Digite de novo.');
+  if(a._pbusc || !a._pres) return a._pbusc ? m('background:#f1f5f9;color:#475569','Procurando em todos os pacientes…') : '';
+  if(!a._pres.length) return m('background:#fff4cc;color:#7a5a00','<b>Nenhum cadastro encontrado.</b> Confira a escrita do nome ou procure pelo CPF. Se for paciente novo, continue: a ficha é criada ao salvar.');
+  return '<div style="margin:0 0 10px;border:2px solid #0a6cf0;border-radius:10px;background:#fff;color:#0f172a;overflow:hidden"><div style="background:#e8f1ff;color:#0a5bb5;font-weight:800;font-size:14px;padding:8px 12px">Cadastros encontrados. Toque no paciente certo:</div><div style="max-height:230px;overflow:auto">'+
+    a._pres.map(p=>'<div onclick="agPacEsc(\''+p.id+'\')" style="cursor:pointer;padding:10px 12px;border-top:1px solid #dbe3ee;font-size:14px"><b>'+esc(p.nome||'')+'</b><div style="font-size:13px;color:#475569">Reg. '+esc(String(p.prontuario||'—'))+(p.nascimento?' · nasc. '+dataBR(String(p.nascimento).slice(0,10)):' · sem nascimento')+(p.convenio?' · '+esc(p.convenio):'')+'</div></div>').join('')+'</div></div>'; }
+function agPacPinta(){ const a = _agEd, e = document.getElementById('ag-pacbox'), d = document.getElementById('ag-docst'); if(e && a) e.innerHTML = agPacBox(a); if(d && a) d.innerHTML = agPacDoc(a); }
+function agPacDig(v){ const a = _agEd; a.paciente_nome = v; clearTimeout(_agPacT);
+  if(a.paciente_id){ a.paciente_id = null; a._nascDe = null; ['telefone','carteira'].forEach(k=>{ a[k] = ''; const e = document.querySelector('input[onchange="_agEd.'+k+'=this.value"]'); if(e) e.value = ''; });   // eram do outro paciente
+    if(a._nascFicha){ a.nascimento = ''; a._nascTxt = null; a._nascFicha = false; const n = document.getElementById('ag-nasc'); if(n){ n.readOnly = false; n.value = ''; n.style.background = ''; } const i = document.getElementById('ag-nasc-i'); if(i) i.textContent = ''; } }
+  const t = String(v||'').trim(); a._pres = null; a._perr = false; a._pbusc = t.length>=3; agPacPinta(); if(t.length<3) return;
+  _agPacT = setTimeout(async ()=>{ const n = pacNm(t), so = /[A-Z]/.test(n) && !/\d/.test(n); let q = [], l = [], er = false;
+    try{ const R = await Promise.all([ so ? sb.from('idad_pacientes').select('*').ilike('nome', n.replace(/ /g,'%')+'%').order('nome').limit(40) : null, pacBuscarDB(t, 40) ]); q = (R[0] && R[0].data)||[]; l = R[1]; er = !!(R[0] && R[0].error) || !!S.idad.buscaErro; }catch(e){ er = true; }
+    if(_agEd!==a || a.paciente_nome!==v || a.paciente_id) return; const vi = new Set(); a._pres = q.concat(l).filter(p=>!vi.has(p.id) && vi.add(p.id)); a._perr = er && !a._pres.length; a._pbusc = false; pacGuardar(a._pres); agPacPinta(); }, 300); }
+function agPacEsc(id){ const a = _agEd, p = (a._pres||[]).find(x=>x.id===id); if(!p) return; 
+  a.paciente_id = p.id; a.paciente_nome = p.nome||''; a._pres = null;
+  if(!a.telefone) a.telefone = p.celular||p.telefone||''; if(!a.carteira) a.carteira = p.carteirinha||'';
+  if(!a.operadora_id && p.convenio){ const o = pacOpDoConv(p.convenio); if(o){ a.operadora_id = o.id; if(o.prepago){ a.pagamento = 'prepago'; a.valor = null; } } }
+  agModal(); }
+/* quem salva sem tocar na lista: nome igual na base toda. 1 = usa a ficha; 2 ou mais = tem que escolher; busca com erro = não cria ficha */
+async function agPacIgual(a){ const n = pacNm(a.paciente_nome); let r; try{ r = await sb.from('idad_pacientes').select('*').eq('nome', String(a.paciente_nome).trim().replace(/\s+/g,' ').toUpperCase()).limit(40); }catch(e){ r = { error:e }; }
+  if(r.error) return { erro:true }; let l = r.data||[]; if(!l.length){ l = (await pacBuscarDB(a.paciente_nome, 60)).filter(p=>pacNm(p.nome)===n); if(S.idad.buscaErro) return { erro:true }; }
+  if(l.length>1 && a.nascimento){ const k = l.filter(p=>String(p.nascimento||'').slice(0,10)===a.nascimento); if(k.length===1) l = k; } return { l }; }
 async function agSalvar(atender){
   const a = _agEd;
   const erro = t => { const e = document.getElementById('ag-erro'); if(e){ e.textContent = '⚠ '+t; e.scrollIntoView({block:'center'}); } else aviso(t,'erro'); };
   if(!String(a.paciente_nome||'').trim()) return erro('Informe o paciente.');
+  if(!a.paciente_id && !/[A-Z]/.test(pacNm(a.paciente_nome))) return erro('Toque no paciente, na lista abaixo do nome.');
   if(!a.profissional_id) return erro('Escolha o MÉDICO.');
   if(!a.data) return erro('Informe a data.');
   if(!a.hora) return erro('Informe a HORA do agendamento.');
@@ -13460,10 +13490,12 @@ async function agSalvar(atender){
     const conflito = S.ag.lista.some(x=>x.id!==a.id && x.status!=='cancelado' && x.profissional_id===a.profissional_id && x.data===a.data && agMin(x.hora)===agMin(a.hora));
     if(conflito && !a.encaixe){ if(!confirm('Já existe paciente neste horário. Marcar como ENCAIXE?')) return; a.encaixe = true; } }
   if(!a.paciente_id){ // v142: paciente novo ganha a ficha no cadastro do IDAD já no agendamento
-    const ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===soDig(a.cpf) && p.cpf_proprio!=='T') || (a.carteira && p.carteirinha && soDig(p.carteirinha)===soDig(a.carteira)) || permNorm(p.nome)===permNorm(a.paciente_nome))
-            || await pacAcharDB(a.cpf, a.carteira, a.paciente_nome);   // v163
+    let ex = S.ag.pacs.find(p=>(a.cpf && soDig(p.cpf)===soDig(a.cpf) && p.cpf_proprio!=='T') || (a.carteira && p.carteirinha && soDig(p.carteirinha)===soDig(a.carteira)) )
+            || await pacAcharDB(a.cpf, a.carteira);   // v163
+    if(!ex){ const g = await agPacIgual(a); if(g.erro) return erro('Não consegui conferir se o paciente já tem cadastro. Tente salvar de novo.');
+      if(g.l.length>1){ a._pres = g.l; a._pbusc = a._perr = false; agPacPinta(); return erro('Há '+g.l.length+' pacientes com este nome. Toque no certo, na lista abaixo do nome.'); } ex = g.l[0]||null; }
     if(ex && a.nascimento && ex.nascimento && String(ex.nascimento).slice(0,10)!==a.nascimento && !confirm('Já existe a ficha de '+ex.nome+' com nascimento '+dataBR(String(ex.nascimento).slice(0,10))+'.\nVocê digitou '+dataBR(a.nascimento)+'.\n\nÉ a mesma pessoa? OK usa a ficha que já existe.')) return erro('Nascimento diferente da ficha. Se for outra pessoa com o mesmo nome, cadastre primeiro em Cadastro do paciente.');
-    if(ex) a.paciente_id = ex.id;
+    if(ex){ a.paciente_id = ex.id; if(pacNm(ex.nome)===pacNm(a.paciente_nome)) a.paciente_nome = ex.nome; }
     else { const op = tissOp(a.operadora_id);
       const rp = await sb.from('idad_pacientes').insert({ nome:String(a.paciente_nome).trim().toUpperCase(), cpf:a.cpf||null, nascimento:a.nascimento||null, celular:soDig(a.telefone)||null,
         convenio: op.nome||null, plano:a.plano||null, carteirinha:a.carteira||null, conv_validade:a.validade||null, obs:'[Criado no agendamento pelo MR em '+dataBR(hojeISO())+']' })
