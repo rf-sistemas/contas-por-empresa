@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v380">
+<meta name="rf-versao" content="v381">
 <meta name="rf-data" content="2026-12-07">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v380',
+  versao : 'v381',
   data   : '07/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5978,7 +5978,7 @@ function pacOsHtml(id){
       '<button class="bt g mini" onclick="osDeposito()">Depósito</button><button class="bt g mini" onclick="_osMenu=\'ocor\';pacDesenhar(\''+id+'\')">Registro de Ocorrências</button></span>'+
     '<span style="display:flex;gap:6px;flex-wrap:wrap">'+(e.id?'<button class="bt g" onclick="_osEd=osNovaEd(_pacReg);_osEd._pid=\''+id+'\';_osMenu=\'itens\';pacDesenhar(\''+id+'\')">+ Nova OS</button>':'')+
       (ro?'':'<button class="bt g" id="os-gravar" onclick="osGravar()" title="Atalho: F5">Gravar OS (F5)</button>')+'<button class="bt g" onclick="osImprimirAbrir()">🖨 Imprimir (F8)</button>'+
-      (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
+      (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt g" onclick="osGuiaImprimir()" title="Imprime o papel da guia, sem gerar a guia do faturamento">🖨 Imprimir guia TISS</button><button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
       (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
       ((convBalcao(e.conv) || convPP(e.conv)) && !e.pago ? '<button class="bt" onclick="osDeposito()">💰 Receber</button>' : '')+
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ Pago'+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
@@ -6287,6 +6287,52 @@ function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   if(!e.valSenha) f.push('6 - Data de validade da senha');
   if(!String(e.indClin||'').trim() && !String(e.cid||'').trim()) f.push('23 - Indicação clínica (CID)');
   return f; }
+function osFormDe(e, p, aid, nGuia, procs, desps){ return { numeroGuia:nGuia, agendaId:aid, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
+    // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
+    numeroGuiaOperadora:e.goper||'', rn:e.rn||'N', solProfId:e.solProfId||e.profId, horaIni:osHms(e.hIni), horaFim:osHms(e.hFim||e.hIni), grauPart:e.grauPart||'12', codProfOp:(e.codProfOp||osProfCod()||'').trim(), senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
+    tipoAtend:e.tpAtd||'23', indicacao:e.indClin || (e.cid ? e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid)) : '').replace(/ - $/,''),
+    dataAut: e.dataAut||'', validadeSenha: e.valSenha||'',   // v190: vêm da OS
+    obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
+    validadeCart: e.valCart||p.dt_val||p.conv_validade||'', tipoConsulta: e.tipoCons||'1', telefone:p.celular||'' }; }
+/* ===== v381 (Renato 07/12/2026: "Polyana estava querendo IMPRIMIR a guia TISS, por isso ela entra nestas informações") =====
+   Imprimir (F8) › Guia TISS e o botão 🖨 Guia TISS imprimem o papel direto, consulta ou SP/SADT. Só grava a OS: não gera guia de faturamento, não exige senha e não mexe na fila. */
+async function osGuiaImprimir(){ const e = _osEd, p = _pacReg; if(!e || !p) return; const n = Math.max(1, Math.min(9, parseInt((document.getElementById('oi-copias')||{}).value,10)||1)); osImprimirFechar();
+  const opId = convOpId(e.conv); if(!opId || convPP(e.conv)) return aviso('Guia TISS é só para convênio.','erro');
+  if(!e.itens.some(x=>(tissIt(x.itemId)||{}).tipo==='proc')) return aviso('Lance o procedimento na OS antes de imprimir a guia.','erro');
+  if(!S.tiss.contratos.some(c=>c.operadora_id===opId)) return aviso('Os dados do IDAD neste convênio não carregaram. Aperte F5 e abra a OS de novo.','erro');
+  const g = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null; let f;
+  if(g && g.dados && g.dados.form) f = Object.assign({}, g.dados.form, { numeroGuia:g.numero_guia_prestador });
+  else { await osTipoAuto(); const a = await osGravar(true); if(!a) return; const ct = S.tiss.contratos.find(c=>c.operadora_id===opId && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===opId), procs = [], desps = [], cp = /^Planserv/i.test(tissOp(opId).nome||'') ? '00014302' : '10101012';
+    e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId)||{}; let id = tissCobr(opId, x.itemId); if(tissSemCobr(it)) id = (S.tiss.itens.find(i=>i.codigo===cp && i.tabela==='22')||{ id }).id; (it.tipo!=='proc' ? desps : procs).push({ itemId:id, qtd:x.qtd||1, valor:x.valor, red:x.red||1 }); });
+    f = Object.assign({ opId, ctId:ct.id, tipo: procs.length===1 && !desps.length && osEhConsulta(e) ? 'consulta' : 'sadt' }, osFormDe(e, p, a.id, osGuiaNum(e, a.os_numero), procs, desps)); }
+  f._cop = n; f._solData = e.solic||e.data; if(f.tipo==='consulta') tissGcImprimir(f); else tissSpImprimir(f); }
+function tissSpImprimir(f){ f = f || S.tiss.form; osPrintHtml('Guia SP-SADT '+(f.numeroGuia||''), tissSpCss(), Array(f._cop||1).fill(tissSpHtml(f)).join('')); }
+function tissSpCss(){ return '@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}.g{border:1.3px solid #000;border-radius:5px;padding:4px 7px;page-break-after:always}.g:last-child{page-break-after:auto}'+
+  '.h{display:flex;align-items:center;margin-bottom:3px}.h .o{font-weight:800;font-size:16px;width:22%}.h .t{flex:1;text-align:center;font-weight:800;font-size:13px;line-height:1.15}.h .n{width:24%;text-align:right;font-weight:700;font-size:12px}'+
+  '.l{display:flex;gap:3px;margin-bottom:2px}.b{border:1px solid #000;border-radius:3px;padding:1px 4px;min-width:0;height:24px;overflow:hidden}.b span{display:block;font-size:7px;white-space:nowrap}.b b{display:block;font-size:10.5px;font-weight:400;white-space:nowrap;overflow:hidden}'+
+  '.s{background:#ccc;font-weight:800;font-size:8.5px;padding:1px 5px;margin:2px 0}table{width:100%;border-collapse:collapse;border:1px solid #000;margin-bottom:2px}th{font-size:7px;font-weight:400;text-align:left;padding:1px 4px;white-space:nowrap}td{font-size:9.5px;padding:0 4px;height:13px;white-space:nowrap;overflow:hidden;border-top:1px dotted #aaa}'+
+  '.a{height:30px}.r{font-size:7.5px;margin-top:2px}'; }
+function tissSpHtml(f){ const d = tissGcDados(f), prof = d.prof, sol = S.tiss.profs.find(x=>x.id===f.solProfId) || (f.solNome ? { nome:f.solNome, numero:f.solCrm, uf:f.solUf, cbo:f.solCbo, id:1 } : prof), nf = v => v==null || v==='' ? '' : Number(v).toFixed(2).replace('.',','), hm = t => String(t||'').slice(0,5), dt = v => v ? dataBR(v) : '';
+  const B = (n, r, v, w, c) => '<div class="b'+(c?' '+c:'')+'" style="flex:'+(w||1)+' 1 0"><span>'+n+' - '+r+'</span><b>'+(v || v===0 ? esc(String(v)) : '&nbsp;')+'</b></div>', L = (...c) => '<div class="l">'+c.join('')+'</div>', Sx = t => '<div class="s">'+t+'</div>';
+  const T = (cab, lin, min) => { const l = lin.slice(); while(l.length<min) l.push(cab.map(()=>'')); return '<table><tr>'+cab.map(c=>'<th'+(c[1]?' style="width:'+c[1]+'"':'')+'>'+c[0]+'</th>').join('')+'</tr>'+l.map(r=>'<tr>'+r.map(v=>'<td>'+(v===''||v==null?'&nbsp;':esc(String(v)))+'</td>').join('')+'</tr>').join('')+'</table>'; };
+  const P = f.procs.map(x=>Object.assign({ it:tissIt(x.itemId)||{} }, x)), tot = P.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||1)*(+x.red||1)),0), D = {}; (f.desps||[]).forEach(x=>{ const k = String((tissIt(x.itemId)||{}).codigo_despesa||'03').padStart(2,'0'); D[k] = (D[k]||0)+tissN((+x.valor||0)*(+x.qtd||1)*(+x.red||1)); });
+  const taxas = (D['05']||0)+(D['07']||0), ger = tot+Object.keys(D).reduce((s,k)=>s+D[k],0);
+  return '<div class="g"><div class="h"><div class="o">'+esc(d.op.nome||'')+'</div><div class="t">GUIA DE SERVIÇO PROFISSIONAL / SERVIÇO AUXILIAR DE<br>DIAGNÓSTICO E TERAPIA - SP/SADT</div><div class="n">2 - Nº Guia no Prestador<br>'+esc(f.numeroGuia||'')+'</div></div>'+
+    L(B(1,'Registro ANS',d.ans,1),B(3,'Número da Guia Principal',f.guiaPrincipal,2),B(4,'Data da Autorização',dt(f.dataAut),1.2),B(5,'Senha',f.senha,2),B(6,'Data de Validade da Senha',dt(f.validadeSenha),1.3),B(7,'Número da Guia Atribuído pela Operadora',f.numeroGuiaOperadora,2))+
+    Sx('Dados do Beneficiário')+L(B(8,'Número da Carteira',f.carteira,2),B(9,'Validade da Carteira',dt(f.validadeCart),1),B(10,'Nome',String(f.paciente||'').toUpperCase(),4),B(89,'Nome Social',String(f.nomeSocial||'').toUpperCase(),2),B(12,'Atendimento a RN',f.rn||'N',.8))+
+    Sx('Dados do Solicitante')+L(B(13,'Código na Operadora',d.codOp,1.5),B(14,'Nome do Contratado',d.contratado,4))+
+    L(B(15,'Nome do Profissional Solicitante',String(sol.nome||'').toUpperCase(),4),B(16,'Conselho Profissional',sol.id?'06':'',1),B(17,'Número no Conselho',sol.numero,1.2),B(18,'UF',sol.id?osUfSigla(sol.uf):'',.5),B(19,'Código CBO',sol.cbo,1),B(20,'Assinatura do Profissional Solicitante','',3))+
+    Sx('Dados da Solicitação / Procedimentos ou Itens Assistenciais Solicitados')+L(B(21,'Caráter do Atendimento',f.carater||'1',1),B(22,'Data da Solicitação',dt(f._solData||f.data),1),B(23,'Indicação Clínica',f.indicacao,5),B(90,'Indicador de Cobertura Especial',f.cobertura,1.4))+
+    T([['24 - Tabela','7%'],['25 - Código do Procedimento','14%'],['26 - Descrição'],['27 - Qtde. Solic.','9%'],['28 - Qtde. Aut.','9%']], P.map(x=>[x.it.tabela,x.it.codigo,x.it.descricao,x.qtd||1,f.senha ? x.qtd||1 : '']), 5)+
+    Sx('Dados do Contratado Executante')+L(B(29,'Código na Operadora',d.codOp,1.5),B(30,'Nome do Contratado',d.contratado,4),B(31,'Código CNES',d.cnes,1))+
+    Sx('Dados do Atendimento')+L(B(32,'Tipo de Atendimento',f.tipoAtend,1),B(33,'Indicação de Acidente (acidente ou doença relacionada)',f.acidente||'9',2),B(34,'Tipo de Consulta',f.tipoAtend==='04'?f.tipoConsulta:'',1),B(35,'Motivo de Encerramento do Atendimento','',1.6),B(91,'Regime de Atendimento',f.regime||'01',1),B(92,'Saúde Ocupacional',f.saudeOcup,1))+
+    Sx('Dados da Execução / Procedimentos e Exames Realizados')+
+    T([['36 - Data','8%'],['37 - Hora Inicial','6%'],['38 - Hora Final','6%'],['39 - Tabela','5%'],['40 - Código do Procedimento','11%'],['41 - Descrição'],['42 - Qtde.','5%'],['43 - Via','4%'],['44 - Téc.','4%'],['45 - Fator Red./Acrésc.','8%'],['46 - Valor Unitário (R$)','9%'],['47 - Valor Total (R$)','8%']], P.map(x=>[dt(f.data),hm(f.horaIni),hm(f.horaFim),x.it.tabela,x.it.codigo,x.it.descricao,x.qtd||1,'','',nf(x.red||1),nf(x.valor),x.valor==null?'':nf((+x.valor||0)*(+x.qtd||1)*(+x.red||1))]), 5)+
+    Sx('Identificação do(s) Profissional(is) Executante(s)')+
+    T([['48 - Seq. Ref.','6%'],['49 - Grau Part.','6%'],['50 - Código na Operadora / CPF','16%'],['51 - Nome do Profissional'],['52 - Conselho Profissional','11%'],['53 - Número no Conselho','11%'],['54 - UF','4%'],['55 - Código CBO','9%']], P.slice(0,4).map((x,k)=>[k+1,f.grauPart||'12',f.codProfOp||prof.cpf||'',String(prof.nome||'').toUpperCase(),d.conselho,d.numero,d.uf,d.cbo]), 2)+
+    L(B(56,'Data de Realização de Procedimentos em Série / 57 - Assinatura do Beneficiário ou Responsável','',1))+L(B(58,'Observação / Justificativa',f.obs,1))+
+    L(B(59,'Total de Procedimentos (R$)',nf(tot)),B(60,'Total de Taxas e Aluguéis (R$)',nf(taxas)),B(61,'Total de Materiais (R$)',nf(D['03']||0)),B(62,'Total de OPME (R$)',nf(D['08']||0)),B(63,'Total de Medicamentos (R$)',nf(D['02']||0)),B(64,'Total de Gases Medicinais (R$)',nf(D['01']||0)),B(65,'Total Geral (R$)',nf(ger)))+
+    L(B(66,'Assinatura do Responsável pela Autorização','',1,'a'),B(67,'Assinatura do Beneficiário ou Responsável','',1,'a'),B(68,'Assinatura do Contratado','',1,'a'))+'<div class="r">'+esc(tissGcRodape(f))+'</div></div>'; }
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
   { const L = e.itens.filter(x=>x.itemId).map(x=>tissIt(x.itemId)); if(L.length && L.every(tissSemCobr) && !confirm(L[0].descricao+' não é cobrada do convênio.\n\nGerar a guia assim mesmo?')) return; }
@@ -6305,13 +6351,7 @@ async function osGuia(){
   const cons = procs.length===1 && !desps.length && tissEhCons(tissIt(procs[0].itemId));
   S.tiss.filtro = e.conv; tissGuiaNova(cons ? 'consulta' : 'sadt');
   const f = S.tiss.form, p = _pacReg; let nGuia = osGuiaNum(e, a.os_numero); if(!String(e.guia||'').trim() && osGuiaRegra(e)==='auto' && S.tiss.guias.some(g=>g.operadora_id===f.opId && String(g.numero_guia_prestador)===nGuia)) nGuia = '';   // v372: nº automático já usado em outra guia → segue a sequência
-  Object.assign(f, { numeroGuia:nGuia, agendaId:a.id, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:e.profId, solProfId:e.profId, procs, desps,
-    // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
-    numeroGuiaOperadora:e.goper||'', rn:e.rn||'N', solProfId:e.solProfId||e.profId, horaIni:osHms(e.hIni), horaFim:osHms(e.hFim||e.hIni), grauPart:e.grauPart||'12', codProfOp:(e.codProfOp||osProfCod()||'').trim(), senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
-    tipoAtend:e.tpAtd||'23', indicacao:e.indClin || (e.cid ? e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid)) : '').replace(/ - $/,''),
-    dataAut: e.dataAut||'', validadeSenha: e.valSenha||'',   // v190: vêm da OS
-    obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
-    validadeCart: e.valCart||p.dt_val||p.conv_validade||'', tipoConsulta: e.tipoCons||'1', telefone:p.celular||'' });
+  Object.assign(f, osFormDe(e, p, a.id, nGuia, procs, desps));
   tissGuiaModal();
 }
 async function osDeposito(){ const e = _osEd;
@@ -6378,7 +6418,7 @@ function osImprimirAbrir(){
       '<label style="margin:0;cursor:pointer"><input type="checkbox" id="oi-abramge" style="width:auto"> Formato ABRAMGE</label></div>'+
     '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:16px">'+
       '<span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt g" onclick="aviso(\'Relatório de internação — em construção no Sistema MR.\')">Relat. Intern…</button>'+
-        (convBalcao(e.conv)||convPP(e.conv) ? '' : '<button type="button" class="bt g" onclick="osImprimirFechar();osGuia()">Guia TISS…</button>')+'</span>'+
+        (convBalcao(e.conv)||convPP(e.conv) ? '' : '<button type="button" class="bt g" style="background:#0a6cf0;color:#fff;border-color:#0a6cf0" onclick="osGuiaImprimir()">🖨 Imprimir guia TISS</button>')+'</span>'+
       '<span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt" onclick="osImprimir()">OK</button><button type="button" class="bt g" onclick="osImprimirFechar()">Cancelar</button><button type="button" class="bt g" onclick="osImprimir()">Impressora</button></span></div></div>';
   document.body.appendChild(d);
 }
@@ -11065,7 +11105,8 @@ function tissGuiaModal(){
   h += lin(I('obs','Observação (vai na guia)'));
   h += '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px">'+
     (f.id && f.status==='aberta' ? '<button class="bt g" style="color:#dc2626" onclick="tissGuiaCancelar()">Cancelar guia</button>' : '')+
-    '<button class="bt g" onclick="fecharModal()">Fechar</button>'+(ro?'':'<button class="bt" onclick="tissGuiaSalvar()">'+(f.agendaId && !f.id ? 'Finalizar atendimento e gerar guia' : 'Salvar guia')+'</button>')+'</div>';
+    (f.tipo==='sadt' && f.id ? '<button class="bt g" onclick="tissSpImprimir()">🖨 Imprimir guia</button>' : '')+
+    '<button class="bt g" onclick="fecharModal()">Fechar</button>'+(ro?'':f.tipo!=='consulta' && f.tipo!=='sadt' ? '<button class="bt" onclick="tissGuiaSalvar()">Salvar guia</button>' : '<button class="bt g" onclick="tissGuiaSalvar()">Só salvar</button><button class="bt" onclick="tissGuiaSalvar(true)">🖨 Salvar guia e imprimir</button>')+'</div>';
   abrirModal(h);
 }
 /* ---------- v146: Guia de Consulta no formato do papel TISS (idêntica à guia impressa da operadora / Smart) ---------- */
@@ -11135,8 +11176,8 @@ function tissGuiaConsultaModal(){
   if(!v4) h += '<div style="font-size:12px;color:var(--fraco);margin-top:6px">Os campos 27 e 29 só existem no padrão TISS 4 — este convênio está na versão '+esc(d.op.versao||'?')+'.</div>';
   h += '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px">'+
     (f.id && f.status==='aberta' ? '<button class="bt g" style="color:#dc2626" onclick="tissGuiaCancelar()">Cancelar guia</button>' : '')+
-    (f.id ? '<button class="bt g" onclick="tissGcImprimir()">Imprimir guia</button>' : '')+
-    '<button class="bt g" onclick="fecharModal()">Fechar</button>'+(ro?'':'<button class="bt" onclick="tissGuiaSalvar()">'+(f.agendaId && !f.id ? 'Finalizar atendimento e gerar guia' : 'Salvar guia')+'</button>')+'</div>';
+    '<button class="bt g" onclick="tissGcImprimir()">🖨 Imprimir guia</button>'+
+    '<button class="bt g" onclick="fecharModal()">Fechar</button>'+(ro?'':f.tipo!=='consulta' && f.tipo!=='sadt' ? '<button class="bt" onclick="tissGuiaSalvar()">Salvar guia</button>' : '<button class="bt g" onclick="tissGuiaSalvar()">Só salvar</button><button class="bt" onclick="tissGuiaSalvar(true)">🖨 Salvar guia e imprimir</button>')+'</div>';
   abrirModal(h);
 }
 function tissGcRodape(f){ const u = (S.perfil && (S.perfil.nome || S.perfil.email)) || '';
@@ -11148,8 +11189,8 @@ function tissGcProc(rot){ const f = S.tiss.form, cod = String(rot||'').split(' �
 function tissGcValor(v){ const f = S.tiss.form; if(!f.procs[0]) return aviso('Informe primeiro o código do procedimento.','erro');
   f.procs[0].valor = v===''?null:Number(v); f.procs[0].auto = false; }
 function tissGcRecalc(){ const f = S.tiss.form; f.procs.forEach(x=>{ if(x.auto!==false){ const v = tissPreco(f.opId, x.itemId, f.data); if(v!=null) x.valor = v; } }); tissGuiaModal(); }
-function tissGcImprimir(){
-  const f = S.tiss.form, d = tissGcDados(f), op = (lista, v) => v || '';
+function tissGcImprimir(ff){
+  const f = ff || S.tiss.form, d = tissGcDados(f), op = (lista, v) => v || '';
   const B = (n, rot, val, w, alto) => '<td colspan="'+(w||1)+'"><div class="b'+(alto?' a':'')+'"><span>'+n+' - '+rot+'</span><b>'+(val?esc(String(val)):'&nbsp;')+'</b></div></td>';
   const L = (...c) => '<table class="l"><tr>'+c.join('')+'</tr></table>';
   const S2 = t => '<div class="s">'+t+'</div>';
@@ -11159,7 +11200,7 @@ function tissGcImprimir(){
     '.h{display:flex;align-items:center}.h .o{font-weight:800;font-size:20px;width:30%}.h .t{flex:1;text-align:center;font-weight:800;font-size:22px}.h .t small{display:block;font-size:10px;font-weight:400}.h .n{width:30%;text-align:right;font-weight:700;font-size:14px}'+
     '.l{width:calc(100% + 8px);border-collapse:separate;border-spacing:4px 0;margin:0 -4px 5px;table-layout:fixed}.l td{padding:0;vertical-align:top}'+
     '.b{border:1px solid #000;border-radius:4px;padding:2px 6px 3px;min-height:34px}.b span{display:block;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.b b{display:block;font-size:14px;font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden}.b.a{min-height:58px}'+
-    '.s{background:#ccc;font-weight:800;font-size:11.5px;padding:2px 6px;margin:6px 0 5px}.r{font-size:9.5px;margin-top:6px}</style></head><body><div class="g">'+
+    '.s{background:#ccc;font-weight:800;font-size:11.5px;padding:2px 6px;margin:6px 0 5px}.r{font-size:9.5px;margin-top:6px}.g{page-break-after:always}.g:last-child{page-break-after:auto}</style></head><body>'+('<div class="g">'+
     '<div class="h"><div class="o">'+esc(d.op.nome||'')+'</div><div class="t">GUIA DE CONSULTA<small>'+esc(d.op.versao||'')+'</small></div><div class="n">2 - Nº Guia no Prestador: '+esc(f.numeroGuia||'')+'</div></div>'+
     L(B(1,'Registro ANS',d.ans,1),B(3,'Número da Guia Atribuído pela Operadora',f.numeroGuiaOperadora,2),'<td colspan="1"><div class="b"><span>Número Autorização</span><b>'+(f.numeroAutorizacao?esc(String(f.numeroAutorizacao)):'&nbsp;')+'</b></div></td>')+S2('Dados do Beneficiário')+
     L(B(4,'Número da carteira',f.carteira,3),B(5,'Validade da Carteira',f.validadeCart?dataBR(f.validadeCart):'',2),B(6,'Atendimento a RN (Sim ou Não)',f.rn||'N',1))+
@@ -11170,7 +11211,7 @@ function tissGcImprimir(){
     L(B(17,'Indicação de Acidente (acidente ou doença relacionada)',f.acidente||'9',2),B(27,'Indicador de Cobertura Especial',f.cobertura,2),B(28,'Regime de Atendimento',f.regime||'01',1),B(29,'Saúde Ocupacional',f.saudeOcup,1))+
     L(B(18,'Data do Atendimento',dataBR(f.data),2),B(19,'Tipo de Consulta',f.tipoConsulta||'1',1),B(20,'Tabela',d.it?d.it.tabela:'',1),B(21,'Código do Procedimento',d.it?d.it.codigo:'',2),B(22,'Valor do Procedimento',valor,2))+
     L(B(23,'Observação / Justificativa',f.obs,1))+L(B(24,'Assinatura do Profissional Executante','',1,1),B(25,'Assinatura do Beneficiário ou Responsável','',1,1))+
-    '<div class="r">'+esc(tissGcRodape(f))+'</div></div></body></html>';
+    '<div class="r">'+esc(tissGcRodape(f))+'</div></div>').repeat(f._cop||1)+'</body></html>';
   let fr = document.getElementById('gc-print'); if(fr) fr.remove();
   fr = document.createElement('iframe'); fr.id = 'gc-print'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
   const doc = fr.contentWindow.document; doc.open(); doc.write(html); doc.close();
@@ -11285,7 +11326,7 @@ function tissValidar(f){
     if(fl.length) return 'A guia não foi gravada. Falta: '+fl.join(' · '); }
   return null;
 }
-async function tissGuiaSalvar(){
+async function tissGuiaSalvar(imp){   // v381: salva e já imprime o papel; a guia continua aberta na tela
   { const ct = tissCt(S.tiss.form.ctId); if(ct.id && ct.codigo_operadora && !tissCtNome(ct)){ if(!(await tissCtPedirNome(ct.id, true))) return alert('A guia não foi gravada: o código '+ct.codigo_operadora+' precisa ter o nome do contratado (campo 10).'); } }   // v174
   const f = S.tiss.form, erro = tissValidar(f); if(erro) return aviso(erro,'erro');
   try{
@@ -11303,7 +11344,8 @@ async function tissGuiaSalvar(){
     const i = S.tiss.guias.findIndex(g=>g.id===r.data.id); if(i>=0) S.tiss.guias[i] = r.data; else S.tiss.guias.unshift(r.data);
     if(f.smartPendId){ await sb.from('idad_smart_pend').update({ situacao:'guia_gerada', guia_id:r.data.id, atualizado_em:new Date().toISOString() }).eq('id', f.smartPendId); S.sp.lista = (S.sp.lista||[]).filter(x=>x.id!==f.smartPendId); }   // v264
     S.modal = null; aviso('Guia '+num+' salva ('+brl(r.data.valor_total)+').');
-    if(typeof agDepoisDaGuia==='function' && (f.agendaId || !f.pacienteId)) agDepoisDaGuia(f, r.data);
+    if(typeof agDepoisDaGuia==='function' && (f.agendaId || !f.pacienteId)) await agDepoisDaGuia(f, r.data);
+    if(imp===true){ tissGuiaAbrir(r.data.id); (f.tipo==='consulta' ? tissGcImprimir : tissSpImprimir)(Object.assign({}, f)); aviso('✔ Guia '+num+' salva. Abrindo a impressão…'); }
   }catch(e){ aviso('Não salvou: '+(e.message||e),'erro'); }
 }
 async function tissGuiaCancelar(){ const f = S.tiss.form; if(!confirm('Cancelar esta guia? Ela não entra em lote.')) return;
