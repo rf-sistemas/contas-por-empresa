@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v395">
+<meta name="rf-versao" content="v396">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v395',
+  versao : 'v396',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5898,7 +5898,7 @@ function pacOsHtml(id){
   if(!S.tiss._pctOk){ S.tiss._pctOk = true; pctCarregar(); }   // v189
   if(p && p.prontuario && _pacCid.pront!==p.prontuario) setTimeout(()=>osCidCarregar(p.prontuario), 0);   // v200
   if(!_osEd || (_osEd._pid!==id)){ const a = _pacOS.lista.find(x=>x.id===_pacOS.sel); _osEd = a ? osDeAgenda(a, p) : osNovaEd(p); _osEd._pid = id; }
-  osTrocaAuto();   // v395
+  osTrocaAuto(); osAuxAuto();   // v395/v396
   if(_osEd && !_osEd.guia_id && convOpId(_osEd.conv)) _osEd.itens.forEach(x=>{ if(x.itemId && x.auto!==false && x.valor==null){ const v = tissPreco(convOpId(_osEd.conv), x.itemId, _osEd.data); if(v!=null) x.valor = v; } });   // v374: OS gravada sem o valor recebe o preço do convênio ao abrir
   const e = _osEd, gOS = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null;
   const ro = e.status==='atendido' && e.guia_id && !(gOS && gOS.status==='aberta') ? ' disabled' : '';   // v174: com a guia ainda ABERTA (fora de lote) a OS continua editável
@@ -6096,7 +6096,7 @@ function osMenuHtml(id, ro){
   const tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
   const stFat = e.guia_id ? ((TISS_ST[(S.tiss.guias.find(g=>g.id===e.guia_id)||{}).status]||['Faturado'])[0]) : (convBalcao(e.conv) ? (e.pago?'Pago':'A receber') : convPP(e.conv) ? (e.ppFech?'No fechamento do pré-pago':'A faturar · pré-pago') : 'A faturar');
   const pNome = p => esc(p.nome.split(' ').slice(0,2).join(' '));
-  const selProf = (k, i, x, vazio) => '<select style="width:112px" onchange="_osEd.itens['+i+'].'+k+'=this.value"'+ro+'><option value="">'+vazio+'</option>'+profs.map(p=>'<option value="'+p.id+'"'+(x[k]===p.id?' selected':'')+'>'+pNome(p)+'</option>').join('')+'</select>';
+  const selProf = (k, i, x, vazio) => '<select style="width:112px" onchange="_osEd.itens['+i+'].'+k+'=this.value;'+(k==='auxId' ? '_osEd.itens['+i+'].auxM=true' : 'pacDesenhar(\''+id+'\')')+'"'+ro+'><option value="">'+vazio+'</option>'+profs.map(p=>'<option value="'+p.id+'"'+(x[k]===p.id?' selected':'')+'>'+pNome(p)+'</option>').join('')+'</select>';
   // v155: mesmas colunas e ordem do Smart: Tp · Código · Descrição · Qtd · Setor · St · Médico · Auxiliar · CH · Valor · Cód. Conv · Tab. · Senha · Status Fat.
   return '<div style="overflow-x:auto"><table class="ostb" style="font-size:13px"><thead><tr><th>Tp</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Setor</th><th>St</th><th>Médico</th><th>Auxiliar</th><th>CH</th><th style="text-align:right">Valor</th><th>Cód. Conv</th><th>Tab.</th><th>Senha</th><th>Status Fat.</th><th></th></tr></thead><tbody>'+
     e.itens.map((x,i)=>{ const it = tissIt(x.itemId), itC = it && convOpId(e.conv) && !convPP(e.conv) ? tissIt(tissCobr(convOpId(e.conv), it.id)) : null;
@@ -6262,7 +6262,7 @@ async function osGravar(quieto){ if(document.getElementById('osag-win')) return 
   await osTipoAuto();   // v379
   if(!e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
-  osTrocaAuto();   // v395
+  osTrocaAuto(); osAuxAuto();   // v395/v396
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
   const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','tipoConsM','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guia','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm'].forEach(k=>os[k]=e[k]);
@@ -10985,6 +10985,8 @@ function osTrocas(){ const e = _osEd, opId = e && convOpId(e.conv), n = c => Str
   return e.itens.map((x,i)=>{ const it = x.itemId && tissIt(x.itemId); if(!it || it.tipo!=='proc' || /CONSULTA|REVIS/i.test(it.descricao||'') || S.tiss.precos.some(q=>q.operadora_id===opId && q.item_id===it.id)) return null; const d = (S.tiss.depara||[]).find(q=>q.operadora_id===opId && n(q.codigo)===n(it.codigo)), para = d && d.item_id!==it.id && tissIt(d.item_id); return para ? { i, it, para } : null; }).filter(Boolean); }
 function osTroca(i){ const r = osTrocas().find(q=>q.i===i); if(!r) return; _osEd.itens.splice(i, 1); pacDesenhar(_pacReg.id); }
 /* v395 (Renato 08/12/2026: "o código que tem que aparecer é o 43010202, deixa como está no Smart"): a coluna Código fica com o código que a recepção usa (x.codDig) e a Cód. Conv com o do convênio, que é o que vai na guia. */
+/* v396 (Renato 08/12/2026: "sempre que ela escolher o médico, o auxiliar já vem preenchido; se tiver mudança ela muda"): auxiliar = médico da linha (ou o da OS) até a recepção escolher outro (auxM). */
+function osAuxAuto(){ const e = _osEd; if(!e || e.guia_id) return; e.itens.forEach(x=>{ if(!x.itemId || x.auxM) return; const m = x.profId || e.profId || ''; if(!x.auxId || x.auxId===x.auxA || x.auxId===m){ x.auxId = m; x.auxA = m; } }); }
 function osTrocaAuto(){ const e = _osEd; if(!e || e.guia_id || e.status==='cancelado') return false; let n = 0;
   for(const r of osTrocas().reverse()){ if(!/^\d{8}$/.test(r.it.codigo) || e.itens.some(x=>x.itemId===r.para.id)) continue;
     const x = e.itens[r.i]; x.codDig = r.it.codigo; x.itemId = r.para.id; x.codConv = ''; x.auto = true; x.valor = tissPreco(convOpId(e.conv), r.para.id, e.data); osPacotes(r.i); n++; }
