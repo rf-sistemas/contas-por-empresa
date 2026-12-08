@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v384">
+<meta name="rf-versao" content="v385">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v384',
+  versao : 'v385',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6304,6 +6304,7 @@ function osFormDe(e, p, aid, nGuia, procs, desps){ return { numeroGuia:nGuia, ag
    Imprimir (F8) › Guia TISS e o botão 🖨 Guia TISS imprimem o papel direto, consulta ou SP/SADT. Só grava a OS: não gera guia de faturamento, não exige senha e não mexe na fila. */
 async function osGuiaImprimir(){ const e = _osEd, p = _pacReg; if(!e || !p) return; const n = Math.max(1, Math.min(9, parseInt((document.getElementById('oi-copias')||{}).value,10)||1)); osImprimirFechar();
   const opId = convOpId(e.conv); if(!opId || convPP(e.conv)) return aviso('Guia TISS é só para convênio.','erro');
+  if(e.itens.some(x=>x.itemId && x.itemId===agAdmIt())) return aviso('Motivo sem cobrança não tem guia. Se virou consulta ou exame, troque o procedimento na OS.','erro');
   if(!e.itens.some(x=>(tissIt(x.itemId)||{}).tipo==='proc')) return aviso('Lance o procedimento na OS antes de imprimir a guia.','erro');
   if(!S.tiss.contratos.some(c=>c.operadora_id===opId)) return aviso('Os dados do IDAD neste convênio não carregaram. Aperte F5 e abra a OS de novo.','erro');
   const g = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null; let f;
@@ -6341,6 +6342,7 @@ function tissSpHtml(f){ const d = tissGcDados(f), prof = d.prof, sol = S.tiss.pr
     L(B(66,'Assinatura do Responsável pela Autorização','',1,'a'),B(67,'Assinatura do Beneficiário ou Responsável','',1,'a'),B(68,'Assinatura do Contratado','',1,'a'))+'<div class="r">'+esc(tissGcRodape(f))+'</div></div>'; }
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
+  if(e.itens.some(x=>x.itemId && x.itemId===agAdmIt())) return aviso('Motivo sem cobrança não tem guia. Se virou consulta ou exame, troque o procedimento na OS.','erro');   // v385
   { const L = e.itens.filter(x=>x.itemId).map(x=>tissIt(x.itemId)); if(L.length && L.every(tissSemCobr) && !confirm(L[0].descricao+' não é cobrada do convênio.\n\nGerar a guia assim mesmo?')) return; }
   await osTipoAuto(); if(_osEd!==e) return;
   if(e._cu && e._cu.dias!=null && e._cu.dias<=30 && e._cuP && osEhConsulta(e) && !e.itens.some(x=>tissSemCobr(tissIt(x.itemId))) && !confirm('Última consulta com '+agNome(e._cuP)+' em '+dataBR(e._cu.ultima)+' (há '+e._cu.dias+' dias).\nAté 30 dias costuma ser Consulta revisão, sem cobrança.\n\nGerar a guia cobrando a consulta?')) return;   // v380
@@ -6538,7 +6540,7 @@ async function filaItens(){ const f = [...new Set([].concat(..._fila.lista.map(f
   try{ const r = await sb.from('tiss_itens').select('id,codigo,descricao,tipo').in('id', f.slice(0,150)); (r.data||[]).forEach(i=>_filaIt[i.id]=i); if(_fila.aberta && (r.data||[]).length && !_fila.novo && !_fila.nota && !_fila.vai) filaDesenhar(); }catch(e){} }
 /* v375 (Renato 07/12/2026: "essa área tem que poder ser alterada para exame, revisão, revisão de cirurgia, relatório, receita, e onde escrever o procedimento"):
    a recepção toca em "O que vai fazer" e muda; fica em agenda.fila_vai (a troca entra na auditoria). Exame passa o atendimento para exame e ele aparece na Captura de imagens. */
-const FILA_VAI = [['consulta','Consulta'],['exame','Exame'],['revisao','Revisão'],['revcir','Revisão de cirurgia'],['relatorio','Relatório'],['receita','Receita'],['outro','Outro']];
+const FILA_VAI = [['consulta','Consulta'],['exame','Exame'],['revisao','Revisão'],['revcir','Revisão de cirurgia'],['relatorio','Relatório'],['receita','Receita'],['outro','Outro'],['adm','Sem cobrança']];
 /* ===== v378 (Renato 07/12/2026: "criar um botão para duplicidade, que coloca esses dois nomes como um só"): JUNTAR CADASTROS.
    A recepção escolhe qual nome fica; fichas, laudos, fotos, guias, histórico do Smart e agenda passam para ele (RPC paciente_juntar) e os dois horários do mesmo dia viram um.
    Nada é apagado: a ficha repetida some das buscas e dá para desfazer. Nascimento ou CPF diferentes não deixa juntar. ===== */
@@ -6584,25 +6586,27 @@ async function jnSalvar(mesmo){ const J = _jn; if(!J || J.s || !J.fica) return; 
 async function jnDesfaz(id, b){ if(!confirm('Separar de novo os dois cadastros?')) return; b.disabled = true; let r; try{ r = await sb.rpc('paciente_desjuntar', { p_id:id }); }catch(e){ r = { error:e }; } if(r.error){ b.disabled = false; if(_jn){ _jn.erro = r.error.message||String(r.error); jnDes(); } return; } jnFim(null, _jn); aviso('✔ Desfeito. Os cadastros voltaram a ser separados.','ok'); }
 function jnFim(sai, J){ jnFechar(); if(sai) [S.idad && S.idad.pac, S.ag && S.ag.pacs].forEach(l=>{ if(!Array.isArray(l)) return; const i = l.findIndex(x=>x.id===sai); if(i>=0) l.splice(i, 1); });
   if(J && J.deFicha) fecharModal(); if(_fila.aberta){ _fila.sel = null; _fila.nota = null; filaAbrir(); } if(S.ag && S.ag.carregado && typeof agCarregar==='function') Promise.resolve(agCarregar()).catch(()=>{}); }
-function filaVaiAbrir(id){ const a = _fila.lista.find(x=>x.id===id); if(!a || !filaMexe()) return; const t = a.fila_vai || ''; let op = a.tipo==='consulta' ? 'consulta' : 'exame', tx = '';
-  if(t){ const c = FILA_VAI.filter(o=>o[0]!=='exame' && o[0]!=='outro').sort((x,y)=>y[1].length-x[1].length).find(o=>t===o[1].toUpperCase() || t.indexOf(o[1].toUpperCase()+' · ')===0); if(c){ op = c[0]; tx = t.slice(c[1].length).replace(/^ · /,''); } else { op = a.tipo==='consulta' ? 'outro' : 'exame'; tx = t==='EXAME' ? '' : t; } }
+function filaVaiAbrir(id){ const a = _fila.lista.find(x=>x.id===id); if(!a || !filaPoe()) return; const t = a.fila_vai || ''; let op = a.tipo==='consulta' ? 'consulta' : 'exame', tx = '';
+  if(t){ const c = FILA_VAI.filter(o=>['exame','outro','adm'].indexOf(o[0])<0).sort((x,y)=>y[1].length-x[1].length).find(o=>t===o[1].toUpperCase() || t.indexOf(o[1].toUpperCase()+' · ')===0); if(c){ op = c[0]; tx = t.slice(c[1].length).replace(/^ · /,''); } else { op = a.tipo==='consulta' ? 'outro' : 'exame'; tx = t==='EXAME' ? '' : t; } }
   else if(op==='exame') tx = filaVai(a);
+  if(agAdm(a)){ op = 'adm'; tx = t; }
   _fila.sel = id; _fila.nota = null; _fila.novo = null; _fila.mover = null; _fila.vai = { id, op, tx }; filaDesenhar(); const e = document.getElementById('fv-box'); if(e) e.scrollIntoView({ block:'nearest' }); }
 function filaVaiEd(){ const v = _fila.vai, a = v && _fila.lista.find(x=>x.id===v.id); if(!a) return ''; const ex = [...new Set(((S.tiss||{}).itens||[]).filter(i=>i.tipo==='proc' && !/CONSULTA|TAXA|ALUGUEL/i.test(i.descricao||'')).sort((x,y)=>(y.usos||0)-(x.usos||0)).map(i=>String(i.descricao||'').trim()).filter(Boolean))].slice(0,150);
   return '<div id="fv-box" style="margin:0 16px 10px;padding:12px;border:2px solid #0a6cf0;border-radius:10px;background:#f0f7ff;color:#0f172a"><b>O que '+esc(a.paciente_nome||'')+' vai fazer?</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'+
-    FILA_VAI.map(o=>'<button type="button" class="bt'+(v.op===o[0]?'':' g')+'" style="padding:10px 14px" onclick="_fila.vai.op=\''+o[0]+'\';filaDesenhar();document.getElementById(\'fv-tx\').focus()">'+o[1]+'</button>').join('')+'</div>'+
+    FILA_VAI.filter(o=>o[0]!=='adm' || (a.tipo==='consulta' && agAdmIt() && (filaMexe() || agAdm(a)))).map(o=>'<button type="button" class="bt'+(v.op===o[0]?'':' g')+'" style="padding:10px 14px" onclick="_fila.vai.op=\''+o[0]+'\';filaDesenhar();document.getElementById(\'fv-tx\').focus()">'+o[1]+'</button>').join('')+'</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="fv-tx" list="fv-ex" autocomplete="off" maxlength="160" value="'+esc(v.tx)+'" oninput="_fila.vai.tx=this.value" onkeydown="if(event.keyCode===13)filaVaiSalvar()" placeholder="'+(v.op==='exame'?'Qual exame? Ex.: COLONOSCOPIA':v.op==='outro'?'Escreva o que vai fazer':'Escreva o procedimento, se precisar')+'" style="flex:1;min-width:240px;margin:0"><datalist id="fv-ex">'+(v.op==='exame'?ex.map(x=>'<option value="'+esc(x)+'">').join(''):'')+'</datalist>'+
     '<button type="button" class="bt" onclick="filaVaiSalvar()">Salvar</button><button type="button" class="bt g" onclick="_fila.vai=null;filaDesenhar()">Cancelar</button></div></div>'; }
 async function filaVaiSalvar(){ const v = _fila.vai, a = v && _fila.lista.find(x=>x.id===v.id); if(!a || v._s) return; const t = String(v.tx||'').trim().replace(/\s+/g,' ').toUpperCase(), rot = (FILA_VAI.find(o=>o[0]===v.op)||['',''])[1].toUpperCase();
-  if((v.op==='exame' || v.op==='outro') && t.length<3) return aviso(v.op==='exame' ? 'Escreva qual é o exame.' : 'Escreva o que o paciente vai fazer.','erro');
-  const up = { fila_vai: v.op==='exame' || v.op==='outro' ? t : rot+(t?' · '+t:'') }, tipo = v.op==='exame' ? (a.tipo==='cirurgia' ? 'cirurgia' : 'exame') : 'consulta', temOs = ((a.os||{}).itens||[]).some(x=>x && x.itemId);
+  if((v.op==='exame' || v.op==='outro' || v.op==='adm') && t.length<3) return aviso(v.op==='exame' ? 'Escreva qual é o exame.' : 'Escreva o que o paciente vai fazer.','erro');
+  const up = { fila_vai: v.op==='exame' || v.op==='outro' || v.op==='adm' ? t : rot+(t?' · '+t:'') }, tipo = v.op==='exame' ? (a.tipo==='cirurgia' ? 'cirurgia' : 'exame') : 'consulta', temOs = ((a.os||{}).itens||[]).some(x=>x && x.itemId);
   if(!a.guia_id && !a.pago && a.tipo!==tipo && !temOs){ up.tipo = tipo; if(a.item_id) up.item_id = null; }   // com OS, guia ou pagamento já lançados, muda só o que aparece na fila
+  if(v.op==='adm' ? !agAdm(a) : agAdm(a)){ if(v.op==='adm' && (a.guia_id || a.pago || temOs)) return aviso('Este paciente já tem OS, guia ou pagamento lançado. Não dá para marcar sem cobrança.','erro'); up.item_id = v.op==='adm' ? agAdmIt() : null; }
   v._s = true; const ok = await filaUpd(a, up); v._s = false; if(!ok) return; _fila.vai = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': '+up.fila_vai+(a.tipo!==tipo ? '. A OS já lançada não mudou, confira.' : '.'),'ok'); filaDesenhar(); }
 function filaVai(a){ if(a.fila_vai) return String(a.fila_vai).toUpperCase(); const n = filaItIds(a).filter(id=>{ const i = ((S.tiss||{}).itens||[]).find(x=>x.id===id) || _filaIt[id]; return !i || !i.tipo || i.tipo==='proc'; }).map(filaItNome).filter(Boolean); if(n.length) return [...new Set(n)].join(' + ').toUpperCase();
   if(/^Smart \d+\/\d+:/.test(a.obs||'')){ const t = capProc(a); if(t) return t.toUpperCase(); } return a.tipo==='consulta' ? 'CONSULTA' : ''; }
 function filaVaiHtml(a){ const v = filaVai(a); let o = /^Smart \d+\/\d+:/.test(a.obs||'') ? String(a.obs).split(' · ').slice(2).join(' · ') : String(a.obs||''); if(!filaVeValor()) o = /^Smart/.test(a.obs||'') ? '' : capProc(a);
   if(o && v && o.toUpperCase().indexOf(v)>=0) o = '';
-  const ed = filaMexe() ? '<button type="button" class="bt g mini" style="margin-left:6px;padding:4px 9px" onclick="event.stopPropagation();filaVaiAbrir(\''+a.id+'\')" ondblclick="event.stopPropagation()">✎ Mudar</button>' : '';
+  const ed = filaPoe() ? '<button type="button" class="bt g mini" style="margin-left:6px;padding:4px 9px" onclick="event.stopPropagation();filaVaiAbrir(\''+a.id+'\')" ondblclick="event.stopPropagation()">✎ Mudar</button>' : '';
   return (v ? '<b style="color:#0a5bb5">'+esc(v)+'</b>' : '<b style="color:#b91c1c">'+(AG_TIPO[a.tipo]||'Exame').toUpperCase()+' — não informado</b>')+ed+(o ? '<div style="font-size:12px;color:#475569">'+esc(o)+'</div>' : ''); }
 function filaConv(a){ const p = _fila.pac[a.paciente_id]||{}; return (tissOp(a.operadora_id).nome || p.convenio || (a.pagamento && a.pagamento!=='convenio' ? 'PARTICULAR' : '') || '').toUpperCase(); }
 function filaLinhas(){
@@ -6651,7 +6655,7 @@ function filaDesenhar(){
       '<b>Mudar posição de '+esc(m.paciente_nome||'')+' na fila de '+esc(agNome(m.profissional_id))+':</b>'+filaPosSel(m.profissional_id, m.id, 'fm-pos')+'<button class="bt" onclick="filaMoverGravar()">Confirmar</button><button class="bt g mini" onclick="_fila.mover=null;filaDesenhar()">Cancelar</button></div>'; })() : '')+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
-      (!filaMexe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (!filaPoe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
   { const e = document.getElementById('fila-scr'), t = document.getElementById('fila-acao'); if(e){ e.scrollTop = rolo; if(t){ const f = t.offsetTop + t.offsetHeight - e.clientHeight + 6; if(f > e.scrollTop) e.scrollTop = f; } } }
@@ -6730,7 +6734,7 @@ async function filaEncerrar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); 
   if(await filaUpd(a, { atend_fim: new Date().toISOString() })){ aviso('✔ Atendimento encerrado: '+(a.paciente_nome||''),'ok'); filaDesenhar(); } }
 /* v228 (Renato/recepção, 02/12/2026): COLOCAR PACIENTE NA FILA sem agendamento, como no Smart — busca o paciente (nome, registro
    ou CPF), escolhe o médico e o procedimento/observação; entra como encaixe de hoje, "chegou" agora, no fim da fila do médico. */
-function filaNovoAbrir(){ _fila.vai = null; _fila.novo = { busca:'', res:[], pac:null, med:_fila.med||'', tipo:'consulta', obs:'', buscando:false }; filaDesenhar(); setTimeout(()=>{ const e = document.getElementById('fn-busca'); if(e) e.focus(); }, 30); }
+function filaNovoAbrir(){ if(!S.tiss.itens.some(i=>i.codigo==='ADMIDAD')) sb.from('tiss_itens').select('*').eq('codigo','ADMIDAD').then(r=>{ (r.data||[]).forEach(i=>{ if(!S.tiss.itens.some(x=>x.id===i.id) && S.tiss.itens.length) S.tiss.itens.push(i); _fila.adm = i.id; }); }); _fila.vai = null; _fila.novo = { busca:'', res:[], pac:null, med:_fila.med||'', tipo: filaMexe() ? 'consulta' : 'adm', obs:'', buscando:false }; filaDesenhar(); setTimeout(()=>{ const e = document.getElementById('fn-busca'); if(e) e.focus(); }, 30); }
 var _fnT = null;
 function filaNovoBuscar(v){ _fila.novo.busca = v; clearTimeout(_fnT); _fnT = setTimeout(async ()=>{
   const t = String(v||'').trim(); if(t.length<3){ _fila.novo.res = []; return filaNovoLista(); }
@@ -6749,24 +6753,25 @@ function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter
       : '<input id="fn-busca" placeholder="Buscar paciente: nome, registro ou CPF" value="'+esc(n.busca)+'" oninput="filaNovoBuscar(this.value)" style="margin:0 0 4px;width:100%"><div id="fn-res" style="max-height:180px;overflow:auto;background:#fff;border-radius:6px"></div>')+
     (n.pac ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
       '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Médico:</b><select id="fn-med" onchange="_fila.novo.med=this.value;filaDesenhar()" style="margin:0"><option value="">— escolha —</option>'+profs.map(x=>'<option value="'+x.id+'"'+(n.med===x.id?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select></label>'+
-      '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Tipo:</b><select onchange="_fila.novo.tipo=this.value" style="margin:0">'+[['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']].map(([k,r])=>'<option value="'+k+'"'+(n.tipo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label>'+
-      '<input placeholder="Procedimento / observação" value="'+esc(n.obs)+'" oninput="_fila.novo.obs=this.value" style="margin:0;flex:1;min-width:220px">'+
-      '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Posição:</b>'+(n.med?filaPosSel(n.med, null, 'fn-pos'):'<small style="color:var(--fraco)">escolha o médico</small>')+'</label>'+
+      '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Tipo:</b><select onchange="_fila.novo.tipo=this.value" style="margin:0">'+[['adm','Outro motivo (sem cobrança)'],['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']].map(([k,r])=>'<option value="'+k+'"'+(n.tipo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label>'+
+      '<label style="margin:0;flex:1 0 100%;display:flex;align-items:center;gap:8px"><b style="font-size:13px;white-space:nowrap">O que vai fazer:</b><input id="fn-obs" maxlength="160" autocomplete="off" placeholder="Escreva livre: revalidar guia, verificar prontuário, atestado de comparecimento…" value="'+esc(n.obs)+'" oninput="_fila.novo.obs=this.value" style="margin:0;flex:1;font-size:15px;padding:10px 12px"></label>'+
+      (filaMexe() ? '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Posição:</b>'+(n.med?filaPosSel(n.med, null, 'fn-pos'):'<small style="color:var(--fraco)">escolha o médico</small>')+'</label>' : '')+
       '<button class="bt" onclick="filaNovoGravar()">Colocar na fila</button></div>' : '')+'</div>'; }
 async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; if(!n.med) return aviso('Escolha o médico.','erro');
+  const adm = n.tipo==='adm', vai = String(n.obs||'').trim().replace(/\s+/g,' ').toUpperCase(), admId = agAdmIt() || _fila.adm || null; if(adm && vai.length<3) return aviso('Escreva o que o paciente vai fazer.','erro'); if(adm && !admId) return aviso('Ainda carregando. Toque de novo em Colocar na fila.','erro');
   const ja = _fila.lista.find(x=>x.paciente_id===n.pac.id && x.profissional_id===n.med && (x.status==='agendado'||x.status==='confirmado') && !x.atend_inicio);   // v361: já tem horário hoje — não duplica
   if(ja && confirm(n.pac.nome+' já tem horário hoje às '+agHM(ja.hora)+' com este médico. Usar esse horário e colocar na fila?\n\nOK = usar o horário marcado · Cancelar = criar um encaixe a mais')){ _fila.novo = null; _fila.sel = ja.id; return filaNaFila(); }
   const p = n.pac, op = pacOpDoConv(p.convenio), agora = new Date(), hh = String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
   const part = !op || /particular/i.test(p.convenio||'');
-  const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo:n.tipo||'consulta', encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
+  const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo: adm ? 'consulta' : n.tipo||'consulta', item_id: adm ? admId : null, fila_vai: !vai ? null : n.tipo==='consulta' ? 'CONSULTA · '+vai : vai, encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
     paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone:soDig(p.celular||p.telefone)||null, carteira:p.carteirinha||null,
-    operadora_id: part ? null : op.id, pagamento: part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs:n.obs||null, atualizado_em:agora.toISOString() };
+    operadora_id: part ? null : op.id, pagamento: part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs: vai||null, atualizado_em:agora.toISOString() };
   { const ant = val('fn-pos'); if(ant) reg.fila_ordem = filaOrdemAntes(n.med, ant, null); }   // v245: colocar antes de
   const r = await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   _fila.lista.push(r.data); (S.ag.lista = S.ag.lista||[]).push(r.data); _fila.novo = null; _fila.aba = 'fila'; _fila.sel = r.data.id;
   aviso('✔ '+reg.paciente_nome+' na fila de '+agNome(n.med)+'.','ok'); filaDesenhar(); }
-async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(!filaMexe() && !filaPoeExame(a)) return aviso('Só a recepção coloca este paciente na fila.','erro');
+async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(!filaPoe()) return aviso('Só a recepção coloca este paciente na fila.','erro');
   const up = { status:'chegou', atualizado_em:new Date().toISOString() }; up.chegou_em = up.atualizado_em;
   { const ant = val('fa-pos'); if(ant) up.fila_ordem = filaOrdemAntes(a.profissional_id, ant, a.id); }   // v245
   const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
@@ -6777,12 +6782,12 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
 /* v367 (Renato 07/12/2026: "a fila para manipular tem que ser só para a recepção, não pode aparecer para outras áreas, inclusive os médicos"):
    só recepção, mestre e dono mexem; os outros veem a fila, as observações e abrem o paciente. O médico continua podendo CHAMAR. */
 function filaMexe(){ const ab = (S.perfil||{}).abas; return ['mestre','dono'].indexOf(papel())>=0 || (Array.isArray(ab) && ab.indexOf('idad')>=0 && ab.indexOf('idad:recepcao')>=0); }
-/* v382 (Renato 08/12/2026: "ela pode colocar na fila os pacientes de exames", Sandra Perazzo): quem marca exame (área Exames com a Agenda de exames)
-   coloca na fila só o paciente de EXAME. Consulta, encaixe, posição, chamar e tirar da fila continuam só com a recepção (v367). A sala de exame não entra. */
-function filaPoeExame(a){ return !!a && a.tipo==='exame' && !ehMedicoRestrito() && !filaSala() && podeEditar() && idadArea('exames') && idadVeTela('idadexames'); }
+/* v382/v385 (Renato 08/12/2026): quem marca exame (Sandra Perazzo: área Exames com a Agenda de exames) também COLOCA na fila: qualquer paciente do dia, encaixe sem horário
+   e o "O que vai fazer" escrito livre (revalidar guia, verificar prontuário, atestado de comparecimento…). Chamar, posição, observação, juntar e tirar continuam só com a recepção (v367). */
+function filaPoe(){ return filaMexe() || (!ehMedicoRestrito() && !filaSala() && podeEditar() && idadArea('exames') && idadVeTela('idadexames')); }
 function filaAcaoVer(a, cols){ const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio, esp = !fim && !emat && a.status==='chegou', med = ehMedicoRestrito();
   return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+(fim ? 'Já atendido' : emat ? 'Em atendimento desde '+filaHM(a.atend_inicio) : esp ? 'Aguardando desde '+filaHM(a.chegou_em) : filaStatus(a)[0])+'</b>'+
-    (esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+(!fim && !emat && !esp && filaPoeExame(a) ? '<button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
+    (esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+(!fim && !emat && !esp && filaPoe() ? '<button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
 function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return ''; if(!filaMexe()) return filaAcaoVer(a, cols); const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio && a.status!=='faltou', esp = !fim && !emat && a.status==='chegou';
   const B = (on, t, g) => '<button type="button" class="bt'+(g?' g':'')+'" style="'+(g?'padding:12px 15px'+(g===2?';background:#0a6cf0;color:#fff;border-color:#0a6cf0':''):'font-size:18px;padding:13px 24px')+'" onclick="'+on+'">'+t+'</button>', ficha = B('filaFicha()', ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha', 1), E = esp ? filaEsperando(a.profissional_id, null) : [], k = E.findIndex(x=>x.id===a.id);
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'
@@ -10950,7 +10955,10 @@ const tissIt = id => S.tiss.itens.find(i=>i.id===id) || null;
 /* v377 (Renato 07/12/2026: "faltou consulta revisão, revisão de cirurgia e outros que tem no Smart"): tiss_itens.cons_ord marca os serviços de consultório do Smart, na ordem de uso.
    Revisão, receita e relatório não são cobrados (no Smart saíam com R$ 0): não pedem pagamento e não geram guia sozinhos. */
 const tissEhCons = i => !!i && (i.cons_ord!=null || /CONSULTA/i.test(i.descricao||''));
-const tissSemCobr = i => !!i && /REVIS[AÃ]O|^RECEITA|^RELAT[OÓ]RIO/i.test(i.descricao||'');
+const tissSemCobr = i => !!i && /REVIS[AÃ]O|^RECEITA|^RELAT[OÓ]RIO|^SERVI[CÇ]O ADMINISTRATIVO/i.test(i.descricao||'');
+/* v385: motivo administrativo (revalidar guia, ver prontuário, atestado de comparecimento): entra na fila, mas não é consulta — não cobra, não gera guia e fica fora dos relatórios dos planos */
+const agAdmIt = () => (((S.tiss||{}).itens||[]).find(i=>i.codigo==='ADMIDAD')||{}).id||null;
+const agAdm = a => !!(a && a.item_id && a.item_id===agAdmIt());
 function agFree(a){ return !!a && !(+a.valor>0) && tissSemCobr(tissIt(a.item_id)); }
 const tissItCod = (tab, cod) => S.tiss.itens.find(i=>i.tabela===tab && i.codigo===cod) || null;
 function tissPreco(opId, itemId, data){ // valor vigente na data (ou o mais recente)
@@ -14056,7 +14064,7 @@ async function rsmGerar(n, F){
           Valor: i.valor!=null ? +((+i.valor||0)*(+i.qtd||1)).toFixed(2) : null, Qtd: +i.qtd||1, 'Cód. Conv.': (i.itemId && (tissIt(i.itemId)||{}).codigo) || i.cod || '', Senha: x.senha||'', Guia: x.guia_smart||'', 'Guia Oper.': x.goper||'' })) }); });
     gs.forEach(g=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(g.operadora_id).nome||'').toUpperCase(), sub: subDe(g.operadora_id, g.carteira), ord:g.data_atendimento+' MR'+(g.numero_guia_prestador||''),
       linhas:[{ OS:'MR', 'Dt. OS':d2(g.data_atendimento), Paciente:g.paciente_nome||'', 'Rótulo': g.tipo==='consulta'?'CONSULTA':'SP/SADT', Valor:g.valor_total!=null?+g.valor_total:null, Qtd:1, 'Cód. Conv.':'', Senha:g.senha||'', Guia:g.numero_guia_prestador||'', 'Guia Oper.':g.goper||'' }] }));
-    const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id));
+    const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id) && !agAdm(a));
     ag.forEach(a=>L.push({ setor:'RECEPÇÃO IDAD', conv:(tissOp(a.operadora_id).nome||'').toUpperCase(), sub: subDe(a.operadora_id, a.carteira), ord:a.data+' MR'+(a.hora||''),
       linhas:[{ OS:'MR', 'Dt. OS':d2(a.data), Paciente:a.paciente_nome||'', 'Rótulo': rsmProc(a)||'', Valor:rsmVal(a), Qtd:1, 'Cód. Conv.':'', Senha:a.aut_senha||'', Guia:'', 'Guia Oper.':(a.os||{}).goper||a.aut_numero||'' }] }));
     // v277 (Vinicius/Sandra 04/12/2026): todas as Unimed juntas; no relatório um filtro escolhe uma só para imprimir separado
@@ -14077,7 +14085,7 @@ async function rsmGerar(n, F){
     (rp.data||[]).filter(x=>x.operadora_id && x.situacao!=='so_relatorio' && opOk(x.operadora_id) && !(x.guia_id && gIds.has(x.guia_id))).forEach(x=>{ const its = x.itens||[];   // v281: OS fora do TISS (particular etc.) não entram no relatório de guias
       rows.push({ _d:x.data, Data:dataBR(x.data), 'Convênio':tissOp(x.operadora_id).nome||'', Tipo: its.some(i=>/CONSULTA/i.test(i.desc||'')) ? 'Consulta' : 'SP/SADT', 'Guia prestador':'Smart '+x.smart_serie+'-'+x.smart_num, 'Guia operadora':x.goper||'', Senha:x.senha||'', Paciente:x.paciente_nome||('Reg. '+(x.paciente_reg||'')), Carteira:x.carteira||'', 'Médico': x.profissional_id ? rsmMed(x.profissional_id) : (x.prof_crm||''), Valor:+x.valor_total||0, Status: SIT[x.situacao]||x.situacao||'' }); });
     // atendidos no MR (convênio) que ainda não viraram guia
-    const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id));
+    const ag = (await rsmAgenda(F)).filter(a=>(a.status==='atendido'||a.status==='chegou') && a.pagamento==='convenio' && a.operadora_id && opOk(a.operadora_id) && !a.guia_id && !agComGuia.has(a.id) && !agAdm(a));
     ag.forEach(a=>rows.push({ _d:a.data, Data:dataBR(a.data), 'Convênio':tissOp(a.operadora_id).nome||'', Tipo: a.tipo==='consulta'?'Consulta':'SP/SADT', 'Guia prestador':'', 'Guia operadora':(a.os||{}).goper||a.aut_numero||'', Senha:a.aut_senha||'', Paciente:a.paciente_nome||'', Carteira:a.carteira||'', 'Médico':rsmMed(a.profissional_id), Valor:rsmVal(a), Status:'Atendido no MR · sem guia' }));
     rows.sort((a,b)=>String(a._d).localeCompare(String(b._d)) || String(a.Paciente).localeCompare(String(b.Paciente))); rows.forEach(x=>delete x._d);
     const cols = n===27 ? ['Data','Tipo','Guia prestador','Guia operadora','Paciente','Carteira','Médico','Valor','Status'] : ['Data','Tipo','Guia prestador','Guia operadora','Senha','Paciente','Carteira','Médico','Valor','Status'];
@@ -15610,7 +15618,7 @@ function rdConta(){
   const porConv = {}; at.forEach(a=>{ const k = grupo(a); const g = porConv[k] = porConv[k]||{ n:0, v:0 }; g.n++; g.v = rc2(g.v+valor(a)); });
   const porMed = {}; ativos.forEach(a=>{ const k = agNome(a.profissional_id); const g = porMed[k] = porMed[k]||{ ag:0, at:0, fa:0 }; g.ag++; if(a.status==='atendido') g.at++; if(a.status==='faltou') g.fa++; });
   const formas = ['Dinheiro','Pix','Cartão de débito','Cartão de crédito'].map(f=>[f, sm(d.rc.filter(x=>x.forma===f),'bruto'), d.rc.filter(x=>x.forma===f && (x.parcela||1)===1).length]);
-  const semPag = A.filter(agFaltaPagar), semGuia = at.filter(a=>(!a.pagamento || a.pagamento==='convenio') && !a.guia_id);
+  const semPag = A.filter(agFaltaPagar), semGuia = at.filter(a=>(!a.pagamento || a.pagamento==='convenio') && !a.guia_id && !agAdm(a));
   const st = {}; A.forEach(a=>{ st[a.status] = (st[a.status]||0)+1; });
   return { A, ativos, at, valor, grupo, porConv, porMed, formas, semPag, semGuia, st, recebido: sm(d.rc,'bruto'), dinheiro: formas[0][1] };
 }
