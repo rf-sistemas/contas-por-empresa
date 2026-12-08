@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v385">
+<meta name="rf-versao" content="v386">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v385',
+  versao : 'v386',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5064,6 +5064,10 @@ function pacNm(t){ return String(t||'').toUpperCase().normalize('NFD').replace(/
 async function pacBuscarAcento(t, lim){ const n = pacNm(t); if(/\d/.test(n) || n.replace(/ /g,'').length<5) return [];
   const r = await sb.from('idad_pacientes').select('*').ilike('nome', '%'+n.replace(/[AEIOUC]/g,'_').replace(/ /g,'%')+'%').order('nome').limit(300); if(r.error){ S.idad.buscaErro = r.error.message||'erro'; return []; }
   const re = new RegExp(n.replace(/ /g,'.*')); return (r.data||[]).filter(p=>re.test(pacNm(p.nome))).slice(0, lim||60); }
+/* v386: busca única (marcar, fila e encaixe) na base toda: primeiro quem COMEÇA com o nome, depois quem contém; também Reg., CPF, celular e carteirinha */
+async function pacProcura(t){ const n = pacNm(t), so = /[A-Z]/.test(n) && !/\d/.test(n); let q = [], l = [], er = false;
+  try{ const R = await Promise.all([ so ? sb.from('idad_pacientes').select('*').ilike('nome', n.replace(/ /g,'%')+'%').order('nome').limit(40) : null, pacBuscarDB(t, 40) ]); q = (R[0] && R[0].data)||[]; l = R[1]; er = !!(R[0] && R[0].error) || !!S.idad.buscaErro; }catch(e){ er = true; }
+  const vi = new Set(), L = q.concat(l).filter(p=>!vi.has(p.id) && vi.add(p.id)); pacGuardar(L); return { l:L, er: er && !L.length }; }
 function pacGuardar(lista){
   (lista||[]).forEach(p=>{ [S.idad && S.idad.pac, S.ag && S.ag.pacs].forEach(arr=>{ if(!Array.isArray(arr)) return;
     const i = arr.findIndex(x=>x.id===p.id); if(i>=0) Object.assign(arr[i], p); else arr.push(p); }); });
@@ -6513,7 +6517,7 @@ function fabArrastar(el){ if(el._arr) return; el._arr = 1; el.style.touchAction 
       if(mov){ el._semClique = 1; setTimeout(()=>{ el._semClique = 0; }, 80); try{ localStorage.setItem('mr_fab_off', JSON.stringify(_fabOff)); }catch(e){} } };
     el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }); }
 function filaToggle(){ if(_fila.aberta) return filaFechar(); filaAbrir(); }
-function filaFechar(){ _fila.aberta = false; _fila.nota = null; _fila.vai = null; const e = document.getElementById('fila-win'); if(e) e.remove(); }
+function filaFechar(){ _fila.aberta = false; _fila.nota = null; _fila.vai = null; _fila.bd = null; _fila.busca = ""; const e = document.getElementById('fila-win'); if(e) e.remove(); }
 /* v295 (Renato 04/12/2026: "cada médico é individual, tem que ficar o nome dele parametrizado"): login ligado a um médico
    (idad_medico_login) abre a Fila de espera já no nome dele, sem poder trocar. Administrador e recepção continuam escolhendo. */
 async function filaTravaCarregar(){ try{ if(S.cm && S.cm.vinc===undefined){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', (S.perfil||{}).id||'').maybeSingle(); S.cm.vinc = (v.data&&v.data.profissional_id)||null; } }catch(e){}
@@ -6629,7 +6633,7 @@ function filaDesenhar(){
   const n = k => _fila.lista.filter(a=>(!_fila.med || a.profissional_id===_fila.med) && (k==='fila' ? a.status==='chegou' && !a.atend_fim : k==='atendidos' ? (a.status==='atendido' || !!a.atend_fim) : true)).length;
   const th = 'background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;font-size:12.5px;font-weight:700;padding:6px 8px;text-align:left;position:sticky;top:0;white-space:nowrap';
   const sel = _fila.lista.find(a=>a.id===_fila.sel);
-  const rolo = (document.getElementById('fila-scr')||{}).scrollTop||0;   // v362: a lista não volta para o topo ao tocar no paciente
+  const b0 = String(_fila.busca||'').trim(), rolo = (document.getElementById('fila-scr')||{}).scrollTop||0;   // v362: a lista não volta para o topo ao tocar no paciente
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.25);z-index:9998" onclick="filaFechar()"></div>'+
     '<div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1400px,98vw);max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
     '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;color:#0a5bb5">Pacientes do dia</b><input type="date" value="'+(_fila.dia||hojeISO())+'" onchange="filaAbrir(this.value)" style="width:auto;margin:0;padding:4px 8px"><button class="bt g mini" onclick="filaAbrir(hojeISO())">Hoje</button><span style="flex:1"></span>'+
@@ -6637,7 +6641,7 @@ function filaDesenhar(){
     '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b>'+(_fila.trava ? '<select disabled style="margin:0;padding:5px 8px"><option>'+esc(agNome(_fila.trava))+'</option></select> <small title="Login ligado a este médico">🔒</small>' : '<select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select>')+'</label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
       '<button class="bt mini '+(_fila.aba===k?'':'g')+'" onclick="_fila.aba=\''+k+'\';_fila.sel=null;filaDesenhar()">'+r+' ('+n(k)+')</button>').join('')+'</div>'+
     '<div style="display:flex;gap:12px;padding:10px 16px;min-height:0;flex:1">'+
-      '<div id="fila-scr" style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:300px">'+
+      '<div id="fila-scr" style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:'+(_fila.novo || _fila.bd || _fila.vai || _fila.mover ? 90 : 300)+'px">'+
       (_fila.carregando ? '<div style="padding:16px;color:var(--fraco)">Carregando…</div>' : _fila.aba==='fila' && !_fila.erro ? filaTabelaEspera() : _fila.erro ? '<div style="padding:16px;color:var(--vermelho)">'+esc(_fila.erro)+'</div>' :
       '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th style="'+th+'">Hora</th><th style="'+th+'">Registro</th><th style="'+th+'">Paciente</th><th style="'+th+'">O que vai fazer</th><th style="'+th+'">Convênio</th><th style="'+th+'">Id</th><th style="'+th+'">Telefone</th><th style="'+th+'">Médico</th><th style="'+th+'">Situação</th></tr></thead><tbody>'+
       (L.length ? L.map(a=>{ const p = _fila.pac[a.paciente_id]||{}, i = p.nascimento ? idadeDe(p.nascimento) : '';
@@ -6645,16 +6649,16 @@ function filaDesenhar(){
           '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="padding:5px 8px;min-width:190px">'+filaVaiHtml(a)+'</td>'+
           '<td style="padding:5px 8px">'+esc(filaConv(a))+'</td><td style="padding:5px 8px">'+(i===''?'':i)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(p.celular||a.telefone||p.telefone||'')+'</td>'+
           '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 9) : ''); }).join('')
-        : '<tr><td colspan="9" style="padding:14px;color:var(--fraco)">Nenhum paciente '+(_fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+'.</td></tr>')+'</tbody></table>')+
+        : '<tr><td colspan="9" style="padding:14px;color:var(--fraco)">'+(b0 ? 'Não está na lista de hoje.' : 'Nenhum paciente ')+(b0 ? '' : _fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+(b0 ? '' : '.')+'</td></tr>')+'</tbody></table>')+
       '</div>'+
       '<div style="width:190px;display:flex;flex-direction:column;gap:6px"><b style="font-size:12.5px;color:var(--fraco)">Filtro · Convênio</b>'+
         '<div style="border:1px solid var(--linha);border-radius:8px;overflow:auto;max-height:52vh">'+['',...convs].map(c=>'<div onclick="_fila.conv=\''+esc(c)+'\';filaDesenhar()" style="padding:5px 8px;font-size:12.5px;cursor:pointer;'+(_fila.conv===c?'background:#0b8fa8;color:#fff;font-weight:700':'')+'">'+(c?esc(c):'Todos')+'</div>').join('')+'</div></div>'+
     '</div>'+
-    (_fila.novo ? filaNovoHtml() : '')+(_fila.vai ? filaVaiEd() : '')+
+    '<div id="fila-bd">'+filaBdHtml()+'</div>'+(_fila.novo ? filaNovoHtml() : '')+(_fila.vai ? filaVaiEd() : '')+
     (_fila.mover && _fila.lista.some(x=>x.id===_fila.mover) ? (()=>{ const m = _fila.lista.find(x=>x.id===_fila.mover); return '<div style="margin:0 16px 10px;padding:10px 12px;border:2px solid #d97706;border-radius:10px;background:#fff8eb;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
       '<b>Mudar posição de '+esc(m.paciente_nome||'')+' na fila de '+esc(agNome(m.profissional_id))+':</b>'+filaPosSel(m.profissional_id, m.id, 'fm-pos')+'<button class="bt" onclick="filaMoverGravar()">Confirmar</button><button class="bt g mini" onclick="_fila.mover=null;filaDesenhar()">Cancelar</button></div>'; })() : '')+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
-      '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="_fila.busca=this.value;filaDesenhar();const e=document.getElementById(\'fila-busca\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" placeholder="nome ou registro" style="margin:0;flex:1"></label>'+
+      '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="filaBusca(this.value)" autocomplete="off" placeholder="'+(filaPoe()?'procurar em todos os pacientes: nome, registro ou CPF':'nome ou registro')+'" style="margin:0;flex:1"></label>'+
       (!filaPoe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
@@ -6736,15 +6740,21 @@ async function filaEncerrar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); 
    ou CPF), escolhe o médico e o procedimento/observação; entra como encaixe de hoje, "chegou" agora, no fim da fila do médico. */
 function filaNovoAbrir(){ if(!S.tiss.itens.some(i=>i.codigo==='ADMIDAD')) sb.from('tiss_itens').select('*').eq('codigo','ADMIDAD').then(r=>{ (r.data||[]).forEach(i=>{ if(!S.tiss.itens.some(x=>x.id===i.id) && S.tiss.itens.length) S.tiss.itens.push(i); _fila.adm = i.id; }); }); _fila.vai = null; _fila.novo = { busca:'', res:[], pac:null, med:_fila.med||'', tipo: filaMexe() ? 'consulta' : 'adm', obs:'', buscando:false }; filaDesenhar(); setTimeout(()=>{ const e = document.getElementById('fn-busca'); if(e) e.focus(); }, 30); }
 var _fnT = null;
-function filaNovoBuscar(v){ _fila.novo.busca = v; clearTimeout(_fnT); _fnT = setTimeout(async ()=>{
-  const t = String(v||'').trim(); if(t.length<3){ _fila.novo.res = []; return filaNovoLista(); }
-  let q = sb.from('idad_pacientes').select('*').limit(15);
-  const d = soDig(t);
-  if(/^\d+$/.test(t) && d.length<=7) q = q.eq('prontuario', +d); else if(d.length===11 && /^[\d.\-\s]+$/.test(t)) q = q.eq('cpf', d); else q = q.ilike('nome', t.toUpperCase().replace(/\s+/g,'%')+'%').order('nome');
-  const r = await q; _fila.novo.res = r.error ? [] : (r.data||[]); filaNovoLista(); }, 300); }
+function filaNovoBuscar(v){ const N = _fila.novo; N.busca = v; N.er = false; clearTimeout(_fnT); _fnT = setTimeout(async ()=>{ const t = String(v||'').trim(); if(t.length<3){ N.res = []; return filaNovoLista(); }
+  const R = await pacProcura(t); if(_fila.novo!==N || N.busca!==v) return; N.res = R.l; N.er = R.er; filaNovoLista(); }, 300); }
+/* v386 (Renato 08/12/2026: "para ela tem que pesquisar todos os pacientes do BD, não é quem está só na agenda/fila"): o campo Paciente, embaixo, filtra a lista do dia
+   E procura na base toda; tocar no paciente abre o encaixe dele. Só para quem coloca na fila. */
+var _fbT = null;
+function filaBusca(v){ _fila.busca = v; const t = String(v||'').trim(); clearTimeout(_fbT); _fila.bd = t.length>=3 && filaPoe() ? { busc:true, l:[] } : null; filaDesenhar(); const e = document.getElementById('fila-busca'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
+  if(_fila.bd) _fbT = setTimeout(async ()=>{ const R = await pacProcura(t); if(!_fila.aberta || _fila.busca!==v) return; _fila.bd = R; const b = document.getElementById('fila-bd'); if(b) b.innerHTML = filaBdHtml(); }, 300); }
+function filaBdHtml(){ const B = _fila.bd; if(!B || _fila.novo) return ''; const d = {}; _fila.lista.forEach(a=>{ if(a.paciente_id) (d[a.paciente_id] = d[a.paciente_id]||[]).push(a); });
+  return '<div style="margin:0 16px 10px;border:2px solid #0a6cf0;border-radius:10px;background:#fff;color:#0f172a;overflow:hidden"><div style="background:#e8f1ff;color:#0a5bb5;font-weight:800;font-size:14px;padding:8px 12px">Todos os pacientes do IDAD'+(B.busc || B.er || !B.l.length ? '' : ': toque para colocar na fila')+'</div><div style="max-height:210px;overflow:auto">'+
+    (B.busc ? '<div style="padding:10px 12px;color:#475569">Procurando…</div>' : B.er ? '<div style="padding:10px 12px;color:#b91c1c;font-weight:700">A busca não respondeu. Digite de novo.</div>' : !B.l.length ? '<div style="padding:10px 12px;color:#475569">Nenhum cadastro encontrado. Confira a escrita ou procure pelo CPF.</div>' :
+      B.l.map(p=>'<div onclick="filaBdPega(\''+p.id+'\')" style="cursor:pointer;padding:9px 12px;border-top:1px solid #dbe3ee;font-size:14px"><b>'+esc(p.nome||'')+'</b>'+(d[p.id]||[]).map(a=>' <span style="font-size:12px;font-weight:700;color:#b45309">· hoje '+esc(agHM(a.hora)||'')+' '+filaStatus(a)[0].toLowerCase()+'</span>').join('')+'<div style="font-size:13px;color:#475569">Reg. '+esc(String(p.prontuario||'—'))+(p.nascimento?' · nasc. '+dataBR(String(p.nascimento).slice(0,10)):'')+(p.convenio?' · '+esc(p.convenio):'')+'</div></div>').join(''))+'</div></div>'; }
+function filaBdPega(id){ const p = ((_fila.bd||{}).l||[]).find(x=>x.id===id); if(!p) return; if((_fila.dia||hojeISO())!==hojeISO()) return aviso('Volte para Hoje para colocar na fila.','erro'); _fila.bd = null; _fila.busca = ''; filaNovoAbrir(); _fila.novo.pac = p; _fila.pac[p.id] = p; filaDesenhar(); const e = document.getElementById('fn-med'); if(e) e.scrollIntoView({ block:'nearest' }); }
 function filaNovoLista(){ const e = document.getElementById('fn-res'); if(!e) return;
   e.innerHTML = _fila.novo.res.map(p=>'<div onclick="filaNovoEscolher(\''+p.id+'\')" style="padding:6px 8px;cursor:pointer;border-top:1px solid var(--linha);font-size:13px"><b>'+esc(p.nome||'')+'</b> · Reg. '+esc(String(p.prontuario||''))+(p.nascimento?' · '+idadeDe(p.nascimento)+' anos':'')+(p.convenio?' · '+esc(p.convenio):'')+'</div>').join('') ||
-    (String(_fila.novo.busca||'').trim().length>=3 ? '<div style="padding:8px;font-size:13px;color:var(--fraco)">Nenhum paciente encontrado. <a href="#" onclick="filaFechar();idadPacAbrir(null);return false">Cadastrar paciente novo</a></div>' : ''); }
+    (_fila.novo.er ? '<div style="padding:8px;font-size:13px;color:#b91c1c;font-weight:700">A busca não respondeu. Digite de novo.</div>' : String(_fila.novo.busca||'').trim().length>=3 ? '<div style="padding:8px;font-size:13px;color:var(--fraco)">Nenhum paciente encontrado. <a href="#" onclick="filaFechar();idadPacAbrir(null);return false">Cadastrar paciente novo</a></div>' : ''); }
 function filaNovoEscolher(id){ const p = _fila.novo.res.find(x=>x.id===id); if(!p) return; _fila.novo.pac = p; _fila.pac[p.id] = p; pacGuardar([p]); filaDesenhar(); }
 function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter(x=>x.ativo!==false);
   return '<div style="margin:0 16px 10px;padding:12px;border:2px solid #0b8fa8;border-radius:10px;background:#f0fbfd">'+
@@ -13469,9 +13479,7 @@ function agPacDig(v){ const a = _agEd; a.paciente_nome = v; clearTimeout(_agPacT
   if(a.paciente_id){ a.paciente_id = null; a._nascDe = null; ['telefone','carteira'].forEach(k=>{ a[k] = ''; const e = document.querySelector('input[onchange="_agEd.'+k+'=this.value"]'); if(e) e.value = ''; });   // eram do outro paciente
     if(a._nascFicha){ a.nascimento = ''; a._nascTxt = null; a._nascFicha = false; const n = document.getElementById('ag-nasc'); if(n){ n.readOnly = false; n.value = ''; n.style.background = ''; } const i = document.getElementById('ag-nasc-i'); if(i) i.textContent = ''; } }
   const t = String(v||'').trim(); a._pres = null; a._perr = false; a._pbusc = t.length>=3; agPacPinta(); if(t.length<3) return;
-  _agPacT = setTimeout(async ()=>{ const n = pacNm(t), so = /[A-Z]/.test(n) && !/\d/.test(n); let q = [], l = [], er = false;
-    try{ const R = await Promise.all([ so ? sb.from('idad_pacientes').select('*').ilike('nome', n.replace(/ /g,'%')+'%').order('nome').limit(40) : null, pacBuscarDB(t, 40) ]); q = (R[0] && R[0].data)||[]; l = R[1]; er = !!(R[0] && R[0].error) || !!S.idad.buscaErro; }catch(e){ er = true; }
-    if(_agEd!==a || a.paciente_nome!==v || a.paciente_id) return; const vi = new Set(); a._pres = q.concat(l).filter(p=>!vi.has(p.id) && vi.add(p.id)); a._perr = er && !a._pres.length; a._pbusc = false; pacGuardar(a._pres); agPacPinta(); }, 300); }
+  _agPacT = setTimeout(async ()=>{ const R = await pacProcura(t); if(_agEd!==a || a.paciente_nome!==v || a.paciente_id) return; a._pres = R.l; a._perr = R.er; a._pbusc = false; agPacPinta(); }, 300); }
 function agPacEsc(id){ const a = _agEd, p = (a._pres||[]).find(x=>x.id===id); if(!p) return; 
   a.paciente_id = p.id; a.paciente_nome = p.nome||''; a._pres = null;
   if(!a.telefone) a.telefone = p.celular||p.telefone||''; if(!a.carteira) a.carteira = p.carteirinha||'';
