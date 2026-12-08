@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v398">
+<meta name="rf-versao" content="v399">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v398',
+  versao : 'v399',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4818,6 +4818,9 @@ async function robSalvarCfg(){
    Permissão: chave 'idad' em perfis.abas. As funções do módulo serão definidas com o Renato a partir daqui. */
 const IDAD_CNPJ = '33231594000109';
 S.idad = { carregado:false, carregando:false, plantoes:[], pac:[], pacOk:false, pacErro:false, busca:'', itens:[], movs:[], estBusca:'', obra:[], obraF:'' };
+/* v399 (Renato 08/12/2026: "por que não está salvando?"): a recepção não enxerga o financeiro do IDAD, e o recebimento procurava o CNPJ em Empresas. Caixa e recibo usam o id do IDAD; a entrada no financeiro é gravada pelo banco (RPC agenda_receber / agenda_devolver). */
+const IDAD_EMP_ID = '7a56aa29-e178-4639-9f99-c30f16455580';
+function idadEmpRec(){ return idadEmpresa() || { id:IDAD_EMP_ID, cnpj:IDAD_CNPJ }; }
 function idadEmpresa(){ return S.empresas.find(e=>soDig(e.cnpj)===IDAD_CNPJ) || null; }
 function icoHospital(){
   return '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gHos" x1="0" y1="1" x2="1" y2="0">'+
@@ -6183,7 +6186,7 @@ function osItemSet(i, rot){ const e = _osEd, cod = String(rot||'').split(' · ')
    lista de procedimentos para procurar por código, rótulo, nome ou TUSS. Lista = os 1.615 procedimentos ATIVOS do Smart
    (smart_procedimentos.json, tabela smk de 25/11: código, rótulo, nome, TUSS, SUS, AMB, setor) + os itens cadastrados no MR.
    "*" = item não encontrado na tabela de preço do convênio da OS (como no Smart). Escolher (OK / duplo clique / Enter) preenche a linha. */
-var _serv = { i:null, txt:'', campo:'todos', semPreco:true, sel:0, lista:null, carregando:false };
+var _serv = { i:null, txt:'', campo:'todos', semPreco:false, sel:0, lista:null, carregando:false };
 async function servCarregar(){
   if(_serv.lista) return;
   _serv.carregando = true;
@@ -6200,16 +6203,20 @@ async function servCarregar(){
 async function servAbrir(i, txt){ if(!_osEd) return; _serv.i = i; _serv.txt = String(txt||'').trim(); _serv.sel = 0;
   servDesenhar(); await servCarregar(); servDesenhar(); setTimeout(()=>{ const e = document.getElementById('sv-txt'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }, 30); }
 function servFechar(){ const w = document.getElementById('serv-win'); if(w) w.remove(); _serv.i = null; }
-function servPreco(x){ const e = _osEd||{}, opId = convOpId(e.conv); if(!x.its.length) return null;   // v234: devolve o VALOR (não só se tem preço)
+function servPreco(x){ const e = _osEd||{}, opId = convOpId(e.conv); if(!x.its.length) return null; if(x.its.some(tissSemCobr)) return 0;   // v234: devolve o VALOR (não só se tem preço)
   for(const it of x.its){ const v = opId ? tissPreco(opId, it.id, e.data, e.profId) : partPreco(it.id, e.profId); if(v!=null && v!=='') return +v; }
   return null; }
 function servConvNome(){ const e = _osEd||{}, opId = convOpId(e.conv); return opId ? (tissOp(opId).nome||'convênio') : convPP(e.conv) ? 'pré-pago' : 'Particular'; }
 function servFiltrar(){ const t = String(_serv.txt||'').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); const n = v => String(v||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  let L = _serv.lista||[];
-  if(t){ const c = _serv.campo, pal = t.split(/\s+/);
-    L = L.filter(x=>{ const campos = c==='cod' ? [x.cod] : c==='rot' ? [x.rot] : c==='nome' ? [x.nome] : c==='tuss' ? [x.tuss, x.amb] : [x.cod, x.rot, x.nome, x.tuss, x.amb];
-      const txt = campos.map(n).join(' '); return c==='cod' || c==='tuss' ? campos.some(v=>n(v).replace(/[\s.\-]/g,'').indexOf(t.replace(/[\s.\-]/g,''))===0) : pal.every(p=>txt.indexOf(p)>=0); }); }
-  if(!_serv.semPreco) L = L.filter(x=>servPreco(x)!=null);
+  /* v399 (Renato 08/12/2026: "quando coloca o filtro tem que aparecer só o que filtrou"): sai o que não está cadastrado no MR (linhas cinza); a palavra vale do começo ("colo" não traz PSICÓLOGA); sem preço só quando não há nenhum com preço ou marcando a opção */
+  let L = (_serv.lista||[]).filter(x=>x.its.length);
+  if(t){ const c = _serv.campo, pal = t.split(/[^A-Z0-9+]+/).filter(Boolean), tc = t.replace(/[\s.\-]/g,''), cods = x => [x.cod, x.tuss, x.amb].some(v=>v && n(v).replace(/[\s.\-]/g,'').indexOf(tc)===0);
+    const txt = x => n(c==='rot' ? x.rot : c==='nome' ? x.nome : x.rot+' '+x.nome), ini = x => { const w = txt(x).split(/[^A-Z0-9+]+/); return pal.length && pal.every(p=>w.some(q=>q.indexOf(p)===0)); }, B = L;
+    if(c==='cod' || c==='tuss') L = B.filter(x=>(c==='cod' ? [x.cod] : [x.tuss, x.amb]).some(v=>v && n(v).replace(/[\s.\-]/g,'').indexOf(tc)===0));
+    else { L = B.filter(x=>(c==='todos' && cods(x)) || ini(x)); if(!L.length && pal.length) L = B.filter(x=>pal.every(p=>txt(x).indexOf(p)>=0)); } }
+  if(!_serv.semPreco){ const C = L.filter(x=>servPreco(x)!=null), e = _osEd||{}, op = convOpId(e.conv);
+    const D = convBalcao(e.conv) || convPP(e.conv) ? C.filter(x=>x.its.some(i=>tissSemCobr(i) || (op ? S.tiss.precos.some(p=>p.operadora_id===op && p.item_id===i.id && p.valor!=null) : (S.ag.ppart||[]).some(p=>p.item_id===i.id)))) : C;   // particular e pré-pago: só os códigos da própria tabela, como no Smart
+    if(C.length || !t) L = D.length ? D : C; }
   return L.slice(0, 300); }
 function servDesenhar(){
   if(_serv.i===null) return;
@@ -13684,13 +13691,8 @@ async function cnSalvar(){
   try{
     const quem = rcQuem(), hoje = hojeISO();
     if(r.destino==='devolvido'){
-      const emp = idadEmpresa(); if(!emp) throw new Error('CNPJ do IDAD não está cadastrado em Empresas.');
-      const cx = (S.origens||[]).find(o=>/caixa recep/i.test(o.nome||''));
-      const m = await sb.from('movimentos').insert({ tipo:'saida', empresa_id: emp.id, origem_id: r.devForma==='Dinheiro' && cx ? cx.id : null,
-        descricao: 'Devolução ao paciente · '+a.paciente_nome+' · cancelamento do atendimento de '+dataBR(a.data), fornecedor: a.paciente_nome, categoria: 'Devolução a paciente',
-        valor: dv, data_movimento: hoje, vencimento: hoje, pago: true, data_pagamento: hoje,
-        observacao: '[Cancelamento MR] '+r.motivo+' — '+just+' · devolvido em '+r.devForma+' por '+quem }).select('id').maybeSingle();
-      if(m.error) throw m.error; movId = m.data && m.data.id;
+      const m = await sb.rpc('agenda_devolver', { p_agenda:a.id, p_valor:dv, p_forma:r.devForma, p_texto:'[Cancelamento MR] '+r.motivo+' — '+just+' · devolvido em '+r.devForma+' por '+quem });
+      if(m.error) throw m.error; movId = m.data;
     }
     const reg = { agenda_id: a.id, paciente_nome: a.paciente_nome, data_atend: a.data, hora: agHM(a.hora), tipo: a.tipo, profissional_id: a.profissional_id||null, operadora_id: a.operadora_id||null, pagamento: a.pagamento||null,
       motivo: r.motivo, justificativa: just, valor_pago: a.pago ? (+a.valor_pago||0) : 0, forma_pag: a.pago ? (a.forma_pag||null) : null, destino: r.destino||'sem_pagamento',
@@ -15558,7 +15560,7 @@ function agAtender(id){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
   if(agFree(a) && !a.guia_id){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido · '+tissIt(a.item_id).descricao+' (sem cobrança).'); }
   if(a.pagamento==='prepago'){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido · pré-pago '+(tissOp(a.operadora_id).nome||'')+'. Confira a guia do pré-pago na OS (G. Oper.); entra no fechamento do mês.'); }
-  if(a.pagamento && a.pagamento!=='convenio'){ if(a.pago){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido (pagamento já registrado: '+brl(+a.valor_pago||0)+').'); } return agReceber(id); }
+  if(a.pagamento && a.pagamento!=='convenio'){ if(a.pago){ agStatus(id,'atendido'); return aviso('✔ '+a.paciente_nome+' atendido (pagamento já registrado: '+brl(+a.valor_pago||0)+').'); } return agReceber(id, false, true); }
   if(!a.operadora_id) return aviso('Informe o convênio ou o pagamento particular no agendamento antes de atender.','erro');
   if(a.guia_id) return tissGuiaAbrir(a.guia_id);
   const tipo = a.tipo==='consulta' ? 'consulta' : 'sadt';
@@ -15661,10 +15663,10 @@ async function agDepoisDaGuia(f, guia){
 
 /* ---------- v143: PARTICULAR — receber o pagamento no atendimento e lançar no Financeiro do IDAD ---------- */
 let _agRec = null;
-function agReceber(id, agendando){
+function agReceber(id, agendando, fim){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
   if(a.pago) return aviso('Pagamento já registrado: '+brl(+a.valor_pago)+' ('+(a.forma_pag||'')+').');
-  _agRec = { id, valor: a.valor!=null ? +a.valor : '', forma: a.pagamento==='cartao' ? 'Cartão de crédito' : 'Pix', parcelas: 1, bandeira: '', lancar: true, agendando: !!agendando };
+  _agRec = { id, valor: a.valor!=null ? +a.valor : '', forma: a.pagamento==='cartao' ? 'Cartão de crédito' : 'Pix', parcelas: 1, bandeira: '', lancar: true, agendando: !!agendando, fim: !!fim };
   agReceberModal();
 }
 /* v144: a janela de receber mostra quanto vai cair na conta, com a taxa da maquininha e as datas previstas */
@@ -15688,7 +15690,7 @@ function agReceberModal(){
     '<label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox"'+(r.lancar?' checked':'')+' onchange="_agRec.lancar=this.checked" style="width:auto;margin:0"> Lançar a entrada no Financeiro do IDAD</label>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:10px">O pagamento entra em <b>Dinheiro a caminho</b> e é acompanhado até chegar na conta.</div>'+
     '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="agReceberFechar()">'+(r.agendando?'Paciente não pagou agora':'Fechar')+'</button><button class="bt" onclick="agReceberSalvar()">'+(r.agendando?'Registrar pagamento':'Registrar pagamento e finalizar')+'</button></div>');
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="agReceberFechar()">'+(r.agendando?'Paciente não pagou agora':'Fechar')+'</button><button class="bt" onclick="agReceberSalvar()">'+(r.agendando?'Registrar pagamento':r.fim?'Registrar pagamento e finalizar':'Registrar pagamento')+'</button></div>');
 }
 async function agReceberSalvar(){
   const r = _agRec, a = S.ag.lista.find(x=>x.id===r.id), v = Math.round(Number(r.valor)*100)/100;
@@ -15699,28 +15701,14 @@ async function agReceberSalvar(){
   try{
     const ja = await sb.from('agenda').select('pago,valor_pago,forma_pag').eq('id', a.id).maybeSingle();   // v220: confere no banco antes de lançar (evita pagamento em dobro)
     if(ja.data && ja.data.pago){ r._salvando = false; return erro('Este atendimento já foi pago ('+brl(+ja.data.valor_pago||0)+' · '+(ja.data.forma_pag||'')+'). Não lancei de novo.'); }
-    const emp = idadEmpresa(); if(!emp) throw new Error('CNPJ do IDAD não está cadastrado em Empresas.');
     await rcCfgCarregar();
-    const hoje = hojeISO(), pl = rcPlano(r.forma, v, r.parcelas, hoje), it = a.item_id ? tissIt(a.item_id) : null, quem = rcQuem();
-    const cx = (S.origens||[]).find(o=>/caixa recep/i.test(o.nome||'')), din = r.forma==='Dinheiro';
-    const movs = [];
-    if(r.lancar){
-      for(const p of pl){
-        const m = await sb.from('movimentos').insert({ tipo:'entrada', empresa_id: emp.id, origem_id: din && cx ? cx.id : null,
-          descricao: (a.pagamento==='prepago' ? 'Pré-pago '+(tissOp(a.operadora_id).nome||'')+' · ' : 'Particular · ')+AG_TIPO[a.tipo]+(it?' ('+(it.descricao||'')+')':'')+' · '+a.paciente_nome+(pl.length>1?' · parcela '+p.parcela+'/'+p.parcelas:''),
-          fornecedor: a.paciente_nome, categoria: a.pagamento==='prepago' ? 'Atendimento pré-pago' : 'Atendimento particular', valor: p.liquido, data_movimento: hoje,
-          vencimento: p.previsto || hoje, pago: din, data_pagamento: din ? hoje : null,
-          observacao: '[Agenda MR · '+agNome(a.profissional_id)+' · '+r.forma+(RC_BAND[r.forma]&&r.bandeira?' '+r.bandeira:'')+(r.forma==='Cartão de crédito'?' '+p.parcelas+'x':'')+' · bruto '+brl(p.bruto)+(p.taxa_pct?' · taxa '+p.taxa_pct+'%':'')+']' }).select('id').maybeSingle();
-        if(m.error) throw m.error; movs.push(m.data && m.data.id);
-      }
-    }
-    const rows = pl.map((p,i)=>Object.assign({}, p, { empresa_id: emp.id, agenda_id: a.id, movimento_id: movs[i]||null, paciente_nome: a.paciente_nome, forma: r.forma, bandeira: RC_BAND[r.forma] ? r.bandeira : null, recebido_por: quem }));
-    const ins = await sb.from('idad_receb').insert(rows).select();
-    if(ins.error) throw ins.error;
-    const stNovo = r.agendando ? (a.status==='agendado' ? 'confirmado' : a.status) : 'atendido';
-    const up = await sb.from('agenda').update({ status: stNovo, confirmado_em: stNovo==='confirmado' ? new Date().toISOString() : a.confirmado_em, pago:true, valor_pago:v, forma_pag:r.forma, parcelas: r.forma==='Cartão de crédito' ? r.parcelas : null, pago_em:new Date().toISOString(),
-      movimento_id: movs[0]||null, atualizado_em:new Date().toISOString() }).eq('id', a.id).select().maybeSingle();
-    if(up.error) throw up.error;
+    const hoje = hojeISO(), pl = rcPlano(r.forma, v, r.parcelas, hoje), it = a.item_id ? tissIt(a.item_id) : null;
+    const stNovo = r.fim ? 'atendido' : a.status==='agendado' ? 'confirmado' : a.status;   // v399: pagar na recepção não tira o paciente da fila do médico
+    const q = await sb.rpc('agenda_receber', { p_agenda:a.id, p_linhas:pl, p_forma:r.forma, p_bandeira: RC_BAND[r.forma] ? r.bandeira : null, p_parcelas: r.forma==='Cartão de crédito' ? r.parcelas : 1, p_lancar:!!r.lancar, p_status:stNovo,
+      p_descricao: (a.pagamento==='prepago' ? 'Pré-pago '+(tissOp(a.operadora_id).nome||'')+' · ' : 'Particular · ')+AG_TIPO[a.tipo]+(it?' ('+(it.descricao||'')+')':'')+' · '+a.paciente_nome,
+      p_obs: '[Agenda MR · '+agNome(a.profissional_id)+' · '+r.forma+(RC_BAND[r.forma]&&r.bandeira?' '+r.bandeira:'')+(r.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(v)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+']' });
+    if(q.error) throw q.error;
+    const up = { data:q.data.agenda }, ins = { data:q.data.receb||[] }, movs = q.data.lancado ? [1] : [];
     const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = up.data;
     if(typeof _osEd!=='undefined' && _osEd && _osEd.id===a.id && _pacReg){ const pid = _osEd._pid, men = _osMenu;   // v220: a OS aberta passa a mostrar "Atendido · Pago" na hora
       _osEd = osDeAgenda(up.data, _pacReg); _osEd._pid = pid; _osMenu = men;
@@ -15751,7 +15739,7 @@ function agFaltaPagar(a){
 S.rd = { data: hojeISO(), carregando:false, d:null, erro:null };
 function rdAbrir(){ S.rd.data = hojeISO(); S.rd.d = null; irPara('idadrdia'); }
 async function rdCarregar(){
-  if(S.rd.carregando) return; S.rd.carregando = true; S.rd.erro = null; const dia = S.rd.data, e = idadEmpresa();
+  if(S.rd.carregando) return; S.rd.carregando = true; S.rd.erro = null; const dia = S.rd.data, e = idadEmpRec();
   try{
     if(tissPode() && !S.tiss.carregado) await tissCarregar();
     const ini = dia+'T00:00:00-03:00', fim = agSomaDias(dia,1)+'T00:00:00-03:00';
@@ -15876,7 +15864,7 @@ const rc2 = v => Math.round((+v||0)*100)/100;
 function rcQuem(){ return (S.perfil && (S.perfil.nome || S.perfil.email)) || ''; }
 function rcCfg(){ return Object.assign({}, RC_PADRAO, S.rc.cfg||{}); }
 async function rcCfgCarregar(){
-  if(S.rc.cfg) return; const e = idadEmpresa(); if(!e) return;
+  if(S.rc.cfg) return; const e = idadEmpRec();
   const q = await sb.from('idad_receb_config').select('*').eq('empresa_id', e.id).maybeSingle();
   S.rc.cfg = q.data || {};
 }
@@ -15897,7 +15885,7 @@ function rcPlano(forma, valor, parcelas, hoje){
 }
 
 async function rcCarregar(){
-  const e = idadEmpresa(); if(!e){ S.rc.erro = 'O CNPJ do IDAD não está cadastrado.'; render(); return; }
+  const e = idadEmpRec(); if(!e){ S.rc.erro = 'O CNPJ do IDAD não está cadastrado.'; render(); return; }
   if(S.rc.carregando) return; S.rc.carregando = true;
   const ini = S.rc.mes+'-01';
   const fimMes = agSomaDias(ini, 40).slice(0,7)+'-01';
@@ -15997,7 +15985,7 @@ function telaIdadReceb(){
 }
 
 async function rcFechar(){
-  const e = idadEmpresa(), dc = S.rc.dataCx, el = document.getElementById('rc-cont');
+  const e = idadEmpRec(), dc = S.rc.dataCx, el = document.getElementById('rc-cont');
   const doDia = S.rc.lista.filter(x=>String(x.recebido_em).slice(0,10)===dc), sm = a => rc2(a.reduce((s,x)=>s+(+x.bruto),0));
   const sis = sm(doDia.filter(x=>x.forma==='Dinheiro')), cont = el && el.value!=='' ? rc2(el.value) : null;
   if(cont===null) return aviso('Informe quanto foi contado na gaveta (pode ser 0).','erro');
@@ -16035,6 +16023,7 @@ async function rcDepositar(){
   aviso('✔ Depósito de '+brl(v)+' registrado.'+(Math.abs(v-tot)>=0.01 ? ' Ficaram '+brl(rc2(tot-v+resto))+' no caixa.' : ''), Math.abs(v-tot)>=0.01 ? 'erro' : 'ok');
 }
 async function rcConfirmar(id, movId){
+  if(!idadEmpresa()) return aviso('Conferir o dinheiro na conta é com o financeiro.','erro');
   const x = S.rc.lista.find(r=>r.id===id); if(!x) return;
   const m = movId ? (S.movimentos||[]).find(z=>z.id===movId) : null, dt = m ? (m.data_pagamento||m.data_movimento) : hojeISO();
   try{
@@ -16058,7 +16047,7 @@ let _rcDet = null;
 async function rcAbrirAgenda(agId){
   if(!S.rc.carregado) await rcCarregar();
   const tem = S.rc.lista.some(x=>x.agenda_id===agId);
-  if(!tem){ const e = idadEmpresa(), q = e ? await sb.from('idad_receb').select('*').eq('agenda_id', agId) : { data:[] };
+  if(!tem){ const e = idadEmpRec(), q = e ? await sb.from('idad_receb').select('*').eq('agenda_id', agId) : { data:[] };
     if(!(q.data||[]).length) return aviso('Este pagamento foi registrado antes da v144 e não tem rastreio.','erro');
     S.rc.lista = S.rc.lista.concat(q.data); }
   rcDetalhe(agId);
@@ -16072,7 +16061,7 @@ async function rcDetalhe(key){
   const quando = t => t ? new Date(t).toLocaleString('pt-BR').slice(0,17) : '';
   const fch = S.rc.fech.find(f=>f.id===r0.fechamento_id), ev = [], pend = g.rows.filter(x=>x.etapa!=='conta').sort((a,b)=>String(a.previsto).localeCompare(String(b.previsto)));
   if(a) ev.push(['f', 'Agendado · '+(AG_PAG[a.pagamento]||'particular'), quando(a.criado_em)]);
-  ev.push(['f', 'Atendido e pago · '+g.forma+(n>1?' '+n+'x':'')+' · '+brl(g.bruto), quando(r0.recebido_em)+(r0.recebido_por?' · '+r0.recebido_por:'')]);
+  ev.push(['f', (!a || a.status==='atendido' ? 'Atendido e pago · ' : 'Pago · ')+g.forma+(n>1?' '+n+'x':'')+' · '+brl(g.bruto), quando(r0.recebido_em)+(r0.recebido_por?' · '+r0.recebido_por:'')]);
   if(g.rows.some(x=>x.movimento_id)) ev.push(['f', 'Lançado no Financeiro do IDAD', din ? 'no Caixa recepção IDAD' : n>1 ? n+' parcelas a receber da '+(rcCfg().maquininha||'maquininha') : 'a receber']);
   ev.push(fch ? ['f', 'Caixa do dia fechado e conferido', quando(fch.fechado_em)+' · '+(fch.fechado_por||'')] : ['', 'Caixa do dia fechado e conferido', 'falta fechar o caixa de '+dataBR(String(r0.recebido_em).slice(0,10))]);
   if(din) ev.push(r0.depositado_em ? ['f', 'Depositado no banco', dataBR(String(r0.depositado_em).slice(0,10))+' · '+(r0.depositado_por||'')] : ['p', 'Aguardando o depósito no banco', 'o dinheiro está no caixa da recepção']);
