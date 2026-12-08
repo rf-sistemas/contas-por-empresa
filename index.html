@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v399">
+<meta name="rf-versao" content="v400">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v399',
+  versao : 'v400',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14693,6 +14693,7 @@ function cmTextosHtml(a){ const C = S.cm, L = cmTxtModelos();
     '<button class="bt g mini" onclick="cmTxtSalvarModelo()" title="Grava o texto que está no editor como modelo seu (o nome do paciente e a data viram campos automáticos)">💾 Salvar como modelo</button>'+
     '<div style="flex:1"></div><button class="bt g mini" onclick="S.cm.txAnt=!S.cm.txAnt;cmAtRedesenha()">📂 Textos anteriores ('+ant.length+')</button></div>';
   if(C.txAnt) h += '<div style="border:1px solid var(--linha);border-radius:10px;padding:6px;max-height:220px;overflow:auto;margin-bottom:8px">'+(ant.length ? ant.map(d=>'<div onclick="cmTxtAnterior(\''+d.id+'\')" style="cursor:pointer;padding:5px 6px;border-bottom:1px solid var(--linha);font-size:12.5px"><b>'+esc(d.titulo||CM_NOME[d.tipo]||'')+'</b> <small style="color:var(--fraco)">'+dataBR(String(d.data).slice(0,10))+' · '+esc(d.prof_crm?('CRM '+d.prof_crm):'')+'</small><div style="color:var(--fraco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(String(d.texto||'').slice(0,160))+'</div></div>').join('') : '<div class="vazio" style="padding:8px">Nenhum texto anterior deste paciente.</div>')+'</div>';
+  if((C.txtTipo||'atestado')==='atestado') h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 12px;border:1px solid #9cc7f5;border-radius:10px;background:#f5faff;color:#0f172a"><label style="display:flex;gap:8px;align-items:center;margin:0;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0">Data do atendimento<input type="date" id="cm-at-data" value="'+(atDataLe(C.txt.textos)||hojeISO())+'" onchange="atDataMuda(this.value)" style="width:auto;margin:0"></label><small style="color:#475569;flex:1;min-width:200px">Muda a data no texto. A emissão sai com a data de hoje.</small></div>';
   h += '<textarea id="cm-txt" rows="20" style="width:100%;font-family:\'Times New Roman\',serif;font-size:15px">'+esc(C.txt.textos)+'</textarea>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px"><small style="color:var(--fraco);flex:1">Vai salvar como: <b>'+esc(CM_NOME[C.txtTipo||'atestado']||'')+'</b></small><button class="bt g" onclick="cmSalvar(\'textos\',\'ver\')">👁 Ver</button><button class="bt g" onclick="cmSalvar(\'textos\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'textos\')">Salvar texto</button></div>';
   return h; }
@@ -14704,7 +14705,7 @@ function cmTxtEscolhe(v){ const C = S.cm, a = cmAtual()||{}; if(!v) return;
   if(v==='_ates') return cmTxtTrocar(cmPadrao(a,'atestado'), 'atestado', 'Atestado médico');
   if(v==='_comp'){ const hm = x => x ? String(new Date(x).toTimeString()).slice(0,5) : ''; const ini = hm(a.chegou_em) || agHM(a.hora), fim = hm(a.atend_fim) || hm(new Date().toISOString());
     return cmTxtTrocar('DECLARAÇÃO DE COMPARECIMENTO\n\nDeclaro, para os devidos fins, que o(a) Sr.(a) '+(a.paciente_nome||'')+' esteve neste serviço no dia '+dataBR(a.data)+', das '+ini+' às '+fim+', para '+(a.tipo==='exame'?'realização de exame':'consulta médica')+'.', 'atestado', 'Declaração de comparecimento'); }
-  const m = cmTxtModelos().find(x=>x.k===v); if(!m) return; let x = m.texto||''; if(a.paciente_nome) x = x.replace(/Sr\.\(a\)[^\n.]*/,'Sr.(a) '+a.paciente_nome);
+  const m = cmTxtModelos().find(x=>x.k===v); if(!m) return; let x = txReusa(m.texto); if(a.paciente_nome) x = x.replace(/Sr\.\(a\)[^\n.]*/,'Sr.(a) '+a.paciente_nome);
   cmTxtTrocar(x, m.tipo, m.t||'modelo'); }
 /* v297 (Renato 04/12/2026, foto do Smart): modelos de texto do médico com os MESMOS nomes do Smart (Atestado Médico, Atestado de
    Acompanhante, Fibras, Orientação Valdemir, Orientação Valdemir/fibra, Receita…). Tabela idad_modelos_texto: gerais (prof_crm vazio) e
@@ -14726,7 +14727,16 @@ async function cmTxtSalvarModelo(){ const C = S.cm, p = cmProf(), t = document.g
 /* v372 (relatório do Jonatas, 07/12/2026): texto antigo reaproveitado sai com a data de hoje e sem o resto de código do Smart (*MEDICO, *CRM); a assinatura já vem no impresso */
 const txSmart = t => String(t||'').replace(/\*MEDICO(?=\s*Dr)/g,'').replace(/\*CRM(?=\s*\d)/g,'');
 function txReusa(t){ return String(t||'').replace(/\s*\*MEDICO\s*Dr[^\n]*\n+\s*CRM:?\s*\*CRM\s*\d+\s*$/,'').replace(/(Feira de Santana\s*(?:-\s*BA)?\s*,\s*)\d{2}\/\d{2}\/\d{4}/g, (m,x)=>x+new Date().toLocaleDateString('pt-BR')); }
-function cmTxtAnterior(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!d) return; if(!cmEhHoje(d.data)) setTimeout(()=>aviso('Texto de '+new Date(d.data).toLocaleDateString('pt-BR')+' reaproveitado com a data de hoje. Confira as doses e o CID.','erro'), 60); cmTxtTrocar(cmEhHoje(d.data) ? (d.texto||'') : txReusa(d.texto), d.tipo==='orientacao'?'relatorio':d.tipo, d.titulo||'texto anterior'); S.cm.txAnt = false; cmAtRedesenha(); }
+/* v400 (Dr. Valdemir 08/12/2026: "não está mudando a data do atestado"): 1) "Usar como modelo" nos Reg. Clínicos trazia o atestado antigo com a data antiga; 2) campo Data do atendimento troca a data
+   dentro do texto (atendeu ontem, pede hoje; afastamento a partir de outro dia). A data de EMISSÃO, no alto da folha, é sempre a do dia em que foi feito, inclusive na reimpressão. */
+const AT_LIN = /\n*Data do atendimento: \d{2}\/\d{2}\/\d{4}\.?/, AT_D = '(\\d{2}\\/\\d{2}\\/\\d{4})';
+function atDataLe(t){ const m = String(t||'').match(new RegExp('(?:a partir de|no dia|Data do atendimento:) '+AT_D)); return m ? m[1].split('/').reverse().join('-') : ''; }
+function atDataLimpa(t){ return String(t||'').replace(AT_LIN,'').replace(new RegExp('a partir de '+AT_D,'g'),'a partir desta data').replace(new RegExp('no dia '+AT_D,'g'),'nesta data'); }
+function atDataPoe(t, iso){ const d = dataBR(iso); let x = atDataLimpa(t); if(/a partir desta data|nesta data/i.test(x)) return x.replace(/a partir desta data/gi,'a partir de '+d).replace(/nesta data/gi,'no dia '+d);
+  const l = '\n\nData do atendimento: '+d+'.', i = x.search(/\n+\s*(CID\b|Feira de Santana)/i); return i<0 ? x.trimEnd()+l : x.slice(0,i)+l+x.slice(i); }
+function atDataMuda(v){ if(!/^20\d{2}-\d{2}-\d{2}$/.test(v||'')) return; cmGuardar(); const C = S.cm, t = document.getElementById('cm-txt'); C.txt.textos = atDataPoe(C.txt.textos, v); if(t) t.value = C.txt.textos; }
+function txReusaDoc(d, tipo){ if(cmEhHoje(d.data)) return d.texto||''; const x = txReusa(d.texto); return tipo==='atestado' ? atDataLimpa(x) : x; }
+function cmTxtAnterior(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!d) return; if(!cmEhHoje(d.data)) setTimeout(()=>aviso('Texto de '+new Date(d.data).toLocaleDateString('pt-BR')+' reaproveitado com a data de hoje. Confira as doses e o CID.','erro'), 60); cmTxtTrocar(txReusaDoc(d, d.tipo), d.tipo==='orientacao'?'relatorio':d.tipo, d.titulo||'texto anterior'); S.cm.txAnt = false; cmAtRedesenha(); }
 /* v296: cabeçalho do paciente como no Smart — Reg., Pront., Nome, Nome social, Id, nascimento, estado civil, convênio, sexo, profissão,
    telefone, Peso, Altura, IMC e SC (calculados) e Obs. Peso e altura gravam na ficha do paciente. */
 function cmImc(p){ const kg = +String(p.peso||'').replace(',','.'), m = +String(p.altura||'').replace(',','.'); const alt = m>3 ? m/100 : m; if(!(kg>0 && alt>0)) return ['','']; return [(kg/(alt*alt)).toFixed(1).replace('.',','), Math.sqrt(kg*alt*100/3600).toFixed(2).replace('.',',')]; }
@@ -15132,10 +15142,11 @@ function cmHistHtml(){
   return '<div style="display:grid;grid-template-columns:minmax(330px,1fr) minmax(300px,1.1fr);gap:10px" class="cm-rc"><div style="border:1px solid var(--linha);border-radius:10px;max-height:620px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Descrição</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">Responsável</th><th style="position:sticky;top:0;background:#eef3f6;text-align:left;padding:5px 8px;font-size:12.5px">O.S.</th></tr></thead><tbody>'+(lin||'<tr><td colspan="3" class="vazio" style="padding:12px">Nenhum registro clínico'+(todos.length?' com estes filtros':' deste paciente no MR')+'.</td></tr>')+'</tbody></table></div>'+
     '<div id="cm-rc-ver">'+cmCaixa('Registro', ver)+'<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">'+cmCaixa('Filtros', filtros)+cmCaixa('Problemas / Diagnósticos', cmDiagLista(cmRegs('problema').filter(x=>!(x.dados||{}).resolvido), true))+'</div></div></div><style>@media(max-width:900px){.cm-rc{grid-template-columns:1fr!important}}</style>'; }
 function cmReusar(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d) return; if(d.tipo==='solicitacao'){ C.aba = 'solicitacao'; cmPedAnterior(id); return cmAtRedesenha(); } const t = d.tipo==='orientacao' ? 'relatorio' : d.tipo;
+  if(t!=='ficha' && !cmEhHoje(d.data)) setTimeout(()=>aviso('Texto de '+new Date(d.data).toLocaleDateString('pt-BR')+' reaproveitado com a data de hoje. Confira as doses e o CID.','erro'), 60);   // v400
   if(t==='ficha'){ const g = k => { const m = (d.texto||'').match(new RegExp(k+'\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(Anamnese|Exame F[ií]sico|Diagn[oó]stico|Conduta)\\s*:|$)','i')); return m ? m[1].trim() : ''; };
     C.ficha = { an:g('Anamnese'), ex:g('Exame F[ií]sico'), dg:g('Diagn[oó]stico'), co:g('Conduta') }; C.aba = 'ficha'; }
-  else if(['atestado','relatorio','documento'].indexOf(t)>=0){ C.txt.textos = d.texto; C.txtTipo = t; C.aba = 'textos'; }   // v296: vão para a aba Textos
-  else { C.txt[CM_TIPOS.some(x=>x[0]===t)?t:'textos'] = d.texto; C.aba = CM_TIPOS.some(x=>x[0]===t)?t:'textos'; }
+  else if(['atestado','relatorio','documento'].indexOf(t)>=0){ C.txt.textos = txReusaDoc(d, t); C.txtTipo = t; C.aba = 'textos'; }   // v296: vão para a aba Textos
+  else { C.txt[CM_TIPOS.some(x=>x[0]===t)?t:'textos'] = txReusaDoc(d, t); C.aba = CM_TIPOS.some(x=>x[0]===t)?t:'textos'; }
   cmAtRedesenha(); }
 async function cmIniciar(chamar){ const a = cmAtual(); if(!a || (chamar && !filaForaOk(a))) return; const now = new Date().toISOString();
   const r = await sb.from('agenda').update({ atend_inicio: now }).eq('id', a.id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); a.atend_inicio = now; if(chamar) chamarPainel(a, true); render(); }
@@ -15146,7 +15157,7 @@ async function cmSalvar(tipo, imprimir){
   let texto = '', dados = {};
   if(tipo==='ficha'){ const F = C.ficha; if(!['an','ex','dg','co'].some(k=>String(F[k]||'').trim())) return aviso('Preencha a ficha clínica.','erro');
     texto = 'FICHA CLÍNICA\n\nAnamnese: '+(F.an||'')+'\n\nExame Físico: '+(F.ex||'')+'\n\nDiagnóstico: '+(F.dg||'')+(F.cid?' (CID '+F.cid+')':'')+'\n\nConduta: '+(F.co||''); dados = Object.assign({}, F); }
-  else if(tipo==='textos'){ texto = String(C.txt.textos||'').trim(); if(!texto || texto===cmPadrao(a,'atestado').trim()) return alert('O atestado ainda está em branco.\n\nPreencha os dias e o CID (ou apague a linha do CID) e clique de novo.'); tipo = C.txtTipo||'atestado'; }   /* v372: antes o aviso ficava no alto, fora da tela, e parecia que não imprimia */   // v296
+  else if(tipo==='textos'){ texto = String(C.txt.textos||'').trim(); if(!texto || atDataLimpa(texto).trim()===cmPadrao(a,'atestado').trim()) return alert('O atestado ainda está em branco.\n\nPreencha os dias e o CID (ou apague a linha do CID) e clique de novo.'); tipo = C.txtTipo||'atestado'; }   /* v372: antes o aviso ficava no alto, fora da tela, e parecia que não imprimia */   // v296
   else { texto = String(C.txt[tipo]||'').trim(); if(!texto || texto===cmPadrao(a, tipo).trim()) return aviso('Escreva o documento antes de salvar.','erro'); }
   if(tipo==='laudo' && imprimir!=='ver' && cmLaudoMods().some(m=>cmTxtPreenche(m.texto, a).trim()===texto) && !confirm('O laudo de '+(a.paciente_nome||'')+' está IGUAL ao modelo padrão. Confirma que os achados são esses mesmos?')) return;   // v344
   if(imprimir==='ver'){ cmImpSoVer = true; return cmImprimir(texto, tipo); }   // v327: ver antes de salvar
@@ -15522,7 +15533,7 @@ function cmPodeCorrigir(d){ const p = cmProf()||{}; return d.tipo==='laudo' && d
 function cmCorrigir(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d || !cmPodeCorrigir(d)) return; cmGuardar(); C.corrige = d; C.txt.laudo = lauLimpo(d.texto); C.lauAuto = C.sel; C.aba = 'laudo'; cmAtRedesenha(); }
 function cmImprimirDoc(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(d && (d.dados||{}).substituido_por && !confirm('Este laudo foi SUBSTITUÍDO por uma versão corrigida. Imprimir a versão antiga mesmo assim?')) return; if(d) cmImprimir(d.texto, d.tipo, d.prof_crm, d.agenda_id||null, d.data); }
 var _cmImpData = null;   // v366: laudo reimpresso sai com a data em que foi assinado
-function cmImprimir(texto, tipo, crm, agId, data){ _cmImpData = tipo==='laudo' && data ? data : null;
+function cmImprimir(texto, tipo, crm, agId, data){ _cmImpData = (tipo==='laudo' || tipo==='atestado') && data ? data : null;
   if(tipo==='laudo'){ const ag = agId || S.cm.sel; const L = ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url);
     if(!agId || (S.cm.imgs||{})[ag]) return cmImprimirCore(texto, tipo, crm, L);
     return cmImgsCarregar(ag).then(()=>cmImprimirCore(texto, tipo, crm, ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url))); }
@@ -15547,7 +15558,7 @@ function cmImprimirCore(texto, tipo, crm, imgs){
   for(let z=0; z<L.length; z+=por) pgs.push(L.slice(z, z+por));
   const P = (S.capt.pac||{})[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, nome = esc(String(a.paciente_nome||P.nome||'').toUpperCase()), dt = _cmImpData ? new Date(_cmImpData) : new Date(), exa = String(texto||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||''; _cmImpData = null;
   const ras = '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:4px;margin-bottom:8px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>';
-  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>'+(n>1 ? 'Feira de Santana · BA' : IDAD_CONT.end+'<br>WhatsApp '+IDAD_CONT.zap+' · '+IDAD_CONT.site)+'</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
+  const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>'+(n>1 ? 'Feira de Santana · BA' : IDAD_CONT.end+'<br>WhatsApp '+IDAD_CONT.zap+' · '+IDAD_CONT.site)+'</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+(tipo==='atestado'?'Emitido em ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.pf{page-break-before:always;padding:9mm 12mm 0;box-sizing:border-box}.pf .cab{margin-bottom:8px}.gf{display:grid;grid-template-columns:repeat('+c+',1fr);gap:2mm 3mm}.if{text-align:center;page-break-inside:avoid;font-size:9.5px;line-height:1.15;overflow:hidden}.if div{padding-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.if img{width:'+(c===1?'117mm;margin:0 auto':'100%')+';height:'+hf+'mm;object-fit:contain;background:#000;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{page-break-inside:avoid;margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
     cab(1)+'<div class="tx"'+(L.length?' style="min-height:120mm"':'')+'>'+cmTxtFmt(texto)+'</div><div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div>'+
     pgs.map((g,n)=>'<div class="pg pf">'+(soVer?ras:'')+cab(n+2)+'<div class="gf">'+g.map((x,q)=>'<div class="if"><img src="'+x.url+'"><div><b>'+(n*por+q+1)+'</b> · '+nome+(x.legenda?(c===1?' · ':'<br>')+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>');
