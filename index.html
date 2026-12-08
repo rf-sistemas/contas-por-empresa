@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v390">
+<meta name="rf-versao" content="v391">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v390',
+  versao : 'v391',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6244,7 +6244,13 @@ function osInfoConv(){ const e = _osEd; if(!e.conv) return aviso('Escolha o conv
   aviso(o.nome+' · ANS '+o.ans+' · TISS '+(o.versao||'?')+(ct.length?' · faturar como: '+ct.map(c=>c.rotulo).join(' / '):'')); }
 function osOcorrencia(){ const v = (document.getElementById('os-ocor')||{}).value; if(!String(v||'').trim()) return;
   _osEd.ocorrencias.push({ em: dataBR(hojeISO())+' '+tissHora().slice(0,5), por: (S.perfil&&(S.perfil.nome||S.perfil.email))||'', txt: String(v).trim() }); if(_osEd.id) osGravar(true); else pacDesenhar(_pacReg.id); }
-async function osGravar(quieto){
+/* v391 (Renato 08/12/2026: "não pode sair da agenda!!"): pergunta clara no lugar do OK/Cancelar do navegador. usar = lança no agendamento (continua na agenda, mesmo horário) · novo = atendimento separado · '' = voltar sem gravar */
+function osAgPergunta(p, ag, temOs){ return new Promise(ok=>{ const w = document.createElement('div'); w.id = 'osag-win';
+  const its = temOs ? ag.os.itens.filter(x=>x.itemId && !x.pacDe).map(x=>(tissIt(x.itemId)||{}).descricao).filter(Boolean).join(' + ') : '', B = (k,t,d,g) => '<button type="button" data-k="'+k+'" class="bt'+(g?' g':'')+'" style="display:block;width:100%;text-align:left;padding:13px 16px;margin-top:10px;font-size:16px">'+t+'<span style="display:block;font-size:13px;font-weight:500;opacity:.9">'+d+'</span></button>';
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:10010"></div><div style="position:fixed;z-index:10011;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,94vw);box-sizing:border-box;background:#fff;color:#0f172a;border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><b style="font-size:18px;color:#0a5bb5">'+(temOs?'Paciente já tem OS hoje':'Paciente agendado hoje')+'</b><div style="font-size:15px;margin-top:6px"><b>'+esc(String(p.nome||'').toUpperCase())+'</b><br>'+esc((AG_TIPO[ag.tipo]||ag.tipo)+' às '+agHM(ag.hora)+' com '+agNome(ag.profissional_id))+(temOs?'<br>OS nº '+esc(String(ag.os_numero||''))+': '+esc(its):'')+'</div>'+
+    (temOs ? B('novo','Gravar outra OS, separada','A OS nº '+esc(String(ag.os_numero||''))+' continua como está',1) : B('usar','Lançar neste agendamento','O paciente continua na agenda, às '+agHM(ag.hora))+B('novo','É outro atendimento','Entra como encaixe. O agendamento continua na agenda',1))+'<div style="text-align:right;margin-top:14px"><button type="button" data-k="" class="bt g">Voltar sem gravar</button></div></div>';
+  w.onclick = ev => { const b = ev.target.closest('[data-k]'); if(!b) return; w.remove(); ok(b.getAttribute('data-k')); }; document.body.appendChild(w); }); }
+async function osGravar(quieto){ if(document.getElementById('osag-win')) return false;
   const e = _osEd, p = _pacReg;
   if(!e.conv) return aviso('Escolha o convênio ou o particular.','erro'), false;
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId; if(m) e.profId = m; }   // v190: médico escolhido só na linha do item vale para a OS
@@ -6259,12 +6265,11 @@ async function osGravar(quieto){
   os.resp = e.resp || (S.perfil&&(S.perfil.nome||S.perfil.email)) || '';   // v280: quem abriu a OS (coluna Responsável do relatório 25, como no Smart)
   const reg = { profissional_id:e.profId, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
-  if(!e.id && !e._semAgenda){   // v259: OS nova de quem tem agendamento hoje → usa o agendamento (não duplica a agenda)
-    const ag = _pacOS.lista.find(a=>a.data===e.data && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && !a.guia_id && (!e.profId || a.profissional_id===e.profId))
-            || _pacOS.lista.find(a=>a.data===e.data && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && !a.guia_id);
-    if(ag && confirm(p.nome+' tem agendamento hoje às '+agHM(ag.hora)+' com '+agNome(ag.profissional_id)+' ('+(AG_TIPO[ag.tipo]||ag.tipo)+').\n\nOK = gravar esta OS nesse agendamento (o paciente sai da agenda como atendido/chegou).\nCancelar = gravar como atendimento novo, sem agendamento (encaixe).')){
-      e.id = ag.id; if(ag.status!=='chegou'){ reg.status = 'chegou'; reg.chegou_em = reg.atualizado_em; } reg.hora = agHM(ag.hora); }
-    else e._semAgenda = true; }
+  if(!e.id && !e._semAgenda){   // v259: OS nova de quem tem agendamento hoje → usa o agendamento. v391: só do MESMO médico; nunca por cima de OS já lançada; o horário e a observação do agendamento ficam
+    const L = _pacOS.lista.filter(a=>a.data===e.data && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && !a.guia_id && a.profissional_id===e.profId), tem = a => ((a.os||{}).itens||[]).some(x=>x && x.itemId), ag = L.find(a=>!tem(a)) || L[0];
+    if(ag){ const k = await osAgPergunta(p, ag, tem(ag)); if(_osEd!==e || !k) return false;
+      if(k==='usar'){ e.id = ag.id; if(ag.status!=='chegou'){ reg.status = 'chegou'; reg.chegou_em = reg.atualizado_em; } reg.hora = agHM(ag.hora); const o = String(ag.obs||'').trim(), n = String(e.obs||'').trim(); reg.obs = o && n && o.indexOf(n)<0 ? o+' · '+n : o || n || null; }
+      else e._semAgenda = true; } }
   if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
   const r = e.id ? await sb.from('agenda').update(reg).eq('id', e.id).select().maybeSingle() : await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error){ aviso('Não gravou a OS: '+r.error.message,'erro'); return false; }
