@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v425">
+<meta name="rf-versao" content="v426">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v425',
+  versao : 'v426',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15609,7 +15609,8 @@ function telaCaptura(){ const K = S.capt;
     '<select onchange="S.capt.med=this.value;render()" style="margin:0;width:auto"><option value="">Todos os médicos</option>'+[...new Set(dia.map(a=>a.profissional_id).filter(Boolean))].map(i=>'<option value="'+i+'"'+(K.med===i?' selected':'')+'>'+esc(agNome(i))+'</option>').join('')+'</select>'+
     '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto;margin:0" '+(K.todos?'checked':'')+' onchange="S.capt.todos=this.checked;render()"> mostrar consultas também</label><button class="bt g mini" onclick="S.capt.ok=false;render()">↻ Atualizar</button></div>';
   if(K.erro) return h+'<div class="card" style="color:var(--vermelho)">Não carregou: '+esc(K.erro)+'</div>';
-  if(s) h += '<div class="card" style="border:2px solid #0a6cf0"><b style="font-size:18px">'+esc(String(s.paciente_nome||'').toUpperCase())+'</b> <span style="color:var(--fraco)">Reg. '+esc(reg(s)||'—')+' · '+esc(capProc(s))+'</span><div id="cm-imgs">'+cmImgsHtml(s)+'</div></div>';
+  if(s) h += '<div class="card" style="border:2px solid #0a6cf0"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1"><b style="font-size:18px">'+esc(String(s.paciente_nome||'').toUpperCase())+'</b> <span style="color:var(--fraco)">Reg. '+esc(reg(s)||'—')+' · '+esc(capProc(s))+'</span></div>'+
+    (idadArea('laudos') ? '<button class="bt" style="background:#0a6cf0" onclick="lauImpAbrir(\''+s.id+'\')" title="Todos os laudos já assinados deste paciente, para imprimir">🖨 Laudos do paciente</button>' : '')+'</div><div id="cm-imgs">'   // v426+cmImgsHtml(s)+'</div></div>';
   h += '<div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14.5px"><thead><tr>'+['','Hora','Situação','Paciente','Exame','Médico','Fotos'].map(t=>'<th style="background:linear-gradient(90deg,#0e9f8a,#0b8fa8);color:#fff;text-align:left;padding:8px 10px;white-space:nowrap">'+t+'</th>').join('')+'</tr></thead><tbody>'+
     (L.length ? L.map(a=>'<tr style="border-top:1px solid var(--linha);'+(S.cm.sel===a.id?'background:#dbeafe':'')+'"><td style="padding:8px 10px;white-space:nowrap"><button class="bt" onclick="capIniciar(\''+a.id+'\')">📷 Capturar</button></td><td style="padding:8px 10px;font-weight:700">'+esc(agHM(a.hora)||'')+'</td><td style="padding:8px 10px">'+filaStatusBadge(a)+'</td>'+
       '<td style="padding:8px 10px;cursor:pointer" title="Abrir o exame" onclick="exaAbrir(\''+a.id+'\')"><b style="color:#0a5bb5">'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><br><small style="color:var(--fraco)">Reg. '+esc(reg(a)||'—')+'</small></td><td style="padding:8px 10px;font-size:13px">'+esc(capProc(a))+'</td><td style="padding:8px 10px">'+esc(agNome(a.profissional_id))+'</td>'+
@@ -15794,7 +15795,7 @@ function exaHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm
    Área nova "Laudos IDAD (imprimir)" no login: o banco libera SÓ os documentos tipo laudo (e as imagens deles); ficha, receita, pedidos continuam fechados.
    Botão 🖨 Laudos na tela Pacientes do dia → lista os laudos do paciente (todas as datas) → Imprimir sai igual ao do médico, com imagens e assinatura. */
 var _lauImp = null;
-async function lauImpAbrir(agId){ const a = (_fila.lista||[]).find(x=>x.id===agId); if(!a || !a.paciente_id) return aviso('Escolha o paciente na lista.','erro');
+async function lauImpAbrir(agId){ const a = ((typeof _fila!=='undefined' && _fila.lista)||[]).find(x=>x.id===agId) || (S.cm.lista||[]).find(x=>x.id===agId);   // v426: também na tela do laudo da sala de exames if(!a || !a.paciente_id) return aviso('Escolha o paciente na lista.','erro');
   abrirModal('<h3 style="margin:0">🖨 Laudos de '+esc(a.paciente_nome||'')+'</h3><div class="vazio">Carregando os laudos…</div>');
   const pc = await sb.from('idad_pacientes').select('id,prontuario,nome,nascimento,sexo,convenio,plano,carteirinha,cpf,telefone,celular').eq('id', a.paciente_id).maybeSingle(); const P = pc.data||{};
   let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').eq('tipo','laudo').order('data',{ascending:false}).limit(200);
