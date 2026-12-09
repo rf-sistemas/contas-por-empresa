@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v427">
+<meta name="rf-versao" content="v428">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v427',
+  versao : 'v428',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4177,7 +4177,15 @@ async function movSincronizar(){
 var _atuRodando = false, _atuUlt = 0;
 /* v347 (Renato 07/12/2026: "deixa uma trava… enquanto tiver fazendo exames"): sala de exame não se atualiza com exame iniciado e não concluído, captura aberta ou foto subindo */
 function exaAndando(){ const a = S.tela==='idadcap' && S.capt && S.capt.exa && (S.cm.lista||[]).find(x=>x.id===S.capt.exa); return !!(a && a.atend_inicio && !a.atend_fim && a.status!=='atendido'); }
-function cpeOcupado(){ const a = document.activeElement; return !!S.modal || exlSujo() || exaAndando() || !!_cap || _capEnv>0 || !!_exf || !!_nvf || (S.tela==='idadmed' && S.cm.modo==='pront' && !!S.cm.sel) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=='button'); }
+/* v428 (Renato 09/12/2026: "Poly está digitando e às vezes a tela sai e vai para o início do Cadastro do paciente"): a versão nova
+   recarregava a página e a sincronização redesenhava a tela no intervalo entre um campo e outro (clicou num botão, numa aba, no
+   calendário). Agora qualquer toque, clique ou tecla conta como "mexendo": a tela só redesenha sozinha depois de 20 s parada e a
+   página só recarrega para a versão nova depois de 3 minutos sem ninguém mexer. */
+var _cpeMexeu = Date.now();
+['keydown','mousedown','touchstart','input','wheel'].forEach(ev=>document.addEventListener(ev, ()=>{ _cpeMexeu = Date.now(); }, { capture:true, passive:true }));
+function cpeParado(ms){ return Date.now()-_cpeMexeu >= ms; }
+function cpeOcupadoBg(){ return !cpeParado(20000) || cpeOcupado(); }   // só para o que acontece sozinho (sincronização e versão nova)
+function cpeOcupado(){ const a = document.activeElement; return (typeof _fila!=='undefined' && !!(_fila.novo || _fila.exc || _fila.vai || _fila.mover)) || !!S.modal || exlSujo() || exaAndando() || !!_cap || _capEnv>0 || !!_exf || !!_nvf || (S.tela==='idadmed' && S.cm.modo==='pront' && !!S.cm.sel) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=='button'); }
 function cpeRecarregar(v){
   try{ const u = new URL(location.href); u.searchParams.set('v', v || Date.now()); location.replace(u.toString()); }catch(e){ location.reload(); }
 }
@@ -4197,13 +4205,13 @@ async function checarVersao(){
     if(!_verSig) _verSig = [r.headers.get('etag'), r.headers.get('last-modified'), r.headers.get('content-length')].join('|');
     const m = (await r.text()).match(/name="rf-versao" content="(v\d+)"/); if(!m || m[1]===SISTEMA.versao) return;
     let ja = ''; try{ ja = sessionStorage.getItem('cpe_recarregou')||''; }catch(e){}
-    if(!cpeOcupado() && ja!==m[1]){ try{ sessionStorage.setItem('cpe_recarregou', m[1]); }catch(e){} cpeRecarregar(m[1]); return; }
-    if(S.novaVersao!==m[1]){ S.novaVersao = m[1]; if(!cpeOcupado()) render(); }
+    if(!cpeOcupadoBg() && cpeParado(180000) && ja!==m[1]){ try{ sessionStorage.setItem('cpe_recarregou', m[1]); }catch(e){} cpeRecarregar(m[1]); return; }
+    if(S.novaVersao!==m[1]){ S.novaVersao = m[1]; if(!cpeOcupadoBg()) render(); }
   }catch(e){}
 }
 async function atualizarSilencioso(forcar){
   if(!S.user || S.anesTok || S.carregando || _atuRodando) return;
-  if(!forcar && cpeOcupado()) return;
+  if(!forcar && cpeOcupadoBg()) return;
   _atuRodando = true; _atuUlt = Date.now();
   try{
     const { data:perfil } = await sb.from('perfis').select('*').eq('id', S.user.id).maybeSingle();
@@ -4229,7 +4237,7 @@ async function atualizarSilencioso(forcar){
   }catch(e){}
   _atuRodando = false;
   if(_syncDeNovo){ _syncDeNovo = false; return atualizarSilencioso(true); }
-  if(!cpeOcupado()) render(); else _renderPend = true;
+  if(!cpeOcupadoBg()) render(); else _renderPend = true;
 }
 /* v104 (Renato, 17/11/2026: "vão mexer juntas e atualizar juntas e não pode dar divergência"):
    TEMPO REAL — qualquer gravação em movimentos/regras/escala/procedimentos/empresas/origens dispara um gatilho no banco
@@ -4245,7 +4253,7 @@ function syncLigar(){
                      if(st==='SUBSCRIBED') atualizarSilencioso(true); });
 }
 function syncDesligar(){ if(_syncCanal){ try{ sb.removeChannel(_syncCanal); }catch(e){} _syncCanal = null; } }
-setInterval(()=>{ if(_renderPend && !cpeOcupado()){ _renderPend = false; render(); } }, 1200);
+setInterval(()=>{ if(_renderPend && !cpeOcupadoBg()){ _renderPend = false; render(); } }, 1200);
 setInterval(()=>{ if(S.user && !S.anesTok && !_syncCanal) syncLigar(); }, 10000);
 async function atualizarAgora(){ aviso('Atualizando…','ok'); await checarVersao(); await atualizarSilencioso(true); if((S.tela==='idadagenda' || S.tela==='idadexames') && !S.modal && !S.ag.carregando){ S.tiss.carregado = false; S.ag.carregado = false; await agCarregar(); }   /* v371: o ⟳ também busca a agenda e os exames dos convênios */
   aviso('Atualizado.','ok'); }
