@@ -8,7 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v446">
+<meta name="rf-versao" content="v447">
+<meta name="rf-afeta" content="todos">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +322,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v446',
+  versao : 'v447',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4240,6 +4241,13 @@ function cpeRecarregar(v){
    voltava para a frente, ele baixava o index.html inteiro (1 MB) só para ler o número da versão. Agora pergunta só o
    "carimbo" do arquivo (HEAD, poucos bytes) e só baixa o arquivo quando o carimbo muda. No máximo uma conferência a cada 30 s. */
 var _verSig = null, _verUlt = 0;
+/* v447: módulos do ecossistema que cada versão pode atingir (meta rf-afeta, separados por vírgula) */
+function cpeAfetaMe(af){ const L = String(af||'todos').toLowerCase().split(/[,\s]+/).filter(Boolean); if(!L.length || L.indexOf('todos')>=0) return true;
+  try{ return L.some(k=> k==='vinicius' || k==='mr' ? (vePessoais() || pesAdmin())
+      : k==='idad' ? veAba('idad')
+      : k==='nafs' || k==='anestesia' ? (veAba('nafs') || veAba('anestesia') || ehAnes())
+      : k==='cnpj' || k==='financeiro' ? veAba('painel')
+      : true); }catch(e){ return true; } }
 async function checarVersao(){
   try{
     if(Date.now()-_verUlt < 30000) return; _verUlt = Date.now();
@@ -4250,7 +4258,12 @@ async function checarVersao(){
     }
     const r = await fetch('index.html?_='+Date.now(), { cache:'no-store' }); if(!r.ok) return;
     if(!_verSig) _verSig = [r.headers.get('etag'), r.headers.get('last-modified'), r.headers.get('content-length')].join('|');
-    const m = (await r.text()).match(/name="rf-versao" content="(v\d+)"/); if(!m || m[1]===SISTEMA.versao) return;
+    const tx = await r.text(), m = tx.match(/name="rf-versao" content="(v\d+)"/); if(!m || m[1]===SISTEMA.versao) return;
+    /* v447 (Renato 09/12/2026: "o MR é um ecossistema; a atualização de um módulo não pode atingir os outros — estamos no módulo do Vinicius e não pode atrapalhar o IDAD"):
+       cada versão diz em rf-afeta quais módulos ela mexe (ex.: "vinicius", "idad", "nafs", "todos"). Quem não usa nenhum deles não vê aviso nem recarrega;
+       recebe tudo junto na próxima versão que mexer no que ele usa. */
+    const af = (tx.match(/name="rf-afeta" content="([^"]*)"/)||[])[1]||'todos';
+    if(!cpeAfetaMe(af)) return;
     let ja = ''; try{ ja = sessionStorage.getItem('cpe_recarregou')||''; }catch(e){}
     if(!cpeOcupadoBg() && cpeParado(180000) && ja!==m[1]){ try{ sessionStorage.setItem('cpe_recarregou', m[1]); }catch(e){} cpeRecarregar(m[1]); return; }
     if(S.novaVersao!==m[1]){ S.novaVersao = m[1]; if(!cpeOcupadoBg()) render(); }
