@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v428">
+<meta name="rf-versao" content="v429">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v428',
+  versao : 'v429',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5464,6 +5464,7 @@ function telaIdadPac(){
     (podeEditar()? '<button class="bt" onclick="idadPacAbrir()">+ Novo paciente</button>' : '')+
     (agPode()? '<button class="bt" onclick="irPara(\'idadagenda\')">📅 Agenda</button>' : '')+
     (agPode()? '<button class="bt" onclick="rdAbrir()">📋 Relatório do dia</button>' : '')+
+    (agPode()? '<button class="bt g" style="color:#dc2626;border-color:#dc2626" onclick="cartErrosAbrir()">⚠ Carteirinhas com erro</button>' : '')+
     (podeUsuarios()? '<button class="bt g" onclick="irPara(\'idadimport\')">Importar do Smart</button>' : '')+'</div>';
   h += '<div id="pac-fotost" style="font-size:13px;margin:-4px 4px 8px"></div>';
   if(S.idad.doDiaDia!==hojeISO() && !S.idad.doDiaCarr) pacDoDiaCarregar();
@@ -6304,6 +6305,7 @@ async function osGravar(quieto){ if(document.getElementById('osag-win')) return 
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId; if(m) e.profId = m; }   // v190: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
+  if(!convPP(e.conv) && convOpId(e.conv)){ const c = cartErro(convOpId(e.conv), e.matric, false); if(c) return aviso(c,'erro'), false; }   // v429
   await osTipoAuto();   // v379
   if(!e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
@@ -7763,6 +7765,7 @@ async function idadPacSalvar(){
   { const f = pacFaltando(); if(f.length){ pacCores(); return pacMsg('Faltam os campos obrigatórios (em amarelo): <b>'+esc(f.join(', '))+'</b>.','erro'); } }
   if(reg.cpf && !validaCPF(reg.cpf)) return pacMsg('CPF do paciente inválido — confira os dígitos.','erro');
   if(reg.titular_cpf && !validaCPF(reg.titular_cpf)) return pacMsg('CPF do titular inválido — confira os dígitos.','erro');
+  { const op = pacOpDoConv(reg.convenio), c = op && cartErro(op.id, reg.carteirinha, false); if(c) return pacMsg(esc(c),'erro'); }   // v429
   const bt = document.getElementById('pc-salvar'); if(bt){ bt.disabled = true; bt.textContent = 'Salvando…'; }
   const solta = ()=>{ const b = document.getElementById('pc-salvar'); if(b){ b.disabled = false; b.textContent = 'Salvar (F5)'; } };
   if(reg.cpf && reg.cpf_proprio!=='T'){ const x = await pacCpfJaExiste(reg.cpf, id||null); if(x){ solta(); return pacMsgDuplicado(x); } }
@@ -11502,11 +11505,35 @@ async function tissCtPedirNome(ctId, redesenha){
   if(r.error || !(r.data||[]).length){ alert('Não gravou o nome: '+(r.error ? r.error.message : 'sem permissão para alterar o convênio.')); return false; }
   ct.nome_contratado = nome; if(redesenha && typeof tissGuiaModal==='function') tissGuiaModal(); return true;
 }
+/* v429 (Renato 09/12/2026: na União Médica saiu a carteirinha errada na guia — 28022530006860231, que era de outro convênio, no lugar de 06.430556.00-12):
+   cada convênio pode ter o nº de números da carteirinha (tiss_operadoras.cart_digitos, União Médica = 12, máscara ##.######.##-##).
+   Errada não grava: agenda, OS, guia e cadastro do paciente. O banco também barra (gatilho cpe_cart_confere em agenda e tiss_guias).
+   "Carteirinhas com erro" mostra o que já está errado: agendamentos de hoje em diante, guias abertas e fichas do cadastro. */
+function cartOp(opId){ const o = opId && tissOp(opId); return o && +o.cart_digitos>0 ? o : null; }
+function cartErro(opId, cart, obrig){ const o = cartOp(opId); if(!o) return null; const d = soDig(cart);
+  if(!d) return obrig ? 'Informe a carteirinha da '+o.nome+' ('+o.cart_digitos+' números'+(o.cart_mascara?', '+o.cart_mascara:'')+').' : null;
+  return d.length===+o.cart_digitos ? null : 'Carteirinha da '+o.nome+' tem '+o.cart_digitos+' números'+(o.cart_mascara?' ('+o.cart_mascara+')':'')+'. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.'; }
+async function cartErrosAbrir(){ const ops = (S.tiss.ops||[]).filter(o=>+o.cart_digitos>0); if(!ops.length) return aviso('Nenhum convênio com regra de carteirinha.','erro');
+  abrirModal('<h2 style="margin:0 0 8px">Carteirinhas com erro</h2><div id="ce-res">Procurando…</div><div style="text-align:right;margin-top:10px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
+  const ids = ops.map(o=>o.id), ruim = (opId, c) => cartErro(opId, c, false)!==null;
+  const [ag, gu] = await Promise.all([ sb.from('agenda').select('id,data,hora,paciente_id,paciente_nome,carteira,operadora_id,status').in('operadora_id', ids).gte('data', hojeISO()).neq('status','cancelado').order('data').order('hora').limit(2000),
+    sb.from('tiss_guias').select('id,data_atendimento,paciente_id,paciente_nome,carteira,operadora_id,status').in('operadora_id', ids).is('lote_id', null).limit(2000) ]);
+  const A = (ag.data||[]).filter(a=>ruim(a.operadora_id, a.carteira) || !soDig(a.carteira)), G = (gu.data||[]).filter(g=>g.status!=='cancelada' && ruim(g.operadora_id, g.carteira));
+  let P = []; for(const o of ops){ const pal = convNorm(o.nome).split(' ')[0]; const r = await sb.from('idad_pacientes').select('id,nome,prontuario,convenio,carteirinha').ilike('convenio', '%'+pal+'%').not('carteirinha','is',null).limit(20000);
+    P = P.concat((r.data||[]).filter(p=>{ const op = pacOpDoConv(p.convenio); return op && op.id===o.id && soDig(p.carteirinha) && ruim(o.id, p.carteirinha); }).map(p=>Object.assign(p, { _op:o.id }))); }
+  const lin = (t, c, op, bt) => '<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--linha);padding:7px 0"><div style="flex:1">'+t+'<br><small>'+esc((tissOp(op)||{}).nome||'')+' · carteirinha <b style="color:#dc2626">'+esc(c||'(vazia)')+'</b></small></div>'+(bt||'')+'</div>';
+  const abre = id => id ? '<button class="bt g mini" onclick="fecharModal();irPara(\'idadpac\');setTimeout(()=>idadPacAbrir(\''+id+'\'),300)">Abrir ficha</button>' : '';
+  const e = document.getElementById('ce-res'); if(!e) return;
+  e.innerHTML = '<p style="margin:0 0 8px;color:#475569">Regra: '+ops.map(o=>esc(o.nome)+' = '+o.cart_digitos+' números'+(o.cart_mascara?' ('+esc(o.cart_mascara)+')':'')).join(' · ')+'</p>'+
+    '<h3 style="margin:10px 0 4px">Agendamentos de hoje em diante · '+A.length+'</h3>'+(A.map(a=>lin('<b>'+dataBR(a.data)+' '+agHM(a.hora)+'</b> · '+esc(a.paciente_nome||''), a.carteira, a.operadora_id, abre(a.paciente_id))).join('')||'<small>Nenhum.</small>')+
+    '<h3 style="margin:14px 0 4px">Guias ainda não enviadas · '+G.length+'</h3>'+(G.map(g=>lin('<b>'+dataBR(g.data_atendimento)+'</b> · '+esc(g.paciente_nome||''), g.carteira, g.operadora_id, abre(g.paciente_id))).join('')||'<small>Nenhuma.</small>')+
+    '<h3 style="margin:14px 0 4px">Fichas do cadastro · '+P.length+'</h3>'+(P.slice(0,300).map(p=>lin('<b>'+esc(p.nome||'')+'</b> · Reg. '+esc(p.prontuario||''), p.carteirinha, p._op, abre(p.id))).join('')||'<small>Nenhuma.</small>')+(P.length>300?'<small>… e mais '+(P.length-300)+'.</small>':''); }
 function tissValidar(f){
   if(!f.opId) return 'Escolha o convênio.';
   if(!f.ctId) return S.tiss.contratos.length ? 'Escolha o código em "Faturar como".' : 'Os dados do IDAD no convênio ("Faturar como") não carregaram. Aperte F5 e abra a OS de novo.';   // v380
   if(!String(f.paciente||'').trim()) return 'Informe o paciente.';
   if(!soDig(f.carteira)) return 'Informe o número da carteirinha.';
+  { const c = cartErro(f.opId, f.carteira, true); if(c) return c; }   // v429
   if(!f.data) return 'Informe a data.';
   if(!f.profId) return 'Escolha o médico executante.';
   if(!f.procs.length || f.procs.some(x=>!x.itemId)) return 'Informe o procedimento.';
@@ -12710,6 +12737,7 @@ function tissConvAbrir(id){
     '<label style="flex:1;min-width:180px">Guia da OS · consulta<select id="tc-gc">'+GUIA_REGRAS.map(r=>'<option value="'+r[0]+'"'+((o.guia_cons||'auto')===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>'+
     '<label style="flex:1;min-width:180px">Guia da OS · exame<select id="tc-ge">'+GUIA_REGRAS.map(r=>'<option value="'+r[0]+'"'+((o.guia_exame||'auto')===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>'+
     '<label style="flex:1;min-width:180px">Guia da OS<select id="tc-gob"><option value="1"'+(o.guia_obrig?' selected':'')+'>Obrigatória</option><option value="0"'+(o.guia_obrig?'':' selected')+'>Vazia = automática</option></select></label>'+
+    '<label style="flex:1;min-width:150px">Carteirinha: nº de números<input id="tc-cd" type="number" min="0" placeholder="livre" value="'+(o.cart_digitos||'')+'"></label><label style="flex:1;min-width:150px">Máscara da carteirinha<input id="tc-cm" placeholder="##.######.##-##" value="'+esc(o.cart_mascara||'')+'"></label>'+
     '<label style="flex:1;min-width:180px">Senha no exame<select id="tc-sr"><option value="exame"'+(o.senha_regra==='nao'?'':' selected')+'>Obrigatória</option><option value="nao"'+(o.senha_regra==='nao'?' selected':'')+'>Não usa</option></select></label>'+
     '<label style="flex:1;min-width:180px">Exames sem senha (códigos)<input id="tc-ss" value="'+esc((o.senha_sem||[]).join(', '))+'"></label>'+
     '<label style="flex:1;min-width:140px">Situação<select id="tc-at"><option value="1"'+(o.ativo?' selected':'')+'>Ativo</option><option value="0"'+(o.ativo?'':' selected')+'>Inativo</option></select></label></div>';
@@ -12726,7 +12754,7 @@ function tissConvAbrir(id){
 async function tissConvSalvar(id){
   try{
     const nb = k => { const v = String(val(k)||'').trim(); return v==='' ? null : Math.trunc(Number(v)); };
-    const r = await sb.from('tiss_operadoras').update({ versao: val('tc-ver'), ativo: val('tc-at')==='1', goper_regra: val('tc-go')||'opcional', guia_cons: val('tc-gc')||'auto', guia_exame: val('tc-ge')||'auto', guia_obrig: val('tc-gob')==='1', senha_regra: val('tc-sr')||'exame', senha_sem: String(val('tc-ss')||'').split(/[\s,;]+/).filter(Boolean), goper_ini: nb('tc-goi'), goper_fim: nb('tc-gof'), goper_prox: nb('tc-gop') }).eq('id', id); if(r.error) throw r.error;
+    const r = await sb.from('tiss_operadoras').update({ versao: val('tc-ver'), ativo: val('tc-at')==='1', goper_regra: val('tc-go')||'opcional', guia_cons: val('tc-gc')||'auto', guia_exame: val('tc-ge')||'auto', guia_obrig: val('tc-gob')==='1', senha_regra: val('tc-sr')||'exame', senha_sem: String(val('tc-ss')||'').split(/[\s,;]+/).filter(Boolean), goper_ini: nb('tc-goi'), goper_fim: nb('tc-gof'), goper_prox: nb('tc-gop'), cart_digitos: nb('tc-cd')||null, cart_mascara: String(val('tc-cm')||'').trim()||null }).eq('id', id); if(r.error) throw r.error;
     const novos = Array.from(document.querySelectorAll('.tc-pr')).filter(e=>e.value!=='' && Number(e.value)!==Number(e.dataset.orig))
       .map(e=>({ operadora_id:id, item_id:e.dataset.item, valor: tissN(e.value), vigencia_inicio: hojeISO(), origem:'manual' }));
     if(novos.length){ const p = await sb.from('tiss_precos').upsert(novos, { onConflict:'operadora_id,item_id,vigencia_inicio' }); if(p.error) throw p.error; }
@@ -13019,7 +13047,7 @@ function exAgendaMed(){ const p = S.tiss.profs.find(x=>x.id===S.ex.med); if(!p) 
   return '<div class="card" style="padding:10px 12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">'+
       '<div><small style="color:var(--fraco)">Médico</small><br><b style="font-size:16px">'+esc(p.nome)+'</b></div><div><small style="color:var(--fraco)">Data</small><br><b>'+AG_DS[agDiaSemana(d)]+', '+dataBR(d)+'</b></div><span style="flex:1"></span>'+
       '<button class="bt mini" style="align-self:center" onclick="agImpAbrir(S.ex.med,\'exame\')">🖨 Imprimir</button> <div style="display:flex;gap:6px;flex-wrap:wrap">'+[['Horários',slots.length],['Disponíveis',slots.length-ocup],['Marcações',ags.length],['Extras',extras+' / '+EXLIM]].map(k=>'<div style="border:1px solid var(--linha);border-radius:9px;padding:4px 12px;text-align:center;min-width:78px"><small style="color:var(--fraco);font-size:11px">'+k[0]+'</small><br><b style="font-size:17px'+(k[0]==='Extras'&&extras>=EX_MAX_EXTRAS?';color:#dc2626':'')+'">'+k[1]+'</b></div>').join('')+'</div></div>'+
-    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EXLIM?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="hmAbrir(\''+p.id+'\')">⚙ Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button>'+
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="bt mini" onclick="exNovo(\''+p.id+'\',\'\',true)"'+(extras>=EXLIM?' disabled title="Limite de extras do dia"':'')+'>+ Encaixe (extra)</button><button class="bt g mini" onclick="hmAbrir(\''+p.id+'\')">⚙ Horários do médico</button><button class="bt g mini" onclick="prepAbrir()">📚 Preparos e documentos'+(S.prep.lista?' ('+S.prep.lista.length+')':'')+'</button><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button> <button class="bt g mini" style="color:#dc2626;border-color:#dc2626" onclick="cartErrosAbrir()">⚠ Carteirinhas com erro</button>'+
       '<span style="flex:1"></span><small style="color:var(--fraco);align-self:center">'+(sm ? (trabalha?slots.length+' horários de exame (grade do dia)':'sem agenda neste dia') : (trabalha?agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min':'sem grade neste dia'))+'</small></div>'+
     (linhas.length?'<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Hora</th><th>Serviço</th><th>Paciente</th><th>Convênio</th><th></th><th style="text-align:center">Presença</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+linhas.map(x=>x.h).join('')+'</tbody></table></div>':'<div class="vazio">Sem horário neste dia.</div>')+'</div>'; }
 function exLivre(pid, hora){ return { k: agMin(hora), h: '<tr><td><b style="color:var(--fraco)">'+hora+'</b></td><td colspan="7"><button class="bt g mini" style="opacity:.75" onclick="exNovo(\''+pid+'\',\''+hora+'\')">+ marcar exame</button></td></tr>' }; }
@@ -13407,7 +13435,7 @@ function agSmartHtml(){
         '<tr><td colspan="11" style="padding:14px;color:#6b7280">'+(slots.length ? 'Nenhum horário com esse filtro.' : 'Sem horário para este médico neste dia.')+'</td></tr>')+
       '</tbody></table></div>'+
       '<div class="agsm-rod">Duplo clique no horário livre para marcar · duplo clique no paciente para abrir · Presença = paciente chegou'+
-        '<span style="flex:1"></span><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button> <button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="bqAbrir(\''+pid+'\')">🔒 Bloquear agenda</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
+        '<span style="flex:1"></span><button class="bt g mini" onclick="agRetLista()">Retirados do dia</button> <button class="bt g mini" style="color:#dc2626;border-color:#dc2626" onclick="cartErrosAbrir()">⚠ Carteirinhas com erro</button> <button class="bt mini" onclick="agNovoSm(\''+pid+'\',\'\',true)">+ Extra (encaixe)</button> <button class="bt g mini" onclick="bqAbrir(\''+pid+'\')">🔒 Bloquear agenda</button> <button class="bt g mini" onclick="hmAbrir(\''+pid+'\')">⚙ Horários do médico</button></div>'+
     '</div></div></div>');
   return t;
 }
@@ -13702,6 +13730,7 @@ async function agSalvar(atender){
   if(!a.hora) return erro('Informe a HORA do agendamento.');
   if(String(a._nascTxt||'').trim() && !a.nascimento) return erro('Confira a data de nascimento (dd/mm/aaaa).');
   if(!a.operadora_id && !(a.pagamento && a.pagamento!=='convenio')) return erro('Escolha o convênio ou a forma de pagamento particular.');
+  if(a.operadora_id){ const c = cartErro(a.operadora_id, a.carteira, false); if(c) return erro(c); }   // v429
   // v249: médico com grade do Smart — dia lotado fecha; fora da grade só EXTRA até o limite do dia
   const orig = a.id ? S.ag.lista.find(x=>x.id===a.id) : null, mudou = !orig || orig.profissional_id!==a.profissional_id || orig.data!==a.data || agMin(orig.hora)!==agMin(a.hora) || (!!orig.encaixe)!==(!!a.encaixe);
   if(mudou && !a._semTrava && agTemGradeSmart(a.profissional_id)){ const v = await agConfereVaga(a); if(!v.ok) return v.msg ? erro(v.msg) : undefined; }
