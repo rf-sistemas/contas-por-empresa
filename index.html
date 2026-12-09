@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v420">
-<meta name="rf-data" content="2026-12-08">
+<meta name="rf-versao" content="v421">
+<meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -321,8 +321,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v420',
-  data   : '08/12/2026',
+  versao : 'v421',
+  data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -15705,13 +15705,51 @@ async function exlBioGravar(){ const a = cmAtual(), B = EXL[a.id].bio, bt = docu
   try{ const r = await sb.rpc('sala_biopsia', { p_agenda:a.id, p_id:B.id||null, p_texto:tx, p_dados:{ itens:B.itens.map(x=>({ c:'', n:x.n, qt:1, urg:false, obs:[x.loc, x.fr?x.fr+' frasco(s)':''].filter(Boolean).join(', ') })), cids:cid?[cid]:[], ind:B.ind||'' } }); if(r.error) return er('Não salvou: '+r.error.message);
     B.id = r.data.id; rsSalaMarca(); exlFechar(); if(S.capt.laudo) render(); aviso('✔ Pedido de biópsia salvo. O médico assina no papel.','ok'); cmImprimir(tx, 'solicitacao', (S.tiss.profs.find(x=>x.id===a.profissional_id)||{}).numero, a.id);
   }catch(e){ er('Não salvou: '+(e.message||e)); } }
+/* ===== v421 (Renato 09/12/2026, foto da sala de exames): ATESTADO e REVALIDAR GUIA na tela do laudo, ao lado do Pedido de biópsia.
+   Gravam no prontuário do paciente pela RPC sala_documento (atestado → tipo atestado; revalidação → tipo solicitacao) e imprimem; o médico assina no papel. ===== */
+function exlDocHm(x){ return x ? String(new Date(x).toTimeString()).slice(0,5) : ''; }
+function exlDocModelo(a, k, m){ const nome = a.paciente_nome||'', hoje = new Date().toLocaleDateString('pt-BR');
+  if(k==='atestado' && m==='comp'){ const ini = exlDocHm(a.chegou_em) || agHM(a.hora), fim = exlDocHm(a.atend_fim) || exlDocHm(new Date().toISOString());
+    return 'DECLARAÇÃO DE COMPARECIMENTO\n\nDeclaro, para os devidos fins, que o(a) Sr.(a) '+nome+' esteve neste serviço no dia '+dataBR(a.data)+', das '+ini+' às '+fim+', para '+(a.tipo==='exame'?'realização de exame':'atendimento médico')+'.'; }
+  if(k==='atestado') return 'ATESTADO\n\nAtesto, para os devidos fins, que o(a) Sr.(a) '+nome+' esteve sob meus cuidados profissionais em '+dataBR(a.data)+', devendo permanecer afastado(a) de suas atividades por ___ dia(s).\n\nCID: ____';
+  const op = (a.operadora_id && tissOp(a.operadora_id).nome) || ((S.capt.pac||{})[a.paciente_id]||{}).convenio || '';
+  return 'SOLICITAÇÃO DE REVALIDAÇÃO DE GUIA\n\nPaciente: '+nome+'\nConvênio: '+op+'\nCarteirinha: '+(a.carteira||'')+'\nGuia / senha: '+(a.aut_senha||'')+'\nData da solicitação: '+hoje+'\n\nSolicito a revalidação da guia acima, para realização do(s) procedimento(s):\n\n'+(m||'')+'\n\nJustificativa: '; }
+async function exlDoc(k){ exlGuardar(); const a = cmAtual(), E = a && EXL[a.id]; if(!E) return; if(!a.paciente_id) return aviso('Este atendimento está sem ficha do paciente ligada. A recepção precisa ligar antes.','erro');
+  const D = E['d_'+k] = E['d_'+k] || { id:null, m:'ates', tx:'' };
+  if(!D.tx){ if(k==='revalida'){ let it = ''; try{ const r = await sb.rpc('sala_ficha', { p_pac:a.paciente_id }), d = ((r.data||{}).docs||[]).find(x=>x.tipo==='solicitacao' && !(x.dados||{}).sala_doc);
+        if(d){ const L = String(d.texto||'').split('\n').map(x=>x.trim()).filter(Boolean); const i = L.findIndex(x=>/^solicito/i.test(x)); it = (i>=0 ? L.slice(i+1) : L.slice(1)).join('\n'); D.de = d.data; } }catch(e){}
+      D.tx = exlDocModelo(a, k, it); } else D.tx = exlDocModelo(a, k, 'ates'); }
+  exlDocTela(k); }
+function exlDocTroca(k, m){ const a = cmAtual(), D = EXL[a.id]['d_'+k], t = document.getElementById('exl-dtx'); if(t) D.tx = t.value; const nv = exlDocModelo(a, k, m);
+  if(D.tx.trim() && D.tx.trim()!==exlDocModelo(a, k, D.m).trim() && !confirm('Trocar o texto que está escrito?')) return; D.m = m; D.tx = nv; exlDocTela(k); }
+function exlDocTela(k){ const a = cmAtual(), D = EXL[a.id]['d_'+k]; let w = document.getElementById('exl-win'); if(!w){ w = document.createElement('div'); w.id = 'exl-win'; document.body.appendChild(w); }
+  const tt = k==='atestado' ? 'Atestado' : 'Revalidar guia', op = (x,m,t)=>'<button type="button" class="bt'+(D.m===m?'':' g')+'" style="padding:10px 14px;font-size:14px" onclick="exlDocTroca(\''+k+'\',\''+m+'\')">'+t+'</button>';
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998"></div><div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);max-height:94vh;overflow:auto;background:#fff;color:#0f172a;border-radius:14px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35)">'+
+    '<b style="font-size:19px;color:#0a5bb5">'+tt+'</b><div style="font-size:14px;color:#475569;margin:4px 0 12px"><b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b> · '+esc(agNome(a.profissional_id))+'</div>'+
+    (k==='atestado' ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+op(k,'ates','Atestado médico (dias + CID)')+op(k,'comp','🕘 Declaração de comparecimento')+'</div>'
+      : '<div style="font-size:13.5px;color:#475569;margin-bottom:8px">'+(D.de ? 'Exames trazidos do último pedido do paciente ('+dataBR(String(D.de).slice(0,10))+'). Confira e complete.' : 'Escreva o(s) procedimento(s) e confira a guia/senha.')+'</div>')+
+    '<textarea id="exl-dtx" rows="14" style="width:100%;font-family:inherit;font-size:16px;line-height:1.5" oninput="EXL[\''+a.id+'\'].d_'+k+'.tx=this.value">'+esc(D.tx)+'</textarea>'+
+    '<div id="exl-er" style="color:#b91c1c;font-size:14px;min-height:20px;margin:8px 0"></div><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="bt g" style="padding:12px 16px" onclick="exlFechar();render()">Fechar</button><button type="button" class="bt" id="exl-ok" style="padding:12px 20px;font-size:16px" onclick="exlDocGravar(\''+k+'\')">Salvar e imprimir</button></div></div>';
+  setTimeout(()=>{ const t = document.getElementById('exl-dtx'); if(t){ t.focus(); const i = t.value.indexOf('___'); if(i>=0) t.setSelectionRange(i, i+3); } }, 50); }
+async function exlDocGravar(k){ const a = cmAtual(), D = EXL[a.id]['d_'+k], bt = document.getElementById('exl-ok'), er = t => { const e = document.getElementById('exl-er'); if(e) e.textContent = t; bt.disabled = false; };
+  const t = document.getElementById('exl-dtx'); if(t) D.tx = t.value; const tx = String(D.tx||'').trim();
+  if(k==='atestado' && /___ dia/.test(tx)) return er('Preencha os dias de afastamento (ou troque para Declaração de comparecimento).');
+  if(k==='atestado' && /CID: ____/.test(tx)) return er('Preencha o CID ou apague a linha do CID.');
+  if(k==='revalida' && /procedimento\(s\):\s*\n\s*\n\s*Justificativa/.test(tx)) return er('Escreva o procedimento da guia.');
+  bt.disabled = true;
+  try{ const r = await sb.rpc('sala_documento', { p_agenda:a.id, p_id:D.id||null, p_tipo:k, p_texto:tx, p_dados:{ modelo:D.m||null } }); if(r.error) return er('Não salvou: '+r.error.message);
+    D.id = r.data.id; rsSalaMarca(); exlFechar(); if(S.capt.laudo) render(); aviso('✔ '+(k==='atestado'?'Atestado':'Revalidação de guia')+' salvo no prontuário. O médico assina no papel.','ok');
+    cmImprimir(tx, k==='atestado'?'atestado':'solicitacao', (S.tiss.profs.find(x=>x.id===a.profissional_id)||{}).numero, a.id);
+  }catch(e){ er('Não salvou: '+(e.message||e)); } }
 function exlHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm.sel = a.id; const P = K.pac[a.paciente_id]||{}, E = EXL[a.id]||(EXL[a.id]={ tx:exlPad(a), ini:exlPad(a) }), pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{}, M = mdlDed((K.mod||[]).filter(m=>!m.prof_crm || String(m.prof_crm)===String(pr.numero)));
-  const bio = '<button class="bt mini" style="background:#0a6cf0" onclick="exlBio()">'+(E.bio && E.bio.id ? '✔ Pedido de biópsia' : 'Pedido de biópsia')+'</button>';   // v403
+  const bio = '<button class="bt mini" style="background:#0a6cf0" onclick="exlBio()">'+(E.bio && E.bio.id ? '✔ Pedido de biópsia' : 'Pedido de biópsia')+'</button>'+   // v403
+    '<button class="bt mini" style="background:#0e9f6e" onclick="exlDoc(\'atestado\')">'+(E.d_atestado && E.d_atestado.id ? '✔ Atestado' : 'Atestado')+'</button>'+   // v421
+    '<button class="bt mini" style="background:#7c3aed" onclick="exlDoc(\'revalida\')">'+(E.d_revalida && E.d_revalida.id ? '✔ Revalidar guia' : 'Revalidar guia')+'</button>';
   return '<div style="display:flex;gap:8px;margin-bottom:8px"><button class="bt g" onclick="exlGuardar();S.capt.laudo=false;render()">‹ Voltar ao exame</button><button class="bt g" onclick="exlGuardar();capIniciar(\''+a.id+'\')">Tirar mais fotos</button></div>'+
     '<div class="card" style="padding:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b style="font-size:20px;color:#0a5bb5">'+esc(String(a.paciente_nome||'').toUpperCase())+'</b><div style="color:var(--fraco);font-size:14px">Reg. '+esc(String(P.prontuario||'—'))+(P.nascimento?' · '+idadeDe(P.nascimento)+' anos':'')+' · '+esc(capProc(a))+' · '+esc(agNome(a.profissional_id))+'</div></div>'+
       (E.ass ? '<span style="background:#0e9f6e;color:#fff;border-radius:999px;padding:6px 14px;font-weight:800">Laudo assinado · '+esc(cmCurto(E.ass.nome))+' CRM '+esc(E.ass.crm||'')+'</span>' : '<span style="background:#b45309;color:#fff;border-radius:999px;padding:6px 14px;font-weight:800">'+(E.cor?'Corrigindo o laudo assinado às '+filaHM(E.cor.data):E.rasc?'Salvo sem assinar · '+filaHM(E.rasc):'Laudo em aberto')+'</span>')+'</div>'+
     '<div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px" class="exa-g"><div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">Descrição do laudo</b>'+'<div style="display:flex;gap:10px;justify-content:flex-end"><button class="bt" style="padding:12px 16px;background:#b45309" onclick="exlImprimir()">Imprimir laudo</button>'+(E.ass?'<button class="bt g" style="padding:12px 16px" onclick="exlCorrigir()">Corrigir laudo</button>':(E.cor?'<button class="bt g" style="padding:12px 16px" onclick="exlCorCancelar()">Cancelar correção</button>':'<button class="bt g" style="padding:12px 16px" onclick="exlRasc()">Salvar sem assinar</button>')+'<button class="bt" style="padding:12px 22px;font-size:16px" onclick="exlAssinar()">'+(E.cor?'Assinar correção':'Assinar e gravar')+'</button>')+'</div></div>'+
-      (E.ass ? '<div style="margin-top:10px">'+bio+'</div><div style="white-space:pre-wrap;font-size:16px;line-height:1.5;border:1px solid var(--linha);border-radius:10px;padding:12px;margin:10px 0;min-height:300px">'+esc(E.ass.texto)+'</div>'
+      (E.ass ? '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">'+bio+'</div><div style="white-space:pre-wrap;font-size:16px;line-height:1.5;border:1px solid var(--linha);border-radius:10px;padding:12px;margin:10px 0;min-height:300px">'+esc(E.ass.texto)+'</div>'
         : '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0">'+M.map(m=>'<button class="bt g mini" onclick="exlModelo(\''+m.id+'\')">'+esc(m.nome)+(m.prof_crm?' (seu)':'')+'</button>').join('')+bio+'</div>'+(E.cor ? '<div style="background:#eef6ff;color:#0b2a5b;border:1px solid #93c5fd;border-radius:8px;padding:7px 10px;margin-top:10px;font-size:13.5px">Ajuste o texto e toque em <b>Assinar correção</b>. Até assinar, continua valendo o laudo anterior. Se ele já foi entregue, troque o papel.</div>' : '')+(E.mod ? '<div style="background:#fff8eb;color:#7c2d12;border:1px solid #f0c27b;border-radius:8px;padding:7px 10px;margin-top:10px;font-size:13.5px">Modelo do Smart já preenchido. <b>Ajuste os achados e a conclusão</b> antes de assinar.</div>' : '')+'<textarea id="exl-tx" oninput="exlGuardar()" rows="17" style="width:100%;font-family:inherit;font-size:16px;line-height:1.5;margin:10px 0">'+esc(E.tx)+'</textarea>')+
       '<button type="button" class="bt g" style="padding:11px 16px" onclick="mdlAbrir(\'laudo\',1)">Salvar este texto como modelo do médico</button></div>'+
     '<div class="card" style="padding:14px"><div id="cm-imgs">'+cmImgsHtml(a)+'</div></div></div><style>@media(max-width:820px){.exa-g{grid-template-columns:1fr!important}}</style>'; }
