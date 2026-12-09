@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v443">
+<meta name="rf-versao" content="v444">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v443',
+  versao : 'v444',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -644,7 +644,7 @@ function veAba(k){ if(k==='origens') return veCartoes(); if(k===ABA_PRIVADA) ret
   const a = minhasAbas(); return !a || a.indexOf(k)>=0; }
 function veHosp(nome){ if(papel()==='mestre') return true; const h = S.perfil && S.perfil.hospitais;
   return !Array.isArray(h) || !h.length || h.map(permNorm).indexOf(permNorm(nome))>=0; }
-function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(t)) return ABA_PRIVADA; if(t==='idadcamp' || t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadcap' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadjoana' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
+function abaDaTela(t){ if(/^fin(hub|ent|sai|deb|cred|obr|mr)$/.test(t)) return ABA_PRIVADA; if(t==='idadcamp' || t==='idadagenda' || t==='idadrelsm' || t==='idadmed' || t==='idadcap' || t==='idadpainel' || t==='idadreceb' || t==='idadtiss' || t==='idadnfse' || t==='idadgestao' || t==='idadfecha' || t==='idadjoana' || t==='idadfixop' || t==='idadpac' || t==='idadfarm' || t==='idadcc' || t==='idadexames' || t==='idadalmox' || t==='idadobra' || t==='idadfixas' || t==='idadconv' || t==='idadfin' || t==='idadconc' || t==='idadprev' || t==='idadparam' || t==='idadrel') return 'idad'; if(t==='escalahub') return escGrupo()==='ANESTESIA' ? 'anestesia' : 'nafs'; return t; }
 
 /* ===================== filtros ===================== */
 function doMes(m){ return (m.data_movimento||'').slice(0,7) === S.mes; }
@@ -720,6 +720,7 @@ function renderBase(){
   else if((S.tela==='inicio' || S.tela==='idad') && ehMedicoRestrito()) corpo = telaInicioMedico();   // v329
   else if(S.tela==='inicio')   corpo = telaInicio();
   else if(S.tela==='finhub')   corpo = telaFinHub();   // v160
+  else if(S.tela==='finmr')    corpo = telaMrFin();    // v444
   else if(S.tela==='finent')   corpo = telaFinLista('entrada');
   else if(S.tela==='finsai')   corpo = telaFinLista('saida');
   else if(S.tela==='findeb')   corpo = telaFinAbertos('saida');
@@ -1119,8 +1120,33 @@ function pesHub(minhas){
     '<div class="bxs">'+minhas.map(a=>{ const ms = S.movimentos.filter(m=>m.pessoal && m.pessoa_id===a.dono_id && pfOk(m) && m.tipo!=='entrada');
       const t = ms.reduce((s,x)=>s+(Number(x.valor)||0),0);
       return '<button type="button" class="bx" onclick="S.pesDono=\''+a.dono_id+'\';S.pesCat=\'\';render()"><div class="ic">👤</div>'+
-        '<div><b>'+esc(a.nome)+(a.dono_id===eu?' <span class="ptag">sua</span>':'')+'</b><small>'+brl(t)+' em '+pfTexto()+' · '+ms.length+' lançamento'+(ms.length===1?'':'s')+(a.dono_id===eu||pesAdmin()?'':' · liberada para você')+'</small></div><span class="seta">›</span></button>'; }).join('')+'</div>';
+        '<div><b>'+esc(a.nome)+(a.dono_id===eu?' <span class="ptag">sua</span>':'')+'</b><small>'+brl(t)+' em '+pfTexto()+' · '+ms.length+' lançamento'+(ms.length===1?'':'s')+(a.dono_id===eu||pesAdmin()?'':' · liberada para você')+'</small></div><span class="seta">›</span></button>'; }).join('')+'</div>'+
+    '<div class="bxs" style="margin-top:14px">'+cpeCaixa('finmr','⇅','Entrada/Saída', mrfResumo())+'</div>';
 }
+/* ===== v444 (Renato 09/12/2026): ENTRADA/SAÍDA do MR — caixa abaixo das pessoas, na tela MR. Junta as entradas e saídas de todas as áreas
+   que a pessoa vê (todas para o administrador), com botões para filtrar por pessoa, período, Entradas/Saídas e busca. Lançar novo abre o lançamento de sempre. */
+S.mrf = { pes:'', tipo:'', busca:'' };
+function mrfMovs(){ const ids = new Set(pesMinhas().map(a=>a.dono_id)); return S.movimentos.filter(m=>m.pessoal && ids.has(m.pessoa_id)); }
+function mrfResumo(){ const t = totais(mrfMovs().filter(pfOk)); return 'Entrou '+brl(t.ent)+' · saiu '+brl(t.sai)+' · '+pfTexto(); }
+function mrfBuscaOk(m){ const b = (S.mrf.busca||'').trim().toLowerCase(); return !b || [m.fornecedor, m.descricao, m.categoria, finOnde(m), pesNome(m.pessoa_id)].join(' ').toLowerCase().indexOf(b)>=0; }
+function mrfNovo(tipo){ S.pesDono = S.mrf.pes || null; abrirLancamento(tipo, null, true); }
+function telaMrFin(){ const F = S.mrf, A = pesMinhas(), base = mrfMovs().filter(pfOk), daP = base.filter(m=>!F.pes || m.pessoa_id===F.pes), t = totais(daP);
+  const l = daP.filter(m=>(!F.tipo || (F.tipo==='entrada' ? m.tipo==='entrada' : m.tipo!=='entrada')) && mrfBuscaOk(m)).sort((a,b)=>String(b.data_movimento).localeCompare(String(a.data_movimento)));
+  const chip = (on, txt, js) => '<button type="button" class="bt mini'+(on?'':' g')+'" onclick="'+js+';render()">'+txt+'</button>';
+  let h = '<div class="secao"><b>ENTRADA/SAÍDA</b><span>MR · '+pfTexto()+(F.pes?' · '+esc(pesNome(F.pes)):' · todas as pessoas')+'</span></div>'+
+    '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap">'+pfBarra()+'</div>'+
+    (A.length>1 ? '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:12.5px;color:var(--fraco);margin-right:4px">Pessoa:</b>'+chip(!F.pes,'Todas','S.mrf.pes=\'\'')+A.map(a=>chip(F.pes===a.dono_id, esc(a.nome), 'S.mrf.pes=\''+a.dono_id+'\'')).join('')+'</div>' : '')+
+    '<div class="card"><div class="kpis">'+kpi('Entradas', brl(t.ent))+kpi('Saídas', brl(t.sai))+kpi('Saldo', brl(t.saldo))+kpi('Lançamentos', String(daP.length))+'</div></div>'+
+    '<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+chip(!F.tipo,'Tudo','S.mrf.tipo=\'\'')+chip(F.tipo==='entrada','⬇️ Entradas','S.mrf.tipo=\'entrada\'')+chip(F.tipo==='saida','⬆️ Saídas','S.mrf.tipo=\'saida\'')+
+      '<input id="mrf-busca" placeholder="Buscar por pessoa, fornecedor, pagador, descrição ou cartão" value="'+esc(F.busca)+'" oninput="S.mrf.busca=this.value;render();const e=document.getElementById(\'mrf-busca\');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}" style="flex:1;min-width:220px;margin:0">'+
+      (podeEditar() ? '<button class="bt" onclick="mrfNovo(\'entrada\')">+ Nova entrada</button><button class="bt" onclick="mrfNovo(\'saida\')">+ Nova saída</button>' : '')+'</div>';
+  if(!l.length) return h+'<div class="vazio">Nenhum lançamento '+(F.busca?'encontrado':'em '+pfTexto())+'.</div>';
+  return h+'<div class="card" style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Pessoa</th><th>Cartão / conta</th><th>Fornecedor / pagador</th><th>Descrição</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>'+
+    l.map(m=>{ const ent = m.tipo==='entrada', v = finVenc(m), venc = !m.pago && v && v<hojeISO();
+      return '<tr style="cursor:pointer" onclick="editarMov(\''+m.id+'\')"><td style="white-space:nowrap">'+dataBR(m.data_movimento)+'</td><td>'+esc(pesNome(m.pessoa_id))+'</td><td>'+esc(finOnde(m))+'</td><td><b>'+esc(m.fornecedor||'—')+'</b></td><td>'+esc(m.descricao||m.categoria||'')+'</td>'+
+        '<td style="text-align:right;white-space:nowrap;font-weight:800;color:'+(ent?'var(--verde)':'var(--vermelho)')+'">'+(ent?'+ ':'− ')+brl(m.valor)+'</td>'+
+        '<td style="white-space:nowrap">'+(m.pago ? '<span style="color:var(--verde);font-weight:700">'+(ent?'Recebido':'Pago')+'</span>' : '<span style="color:'+(venc?'var(--vermelho)':'#d97706')+';font-weight:700">'+(venc?'Vencido':(ent?'A receber':'A pagar'))+'</span>')+'</td></tr>'; }).join('')+
+    '</tbody></table></div>'; }
 /* v96: o dono da área escolhe quem vê (e lança) nas despesas pessoais dele */
 async function pesQuemVe(){
   if(!S.pesUsu){ const r = await sb.rpc('cpe_lista_usuarios'); if(r.error) return aviso('Não carregou os logins: '+r.error.message,'erro'); S.pesUsu = r.data||[]; }
@@ -4295,7 +4321,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'MR', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadcamp:{t:'Campanhas', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadcap:{t:'Captura de imagens', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'MR', pai:'inicio'}, finmr:{t:'Entrada/Saída', pai:'pessoais'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadcamp:{t:'Campanhas', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadcap:{t:'Captura de imagens', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
