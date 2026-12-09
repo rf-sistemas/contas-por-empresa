@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v423">
+<meta name="rf-versao" content="v424">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v423',
+  versao : 'v424',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14972,9 +14972,15 @@ function cmVerRc(k){ const C = S.cm, i = cmRcItens().find(x=>x.k===k); const F =
 function cmGuardar(){ const C = S.cm; ['an','ex','dg','cid','co'].forEach(k=>{ const e = document.getElementById('cm-f-'+k); if(e) C.ficha[k] = e.value; }); const t = document.getElementById('cm-txt'); if(t) C.txt[C.aba] = t.value; }
 function cmFichaHtml(a){
   const F = S.cm.ficha, ta = (k, rot, rows) => '<label style="display:block;margin-bottom:8px"><b>'+rot+'</b><textarea id="cm-f-'+k+'" rows="'+rows+'" style="width:100%;margin-top:3px">'+esc(F[k]||'')+'</textarea></label>';
-  return ta('an','Anamnese',5)+ta('ex','Exame físico',3)+'<div style="display:flex;gap:8px"><div style="flex:1">'+ta('dg','Diagnóstico',2)+'</div><label style="width:230px;position:relative"><b>CID</b><input id="cm-f-cid" value="'+esc(F.cid||'')+'" placeholder="código ou nome da doença" autocomplete="off" oninput="cmCidBusca(this.value)" style="margin-top:3px"><div id="cm-cid-l" style="position:absolute;left:0;right:0;z-index:30"></div><small id="cm-cid-d" style="color:var(--fraco)">'+esc(F.cid?osCidDesc(F.cid):'')+'</small></label></div>'+ta('co','Conduta',3)+
+  return cmFichaResumo(a)+ta('an','Anamnese',5)+ta('ex','Exame físico',3)+'<div style="display:flex;gap:8px"><div style="flex:1">'+ta('dg','Diagnóstico',2)+'</div><label style="width:230px;position:relative"><b>CID</b><input id="cm-f-cid" value="'+esc(F.cid||'')+'" placeholder="código ou nome da doença" autocomplete="off" oninput="cmCidBusca(this.value)" style="margin-top:3px"><div id="cm-cid-l" style="position:absolute;left:0;right:0;z-index:30"></div><small id="cm-cid-d" style="color:var(--fraco)">'+esc(F.cid?osCidDesc(F.cid):'')+'</small></label></div>'+ta('co','Conduta',3)+
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="cmSalvar(\'ficha\',\'ver\')">👁 Ver</button><button class="bt g" onclick="cmSalvar(\'ficha\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmSalvar(\'ficha\')">Salvar ficha clínica</button></div>'+cmFichasAntHtml();
 }
+/* v424 (Renato 09/12/2026): o médico quer o RESUMO dentro da Ficha clínica, como já está acostumado — quadro no alto que abre e fecha (fica lembrado) */
+function cmFichaResumoAberto(){ try{ const v = localStorage.getItem('cm_fres'); return v===null ? true : v==='1'; }catch(e){ return S.cm.fRes!==false; } }
+function cmFichaResumoTroca(){ cmGuardar(); const n = !cmFichaResumoAberto(); S.cm.fRes = n; try{ localStorage.setItem('cm_fres', n?'1':'0'); }catch(e){} cmAtRedesenha(); }
+function cmFichaResumo(a){ const ab = cmFichaResumoAberto();
+  return '<div style="border:1px solid #b6d4f5;background:#f6faff;border-radius:10px;padding:8px 10px;margin-bottom:12px"><div onclick="cmFichaResumoTroca()" style="cursor:pointer;display:flex;align-items:center;gap:8px"><b style="font-size:14.5px;color:#0a5bb5;flex:1">📋 Resumo do paciente</b><small style="color:#2563eb;font-weight:700">'+(ab?'▲ Esconder':'▼ Mostrar')+'</small></div>'+
+    (ab ? '<div style="margin-top:8px">'+cmResumoHtml(a)+'</div>' : '')+'</div>'; }
 /* v304 (Renato 04/12/2026, foto do Smart): abaixo da ficha nova vêm as FICHAS ANTERIORES do paciente, de todos os médicos, como no Smart
    (Data · Dr. NOME (CRM) · CID e o texto com Anamnese / Exame Físico / Diagnóstico / Conduta), intercaladas com todos os atendimentos
    e procedimentos que o paciente fez (O.S. do Smart desde 2004 e agenda do MR). */
