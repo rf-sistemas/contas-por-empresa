@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v424">
+<meta name="rf-versao" content="v425">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v424',
+  versao : 'v425',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -540,7 +540,8 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['farmacia','💊','Farmácia IDAD','medicamentos, importar (foto, PDF, XML, Excel) e kits'],
   ['almox','📦','Almoxarifado IDAD','materiais e insumos do almoxarifado'],
   ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia'],
-  ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos']];   // v244 (Sandra Perazzo)   // v237
+  ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos'],
+  ['laudos','🖨','Laudos IDAD (imprimir)','ver e imprimir os laudos dos pacientes, com autorização dos médicos — não abre ficha nem outros documentos']];   // v425   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadfixop:['financeiro'], idadrel:['financeiro','faturamento'],
   idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadcap:['medico'], idadficha:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'], idadjoana:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
@@ -6709,6 +6710,7 @@ function filaDesenhar(){
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="filaBusca(this.value)" autocomplete="off" placeholder="'+(filaPoe()?'procurar em todos os pacientes: nome, registro ou CPF':'nome ou registro')+'" style="margin:0;flex:1"></label>'+
       (!filaPoe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
+      (idadArea('laudos') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="lauImpAbrir(_fila.sel)">🖨 Laudos</button>' : '')+   // v425
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
   { const e = document.getElementById('fila-scr'), t = document.getElementById('fila-acao'); if(e){ e.scrollTop = rolo; if(t){ const f = t.offsetTop + t.offsetHeight - e.clientHeight + 6; if(f > e.scrollTop) e.scrollTop = f; } } }
 }
@@ -15788,6 +15790,27 @@ function exaHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm
 /* ===== v423 (Renato 09/12/2026, foto da Ficha clínica): os atendimentos da lista "Fichas anteriores e atendimentos" abrem —
    o médico vê tudo o que foi feito naquele dia (ficha, pedidos, receita, laudo…) e pode ALTERAR o que ele mesmo escreveu no MR.
    Alterar não apaga: grava a versão nova com a data original e a antiga fica como SUBSTITUÍDO (trigger cpe_laudo_corrige, agora para todos os tipos). */
+/* ===== v425 (Renato 09/12/2026): Rafaela (sala de exames) imprime os laudos dos pacientes — os médicos dão essa autorização à enfermagem.
+   Área nova "Laudos IDAD (imprimir)" no login: o banco libera SÓ os documentos tipo laudo (e as imagens deles); ficha, receita, pedidos continuam fechados.
+   Botão 🖨 Laudos na tela Pacientes do dia → lista os laudos do paciente (todas as datas) → Imprimir sai igual ao do médico, com imagens e assinatura. */
+var _lauImp = null;
+async function lauImpAbrir(agId){ const a = (_fila.lista||[]).find(x=>x.id===agId); if(!a || !a.paciente_id) return aviso('Escolha o paciente na lista.','erro');
+  abrirModal('<h3 style="margin:0">🖨 Laudos de '+esc(a.paciente_nome||'')+'</h3><div class="vazio">Carregando os laudos…</div>');
+  const pc = await sb.from('idad_pacientes').select('id,prontuario,nome,nascimento,sexo,convenio,plano,carteirinha,cpf,telefone,celular').eq('id', a.paciente_id).maybeSingle(); const P = pc.data||{};
+  let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').eq('tipo','laudo').order('data',{ascending:false}).limit(200);
+  q = P.prontuario ? q.or('paciente_id.eq.'+a.paciente_id+',paciente_reg.eq.'+P.prontuario) : q.eq('paciente_id', a.paciente_id);
+  const r = await q; if(r.error) return abrirModal('<h3 style="margin:0 0 8px">🖨 Laudos</h3><div style="color:#b91c1c">Sem permissão para ver os laudos: '+esc(r.error.message)+'</div><div style="text-align:right;margin-top:10px"><button class="bt" onclick="fecharModal()">Fechar</button></div>');
+  if(!S.tiss.profs || !S.tiss.profs.length){ const t = await sb.from('tiss_profissionais').select('*').order('nome'); if(!t.error) S.tiss.profs = t.data||[]; }
+  _lauImp = { a, P, L:(r.data||[]).filter(d=>!(d.dados||{}).substituido_por) }; lauImpDesenha(); }
+function lauImpDesenha(){ const X = _lauImp; if(!X) return; const nome = d => (String(d.texto||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||d.procedimento||'LAUDO').slice(0,90);
+  abrirModal('<style>.modal{max-width:820px}</style><h3 style="margin:0 0 2px">🖨 Laudos de '+esc(X.a.paciente_nome||X.P.nome||'')+'</h3><div style="font-size:13px;color:var(--fraco);margin-bottom:10px">'+(X.P.prontuario?'Reg. '+esc(X.P.prontuario)+' · ':'')+X.L.length+' laudo(s) · impressão autorizada pelos médicos</div>'+
+    '<div style="max-height:60vh;overflow:auto">'+(X.L.length ? '<table class="tb"><thead><tr><th>Data</th><th>Exame</th><th>Médico</th><th></th></tr></thead><tbody>'+X.L.map(d=>'<tr><td style="white-space:nowrap">'+cmDH(d.data)+'</td><td style="font-size:13px">'+esc(nome(d))+((d.dados||{}).corrige?' <small style="color:#b45309">(corrigido)</small>':'')+(d.origem==='smart'?' <small style="color:var(--fraco)">Smart</small>':'')+'</td><td style="font-size:13px;white-space:nowrap">'+esc(cmCurto(cmQuem(d.prof_crm)))+'</td><td><button class="bt mini" onclick="lauImpImprimir(\''+d.id+'\')">🖨 Imprimir</button></td></tr>').join('')+'</tbody></table>'
+      : '<div style="padding:12px;color:var(--fraco)">Este paciente ainda não tem laudo salvo. O laudo aparece aqui depois que o médico salva na sala de exames.</div>')+'</div>'+
+    '<div style="text-align:right;margin-top:8px"><button class="bt" onclick="fecharModal();_lauImp=null">Fechar</button></div>'); }
+async function lauImpImprimir(id){ const X = _lauImp, d = X && X.L.find(x=>x.id===id); if(!d) return;
+  const ag = d.agenda_id || ('pac:'+X.a.paciente_id), pac = { paciente_id:X.a.paciente_id, paciente_nome:X.a.paciente_nome||X.P.nome, _P:X.P };
+  if(d.agenda_id && !(S.cm.imgs||{})[ag]) await cmImgsCarregar(ag);
+  window._cmImpPac = pac; _cmImpData = d.data; cmImprimirCore(d.texto, 'laudo', d.prof_crm, ((S.cm.imgs||{})[ag]||[]).filter(x=>x.imprimir && x.url)); }
 function cmPodeAlterar(d){ const p = cmProf()||{}; return !!d && d.origem==='mr' && !(d.dados||{}).substituido_por && !!S.cm.vinc && String(p.numero)===String(d.prof_crm); }
 function cmAtdDocs(k){ const C = S.cm, H = (C.hist||[]).filter(d=>!(d.dados||{}).substituido_por);
   if(k.slice(0,2)==='g:'){ const id = k.slice(2), g = (C.ags||[]).find(x=>x.id===id); if(!g) return { L:[] };
@@ -15829,7 +15852,7 @@ function cmImprimir(texto, tipo, crm, agId, data){ _cmImpData = (tipo==='laudo' 
 function cmTxtFmt(t){ t = txSmart(t); const L = String(t||'').replace(/^\s*\n/,'').split('\n'), h = (L[0]||'').trim(); if(h && h.length<=60 && h===h.toUpperCase() && /[A-ZÀ-Ú]/.test(h)) return '<div style="text-align:center;font-weight:bold;font-size:15px;margin-bottom:10px">'+esc(h)+'</div>'+esc(L.slice(1).join('\n')); return esc(t); }
 var cmImpSoVer = false;
 function cmImprimirCore(texto, tipo, crm, imgs){
-  const p = (crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : cmProf()) || {}, a = cmAtual()||{};
+  const p = (crm ? S.tiss.profs.find(x=>String(x.numero)===String(crm)) : cmProf()) || {}, a = window._cmImpPac || cmAtual()||{}; window._cmImpPac = null;   // v425: impressão de laudo fora do consultório
   // v327 (Renato 06/12/2026, tablet: "salvar e imprimir para mim não aparece e eu queria ver"): o documento abre NA TELA, por cima de tudo,
   // com 🖨 Imprimir / PDF e ✕ Fechar — serve para ver antes (sem salvar) e para imprimir depois de salvar. Nada de impressão escondida.
   const old = document.getElementById('cm-prt-wrap'); if(old) old.remove();
@@ -15844,7 +15867,7 @@ function cmImprimirCore(texto, tipo, crm, imgs){
   const L = imgs||[], G = imgGrade(p.id, L.length), c = G.c, por = G.por, hf = G.hl, dtImp = _cmImpData, pgs = [];
   const st = document.getElementById('cm-prt-tam'); if(st) st.onchange = async () => { if(await imgTamSet(p.id, st.value)){ cmImpSoVer = soVer; _cmImpData = dtImp; cmImprimirCore(texto, tipo, crm, imgs); } };
   for(let z=0; z<L.length; z+=por) pgs.push(L.slice(z, z+por));
-  const P = (S.capt.pac||{})[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, nome = esc(String(a.paciente_nome||P.nome||'').toUpperCase()), dt = _cmImpData ? new Date(_cmImpData) : new Date(), exa = String(texto||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||''; _cmImpData = null;
+  const P = (S.capt.pac||{})[a.paciente_id] || a._P || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, nome = esc(String(a.paciente_nome||P.nome||'').toUpperCase()), dt = _cmImpData ? new Date(_cmImpData) : new Date(), exa = String(texto||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||''; _cmImpData = null;
   const ras = '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:4px;margin-bottom:8px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>';
   const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>'+(n>1 ? 'Feira de Santana · BA' : IDAD_CONT.end+'<br>WhatsApp '+IDAD_CONT.zap+' · '+IDAD_CONT.site)+'</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+(tipo==='atestado'?'Emitido em ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.pf{page-break-before:always;padding:9mm 12mm 0;box-sizing:border-box}.pf .cab{margin-bottom:8px}.gf{display:grid;grid-template-columns:repeat('+c+',1fr);gap:2mm 3mm}.if{text-align:center;page-break-inside:avoid;font-size:9.5px;line-height:1.15;overflow:hidden}.if div{padding-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.if img{width:'+(c===1?'117mm;margin:0 auto':'100%')+';height:'+hf+'mm;object-fit:contain;background:#000;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{page-break-inside:avoid;margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
