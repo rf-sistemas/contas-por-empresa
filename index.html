@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v421">
+<meta name="rf-versao" content="v422">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v421',
+  versao : 'v422',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15187,9 +15187,20 @@ function cmPedHtml(a){ const C = S.cm, P = cmPedSt();
     '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px"><b style="font-size:13px;color:#0a5bb5">Lista de procedimentos</b>'+
       (P.itens.length ? '<table class="tb" style="margin-top:4px"><thead><tr><th>Qt</th><th>Descrição</th><th>Urg</th><th>Observação</th><th></th></tr></thead><tbody>'+P.itens.map((x,i)=>'<tr><td><input type="number" min="1" value="'+(x.qt||1)+'" onchange="S.cm.ped.itens['+i+'].qt=+this.value||1" style="width:52px;margin:0;padding:3px"></td><td style="font-size:12.5px">'+esc(x.n)+'</td><td><input type="checkbox" '+(x.urg?'checked':'')+' onchange="S.cm.ped.itens['+i+'].urg=this.checked" style="width:auto;margin:0"></td><td><input value="'+esc(x.obs||'')+'" oninput="S.cm.ped.itens['+i+'].obs=this.value" style="margin:0;padding:3px"></td><td><span onclick="S.cm.ped.itens.splice('+i+',1);cmAtRedesenha()" style="cursor:pointer;color:#b91c1c">✕</span></td></tr>').join('')+'</tbody></table>' : '<div style="font-size:12.5px;color:var(--fraco);margin:8px 0">Toque nos exames da pasta para incluir.</div>')+
       '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px">'+(P.itens.length?'<button class="bt g mini" onclick="cmPedSalvarPasta()">⭐ Guardar esta lista numa pasta</button><button class="bt g mini" onclick="S.cm.ped.itens=[];cmAtRedesenha()">Limpar</button>':'')+'</div>'+
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="cmPedSalvar(\'ver\')">👁 Ver</button><button class="bt g" onclick="cmPedSalvar(true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmPedSalvar()">Salvar pedido</button></div></div></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button class="bt g" onclick="cmPedHist()" title="Todos os pedidos de exames anteriores deste paciente">🕘 Histórico de pedidos'+(ant.length?' ('+(C.hist||[]).filter(d=>d.tipo==='solicitacao').length+')':'')+'</button><button class="bt g" onclick="cmPedSalvar(\'ver\')">👁 Ver</button><button class="bt g" onclick="cmPedSalvar(true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmPedSalvar()">Salvar pedido</button></div></div></div>'+
     '<style>@media(max-width:1000px){.cm-pd1,.cm-pd2{grid-template-columns:1fr!important}}</style>';
   return h; }
+/* v422 (Renato 09/12/2026, pedido do médico): botão fixo "Histórico de pedidos" ao lado do Ver — todos os pedidos de exames anteriores do paciente, com Repetir e Reimprimir */
+function cmPedExames(d){ const D = d.dados||{}; if(Array.isArray(D.itens) && D.itens.length) return D.itens.map(i=>(i.n||cmExNome(i.c))+((i.qt||1)>1?' — '+i.qt+'x':'')+(i.urg?' — URGENTE':''));
+  const L = String(d.texto||'').split('\n').filter(l=>/^\s*\d+\)/.test(l)).map(l=>l.replace(/^\s*\d+\)\s*/,'').trim()); return L; }
+function cmPedHist(){ const L = (S.cm.hist||[]).filter(d=>d.tipo==='solicitacao'), a = cmAtual()||{};
+  const linha = d => { const ex = cmPedExames(d), D = d.dados||{}; return '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;font-size:13.5px">'+cmDH(d.data)+' · '+esc(cmCurto(cmQuem(d.prof_crm)))+(d.origem==='smart'?' <small style="color:var(--fraco)">(Smart)</small>':'')+'</b>'+
+    '<button class="bt g mini" onclick="fecharModal();cmPedAnterior(\''+d.id+'\')">↺ Repetir</button><button class="bt g mini" onclick="cmImprimirDoc(\''+d.id+'\')">🖨 Reimprimir</button></div>'+
+    ((D.cids||[]).length||D.ind?'<div style="font-size:12.5px;color:var(--fraco);margin-top:3px">'+((D.cids||[]).length?'CID: '+esc(D.cids.join(', ')):'')+(D.ind?((D.cids||[]).length?' · ':'')+'Indicação: '+esc(D.ind):'')+'</div>':'')+
+    (ex.length ? '<ol style="margin:4px 0 0 18px;padding:0;font-size:13px">'+ex.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>' : '<div style="white-space:pre-wrap;font-size:12.5px;margin-top:4px;max-height:140px;overflow:auto">'+esc(String(d.texto||'').slice(0,1500))+'</div>')+'</div>'; };
+  abrirModal('<h3 style="margin:0 0 4px">🕘 Histórico de pedidos de exames</h3><div style="font-size:13px;color:var(--fraco);margin-bottom:10px">'+esc(a.paciente_nome||'')+' · '+L.length+' pedido(s)</div>'+
+    '<div style="max-height:62vh;overflow:auto">'+(L.length ? L.map(linha).join('') : '<div style="padding:14px;color:var(--fraco)">Este paciente ainda não tem pedido de exames anterior.</div>')+'</div>'+
+    '<div style="text-align:right;margin-top:8px"><button class="bt" onclick="fecharModal()">Fechar</button></div>'); }
 function cmPedPasta(id){ const P = cmPedSt(); P.pasta = id; P.busca = ''; const pa = cmPastasL().find(x=>x.id===id); if(pa && cmPastasL().some(y=>y.pai===id)) P.abertas[id] = true; cmAtRedesenha(); }
 function cmPedAdd(c, n){ const P = cmPedSt(); if(P.itens.some(i=>String(i.n).toUpperCase()===String(n).toUpperCase())) return aviso('Esse exame já está no pedido.'); P.itens.push({ c, n, qt:1, urg:false, obs:'' }); cmAtRedesenha(); }
 function cmPedAnterior(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!d) return; const P = cmPedSt(), D = d.dados||{};
