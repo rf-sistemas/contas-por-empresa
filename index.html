@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v434">
+<meta name="rf-versao" content="v435">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v434',
+  versao : 'v435',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6294,10 +6294,11 @@ function osInfoConv(){ const e = _osEd; if(!e.conv) return aviso('Escolha o conv
 function osOcorrencia(){ const v = (document.getElementById('os-ocor')||{}).value; if(!String(v||'').trim()) return;
   _osEd.ocorrencias.push({ em: dataBR(hojeISO())+' '+tissHora().slice(0,5), por: (S.perfil&&(S.perfil.nome||S.perfil.email))||'', txt: String(v).trim() }); if(_osEd.id) osGravar(true); else pacDesenhar(_pacReg.id); }
 /* v391 (Renato 08/12/2026: "não pode sair da agenda!!"): pergunta clara no lugar do OK/Cancelar do navegador. usar = lança no agendamento (continua na agenda, mesmo horário) · novo = atendimento separado · '' = voltar sem gravar */
+/* v435 (Renato 09/12/2026: "ela não quer ter dúvidas por causa da mensagem"): textos da pergunta mais claros — qual é o normal, o que cada botão faz e que Voltar não salva nada */
 function osAgPergunta(p, ag, temOs){ return new Promise(ok=>{ const w = document.createElement('div'); w.id = 'osag-win';
   const its = temOs ? ag.os.itens.filter(x=>x.itemId && !x.pacDe).map(x=>(tissIt(x.itemId)||{}).descricao).filter(Boolean).join(' + ') : '', B = (k,t,d,g) => '<button type="button" data-k="'+k+'" class="bt'+(g?' g':'')+'" style="display:block;width:100%;text-align:left;padding:13px 16px;margin-top:10px;font-size:16px">'+t+'<span style="display:block;font-size:13px;font-weight:500;opacity:.9">'+d+'</span></button>';
-  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:10010"></div><div style="position:fixed;z-index:10011;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,94vw);box-sizing:border-box;background:#fff;color:#0f172a;border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><b style="font-size:18px;color:#0a5bb5">'+(temOs?'Paciente já tem OS hoje':'Paciente agendado hoje')+'</b><div style="font-size:15px;margin-top:6px"><b>'+esc(String(p.nome||'').toUpperCase())+'</b><br>'+esc((AG_TIPO[ag.tipo]||ag.tipo)+' às '+agHM(ag.hora)+' com '+agNome(ag.profissional_id))+(temOs?'<br>OS nº '+esc(String(ag.os_numero||''))+': '+esc(its):'')+'</div>'+
-    (temOs ? B('novo','Gravar outra OS, separada','A OS nº '+esc(String(ag.os_numero||''))+' continua como está',1) : B('usar','Lançar neste agendamento','O paciente continua na agenda, às '+agHM(ag.hora))+B('novo','É outro atendimento','Entra como encaixe. O agendamento continua na agenda',1))+'<div style="text-align:right;margin-top:14px"><button type="button" data-k="" class="bt g">Voltar sem gravar</button></div></div>';
+  w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:10010"></div><div style="position:fixed;z-index:10011;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,94vw);box-sizing:border-box;background:#fff;color:#0f172a;border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><b style="font-size:18px;color:#0a5bb5">'+(temOs?'Este paciente já tem OS hoje':'Esta OS é do agendamento de hoje?')+'</b><div style="font-size:15px;margin-top:6px"><b>'+esc(String(p.nome||'').toUpperCase())+'</b><br>'+esc((AG_TIPO[ag.tipo]||ag.tipo)+' às '+agHM(ag.hora)+' com '+agNome(ag.profissional_id))+(temOs?'<br>OS nº '+esc(String(ag.os_numero||''))+': '+esc(its):'')+'</div>'+
+    (temOs ? '<div style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13.5px"><b>Quer só corrigir a OS nº '+esc(String(ag.os_numero||''))+'?</b> Toque em Voltar, feche esta tela e abra a OS nº '+esc(String(ag.os_numero||''))+' (aba Atendimentos ou agenda).</div>'+B('novo','Gravar outra OS, separada','Só se for um atendimento a mais. A OS nº '+esc(String(ag.os_numero||''))+' continua como está',1) : B('usar','Sim, é deste agendamento (o normal)','A OS fica no horário das '+agHM(ag.hora)+'. É o exame ou a consulta que foi marcado')+B('novo','Não, é outro atendimento','Cria um encaixe a mais. O agendamento das '+agHM(ag.hora)+' continua na agenda',1))+'<div style="text-align:right;margin-top:14px"><button type="button" data-k="" class="bt g">Voltar sem gravar (nada é salvo)</button></div></div>';
   w.onclick = ev => { const b = ev.target.closest('[data-k]'); if(!b) return; w.remove(); ok(b.getAttribute('data-k')); }; document.body.appendChild(w); }); }
 async function osGravar(quieto){ if(document.getElementById('osag-win')) return false;
   const e = _osEd, p = _pacReg;
