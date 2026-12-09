@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v442">
+<meta name="rf-versao" content="v443">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v442',
+  versao : 'v443',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -509,7 +509,7 @@ function podeApagar(){ return ['mestre','dono'].indexOf(papel())>=0; }
    que enxerga (um, vários ou todos). perfis.abas = null → todas as abas do papel; perfis.hospitais = null/vazio → todos.
    O banco também trava (RLS em esc_locais/esc_dias por hospital). Mestre vê tudo sempre. */
 const CPE_ABAS = [
-  ['FINANCEIRO', [['painel','🏢','CNPJs'],['fila','📌','Apontar depois'],['origens','💳','Cartões e contas'],['nomes','🏷️','Nomes'],['pessoais','👤','Despesas pessoais']]],
+  ['FINANCEIRO', [['painel','🏢','CNPJs'],['fila','📌','Apontar depois'],['origens','💳','Cartões e contas'],['nomes','🏷️','Nomes'],['pessoais','👤','MR']]],
   ['HOSPITAL IDAD', [['idad','🏥','Hospital IDAD']]],
   ['FICHÁRIO', [['fichario','🗂️','Fichário']]],
   ['CADASTROS',  [['empresas','🏛️','Empresas']]]
@@ -1026,7 +1026,7 @@ function pesCatDe(m){ const c = (m.categoria||'').trim(); return pesCategorias()
 function pesCor(c){ const i = PES_CATS.indexOf(c); return i>=0 ? PES_COR[i] : '#94A3B8'; }
 function telaPessoais(){
   const minhas = pesMinhas();
-  if(!minhas.length) return '<div class="card"><div class="vazio">Você ainda não tem área de Despesas pessoais.<br>Peça ao administrador para liberar.</div></div>';
+  if(!minhas.length) return '<div class="card"><div class="vazio">Você ainda não tem área no MR.<br>Peça ao administrador para liberar.</div></div>';
   if(S.pesDono && !minhas.some(a=>a.dono_id===S.pesDono)) S.pesDono = null;
   if(!S.pesDono && minhas.length===1) S.pesDono = minhas[0].dono_id;
   if(!S.pesDono) return pesHub(minhas);
@@ -1041,7 +1041,7 @@ function telaPessoais(){
   S._pesCats = cats;
 
   let h = '<div class="card"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px">'+
-    '<h3 style="margin:0 0 4px">👤 DESPESAS PESSOAIS · '+esc(area.nome).toUpperCase()+' <span style="font-weight:400;color:var(--fraco);font-size:12px">· '+pfTexto()+'</span></h3>'+
+    '<h3 style="margin:0 0 4px">👤 MR · '+esc(area.nome).toUpperCase()+' <span style="font-weight:400;color:var(--fraco);font-size:12px">· '+pfTexto()+'</span></h3>'+
     '<div style="color:var(--fraco);font-size:12.5px">'+(minha?'Sua área. ':'Área de '+esc(area.nome)+(pesAdmin()?'. ':', liberada para você. '))+'Fica fora dos CNPJs e do resumo geral.</div></div>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
       (minhas.length>1? '<button class="bt g mini" onclick="S.pesDono=null;S.pesCat=\'\';render()">⇄ trocar de pessoa</button>' : '')+
@@ -1059,7 +1059,7 @@ function telaPessoais(){
     '<div class="bxs" style="grid-template-columns:1fr;max-width:560px">'+
     cpeCaixa('finhub','↕️','Entrada<br>Saída', finResumoHub())+cpeCaixa('findeb','🔻','Débitos', finResumoAb('saida'))+
     cpeCaixa('fincred','🔺','Créditos', finResumoAb('entrada'))+cpeCaixa('finobr','📋','Obrigatoriedade', finResumoObr())+'</div>'+
-    '<div class="secao" style="margin-top:18px"><b>DESPESAS PESSOAIS</b><span>Resumo, lançamentos e categorias</span></div>'+h;
+    '<div class="secao" style="margin-top:18px"><b>MR</b><span>Resumo, lançamentos e categorias</span></div>'+h;
 
   h += '<div class="card" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+ pfBarra()+
     '</div>'+
@@ -1114,7 +1114,7 @@ function telaPessoais(){
 }
 function pesHub(minhas){
   const eu = S.user.id;
-  return '<div class="card"><h3 style="margin:0 0 4px">👤 DESPESAS PESSOAIS <span style="font-weight:400;color:var(--fraco);font-size:12px">· '+pfTexto()+'</span></h3>'+
+  return '<div class="card"><h3 style="margin:0 0 4px">👤 MR <span style="font-weight:400;color:var(--fraco);font-size:12px">· '+pfTexto()+'</span></h3>'+
     '<div style="color:var(--fraco);font-size:12.5px">'+(pesAdmin()?'Administrador: você vê a área de todos.':'Cada pessoa tem a sua área. Você vê a sua e as que foram liberadas para você.')+'</div></div>'+
     '<div class="bxs">'+minhas.map(a=>{ const ms = S.movimentos.filter(m=>m.pessoal && m.pessoa_id===a.dono_id && pfOk(m) && m.tipo!=='entrada');
       const t = ms.reduce((s,x)=>s+(Number(x.valor)||0),0);
@@ -1129,7 +1129,7 @@ async function pesQuemVe(){
 }
 function pesQuemDesenhar(){
   const us = (S.pesUsu||[]).filter(u=>u.id!==S.pesDono && String(u.email||'').toLowerCase()!==PES_ADMIN), minha = S.pesDono===S.user.id;
-  abrirModal('<h2>🔒 Quem vê '+(minha?'as suas despesas pessoais':'as despesas pessoais de '+esc(pesNome(S.pesDono)))+'</h2>'+
+  abrirModal('<h2>🔒 Quem vê '+(minha?'o seu MR':'o MR de '+esc(pesNome(S.pesDono)))+'</h2>'+
     '<div style="color:var(--fraco);font-size:12.5px;margin-bottom:10px">Quem for marcado vê e lança nesta área. Além dele, só o dono da área e o administrador (Renato).</div>'+
     '<div class="pgrid">'+us.map(u=>permChk(S._pesSel.indexOf(u.id)>=0, esc(u.nome||u.email), "pesQuemTog('"+u.id+"')", esc(u.email||''))).join('')+'</div>'+
     '<div style="display:flex;gap:8px;margin-top:14px"><button class="bt" onclick="pesQuemSalvar()">Salvar</button><button class="bt g" onclick="fecharModal()">Cancelar</button></div>');
@@ -1348,7 +1348,7 @@ async function apontarIds(ids, sufixo){
     }
   }
   S.filaAberto = '';
-  aviso((ids.length>1? ids.length+' lançamentos apontados' : 'Apontado')+' para '+(ehP?'Despesas pessoais de '+pesNome(pid):nomeEmpresa(empresa))+(cat?' · '+cat:'')+'.','ok');
+  aviso((ids.length>1? ids.length+' lançamentos apontados' : 'Apontado')+' para '+(ehP?'MR de '+pesNome(pid):nomeEmpresa(empresa))+(cat?' · '+cat:'')+'.','ok');
 }
 
 /* ---------- ORIGENS ---------- */
@@ -1650,7 +1650,7 @@ async function salvarMovimento(){
   else S.movimentos.unshift(res.data);
   _edit=null; _arquivoPendente=null; _lidoPorIA=false; _prePessoal=false;
   S.modal=null;
-  aviso(ehPessoal ? 'Gravado em Despesas pessoais de '+pesNome(pid)+'.' : reg.empresa_id ? 'Movimento gravado.' : 'Gravado sem empresa — está na fila "Apontar depois".','ok');
+  aviso(ehPessoal ? 'Gravado no MR de '+pesNome(pid)+'.' : reg.empresa_id ? 'Movimento gravado.' : 'Gravado sem empresa — está na fila "Apontar depois".','ok');
 }
 
 async function alternarPago(id){
@@ -2076,7 +2076,7 @@ function abrirExtrato(pessoa, obra){
   const oObra = _exObra ? S.origens.find(x=>x.id===_exObra) : null;
   abrirModal('<h2>'+(oObra ? 'Importar fatura — '+esc(obraCartaoNome(oObra)) : 'Importar extrato ou fatura'+(_exPessoa?' — '+esc(pesNome(_exPessoa)):''))+'</h2>'+
     '<div class="aviso">Anexe o PDF '+(oObra?'da fatura deste cartão':'do extrato do banco ou da fatura do cartão')+'. O sistema lê os lançamentos direto do arquivo, '+
-    'sem custo de IA. '+(oObra ? 'As compras entram neste cartão <b>sem destino</b>; depois você marca cada uma e direciona (obra, pessoal ou CNPJ). Parcela que já está no sistema não entra de novo.' : _exPessoa ? 'Tudo entra direto nas Despesas pessoais de <b>'+esc(pesNome(_exPessoa))+'</b> — nada vai para os CNPJs nem para a fila.' : 'As saídas entram sem empresa e ficam na fila "Apontar depois".')+
+    'sem custo de IA. '+(oObra ? 'As compras entram neste cartão <b>sem destino</b>; depois você marca cada uma e direciona (obra, pessoal ou CNPJ). Parcela que já está no sistema não entra de novo.' : _exPessoa ? 'Tudo entra direto no MR de <b>'+esc(pesNome(_exPessoa))+'</b> — nada vai para os CNPJs nem para a fila.' : 'As saídas entram sem empresa e ficam na fila "Apontar depois".')+
     (oObra ? '<br>Se o banco não for lido aqui, mande o PDF para a Vica no WhatsApp: ela lê com IA e cai neste mesmo cartão.' : '')+'</div>'+
     '<input type="file" id="ex-arq" accept="application/pdf" onchange="lerExtrato()">'+
     '<div id="ex-status" style="font-size:12.5px;color:var(--fraco);margin-top:10px"></div>'+
@@ -2616,7 +2616,7 @@ async function importarExtrato(){
   }
   if(obraImp && gravados) await obraGuardarFatura(origemId);   // v124
   const pp = _exPessoa; _extrato = null; _exPessoa = null; _exObra = null; S.modal = null;
-  aviso(pp ? gravados+' lançamentos importados nas Despesas pessoais de '+pesNome(pp)+'.' : gravados+' lançamentos importados. O que ficou sem empresa está em "Apontar depois".','ok');
+  aviso(pp ? gravados+' lançamentos importados no MR de '+pesNome(pp)+'.' : gravados+' lançamentos importados. O que ficou sem empresa está em "Apontar depois".','ok');
 }
 
 function abrirOrigem(id){
@@ -2794,7 +2794,7 @@ async function permSalvar(){
     const pf = S.perfis.find(x=>x.id===P.id) || {};
     const r2 = P.area ? await sb.from('pessoais_area').insert({ dono_id:P.id, nome: pf.nome||pf.email||'—' })
                       : await sb.from('pessoais_area').delete().eq('dono_id', P.id);
-    if(r2.error) return aviso('Não salvou a área de Despesas pessoais: '+r2.error.message,'erro');
+    if(r2.error) return aviso('Não salvou a área no MR: '+r2.error.message,'erro');
     await pesCarregar();
   }
   _perm = null; S.modal = null; aviso('Permissões salvas. Valem no próximo login dele (ou ao recarregar a página).','ok');
@@ -4295,7 +4295,7 @@ const CPE_TELAS = {
   finhub:{t:'Entrada e Saída', pai:'pessoais'}, finent:{t:'Entrada', pai:'finhub'}, finsai:{t:'Saída', pai:'finhub'}, findeb:{t:'Débitos', pai:'pessoais'}, fincred:{t:'Créditos', pai:'pessoais'}, finobr:{t:'Obrigatoriedade', pai:'pessoais'},
   empresas:{t:'Empresas', pai:'inicio'}, usuarios:{t:'Usuários', pai:'inicio'}, vini:{t:'Vica', pai:'inicio'}, robos:{t:'Funcionários Cibernéticos', pai:'inicio'}, acessos:{t:'Acessos da Vica', pai:'inicio'},
   escalahub:{t:'NAFS', pai:'inicio'}, meus:{t:'Meus plantões', pai:'inicio'}, escala:{t:'Adicionar paciente', pai:'escalahub'}, escalas:{t:'Escalas', pai:'escalahub'},
-  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'Despesas pessoais', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadcamp:{t:'Campanhas', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadcap:{t:'Captura de imagens', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
+  producao:{t:'Financeiro', pai:'escalahub'}, saldo:{t:'Saldo terceirizado', pai:'terceirizados'}, terceirizados:{t:'Terceirizado', pai:'producao'}, prodgrupo:{t:'Produção', pai:'terceirizados'}, hospitais:{t:'Hospitais', pai:'escalahub'}, pessoais:{t:'MR', pai:'inicio'}, idad:{t:'Hospital IDAD', pai:'inicio'}, fichario:{t:'Fichário', pai:'inicio'}, idadpac:{t:'Cadastro do paciente', pai:'idad'}, idadimport:{t:'Importar do Smart', pai:'idadpac'}, idadfarm:{t:'Farmácia', pai:'idad'}, idadcc:{t:'Centro cirúrgico', pai:'idadfarm'}, idadexames:{t:'Agenda de exames', pai:'idad'}, idadalmox:{t:'Almoxarifado', pai:'idad'}, idadobra:{t:'Obra do IDAD', pai:'idad'}, idadfixas:{t:'Despesas fixas', pai:'idadobra'}, idadconv:{t:'Convênios e procedimentos', pai:'idad'}, idadtiss:{t:'Faturamento TISS', pai:'idad'}, idadnfse:{t:'Notas fiscais (NFS-e)', pai:'idad'}, idadgestao:{t:'Gestão do IDAD', pai:'idad'}, idadfecha:{t:'Fechamento do mês', pai:'idad'}, idadjoana:{t:'Joana (IA)', pai:'idad'}, idadfixop:{t:'Dívidas fixas do IDAD', pai:'idadfin'}, idadagenda:{t:'Agenda', pai:'idadpac'}, idadrdia:{t:'Relatório do dia', pai:'idadpac'}, idadrel:{t:'Relatórios e repasse', pai:'idad'}, idadrelsm:{t:'Emissão de relatórios', pai:'idad'}, idadcamp:{t:'Campanhas', pai:'idad'}, idadmed:{t:'Consultório do médico', pai:'idad'}, idadcap:{t:'Captura de imagens', pai:'idad'}, idadparam:{t:'Parâmetros do IDAD', pai:'idad'}, idadreceb:{t:'Dinheiro a caminho', pai:'idad'}, idadfin:{t:'Financeiro do IDAD', pai:'idad'}, idadconc:{t:'Conciliação', pai:'idadfin'}, idadprev:{t:'Previsionamento de caixa', pai:'idadfin'}
 };
 function cpeTrilha(){
   if(S.tela==='inicio') return '<div style="height:8px"></div>';
@@ -4306,7 +4306,7 @@ function cpeTrilha(){
   }
   if(S.tela==='pessoais' && S.pesDono && pesMinhas().length>1){   // v100: dentro de uma área, Voltar leva para a lista de pessoas
     return '<div class="trilha"><button class="bt g" onclick="S.pesDono=null;S.pesCat=\'\';render()">‹ Voltar</button>'+
-      '<span class="cam"><a href="#" onclick="irPara(\'inicio\');return false">Início</a> › <a href="#" onclick="S.pesDono=null;S.pesCat=\'\';render();return false">Despesas pessoais</a> › <b>'+esc(pesNome(S.pesDono))+'</b></span></div>';
+      '<span class="cam"><a href="#" onclick="irPara(\'inicio\');return false">Início</a> › <a href="#" onclick="S.pesDono=null;S.pesCat=\'\';render();return false">MR</a> › <b>'+esc(pesNome(S.pesDono))+'</b></span></div>';
   }
   if(/^fin(hub|ent|sai|deb|cred|obr)$/.test(S.tela) && S.pesDono){   // v161
     const pai = CPE_TELAS[S.tela].pai, sub = S.tela==='finent'||S.tela==='finsai';
@@ -4480,7 +4480,7 @@ function telaInicio(){
     (veAba('fila')? cpeCaixa('fila','📌','Apontar depois','Lançamentos que ainda falta dizer de qual CNPJ são', nf||''):'')+
     (veAba('origens')? cpeCaixa('origens','💳','Cartões e contas','Uma aba por cartão: fatura, compras e o destino de cada uma (obra, pessoal ou CNPJ)'):'')+
     (veAba('nomes')? cpeCaixa('nomes','🏷️','Nomes','Fornecedores e nomes que o sistema já aprendeu'):'')+
-    (vePessoais()? cpeCaixa('pessoais','👤','Despesas pessoais',''):'');
+    (vePessoais()? cpeCaixa('pessoais','👤','MR',''):'');
   let h = fin ? '<div class="secao"><b>FINANCEIRO</b><span>Entradas, saídas e contas de cada CNPJ</span></div><div class="bxs">'+fin+'</div>' : '';
   if(veAba('nafs')) h += '<div class="secao"><b>NAFS</b><span>Anestesistas, plantões e escalas dos hospitais</span></div><div class="bxs">'+
     '<button type="button" class="bx" onclick="irGrupo(\'NAFS\')"><div class="ic">🩺</div><div><b>NAFS</b><small>'+grupoResumo('nafs')+'</small></div><span class="seta">›</span></button>'+
