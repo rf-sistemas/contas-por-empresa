@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v417">
+<meta name="rf-versao" content="v419">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v417',
+  versao : 'v419',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -397,7 +397,21 @@ async function iniciar(){
       '<div style="color:var(--fraco);font-size:11px">'+SISTEMA.codigo+' '+SISTEMA.versao+'</div></div>';
     return;
   }
-  sb = window.supabase.createClient(CFG.url, CFG.anon, { auth:{ persistSession:true, autoRefreshToken:true } });
+  // v418 (Sandra 09/12/2026: "JWT expired" ao retirar da agenda): o PC fica parado/suspenso, o navegador não renova o login a tempo
+  // e a gravação volta com JWT expired. Agora, se vier JWT expired, renova a sessão na hora e repete a mesma chamada — sem a pessoa perceber.
+  const mrFetch = async (url, opt) => {
+    let r = await fetch(url, opt);
+    if(r.status===401 && sb && !String(url).includes('/auth/v1/')){
+      let t = ''; try{ t = await r.clone().text(); }catch(e){}
+      if(/JWT expired/i.test(t)){
+        const ns = await sb.auth.refreshSession();
+        const tk = ns && ns.data && ns.data.session && ns.data.session.access_token;
+        if(tk){ const h = new Headers((opt && opt.headers) || {}); h.set('Authorization', 'Bearer '+tk); r = await fetch(url, Object.assign({}, opt, { headers:h })); }
+      }
+    }
+    return r;
+  };
+  sb = window.supabase.createClient(CFG.url, CFG.anon, { auth:{ persistSession:true, autoRefreshToken:true }, global:{ fetch: mrFetch } });
   if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -13538,6 +13552,7 @@ function agModal(){
   let procs = (a.operadora_id ? tissItensDoConv(a.operadora_id, 'proc').filter(i=>S.tiss.precos.some(p=>p.operadora_id===a.operadora_id && p.item_id===i.id))
     : S.tiss.itens.filter(i=>i.tipo==='proc' && ((i.usos||0)>=20 || (S.ag.ppart||[]).some(p=>p.item_id===i.id && +p.valor>0))).sort((x,y)=>(y.usos||0)-(x.usos||0) || String(x.descricao||'').localeCompare(y.descricao||''))).filter(i=>a.tipo==='consulta' ? ehCons(i) : !ehCons(i));
   if(!a.operadora_id){ const vist = new Set(); procs = procs.filter(i=>{ const k = (i.descricao||'').replace(/PACOTE|PCT|UNIMED|\s+/g,' ').trim(); if(vist.has(k)) return false; vist.add(k); return true; }); }
+  procs = procs.slice().sort((x,y)=>String(x.descricao||'').localeCompare(String(y.descricao||''), 'pt-BR'));   // v419 (Sandra Perazzo 09/12/2026): Procedimento previsto em ordem alfabética
   if(a.tipo==='consulta'){   // v377: a consulta padrão, as revisões, o que tem preço e depois todas as outras do Smart
     const com = new Set(procs.map(i=>i.id)), pri = procs.filter(i=>!tissSemCobr(i)).slice(0,1), o = i => (i.cons_ord!=null && i.cons_ord<=2 ? 0 : com.has(i.id) ? 1000 : 2000) + (i.cons_ord==null ? 500 : i.cons_ord);
     procs = pri.concat(procs.concat(S.tiss.itens.filter(i=>i.tipo==='proc' && i.cons_ord!=null && !com.has(i.id))).filter(i=>i!==pri[0]).sort((x,y)=>o(x)-o(y))); }
