@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v441">
+<meta name="rf-versao" content="v442">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v441',
+  versao : 'v442',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5089,10 +5089,14 @@ function pacFiltroOr(t){
   if(d.length>=3){ p.push('rg.like.'+d+'*','cpf.like.'+d+'*','celular.like.*'+d+'*','telefone.like.*'+d+'*','carteirinha.like.*'+d+'*'); if(d.length<=7) p.push('prontuario.eq.'+d); }
   return p.join(',');
 }
+/* v442 (lentidão 09/12/2026): a busca pela tela varria as 186 mil fichas a cada letra (0,5 a 1,2 s). A função pac_busca do banco faz a mesma
+   conferência de acesso e usa os índices (≈ 0,05 s). Se ela falhar, volta para a busca antiga. */
+function pacBuscaRpc(t, lim, prefixo){ const s = String(t||'').trim(), d = soDig(s), nome = pacNm(s);
+  return sb.rpc('pac_busca', { p_nome: /[A-Z]/.test(nome) ? nome : '', p_dig: d.length>=3 ? d : '', p_lim: lim||60, p_prefixo: !!prefixo }); }
 async function pacBuscarDB(t, lim){
   const f = pacFiltroOr(t); if(!f) return [];
   S.idad.buscaErro = null;   // v170: erro na busca não pode virar "nenhum paciente encontrado"
-  try{ const r = await sb.from('idad_pacientes').select('*').or(f).order('nome').limit(lim||60); if(r.error){ S.idad.buscaErro = r.error.message||'erro'; return []; } return (r.data||[]).length ? r.data : await pacBuscarAcento(t, lim); }catch(e){ S.idad.buscaErro = e.message||String(e); return []; }
+  try{ let r = await pacBuscaRpc(t, lim||60, false); if(r.error) r = await sb.from('idad_pacientes').select('*').or(f).order('nome').limit(lim||60); if(r.error){ S.idad.buscaErro = r.error.message||'erro'; return []; } return (r.data||[]).length ? r.data : await pacBuscarAcento(t, lim); }catch(e){ S.idad.buscaErro = e.message||String(e); return []; }
 }
 /* v383 (Sandra Perazzo 08/12/2026: "aparece que o paciente não tem cadastro"): 487 fichas do Smart têm acento ou Ç no nome e a busca sem acento não achava.
    Só quando a busca normal não acha ninguém: A, E, I, O, U e C aceitam acento, e o resultado é conferido sem acento. */
@@ -5102,7 +5106,7 @@ async function pacBuscarAcento(t, lim){ const n = pacNm(t); if(/\d/.test(n) || n
   const re = new RegExp(n.replace(/ /g,'.*')); return (r.data||[]).filter(p=>re.test(pacNm(p.nome))).slice(0, lim||60); }
 /* v386: busca única (marcar, fila e encaixe) na base toda: primeiro quem COMEÇA com o nome, depois quem contém; também Reg., CPF, celular e carteirinha */
 async function pacProcura(t){ const n = pacNm(t), so = /[A-Z]/.test(n) && !/\d/.test(n); let q = [], l = [], er = false;
-  try{ const R = await Promise.all([ so ? sb.from('idad_pacientes').select('*').ilike('nome', n.replace(/ /g,'%')+'%').order('nome').limit(40) : null, pacBuscarDB(t, 40) ]); q = (R[0] && R[0].data)||[]; l = R[1]; er = !!(R[0] && R[0].error) || !!S.idad.buscaErro; }catch(e){ er = true; }
+  try{ const R = await Promise.all([ so ? pacBuscaRpc(n, 40, true).then(r=>r.error ? sb.from('idad_pacientes').select('*').ilike('nome', n.replace(/ /g,'%')+'%').order('nome').limit(40) : r) : null, pacBuscarDB(t, 40) ]); q = (R[0] && R[0].data)||[]; l = R[1]; er = !!(R[0] && R[0].error) || !!S.idad.buscaErro; }catch(e){ er = true; }
   const vi = new Set(), L = q.concat(l).filter(p=>!vi.has(p.id) && vi.add(p.id)); pacGuardar(L); return { l:L, er: er && !L.length }; }
 function pacGuardar(lista){
   (lista||[]).forEach(p=>{ [S.idad && S.idad.pac, S.ag && S.ag.pacs].forEach(arr=>{ if(!Array.isArray(arr)) return;
