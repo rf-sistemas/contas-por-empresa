@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v432">
+<meta name="rf-versao" content="v433">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v432',
+  versao : 'v433',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15526,10 +15526,15 @@ function imgGrade(pid, n){ const t = imgTam(pid); if(t==='dobro') return { c:1, 
    um atendimento com 2+ exames (endoscopia, colonoscopia, retossigmoidoscopia, manometria, pHmetria, anuscopia) mostra botões por exame na captura, nas fotos e no laudo da sala.
    Cada foto grava o exame (idad_laudo_img.exame); o laudo da sala é um por exame (rascunho em idad_laudo_rascunho_ex, laudo com dados.exame) e cada laudo imprime só as fotos do seu exame.
    Foto sem exame (as de antes) aparece em todos até o médico escolher o exame dela. Com um exame só, nada muda. */
-const EXG = [['eda','Endoscopia',/ENDOSCOPIA DIGESTIVA|ENDOSC DIG|ESOFAGOGASTRO|VIDEO ?ENDOSCOPIA|\bEDA\b/],['colono','Colonoscopia',/COLONOSCOPIA|POLIPECTOMIA/],['reto','Retossigmoidoscopia',/RETOSSIG|RETO ?FLEX/],['mano','Manometria',/MANOMETRI/],['ph','pHmetria',/PH ?METRI/],['anu','Anuscopia',/ANUSCOPIA/]];
+const EXG = [['eda','Endoscopia',/ENDOSCOPIA DIGESTIVA|ENDOSC DIG|ESOFAGOGASTRO|VIDEO ?ENDOSCOPIA|\bEDA\b/],['colono','Colonoscopia',/COLONOSCOPIA|\bCOLONO\b|POLIPECTOMIA/],['reto','Retossigmoidoscopia',/RETOSSIG|RETO ?FLEX/],['mano','Manometria',/MANOMETRI/],['ph','pHmetria',/PH ?METRI/],['anu','Anuscopia',/ANUSCOPIA/]];
 function exDe(t){ t = pacNm(t); const g = EXG.find(x=>x[2].test(t)); return g ? g[0] : null; }
 function exNome(k){ return (EXG.find(x=>x[0]===k)||[])[1]||''; }
-function exGrupos(a){ if(!a || !a.id || a.virt) return []; const ks = []; String(capItens(a)||capProc(a)||'').split(' + ').forEach(t=>{ const k = exDe(t); if(k && ks.indexOf(k)<0) ks.push(k); }); return ks; }
+function exGrupos(a){ if(!a || !a.id || a.virt) return []; const ks = [], poe = k => { if(k && ks.indexOf(k)<0) ks.push(k); };
+  String(capItens(a)||'').split(' + ').concat(a.tipo==='exame' ? String(a.fila_vai||'').split(/\s*\+\s*/) : []).forEach(t=>poe(exDe(t)));
+  if(!ks.length) String(capProc(a)||'').split(/\s*\+\s*/).forEach(t=>poe(exDe(t)));
+  /* v433 (Renato 09/12/2026, João Luiz: OS só com endoscopia, mas fez colonoscopia antes): também conta o exame dos laudos já salvos e das fotos já marcadas deste atendimento */
+  ((S.cm||{}).hist||[]).filter(h=>h.tipo==='laudo' && h.agenda_id===a.id).forEach(h=>poe(exDe(String(h.titulo||h.texto||'').slice(0,160))));
+  (((S.cm||{}).imgsAll||{})[a.id]||[]).forEach(x=>poe(x.exame)); return ks; }
 function exSel(x){ const C = S.cm, id = typeof x==='string' ? x : (x&&x.id); if(!id) return null; const a = typeof x==='string' ? (C.lista||[]).find(y=>y.id===id) : x, G = exGrupos(a); if(G.length<2) return null; C.exSel = C.exSel||{}; if(G.indexOf(C.exSel[id])<0) C.exSel[id] = G[0]; return C.exSel[id]; }
 function exlK(x){ const id = typeof x==='string' ? x : (x&&x.id), s = exSel(x); return s ? id+'|'+s : id; }
 function exProc(a){ const s = exSel(a); return s ? exNome(s).toUpperCase() : capProc(a); }
