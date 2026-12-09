@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v419">
+<meta name="rf-versao" content="v420">
 <meta name="rf-data" content="2026-12-08">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v419',
+  versao : 'v420',
   data   : '08/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6845,6 +6845,8 @@ function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter
       '<button class="bt" onclick="filaNovoGravar()">Colocar na fila</button></div>' : '')+'</div>'; }
 async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; if(!n.med) return aviso('Escolha o médico.','erro');
   const adm = n.tipo==='adm', vai = String(n.obs||'').trim().replace(/\s+/g,' ').toUpperCase(), admId = agAdmIt() || _fila.adm || null; if(adm && vai.length<3) return aviso('Escreva o que o paciente vai fazer.','erro'); if(adm && !admId) return aviso('Ainda carregando. Toque de novo em Colocar na fila.','erro');
+  const naFila = _fila.lista.find(x=>x.paciente_id===n.pac.id && x.status==='chegou' && !x.atend_inicio && !x.atend_fim);   // v420: já está na fila — não cria outra
+  if(naFila){ _fila.novo = null; _fila.sel = naFila.id; filaDesenhar(); return aviso(n.pac.nome+' já está na fila desde '+filaHM(naFila.chegou_em)+' ('+agNome(naFila.profissional_id)+'). Para mudar o que vai fazer, use "Mudar" na linha dele.','erro'); }
   const ja = _fila.lista.find(x=>x.paciente_id===n.pac.id && x.profissional_id===n.med && (x.status==='agendado'||x.status==='confirmado') && !x.atend_inicio);   // v361: já tem horário hoje — não duplica
   if(ja && confirm(n.pac.nome+' já tem horário hoje às '+agHM(ja.hora)+' com este médico. Usar esse horário e colocar na fila?\n\nOK = usar o horário marcado · Cancelar = criar um encaixe a mais')){ _fila.novo = null; _fila.sel = ja.id; return filaNaFila(); }
   const p = n.pac, op = pacOpDoConv(p.convenio), agora = new Date(), hh = String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
@@ -6878,8 +6880,9 @@ function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!
   const B = (on, t, g) => '<button type="button" class="bt'+(g?' g':'')+'" style="'+(g?'padding:12px 15px'+(g===2?';background:#0a6cf0;color:#fff;border-color:#0a6cf0':''):'font-size:18px;padding:13px 24px')+'" onclick="'+on+'">'+t+'</button>', ficha = B('filaFicha()', ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha', 1), E = esp ? filaEsperando(a.profissional_id, null) : [], k = E.findIndex(x=>x.id===a.id);
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'+filaReabrirBt(a)
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
-    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','Descer',1) : '')+B('filaTirar()','Tirar da fila',1)
+    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','Descer',1) : '')+B('filaTirar()','Tirar da fila',1)+B('filaExcAbrir()','Excluir da fila',1).replace('padding:12px 15px','padding:12px 15px;color:#dc2626;border-color:#dc2626')
     : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos');
+  if(_fila.exc && _fila.exc.id===a.id && esp) return filaExcHtml(a, cols);   // v420
   const tx = _fila.nota && _fila.nota.id===a.id ? _fila.nota.t : (a.fila_anot||''), chip = m => '<button type="button" class="bt g mini" onclick="filaSaiu('+m+')">'+(m<60?m+' min':'1 hora')+'</button>';
   const obs = fim ? '' : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed #86d9b5"><b>Observação para o médico:</b><input id="fila-nota" maxlength="200" value="'+esc(tx)+'" placeholder="ex.: está no carro, precisa de cadeira de rodas" oninput="_fila.nota={id:\''+a.id+'\',t:this.value}" onkeydown="if(event.keyCode===13)filaNotaGravar()" style="flex:1;min-width:230px;margin:0"><button type="button" class="bt" onclick="filaNotaGravar()">Salvar observação</button></div>'+
     (emat ? '' : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'+(a.fila_volta ? '<b style="color:#b91c1c">Saiu, volta às '+filaHM(a.fila_volta)+'.</b>'+B('filaSaiu(0)','Paciente voltou',2)+'<span>mudar:</span>' : '<b>Saiu e volta em:</b>')+chip(15)+chip(30)+chip(45)+chip(60)+'</div>');
@@ -6892,6 +6895,24 @@ function filaForaOk(a){ return !filaFora(a) || confirm((a.paciente_nome||'O paci
 async function filaNotaGravar(){ const a = _fila.lista.find(x=>x.id===_fila.sel), e = document.getElementById('fila-nota'); if(!a || !e) return; if(await filaUpd(a, { fila_anot: e.value.trim()||null })){ _fila.nota = null; aviso(a.fila_anot ? '✔ Observação salva. O médico vê na fila dele.' : '✔ Observação apagada.','ok'); filaDesenhar(); } }
 async function filaSaiu(m){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(await filaUpd(a, { fila_volta: m ? new Date(Date.now()+m*60000).toISOString() : null })){ aviso(m ? '✔ '+(a.paciente_nome||'Paciente')+' volta às '+filaHM(a.fila_volta)+'. O médico vê na fila dele.' : '✔ '+(a.paciente_nome||'Paciente')+' voltou.','ok'); filaDesenhar(); } }
 async function filaSobe(d){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; const L = filaEsperando(a.profissional_id, null), i = L.findIndex(x=>x.id===a.id), z = L[i+d]; if(i<0 || !z) return filaDesenhar(); const alvo = d<0 ? z : L[i+2]; await filaUpd(a, { fila_ordem: alvo ? filaOrdemAntes(a.profissional_id, alvo.id, a.id) : filaKey(z)+1000 }); filaDesenhar(); }
+/* v420 (Renato 09/12/2026: "as meninas erraram e o sistema criou outra; tem que ter um botão de excluir da fila, para auditar"):
+   Excluir da fila = apaga o encaixe/linha da agenda com motivo e justificativa obrigatória (RPC fila_excluir). A linha inteira fica em
+   agenda_retirados ("Excluído da fila · motivo", quem e quando) — aparece em "Retirados da agenda" do dia. Só antes de entrar em atendimento. */
+const FILA_EXC_MOT = ['Colocado em duplicidade','Lançado errado','Paciente desistiu','Paciente foi embora','Outro'];
+function filaExcAbrir(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; _fila.exc = { id:a.id, motivo:'', just:'' }; filaDesenhar(); }
+function filaExcHtml(a, cols){ const e = _fila.exc;
+  return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:12px;background:#fef2f2;border-bottom:3px solid #dc2626;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px">'+
+    '<b style="font-size:16px;color:#b91c1c">Excluir da fila: '+esc(a.paciente_nome||'')+'</b> <span style="color:#475569">· '+esc(agNome(a.profissional_id))+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+'</span>'+
+    '<div style="margin:8px 0 4px"><b>Por que está excluindo?</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">'+
+    FILA_EXC_MOT.map((m,i)=>'<button type="button" class="bt'+(e.motivo===m?'':' g')+'" style="padding:10px 14px" onclick="_fila.exc.motivo=FILA_EXC_MOT['+i+'];filaDesenhar()">'+m+'</button>').join('')+'</div>'+
+    '<label style="display:block">Justificativa (obrigatória)<textarea id="fila-exc-j" rows="2" style="width:100%" oninput="_fila.exc.just=this.value">'+esc(e.just)+'</textarea></label>'+
+    '<div id="fila-exc-er" style="color:#dc2626;font-weight:700;margin:6px 0"></div><div style="display:flex;gap:8px;justify-content:flex-end">'+
+    '<button type="button" class="bt g" onclick="_fila.exc=null;filaDesenhar()">Voltar</button><button type="button" class="bt" style="background:#dc2626;border-color:#dc2626" onclick="filaExcGravar(this)">Excluir da fila</button></div></div></td></tr>'; }
+async function filaExcGravar(bt){ const e = _fila.exc, a = e && _fila.lista.find(x=>x.id===e.id), er = t => { const d = document.getElementById('fila-exc-er'); if(d) d.textContent = '⚠ '+t; bt.disabled = false; }; if(!a) return;
+  if(!e.motivo) return er('Escolha o motivo.'); if(String(e.just||'').trim().length<5) return er('Escreva a justificativa.');
+  bt.disabled = true; const x = await sb.rpc('fila_excluir', { p_id:a.id, p_motivo:e.motivo, p_just:e.just }); if(x.error) return er(x.error.message);
+  _fila.lista = _fila.lista.filter(y=>y.id!==a.id); S.ag.lista = (S.ag.lista||[]).filter(y=>y.id!==a.id); _fila.exc = null; _fila.sel = null;
+  aviso('✔ '+(a.paciente_nome||'Paciente')+' excluído da fila · '+e.motivo+'.','ok'); filaDesenhar(); }
 async function filaTirar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a || !confirm('Tirar '+(a.paciente_nome||'o paciente')+' da fila de espera? Ele volta para "Agendado".')) return; if(await filaUpd(a, { status:'agendado', chegou_em:null, fila_ordem:null, fila_volta:null })) aviso('✔ '+(a.paciente_nome||'Paciente')+' saiu da fila e voltou para a agenda.','ok'); filaDesenhar(); }
 /* a fila se atualiza sozinha (recepção e médico) a cada 15 s, sem mexer em quem está digitando */
 var _fvCar = false;
