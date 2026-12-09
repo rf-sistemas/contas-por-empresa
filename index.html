@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v447">
-<meta name="rf-afeta" content="todos">
+<meta name="rf-versao" content="v448">
+<meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -322,7 +322,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v447',
+  versao : 'v448',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -1143,7 +1143,6 @@ function mresNovo(tipo){ S.mres.ed = { id:null, tipo, nome:'', icone: tipo==='en
 function mresEditar(id){ const m = (S.mres.lista||[]).find(x=>x.id===id); if(!m) return; S.mres.ed = { id, tipo:m.tipo, nome:m.nome, icone:m.icone||'' }; render(); }
 async function mresSalvar(bt){ const e = S.mres.ed; if(!e) return; const nome = String(e.nome||'').trim().replace(/\s+/g,' ');
   if(nome.length<2) return aviso('Escreva o nome do módulo.','erro');
-  if(!e.id && mresDe(e.tipo).length>=MRES_MAX) return aviso('Já tem '+MRES_MAX+' módulos de '+(e.tipo==='entrada'?'entrada':'saída')+'.','erro');
   bt.disabled = true; const reg = { nome, icone:e.icone||null, atualizado_em:new Date().toISOString() };
   const r = e.id ? await sb.from('mr_es_modulos').update(reg).eq('id', e.id).select().maybeSingle() : await sb.from('mr_es_modulos').insert(Object.assign(reg, { tipo:e.tipo, ordem: mresDe(e.tipo).length+1 })).select().maybeSingle();
   bt.disabled = false; if(r.error || !r.data) return aviso('Não salvou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
@@ -1160,8 +1159,9 @@ function mresBloco(tipo){ const L = mresDe(tipo), adm = pesAdmin(), ent = tipo==
   const cx = m => '<button type="button" class="bx" onclick="S.mres.sel=\''+m.id+'\';irPara(\'finmrm\')"><div class="ic">'+esc(m.icone||(ent?'📥':'📤'))+'</div><div><b>'+esc(m.nome)+'</b><small>em montagem</small></div>'+
       (adm ? '<span class="bt g mini" style="margin-left:auto" onclick="event.stopPropagation();mresEditar(\''+m.id+'\')">✎</span>' : '<span class="seta">›</span>')+'</button>';
   const vazio = '<button type="button" class="bx" style="border:2px dashed #94a3b8;background:transparent;justify-content:center;color:#475569"'+(adm?' onclick="mresNovo(\''+tipo+'\')"':' disabled')+'><div><b>＋ Criar módulo de '+(ent?'entrada':'saída')+'</b>'+(adm?'':'<small>só o administrador cria</small>')+'</div></button>';
-  return '<div class="secao"><b>'+(ent?'⬇️ ENTRADAS':'⬆️ SAÍDAS')+'</b><span>'+L.length+' de '+MRES_MAX+' módulos · '+(ent?'entrada de valores':'saída de valores')+'</span></div>'+
-    '<div class="bxs">'+L.map(cx).join('')+Array.from({ length: Math.max(0, MRES_MAX-L.length) }, ()=>vazio).join('')+'</div>'; }
+  /* v448 (Renato 09/12/2026: "preciso deixar o campo aberto de criação de módulos"): sem limite — sempre há um "＋ Criar módulo" no fim */
+  return '<div class="secao"><b>'+(ent?'⬇️ ENTRADAS':'⬆️ SAÍDAS')+'</b><span>'+L.length+' módulo'+(L.length===1?'':'s')+' · '+(ent?'entrada de valores':'saída de valores')+'</span></div>'+
+    '<div class="bxs">'+L.map(cx).join('')+(adm ? vazio : (L.length ? '' : vazio))+'</div>'; }
 function telaMrFin(){ if(S.mres.lista===null){ mresCarregar(); return '<div class="vazio">Carregando…</div>'; }
   return (S.mres.ed ? mresEdHtml() : '')+mresBloco('entrada')+mresBloco('saida'); }
 function telaMrMod(){ const m = (S.mres.lista||[]).find(x=>x.id===S.mres.sel); if(!m){ S.tela = 'finmr'; return telaMrFin(); }
