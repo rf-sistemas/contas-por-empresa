@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v422">
+<meta name="rf-versao" content="v423">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v422',
+  versao : 'v423',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14833,7 +14833,7 @@ async function cmAbrir(id){
 }
 async function cmHistCarregar(){
   const C = S.cm, a = cmAtual(); if(!a) return;
-  let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').order('data',{ascending:false}).limit(300);
+  let q = sb.from('idad_prontuario').select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados,paciente_id').order('data',{ascending:false}).limit(300);
   q = C.pac && C.pac.prontuario ? q.or('paciente_id.eq.'+a.paciente_id+',paciente_reg.eq.'+C.pac.prontuario) : q.eq('paciente_id', a.paciente_id||'00000000-0000-0000-0000-000000000000');
   const r = await q; if((cmAtual()||{}).id!==a.id) return; C.hist = r.error ? [] : (r.data||[]); rsLaudo(); if(S.tela==='idadmed') cmAtRedesenha();
 }
@@ -14984,16 +14984,16 @@ function cmFichaFmt(t){ let x = esc(String(t||'').replace(/\r/g,'')).replace(/^\
 function cmFichasAntHtml(){ const C = S.cm; if(!C.hist) return '<div class="vazio" style="margin-top:14px">Carregando as fichas anteriores…</div>';
   C.fAt = C.fAt===undefined ? true : C.fAt;
   const L = [];
-  C.hist.filter(d=>d.tipo==='ficha').forEach(d=>{ const D = d.dados||{}, cid = D.cid || ((String(d.texto||'').match(/CID[^:\n]*:\s*([A-Z]\s?\d{2}(?:\.?\d)?)/i)||[])[1]||''); L.push({ t:String(d.data), f:1, d, cid }); });
-  if(C.fAt){ (C.hsm||[]).forEach(h=>L.push({ t:String(h.dthr).replace(' ','T'), f:0, txt:String(h.procedimentos||'ATENDIMENTO').replace(/\s+/g,' '), m:cmCurto(h.medico), os:h.smart_os||'', c:h.convenio||'' }));
-    (C.ags||[]).filter(g=>g.id!==C.sel && (g.status==='atendido' || g.data<hojeISO())).forEach(g=>{ const p = S.tiss.profs.find(x=>x.id===g.profissional_id)||{}; L.push({ t:g.data+'T'+(agHM(g.hora)||'00:00'), f:0, txt:String(rsmProc(g)||'ATENDIMENTO').toUpperCase(), m:cmCurto(p.nome), os:g.os_numero||'', c:rsmConv(g) }); }); }
+  C.hist.filter(d=>d.tipo==='ficha' && !(d.dados||{}).substituido_por).forEach(d=>{ const D = d.dados||{}, cid = D.cid || ((String(d.texto||'').match(/CID[^:\n]*:\s*([A-Z]\s?\d{2}(?:\.?\d)?)/i)||[])[1]||''); L.push({ t:String(d.data), f:1, d, cid }); });
+  if(C.fAt){ (C.hsm||[]).forEach((h,j)=>L.push({ k:'h:'+j, t:String(h.dthr).replace(' ','T'), f:0, txt:String(h.procedimentos||'ATENDIMENTO').replace(/\s+/g,' '), m:cmCurto(h.medico), os:h.smart_os||'', c:h.convenio||'' }));
+    (C.ags||[]).filter(g=>g.id!==C.sel && (g.status==='atendido' || g.data<hojeISO())).forEach(g=>{ const p = S.tiss.profs.find(x=>x.id===g.profissional_id)||{}; L.push({ k:'g:'+g.id, t:g.data+'T'+(agHM(g.hora)||'00:00'), f:0, txt:String(rsmProc(g)||'ATENDIMENTO').toUpperCase(), m:cmCurto(p.nome), os:g.os_numero||'', c:rsmConv(g) }); }); }
   L.sort((a,b)=>b.t.localeCompare(a.t));
   const nf = L.filter(x=>x.f).length;
   return '<div style="margin-top:16px;border-top:2px solid var(--linha);padding-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:15px;color:#0a5bb5">Fichas anteriores ('+nf+')'+(C.fAt?' e atendimentos':'')+'</b><label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px"><input type="checkbox" style="width:auto;margin:0" '+(C.fAt?'checked':'')+' onchange="cmGuardar();S.cm.fAt=this.checked;cmAtRedesenha()"> mostrar também os atendimentos e procedimentos</label></div>'+
     (L.length ? L.map(x=>{ const dt = cmDH(x.t);
-      if(!x.f) return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:5px 8px;margin:6px 0;background:#f1f6f9;border-left:3px solid #94a3b8;border-radius:4px;font-size:12.5px"><b>'+dt+'</b><span>'+esc(x.txt)+'</span><span style="color:var(--fraco)">'+esc(x.m)+(x.c?' · '+esc(x.c):'')+(x.os?' · O.S. '+esc(x.os):'')+'</span></div>';
+      if(!x.f) return '<div onclick="cmAtdVer(\''+x.k+'\')" title="Abrir este atendimento" style="cursor:pointer;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:5px 8px;margin:6px 0;background:#f1f6f9;border-left:3px solid #94a3b8;border-radius:4px;font-size:12.5px" onmouseover="this.style.background=\'#e0ecff\'" onmouseout="this.style.background=\'#f1f6f9\'"><b>'+dt+'</b><span>'+esc(x.txt)+'</span><span style="color:var(--fraco)">'+esc(x.m)+(x.c?' · '+esc(x.c):'')+(x.os?' · O.S. '+esc(x.os):'')+'</span><span style="flex:1"></span><span style="color:#2563eb;font-weight:700">Abrir ›</span></div>';
       const d = x.d, p = S.tiss.profs.find(z=>String(z.numero)===String(d.prof_crm))||{};
-      return '<div style="border:1px solid var(--linha);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13.5px"><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px"><b>Data: '+dt+'</b><b>Dr. '+esc(cmCurto(p.nome||cmQuem(d.prof_crm)))+(d.prof_crm?' (CRM: '+esc(d.prof_crm)+')':'')+'</b>'+(x.cid?'<b>CID: '+esc(x.cid)+'</b>':'')+(d.origem==='smart'?'<small style="color:var(--fraco)">Smart</small>':'')+'<span style="flex:1"></span><span onclick="cmReusar(\''+d.id+'\')" style="cursor:pointer;color:#2563eb" title="Trazer para a ficha nova">↺ usar como modelo</span><span onclick="cmImprimirDoc(\''+d.id+'\')" style="cursor:pointer" title="Imprimir">🖨</span></div>'+cmFichaFmt(d.texto)+'</div>'; }).join('') : '<div class="vazio" style="padding:10px">Nenhuma ficha ou atendimento anterior deste paciente.</div>')+'</div>'; }
+      return '<div style="border:1px solid var(--linha);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13.5px"><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px"><b>Data: '+dt+'</b><b>Dr. '+esc(cmCurto(p.nome||cmQuem(d.prof_crm)))+(d.prof_crm?' (CRM: '+esc(d.prof_crm)+')':'')+'</b>'+(x.cid?'<b>CID: '+esc(x.cid)+'</b>':'')+(d.origem==='smart'?'<small style="color:var(--fraco)">Smart</small>':'')+'<span style="flex:1"></span><span onclick="cmReusar(\''+d.id+'\')" style="cursor:pointer;color:#2563eb" title="Trazer para a ficha nova">↺ usar como modelo</span><span onclick="cmImprimirDoc(\''+d.id+'\')" style="cursor:pointer" title="Imprimir">🖨</span>'+(cmPodeAlterar(d)?'<span onclick="cmDocAlterar(\''+d.id+'\')" style="cursor:pointer;color:#b45309;font-weight:700" title="Alterar esta ficha">✎ Alterar</span>':'')+((d.dados||{}).corrige?'<small style="color:#b45309">alterada</small>':'')+'</div>'+cmFichaFmt(d.texto)+'</div>'; }).join('') : '<div class="vazio" style="padding:10px">Nenhuma ficha ou atendimento anterior deste paciente.</div>')+'</div>'; }
 function cmPadrao(a, tipo){
   const nome = a.paciente_nome||'', p = cmProf()||{};
   if(tipo==='receita') return 'RECEITA MÉDICA\n\nSr.(a) '+nome+'.\n\nUSO ORAL:\n\n';
@@ -15315,7 +15315,7 @@ function cmHistHtml(){
     const s = C.rcSel===i.k; lin += '<tr data-rc="'+i.k+'" onclick="S.cm.rcSel=\''+i.k+'\';cmAtRedesenha()" style="cursor:pointer;'+(s?'background:#1d6fd6;color:#fff':'')+'"><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap"><span style="display:inline-block;width:14px">'+i.ic+'</span>'+String(new Date(i.data).toTimeString()).slice(0,5)+' '+esc(i.desc.slice(0,48))+'</td><td style="padding:3px 8px;font-size:12.5px;white-space:nowrap">'+esc(i.resp)+'</td><td style="padding:3px 8px;font-size:12px">'+esc(i.os)+'</td></tr>'; });
   const sel = todos.find(i=>i.k===C.rcSel);
   let ver = '<div style="color:var(--fraco);font-size:13px">Toque num registro da lista para ver aqui.</div>';
-  if(sel && sel.d){ const d = sel.d; ver = '<b>'+esc(sel.desc)+'</b> <small style="color:var(--fraco)">'+cmDH(d.data)+' · '+esc(sel.resp)+(d.origem==='smart'?' · Smart':'')+'</small><div style="white-space:pre-wrap;font-size:13px;margin-top:6px;max-height:330px;overflow:auto;border-top:1px solid var(--linha);padding-top:6px">'+esc(d.texto||'')+'</div><div style="text-align:right;margin-top:6px"><button class="bt g mini" onclick="cmReusar(\''+d.id+'\')">Usar como modelo</button> <button class="bt g mini" onclick="cmImprimirDoc(\''+d.id+'\')">🖨 Imprimir</button>'+(cmPodeCorrigir(d)?' <button class="bt mini" onclick="cmCorrigir(\''+d.id+'\')">Corrigir laudo</button>':'')+'</div>'; }
+  if(sel && sel.d){ const d = sel.d; ver = '<b>'+esc(sel.desc)+'</b> <small style="color:var(--fraco)">'+cmDH(d.data)+' · '+esc(sel.resp)+(d.origem==='smart'?' · Smart':'')+'</small><div style="white-space:pre-wrap;font-size:13px;margin-top:6px;max-height:330px;overflow:auto;border-top:1px solid var(--linha);padding-top:6px">'+esc(d.texto||'')+'</div><div style="text-align:right;margin-top:6px"><button class="bt g mini" onclick="cmReusar(\''+d.id+'\')">Usar como modelo</button> <button class="bt g mini" onclick="cmImprimirDoc(\''+d.id+'\')">🖨 Imprimir</button>'+(d.tipo!=='laudo' && cmPodeAlterar(d)?' <button class="bt mini" style="background:#b45309" onclick="cmDocAlterar(\''+d.id+'\')">✎ Alterar</button>':'')+(cmPodeCorrigir(d)?' <button class="bt mini" onclick="cmCorrigir(\''+d.id+'\')">Corrigir laudo</button>':'')+'</div>'; }
   else if(sel && sel.g){ const g = sel.g; ver = '<b>'+esc(sel.desc)+'</b><div style="font-size:13px;margin-top:6px">'+dataBR(g.data)+' '+agHM(g.hora)+' · '+esc(sel.resp)+'<br>Convênio: '+esc(rsmConv(g))+(g.os_numero?'<br>O.S.: '+esc(g.os_numero):'')+'<br>Situação: '+esc(g.status||'')+'</div>'; }
   else if(sel && sel.h){ const h = sel.h; ver = '<b>'+esc(sel.desc)+'</b><div style="font-size:13px;margin-top:6px">'+cmDH(String(h.dthr).replace(' ','T'))+' · '+esc(sel.resp)+'<br>Convênio: '+esc(h.convenio||'')+'<br>O.S. Smart: '+esc(h.smart_os||'')+'<br>Procedimentos: '+esc(h.procedimentos||'')+'</div>'; }
   else if(sel && sel.r){ const x = sel.r; ver = '<b>'+esc(sel.desc)+'</b> <small style="color:var(--fraco)">'+cmDH(x.data)+' · '+esc(sel.resp)+'</small><div style="font-size:13px;margin-top:6px">'+(Object.keys(x.dados||{}).some(k=>CM_SINAIS.some(s=>s[0]===k))?'<div style="color:#0a5bb5">'+esc(cmSinaisTxt(x.dados))+'</div>':'')+(x.tipo==='aplic'?esc([x.dados.dose,x.dados.via,x.dados.hora,x.dados.lote&&'lote '+x.dados.lote].filter(Boolean).join(' · ')):'')+'<div style="white-space:pre-wrap">'+esc(x.texto||'')+'</div>'+(x.tipo==='arquivo'?'<button class="bt g mini" onclick="cmArqAbrir(\''+x.id+'\')">Abrir arquivo</button>':'')+'</div>'; }
@@ -15779,6 +15779,38 @@ function exaHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0">'+(!a.atend_inicio && !fim ? '<button class="bt g" style="font-size:16px;padding:12px 18px" onclick="exaUpd(\'ini\')">▶ Iniciar exame</button>' : '')+'<button class="bt" style="font-size:16px;padding:12px 22px" onclick="capIniciar(\''+a.id+'\')">📷 Capturar imagens</button>'+(em ? '<button class="bt g" style="font-size:16px;padding:12px 18px" onclick="exaUpd(\'fim\')">✔ Concluir exame</button>' : '')+(idadVeTela('idadficha') && a.paciente_id ? '<button class="bt g" style="font-size:16px;padding:12px 18px" onclick="exaFicha()">📋 Ficha do paciente</button>' : '')+'</div>'+
       (obsSemValor(a) ? '<div style="background:#fff8eb;color:#7c2d12;border:1px solid #f0c27b;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14.5px"><b>Anotação da marcação:</b> '+esc(obsSemValor(a))+'</div>' : '')+   // v346
       '<div id="cm-imgs">'+cmImgsHtml(a)+'</div></div></div><style>@media(max-width:820px){.exa-g{grid-template-columns:1fr!important}}</style>'; }
+/* ===== v423 (Renato 09/12/2026, foto da Ficha clínica): os atendimentos da lista "Fichas anteriores e atendimentos" abrem —
+   o médico vê tudo o que foi feito naquele dia (ficha, pedidos, receita, laudo…) e pode ALTERAR o que ele mesmo escreveu no MR.
+   Alterar não apaga: grava a versão nova com a data original e a antiga fica como SUBSTITUÍDO (trigger cpe_laudo_corrige, agora para todos os tipos). */
+function cmPodeAlterar(d){ const p = cmProf()||{}; return !!d && d.origem==='mr' && !(d.dados||{}).substituido_por && !!S.cm.vinc && String(p.numero)===String(d.prof_crm); }
+function cmAtdDocs(k){ const C = S.cm, H = (C.hist||[]).filter(d=>!(d.dados||{}).substituido_por);
+  if(k.slice(0,2)==='g:'){ const id = k.slice(2), g = (C.ags||[]).find(x=>x.id===id); if(!g) return { L:[] };
+    let L = H.filter(d=>d.agenda_id===id); if(!L.length) L = H.filter(d=>String(d.data).slice(0,10)===g.data && !d.agenda_id);
+    const p = S.tiss.profs.find(x=>x.id===g.profissional_id)||{}; return { tit:String(rsmProc(g)||'ATENDIMENTO').toUpperCase(), dt:dataBR(g.data)+' '+agHM(g.hora), med:cmCurto(p.nome), conv:rsmConv(g), os:g.os_numero||'', st:g.status||'', L }; }
+  const h = (C.hsm||[])[+k.slice(2)]; if(!h) return { L:[] }; const dia = String(h.dthr).slice(0,10);
+  return { tit:String(h.procedimentos||'ATENDIMENTO').replace(/\s+/g,' ').toUpperCase(), dt:cmDH(String(h.dthr).replace(' ','T')), med:cmCurto(h.medico), conv:h.convenio||'', os:h.smart_os||'', st:'', smart:1, L:H.filter(d=>String(d.data).slice(0,10)===dia) }; }
+function cmAtdVer(k){ cmGuardar(); const A = cmAtdDocs(k), a = cmAtual()||{};
+  const doc = d => { const pod = cmPodeAlterar(d); return '<div style="border:1px solid var(--linha);border-radius:10px;padding:8px 12px;margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;font-size:13.5px;color:#0a5bb5">'+esc((CM_NOME[d.tipo]||d.titulo||d.tipo).toUpperCase())+' <small style="color:var(--fraco);font-weight:400">'+cmDH(d.data)+' · Dr. '+esc(cmCurto(cmQuem(d.prof_crm)))+(d.origem==='smart'?' · Smart':'')+((d.dados||{}).corrige?' · alterado':'')+'</small></b>'+
+      (pod?'<button class="bt mini" style="background:#b45309" onclick="'+(d.tipo==='laudo'?'fecharModal();cmCorrigir(\''+d.id+'\')':'cmDocAlterar(\''+d.id+'\')')+'">✎ Alterar</button>':'')+
+      '<button class="bt g mini" onclick="fecharModal();cmReusar(\''+d.id+'\')">↺ Usar como modelo</button><button class="bt g mini" onclick="cmImprimirDoc(\''+d.id+'\')">🖨 Imprimir</button></div>'+
+      (d.tipo==='ficha' ? '<div style="font-size:13.5px">'+cmFichaFmt(d.texto)+'</div>' : '<div style="white-space:pre-wrap;font-size:13px;line-height:1.45;margin-top:6px;max-height:360px;overflow:auto">'+esc(d.texto||'')+'</div>')+'</div>'; };
+  abrirModal('<style>.modal{max-width:900px}</style><h3 style="margin:0 0 2px">🩺 Atendimento de '+esc(A.dt||'')+'</h3><div style="font-size:13px;color:var(--fraco);margin-bottom:10px">'+esc(a.paciente_nome||'')+'</div>'+
+    '<div style="background:#f1f6f9;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:10px"><b>'+esc(A.tit||'')+'</b><br>Médico: '+esc(A.med||'—')+' · Convênio: '+esc(A.conv||'—')+(A.os?' · O.S. '+esc(A.os):'')+(A.st?' · Situação: '+esc(A.st):'')+'</div>'+
+    '<div style="max-height:60vh;overflow:auto">'+(A.L.length ? A.L.map(doc).join('') : '<div style="padding:12px;color:var(--fraco)">Nenhum documento (ficha, pedido, receita, laudo) registrado neste atendimento'+(A.smart?'. No Smart, o atendimento só trouxe o procedimento e a O.S.':'.')+'</div>')+'</div>'+
+    '<div style="text-align:right;margin-top:8px"><button class="bt" onclick="fecharModal()">Fechar</button></div>'); }
+function cmDocAlterar(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(!cmPodeAlterar(d)) return aviso('Só o médico que escreveu pode alterar este documento.','erro');
+  abrirModal('<style>.modal{max-width:860px}</style><h3 style="margin:0 0 2px">✎ Alterar '+esc((CM_NOME[d.tipo]||d.tipo).toLowerCase())+' de '+cmDH(d.data)+'</h3><div style="font-size:12.5px;color:var(--fraco);margin-bottom:8px">A versão de antes fica guardada no prontuário como SUBSTITUÍDO. A alteração mantém a data original do atendimento.</div>'+
+    '<textarea id="cm-alt-tx" rows="18" style="width:100%;font-size:14px;line-height:1.45">'+esc(d.texto||'')+'</textarea>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="fecharModal()">Cancelar</button><button class="bt g" onclick="cmDocAltGravar(\''+id+'\',true)">🖨 Salvar e imprimir</button><button class="bt" onclick="cmDocAltGravar(\''+id+'\')">Salvar alteração</button></div>'); }
+async function cmDocAltGravar(id, imprimir){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id), p = cmProf(); if(!cmPodeAlterar(d) || !p) return;
+  const e = document.getElementById('cm-alt-tx'), texto = String(e ? e.value : '').trim(); if(!texto) return aviso('O documento ficou em branco.','erro'); if(texto===String(d.texto||'').trim()) return aviso('Nada foi mudado.','erro');
+  const titulo = texto.split('\n').map(x=>x.trim()).filter(Boolean)[0] || d.titulo || CM_NOME[d.tipo];
+  const reg = { paciente_id:d.paciente_id||((cmAtual()||{}).paciente_id)||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id:d.agenda_id||null, profissional_id:p.id, prof_crm:String(p.numero), tipo:d.tipo, titulo:String(titulo).slice(0,120), texto, data:d.data,
+    dados:Object.assign({}, d.dados||{}, { corrige:d.id, alterado_em:new Date().toISOString() }), procedimento:d.procedimento||null, origem:'mr' };
+  const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados,paciente_id').maybeSingle();
+  if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
+  d.dados = Object.assign({}, d.dados, { substituido_por:r.data.id }); d.titulo = 'SUBSTITUÍDO · '+(d.titulo||''); C.hist.unshift(r.data); C.hist.sort((x,y)=>String(y.data).localeCompare(String(x.data)));
+  fecharModal(); aviso('✔ '+(CM_NOME[d.tipo]||'Documento')+' alterado.'); if(imprimir) cmImprimir(r.data.texto, r.data.tipo, r.data.prof_crm, r.data.agenda_id||undefined, r.data.data); cmAtRedesenha(); }
 function cmPodeCorrigir(d){ const p = cmProf()||{}; return d.tipo==='laudo' && d.origem==='mr' && !(d.dados||{}).substituido_por && !!S.cm.vinc && String(p.numero)===String(d.prof_crm); }
 function cmCorrigir(id){ const C = S.cm, d = (C.hist||[]).find(x=>x.id===id); if(!d || !cmPodeCorrigir(d)) return; cmGuardar(); C.corrige = d; C.txt.laudo = lauLimpo(d.texto); C.lauAuto = C.sel; C.aba = 'laudo'; cmAtRedesenha(); }
 function cmImprimirDoc(id){ const d = (S.cm.hist||[]).find(x=>x.id===id); if(d && (d.dados||{}).substituido_por && !confirm('Este laudo foi SUBSTITUÍDO por uma versão corrigida. Imprimir a versão antiga mesmo assim?')) return; if(d) cmImprimir(d.texto, d.tipo, d.prof_crm, d.agenda_id||null, d.data); }
