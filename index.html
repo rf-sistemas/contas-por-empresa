@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v439">
+<meta name="rf-versao" content="v440">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -321,7 +321,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v439',
+  versao : 'v440',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6945,11 +6945,23 @@ function filaExcHtml(a, cols){ const e = _fila.exc;
     '<div style="margin:8px 0 4px"><b>Por que está excluindo?</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">'+
     FILA_EXC_MOT.map((m,i)=>'<button type="button" class="bt'+(e.motivo===m?'':' g')+'" style="padding:10px 14px" onclick="_fila.exc.motivo=FILA_EXC_MOT['+i+'];filaDesenhar()">'+m+'</button>').join('')+'</div>'+
     '<label style="display:block">Justificativa (obrigatória)<textarea id="fila-exc-j" rows="2" style="width:100%" oninput="_fila.exc.just=this.value">'+esc(e.just)+'</textarea></label>'+
+    (filaExcDesist(e) || e.bloq ? '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px">'+(e.bloq ? '<b>Este atendimento já tem guia, fotos ou prontuário</b>, então não pode ser apagado da fila. ' : '')+'Paciente que <b>desistiu ou foi embora</b> é <b>cancelado</b>: sai da fila e da agenda, com o <b>Recibo de cancelamento</b> e a auditoria.</div>' : '')+
     '<div id="fila-exc-er" style="color:#dc2626;font-weight:700;margin:6px 0"></div><div style="display:flex;gap:8px;justify-content:flex-end">'+
-    '<button type="button" class="bt g" onclick="_fila.exc=null;filaDesenhar()">Voltar</button><button type="button" class="bt" style="background:#dc2626;border-color:#dc2626" onclick="filaExcGravar(this)">Excluir da fila</button></div></div></td></tr>'; }
+    '<button type="button" class="bt g" onclick="_fila.exc=null;filaDesenhar()">Voltar</button>'+
+    (filaExcDesist(e) || e.bloq ? '<button type="button" class="bt" style="background:#dc2626;border-color:#dc2626" onclick="filaExcCancelar()">Cancelar o agendamento</button>'
+      : '<button type="button" class="bt" style="background:#dc2626;border-color:#dc2626" onclick="filaExcGravar(this)">Excluir da fila</button>')+'</div></div></td></tr>'; }
+/* v440 (Renato 09/12/2026: "esse paciente desistiu e o sistema não cancela"): desistiu / foi embora → Cancelar o agendamento (recibo de cancelamento),
+   que funciona mesmo com guia, fotos ou prontuário. "Excluir da fila" fica para duplicidade e lançamento errado. */
+function filaExcDesist(e){ return !!e && /desistiu|foi embora/i.test(e.motivo||''); }
+function filaExcCancelar(){ const e = _fila.exc, a = e && _fila.lista.find(x=>x.id===e.id); if(!a) return;
+  if(!agPode()) return aviso('Só a recepção cancela agendamento.','erro');
+  S.ag.lista = S.ag.lista||[]; if(!S.ag.lista.some(x=>x.id===a.id)) S.ag.lista.push(Object.assign({}, a));
+  const j = String(e.just||'').trim(), emb = /foi embora/i.test(e.motivo||'');
+  _fila.exc = null; filaFechar(); agCancelar(a.id); if(!_cn || _cn.id!==a.id) return;
+  _cn.motivo = 'Paciente desistiu'; _cn.just = (emb ? 'Paciente foi embora sem ser atendido. ' : '')+(j && !/^paciente desistiu\.?$/i.test(j) ? j : (emb ? '' : 'Paciente desistiu do atendimento na recepção.')); cnModal(); }
 async function filaExcGravar(bt){ const e = _fila.exc, a = e && _fila.lista.find(x=>x.id===e.id), er = t => { const d = document.getElementById('fila-exc-er'); if(d) d.textContent = '⚠ '+t; bt.disabled = false; }; if(!a) return;
   if(!e.motivo) return er('Escolha o motivo.'); if(String(e.just||'').trim().length<5) return er('Escreva a justificativa.');
-  bt.disabled = true; const x = await sb.rpc('fila_excluir', { p_id:a.id, p_motivo:e.motivo, p_just:e.just }); if(x.error) return er(x.error.message);
+  bt.disabled = true; const x = await sb.rpc('fila_excluir', { p_id:a.id, p_motivo:e.motivo, p_just:e.just }); if(x.error){ if(/Cancelar agendamento|guia, fotos|prontu/i.test(x.error.message||'')){ e.bloq = true; return filaDesenhar(); } return er(x.error.message); }
   _fila.lista = _fila.lista.filter(y=>y.id!==a.id); S.ag.lista = (S.ag.lista||[]).filter(y=>y.id!==a.id); _fila.exc = null; _fila.sel = null;
   aviso('✔ '+(a.paciente_nome||'Paciente')+' excluído da fila · '+e.motivo+'.','ok'); filaDesenhar(); }
 async function filaTirar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a || !confirm('Tirar '+(a.paciente_nome||'o paciente')+' da fila de espera? Ele volta para "Agendado".')) return; if(await filaUpd(a, { status:'agendado', chegou_em:null, fila_ordem:null, fila_volta:null })) aviso('✔ '+(a.paciente_nome||'Paciente')+' saiu da fila e voltou para a agenda.','ok'); filaDesenhar(); }
@@ -13879,6 +13891,7 @@ async function cnSalvar(){
     const up = await sb.from('agenda').update({ status:'cancelado', cancel_id: c.data.id, atualizado_em: new Date().toISOString() }).eq('id', a.id).select().maybeSingle();
     if(up.error) throw up.error;
     const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = up.data;
+    if(_fila && Array.isArray(_fila.lista)) _fila.lista = _fila.lista.filter(x=>x.id!==a.id);   // v440: some da fila de espera também
     S.modal = null; render(); aviso('✔ Cancelado · recibo nº '+c.data.numero+'. Peça a assinatura do paciente.');
     cnPdf(c.data);
   }catch(e){ r._salvando = false; erro('Não cancelou: '+(e.message||e)); }
