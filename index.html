@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v467">
+<meta name="rf-versao" content="v468">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v467',
+  versao : 'v468',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14300,15 +14300,24 @@ async function hmCarregar(){
   const r = await sb.from('agenda_escala').select('*').eq('profissional_id', S.hm.pid).eq('ativo', true).order('dia').order('inicio');
   S.hm.lin = (r.data||[]).map(x=>Object.assign({}, x, { inicio: agHM(x.inicio), fim: agHM(x.fim) }));
 }
+/* v468 (Renato 10/12/2026: "esse botão de ativar e desativar tem que aparecer para Poli, Elma e Perazzo, pois elas têm contato com os médicos e as agendas"):
+   permissão idad:medativo (Polyana, Elma, Sandra Perazzo) + mestre/dono. Grava pela RPC idad_medico_ativo (auditada). */
+function medAtivoPode(){ const ab = (S.perfil||{}).abas; return ['mestre','dono'].indexOf(papel())>=0 || (Array.isArray(ab) && ab.indexOf('idad:medativo')>=0); }
+async function medAtivoSet(pid, on){ const p = S.tiss.profs.find(x=>x.id===pid); if(!p) return false;
+  if(!on && !confirm('Desativar '+p.nome+'? Ele some da lista de médicos do agendamento e da fila. Os horários e o histórico continuam guardados.')) return false;
+  const r = await sb.rpc('idad_medico_ativo', { p_id:pid, p_ativo:!!on }); if(r.error){ aviso('Não mudou: '+r.error.message,'erro'); return false; }
+  p.ativo = !!on; aviso('✔ '+p.nome+(on?' ativo: aparece na lista de médicos.':' desativado.'),'ok'); return true; }
 function hmProfs(){ const ids = new Set((S.ag.gdia||[]).map(g=>g.profissional_id));
-  return S.tiss.profs.filter(p=>p.ativo || ids.has(p.id)).slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))); }
+  return S.tiss.profs.filter(p=>p.ativo || ids.has(p.id) || medAtivoPode()).slice().sort((a,b)=>agApelido(a).localeCompare(agApelido(b))); }
 function hmModal(){
   const E = S.hm, p = S.tiss.profs.find(x=>x.id===E.pid);
   const sel = '<select onchange="hmTrocar(this.value)" style="margin:0;min-width:240px"><option value="">— escolha o médico —</option>'+hmProfs().map(x=>'<option value="'+x.id+'"'+(x.id===E.pid?' selected':'')+'>'+esc(agApelido(x))+(x.ativo?'':' (inativo)')+'</option>').join('')+'</select>';
   let h = '<h2>⚙ Horários dos médicos</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>Médico:</b>'+sel+'<button class="bt g mini" onclick="hmNovoMed()">+ Médico novo</button></div>';
   if(E.novo) return abrirModal(h+hmNovoHtml());
   if(!p) return abrirModal(h+'<div class="vazio">Escolha o médico ou cadastre um médico novo.</div><div style="text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
-  h += '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">'+esc(p.nome)+' · CRM '+esc(p.numero||'—')+(p.especialidade?' · '+esc(p.especialidade):'')+'</div>';
+  h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--fraco);margin-bottom:8px"><span>'+esc(p.nome)+' · CRM '+esc(p.numero||'—')+(p.especialidade?' · '+esc(p.especialidade):'')+'</span>'+
+    (p.ativo ? '<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:3px 10px;font-weight:700">● Ativo · aparece na lista de médicos</span>' : '<span style="background:#fee2e2;color:#991b1b;border-radius:20px;padding:3px 10px;font-weight:700">● Inativo · não aparece na lista de médicos</span>')+
+    (medAtivoPode() ? (p.ativo ? '<button class="bt g mini" style="color:#dc2626;border-color:#dc2626" onclick="medAtivoSet(\''+p.id+'\',false).then(ok=>ok&&hmModal())">Desativar médico</button>' : '<button class="bt mini" onclick="medAtivoSet(\''+p.id+'\',true).then(ok=>ok&&hmModal())">Ativar médico</button>') : '')+'</div>';
   // 1) escala semanal
   h += '<div class="card" style="padding:10px"><b>1. Escala da semana</b> <small style="color:var(--fraco)">— os dias e horários em que o médico atende (consulta e/ou exame)</small>'+
     '<div style="overflow-x:auto"><table class="tb" style="margin-top:6px;min-width:760px"><thead><tr><th>Dia</th><th>Tipo</th><th>Início</th><th>Fim</th><th>Intervalo (min)</th><th>Extras/dia</th><th>Vale de</th><th>até</th><th></th></tr></thead><tbody>'+
@@ -14354,6 +14363,8 @@ async function hmSalvar(silencio){
   for(const l of E.lin){ const reg = { profissional_id:E.pid, dia:+l.dia, tipo:l.tipo, inicio:l.inicio, fim:l.fim, duracao:+l.duracao, limite_extra:+l.limite_extra||0, vig_ini:l.vig_ini||null, vig_fim:l.vig_fim||null, ativo:true, atualizado_em:new Date().toISOString() };
     const r = l.id ? await sb.from('agenda_escala').update(reg).eq('id', l.id) : await sb.from('agenda_escala').insert(Object.assign(reg, { origem:'MR' }));
     if(r.error){ aviso('Não salvou: '+r.error.message,'erro'); return false; } }
+  const pr = (S.tiss.profs||[]).find(x=>x.id===E.pid);   // v468 (Renato 10/12/2026: "Andreia aparece como prestador, mas não aparece na lista médica"): médico com horário aberto fica ativo
+  if(pr && pr.ativo===false && E.lin.length){ const r = await sb.rpc('idad_medico_ativo', { p_id:pr.id, p_ativo:true, p_auto:true }); if(!r.error) pr.ativo = true; }
   E._tirar = []; E._sujo = false; await hmCarregar(); if(!silencio){ aviso('✔ Escala salva. Agora use "Gerar agenda" para aplicar nos dias.'); hmModal(); } return true;
 }
 function hmSlotsDoDia(d){   // horários, tipos e extras que a escala dá para o dia d
