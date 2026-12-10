@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v458">
+<meta name="rf-versao" content="v459">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v458',
+  versao : 'v459',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -546,7 +546,8 @@ const IDAD_AREAS = [['recepcao','🧑‍💼','Recepção IDAD','cadastro do pac
   ['cc','🏥','Centro cirúrgico IDAD','estoque do centro cirúrgico e pedidos de medicamento/kit à farmácia'],
   ['exames','🔬','Exames IDAD','agenda de exames: marcação, solicitação, autorização, pendências e preparos'],
   ['marketing','📣','Marketing IDAD','campanhas: mandar fotos, a IA monta a arte e a legenda, enviar para aprovação'],
-  ['laudos','🖨','Laudos IDAD (imprimir)','ver e imprimir os laudos dos pacientes, com autorização dos médicos — não abre ficha nem outros documentos']];   // v425   // v244 (Sandra Perazzo)   // v237
+  ['laudos','🖨','Laudos IDAD (imprimir)','ver e imprimir os laudos dos pacientes, com autorização dos médicos — não abre ficha nem outros documentos'],
+  ['agimp','📅','Agenda médica (imprimir)','imprimir a agenda dos médicos de qualquer dia — não marca, não retira e não muda nada na agenda']];   // v459 (Rafaela)   // v425   // v244 (Sandra Perazzo)   // v237
 const IDAD_TELA_AREA = { idadcamp:['marketing'], idadpac:['recepcao','medico','faturamento'], idadagenda:['recepcao','medico'], idadrdia:['recepcao','financeiro'], idadreceb:['recepcao','financeiro'],
   idadimport:['recepcao'], idadfin:['financeiro'], idadconc:['financeiro'], idadprev:['financeiro'], idadobra:['financeiro'], idadfixas:['financeiro'], idadfixop:['financeiro'], idadrel:['financeiro','faturamento'],
   idadtiss:['faturamento'], idadconv:['faturamento','financeiro'], idadfarm:['farmacia'], idadalmox:['almox'], idadcc:['farmacia','cc'], idadexames:['recepcao','medico','faturamento','exames'], idadmed:['medico'], idadcap:['medico'], idadficha:['medico'], idadpainel:['recepcao','medico'], idadparam:['_admin'], idadnfse:['financeiro','recepcao','faturamento'], idadgestao:['_admin'], idadfecha:['_admin'], idadjoana:['_admin'] };   // v295 (Renato 04/12): o consultório é só do médico; liberar alguém em ⚙ Parâmetros (ex.: Polyana, por enquanto)   // v237: Centro cirúrgico   // v206: Farmácia separada do Almoxarifado
@@ -6887,6 +6888,7 @@ function filaDesenhar(){
       (!filaPoe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+'<button class="bt'+(_fila.soAg?'':' g')+'" onclick="_fila.soAg=!_fila.soAg;_fila.sel=null;filaDesenhar()" title="Mostra só quem foi marcado na agenda (esconde os encaixes sem horário)">📅 Só agenda'+(_fila.soAg?' ✓':'')+'</button>'+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       (idadArea('laudos') && !ehMedicoRestrito() ? '<button class="bt g" onclick="lauImpAbrir(_fila.sel)">🖨 Laudos</button>' : '')+   // v425
+      (idadArea('agimp') && !ehMedicoRestrito() ? '<button class="bt g" onclick="agImpLivre()">🖨 Agenda médica</button>' : '')+   // v459
       '<button class="bt"'+(sel?'':' disabled')+' onclick="filaFicha()">'+(ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha (OK)')+'</button><button class="bt g" onclick="filaFechar()">Fechar</button></div></div>';
   { const e = document.getElementById('fila-scr'), t = document.getElementById('fila-acao'); if(e){ e.scrollTop = rolo; if(t){ const f = t.offsetTop + t.offsetHeight - e.clientHeight + 6; if(f > e.scrollTop) e.scrollTop = f; } } }
 }
@@ -13691,6 +13693,10 @@ function agSmartHtml(){
 /* v417 (Renato 08/12/2026: "precisamos imprimir a agenda igual ou melhor que a do Smart, não vi botão de imprimir"): agenda do dia em A4 deitado, uma folha por médico.
    Horários livres, telefone, observação e serviços administrativos são opcionais. Valor não sai no papel (regra de 03/12): o que estiver escrito na observação vira "(valor)". */
 let _agp = null;
+/* v459 (Renato 10/12/2026: "tem que liberar para a Rafaela a opção de imprimir a agenda médica"): área 'agimp' nos Parâmetros do IDAD.
+   Botão 🖨 Agenda médica na Fila de espera; abre só a janela de impressão (escolhe o dia e o médico), sem entrar na tela da agenda. */
+async function agImpLivre(){ if(!S.ag.dia) S.ag.dia = hojeISO(); if(!S.ag.carregado){ aviso('Carregando a agenda…'); await agCarregar(); } agImpAbrir('', ''); }
+async function agImpDia(d){ if(!d || !_agp) return; const med = _agp.med, tipo = _agp.tipo; S.ag.dia = d; aviso('Carregando a agenda de '+dataBR(d)+'…'); await agCarregar(); agImpAbrir(med, tipo); }
 async function agImpAbrir(med, tipo){ const d = S.ag.dia; _agp = { d, med: med!=null ? med : S.ag.medico||'', livres:false, tel:true, obs:true, adm:true, tipo:tipo||'', pac:{} }; agImpModal();
   const ids = [...new Set(S.ag.lista.filter(a=>a.data===d && a.status!=='cancelado').map(a=>a.paciente_id).filter(Boolean))], P = _agp;
   try{ for(let i=0;i<ids.length;i+=200){ const x = await sb.from('idad_pacientes').select('id,prontuario,celular,telefone,nascimento').in('id', ids.slice(i,i+200)); if(x.error) throw x.error; (x.data||[]).forEach(p=>P.pac[p.id] = p); } }catch(e){ aviso('Não carregou registro e nascimento dos pacientes: '+(e.message||e),'erro'); }
@@ -13716,7 +13722,7 @@ function agImpCorpo(){ return agImpMeds().map(agImpFolha).join('') || '<div styl
 const AGP_CSS = '@page{size:A4 landscape;margin:8mm 8mm 11mm;@bottom-right{content:"Página " counter(page) " / " counter(pages);font:9px Arial}}.agp{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5px;line-height:1.25;background:#fff;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}.agp:last-child{break-after:auto;page-break-after:auto}.agp table{width:100%;border-collapse:collapse;table-layout:fixed}.agp th,.agp td{border:0;border-bottom:1px solid #b6c2c4;padding:4px 4px;text-align:left;vertical-align:top;color:#111;background:none;font-size:10.5px;text-transform:none;letter-spacing:0;overflow-wrap:anywhere;white-space:normal}.agp tr{break-inside:avoid;page-break-inside:avoid}.agp thead tr+tr th{background:#e3f3f1;border-top:1.5px solid #0f8f8a;border-bottom:1.5px solid #0f8f8a;font-weight:700;overflow-wrap:normal}'+
   '.agp .c{text-align:center}.agp th.cb{border:0;padding:0 0 6px;font-weight:400}.agp .cb>div:first-child{display:flex;align-items:center;gap:18px}.agp .cb img{height:44px}.agp .md{flex:1}.agp .md small{display:block;font-size:9.5px;letter-spacing:1px;color:#0f7f7a;font-weight:700}.agp .md b{font-size:17px}.agp .dt{text-align:right;font-size:12px}.agp .dt b{font-size:17px}.agp .rs{display:flex;gap:20px;margin-top:7px;font-size:11.5px}.agp i{font-style:normal;font-size:8px;font-weight:700;border:1px solid #111;border-radius:3px;padding:0 3px;white-space:nowrap}.agp .lv td{color:#6b7280;font-style:italic}.agp td.st{font-weight:700;padding-top:10px;border-bottom:1.5px solid #0f8f8a}.agp .pe{margin-top:8px;font-size:9px;color:#475569}';
 function agImpModal(){ const O = _agp, ck = (k,t) => '<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;margin:0"'+(O[k]?' checked':'')+' onchange="_agp.'+k+'=this.checked;agImpVer()">'+t+'</label>', M = agPrestadores().concat(S.tiss.profs.filter(p=>p.id===O.med && !agPrestadores().some(q=>q.id===p.id)));
-  abrirModal('<style>.modal{max-width:1180px}'+AGP_CSS.replace(/@page\{.*?\}\}/,'')+'#agp-v .agp+.agp{margin-top:26px;border-top:2px dashed #94a3b8;padding-top:20px}</style><h2>Imprimir agenda · '+dataBR(O.d)+'</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:2;min-width:220px">Médico<select onchange="_agp.med=this.value;agImpVer()"><option value="">Todos os médicos do dia (uma folha para cada)</option>'+M.map(p=>'<option value="'+p.id+'"'+(O.med===p.id?' selected':'')+'>'+esc(agApelido(p))+'</option>').join('')+'</select></label>'+
+  abrirModal('<style>.modal{max-width:1180px}'+AGP_CSS.replace(/@page\{.*?\}\}/,'')+'#agp-v .agp+.agp{margin-top:26px;border-top:2px dashed #94a3b8;padding-top:20px}</style><h2>Imprimir agenda · '+dataBR(O.d)+'</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><label style="width:170px">Dia<input type="date" value="'+O.d+'" onchange="agImpDia(this.value)"></label><label style="flex:2;min-width:220px">Médico<select onchange="_agp.med=this.value;agImpVer()"><option value="">Todos os médicos do dia (uma folha para cada)</option>'+M.map(p=>'<option value="'+p.id+'"'+(O.med===p.id?' selected':'')+'>'+esc(agApelido(p))+'</option>').join('')+'</select></label>'+
     '<label style="flex:1;min-width:180px">Mostrar<select onchange="_agp.tipo=this.value;agImpVer()"><option value="">Consultas e exames</option><option value="consulta"'+(O.tipo==='consulta'?' selected':'')+'>Só consultas</option><option value="exame"'+(O.tipo==='exame'?' selected':'')+'>Só exames</option></select></label></div><div style="display:flex;gap:8px 20px;flex-wrap:wrap;margin:10px 0">'+ck('livres','Horários livres')+ck('tel','Telefone')+ck('obs','Observação')+ck('adm','Serviços sem cobrança')+'</div>'+
     '<div style="border:1px solid var(--linha);border-radius:10px;background:#fff;padding:14px;max-height:54vh;overflow:auto"><div id="agp-v" style="min-width:1040px">'+agImpCorpo()+'</div></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt" onclick="agImpPrint()">🖨 Imprimir</button></div>'); }
 function agImpVer(){ if(document.getElementById('agp-v')) agImpModal(); }   // redesenha a janela inteira: a tela atualiza sozinha e não pode voltar ao estado antigo
