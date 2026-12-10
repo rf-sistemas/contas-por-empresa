@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v449">
-<meta name="rf-afeta" content="vinicius">
+<meta name="rf-versao" content="v450">
+<meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -322,7 +322,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v449',
+  versao : 'v450',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -1164,6 +1164,7 @@ function mresBloco(tipo){ const L = mresDe(tipo), adm = pesAdmin(), ent = tipo==
     '<div class="bxs">'+L.map(cx).join('')+(adm ? vazio : (L.length ? '' : vazio))+'</div>'; }
 function telaMrFin(){ if(S.mres.lista===null){ mresCarregar(); return '<div class="vazio">Carregando…</div>'; }
   return (S.mres.ed ? mresEdHtml() : '')+mresBloco('entrada')+mresBloco('saida'); }
+/* v450 (Renato 09/12/2026): cartão Captura de imagens ganha o ícone 3D da câmera (icones/cap.webp), no padrão dos outros cartões do IDAD. */
 /* v449 (Renato 09/12/2026: "IDAD I será EMPRÉSTIMOS, DR EUGÊNIO e CARTÕES, são três abas"): cada módulo pode ter abas (mr_es_abas). Ainda sem dados. */
 S.mres.abas = {}; S.mres.aba = {}; S.mres.edA = null;
 async function mresAbasCarregar(mid){ if(S.mres.abas[mid]!==undefined) return; S.mres.abas[mid] = null;
@@ -5089,7 +5090,7 @@ const MR_GLIFO = {
    Imagens em notas/joana/icones/ (leitura de quem tem login). Sem ícone aprovado, fica o desenhado em código. */
 S.mrIco = S.mrIco || { ok:false, u:{} };
 /* ícones 3D da Joana que vieram na 1ª leva (06/12, aprovados pelo Renato) — ficam no repositório em icones/. Obra ainda sem ícone dela. */
-const MR_ICO_ARQ = ['param','print','rep','calc','ia','gest','agenda','exames','pac','tv','med','nf','tiss','conv','fin','din','pin','conc','cc','farm','almox'];
+const MR_ICO_ARQ = ['cap','param','print','rep','calc','ia','gest','agenda','exames','pac','tv','med','nf','tiss','conv','fin','din','pin','conc','cc','farm','almox'];
 function mrIcoFoto(k){ return (S.mrIco && S.mrIco.u[k]) || (MR_ICO_ARQ.includes(k) ? 'icones/'+k+'.webp?v=341' : null); }
 try{ const c = JSON.parse(localStorage.getItem('mr_ico')||'null'); if(c && c.exp > Date.now()) S.mrIco.u = c.u||{}; }catch(e){}
 async function mrIcoCarregar(forcar){ if(S.mrIco.ok && !forcar) return; S.mrIco.ok = true;
