@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v456">
+<meta name="rf-versao" content="v457">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v456',
+  versao : 'v457',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6015,7 +6015,7 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
     profId:o.medSol||a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
     externo:o.externo||'', tpAtd:o.tpAtd||(a.tipo==='consulta'?'04':'23'), saida:o.saida||'', regime:o.regime||'01', saudeOcup:o.saudeOcup||'', cobertura:o.cobertura||'',
-    medTxt:o.medTxt||'', medCrm:o.medCrm||'', resp:o.resp||'', ocorrencias:o.ocorrencias||[], comb: o.comb!=null ? o.comb : a.id && a.pagamento && a.pagamento!=='convenio' && !(o.itens && o.itens.length) && +a.valor>0 ? +a.valor : null, itens: o.itens && o.itens.length ? o.itens : osItensDe(a) }; }
+    medTxt:o.medTxt||'', medCrm:o.medCrm||'', resp:o.resp||'', ocorrencias:o.ocorrencias||[], comb: o.comb!=null ? o.comb : a.id && a.pagamento && a.pagamento!=='convenio' && !(o.itens && o.itens.length) && +a.valor>0 ? +a.valor : null, itens: o.itens && o.itens.length ? o.itens : o.semItens ? [] : osItensDe(a) }; }
 /* v212 (Renato 01/12/2026: "no Smart a ficha já tem o convênio; na OS já tem que vir preenchido"): o convênio da ficha vem com o nome
    curto do Smart (DR SAUDE CENT MEDICO, UNIMED-LOCAL CNU, PLANSER TISS…). Tabela de apelidos + comparação sem acento e por início de palavra. */
 const PAC_CONV_APELIDO = [[/^unimed coopase/,'unimed coopase'],[/^unimed/,'unimed'],[/^planser/,'planserv'],[/^bradesco s operadora/,'bradesco saude operadora de planos'],
@@ -6277,9 +6277,15 @@ function osMenuHtml(id, ro){
     '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
     '<div style="text-align:right;margin-top:6px">Totais ('+e.itens.filter(x=>x.itemId).length+' ite'+(e.itens.filter(x=>x.itemId).length===1?'m':'ns')+'): <b>'+brl(tot)+'</b></div>'+(+e.comb>0 && Math.abs(e.comb-tot)>0.009 && !opIdTiss(e) ? '<div style="text-align:right;margin-top:4px;color:#92400e;font-weight:700">Combinado na marcação: '+brl(+e.comb)+'</div>' : '');
 }
-function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; e.itens.splice(i,1);
+/* v457 (Renato 10/12/2026: "estou cancelando um procedimento e ele está voltando! cancelou não é para voltar"):
+   tirar um item de OS já gravada grava na hora (como no Smart). Antes só saía da tela: ao trocar de aba ou reabrir a OS ele voltava,
+   e OS sem nenhum item puxava de novo o procedimento da marcação. */
+async function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; const it = x.itemId ? tissIt(x.itemId) : null;
+  if(it && e.id && !confirm('Tirar da OS '+(e.os_numero||'')+':\n'+(it.codigo||'')+' · '+(it.descricao||'')+' ?')) return;
+  e.itens.splice(i,1);
   if(x.itemId && !x.pacDe){ const l = e.itens.filter(y=>y.pacDe===x.itemId); if(l.length && confirm('Tirar também o pacote que entrou junto com este exame?')) e.itens = e.itens.filter(y=>y.pacDe!==x.itemId); }
-  pacDesenhar(_pacReg.id); }
+  pacDesenhar(_pacReg.id);
+  if(it && e.id){ const a = await osGravar(true); if(a) aviso('✔ '+(it.codigo||'Item')+' tirado da OS '+(a.os_numero||'')+'.'); } }
 /* v190: CIDs mais usados no IDAD — a descrição entra sozinha e vira a Indicação Clínica da guia (como no Smart: "K21 - Doença de refluxo gastroesofágico") */
 const OS_CID = { K20:'Esofagite', K21:'Doença de refluxo gastroesofágico', K22:'Outras doenças do esôfago', K25:'Úlcera gástrica', K26:'Úlcera duodenal', K29:'Gastrite e duodenite', K30:'Dispepsia funcional',
   K31:'Outras doenças do estômago e do duodeno', K50:'Doença de Crohn', K51:'Colite ulcerativa', K57:'Doença diverticular do intestino', K58:'Síndrome do cólon irritável', K59:'Outros transtornos funcionais do intestino',
@@ -6437,6 +6443,7 @@ async function osGravar(quieto){ if(document.getElementById('osag-win')) return 
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
   const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','tipoConsM','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guia','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm','comb'].forEach(k=>os[k]=e[k]);
   os.resp = e.resp || (S.perfil&&(S.perfil.nome||S.perfil.email)) || '';
+  os.semItens = !e.itens.length;   // v457: OS gravada sem item fica sem item (não puxa de novo o procedimento da marcação)
   const exe = osExec(e); os.medSol = e.profId||'';   // v432: cabeçalho = solicitante; o agendamento fica com o executante   // v280: quem abriu a OS (coluna Responsável do relatório 25, como no Smart)
   const reg = { profissional_id:exe, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
@@ -16423,7 +16430,7 @@ async function agReceberSalvar(){
 /* v407 (Renato 08/12/2026: "no particular tem que ser cobrado dividido, uma parte para o IDAD e outra para o médico"): % do médico por item em tiss_itens.perc_part, tirado do Repasse de Caixa do Smart de 10/2026
    (consulta 70, exame 50, pH+manometria 40, cirurgia/ligadura/anestesia 100, taxa 0). Item sem % definido = não mostra divisão. */
 function divPerc(id){ const it = tissIt(id); if(!it) return null; if(it.perc_part!=null && it.perc_part!=='') return +it.perc_part; if(ehTaxa(it) || it.tipo!=='proc') return 0; const r = it.part_item_id && tissIt(it.part_item_id); if(r && r.perc_part!=null) return +r.perc_part; return consGen(it) ? 70 : null; }
-function divItens(a){ const L = ((a.os||{}).itens||[]).filter(x=>x && x.itemId); return L.length ? L : osItensDe(a); }
+function divItens(a){ const L = ((a.os||{}).itens||[]).filter(x=>x && x.itemId); return L.length || (a.os||{}).semItens ? L : osItensDe(a); }
 function divAg(a){ if(!a || !a.pagamento || a.pagamento==='convenio') return null; let m = 0, t = 0; for(const x of divItens(a)){ const v = rc2((+x.valor||0)*(+x.qtd||1)); if(!v) continue; const p = divPerc(x.itemId); if(p==null) return null; m += v*p/100; t += v; }
   t = rc2(t); m = rc2(m); if(!(t>0) || (+a.valor>0 && Math.abs(+a.valor-t)>0.01)) return null; return { med:m, idad:rc2(t-m), tot:t }; }
 const DIV_N = { medico:'Parte do médico', idad:'Parte do IDAD' };
