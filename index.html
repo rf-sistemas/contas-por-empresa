@@ -8,9 +8,9 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v453">
-<meta name="rf-afeta" content="vinicius">
-<meta name="rf-data" content="2026-12-09">
+<meta name="rf-versao" content="v454">
+<meta name="rf-afeta" content="idad">
+<meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -326,8 +326,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v453',
-  data   : '09/12/2026',
+  versao : 'v454',
+  data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -6503,7 +6503,7 @@ async function osGuiaImprimir(){ const e = _osEd, p = _pacReg; if(!e || !p) retu
     e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId)||{}; let id = tissCobr(opId, x.itemId); if(tissSemCobr(it)) id = (S.tiss.itens.find(i=>i.codigo===cp && i.tabela==='22')||{ id }).id; (it.tipo!=='proc' ? desps : procs).push({ itemId:id, qtd:x.qtd||1, valor:x.valor, red:x.red||1 }); });
     f = Object.assign({ opId, ctId:ct.id, tipo: procs.length===1 && !desps.length && osEhConsulta(e) ? 'consulta' : 'sadt' }, osFormDe(e, p, a.id, osGuiaNum(e, a.os_numero), procs, desps)); }
   f._cop = n; f._solData = e.solic||e.data; if(f.tipo==='consulta') tissGcImprimir(f); else tissSpImprimir(f); }
-function tissSpImprimir(f){ f = f || S.tiss.form; osPrintHtml('Guia SP-SADT '+(f.numeroGuia||''), tissSpCss(), Array(f._cop||1).fill(tissSpHtml(f)).join('')); }
+function tissSpImprimir(f){ f = f || S.tiss.form; guiaVer('Guia SP/SADT '+(f.numeroGuia||''), '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Guia SP-SADT '+esc(f.numeroGuia||'')+'</title><style>'+tissSpCss()+'</style></head><body>'+Array(f._cop||1).fill(tissSpHtml(f)).join('')+'</body></html>'); }
 function tissSpCss(){ return '@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}.g{border:1.3px solid #000;border-radius:5px;padding:4px 7px;page-break-after:always}.g:last-child{page-break-after:auto}'+
   '.h{display:flex;align-items:center;margin-bottom:3px}.h .o{font-weight:800;font-size:16px;width:22%}.h .t{flex:1;text-align:center;font-weight:800;font-size:13px;line-height:1.15}.h .n{width:24%;text-align:right;font-weight:700;font-size:12px}'+
   '.l{display:flex;gap:3px;margin-bottom:2px}.b{border:1px solid #000;border-radius:3px;padding:1px 4px;min-width:0;height:24px;overflow:hidden}.b span{display:block;font-size:7px;white-space:nowrap}.b b{display:block;font-size:10.5px;font-weight:400;white-space:nowrap;overflow:hidden}'+
@@ -11580,11 +11580,28 @@ function tissGcImprimir(ff){
     L(B(18,'Data do Atendimento',dataBR(f.data),2),B(19,'Tipo de Consulta',f.tipoConsulta||'1',1),B(20,'Tabela',d.it?d.it.tabela:'',1),B(21,'Código do Procedimento',d.it?d.it.codigo:'',2),B(22,'Valor do Procedimento',valor,2))+
     L(B(23,'Observação / Justificativa',f.obs,1))+L(B(24,'Assinatura do Profissional Executante','',1,1),B(25,'Assinatura do Beneficiário ou Responsável','',1,1))+
     '<div class="r">'+esc(tissGcRodape(f))+'</div></div>').repeat(f._cop||1)+'</body></html>';
-  let fr = document.getElementById('gc-print'); if(fr) fr.remove();
-  fr = document.createElement('iframe'); fr.id = 'gc-print'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
-  const doc = fr.contentWindow.document; doc.open(); doc.write(html); doc.close();
-  setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }, 300);
+  guiaVer('Guia de Consulta '+(f.numeroGuia||''), html);
 }
+/* ===== v454 (Renato 10/12/2026: "preciso ter acesso ou visualizar as guias para conferir se está ok") =====
+   Toda impressão de guia TISS (botão da OS, F8, tela da guia e "Salvar guia e imprimir") abre antes a guia na tela, do jeito que vai sair no papel.
+   A recepção confere e só então aperta Imprimir. Nada é gravado nem gerado aqui: é só a visualização do mesmo papel. */
+function guiaVer(titulo, html){ guiaVerFechar();
+  const tela = '<style>@media screen{html{background:#6b7280}body{padding:14px 0}.g{background:#fff;width:285mm;margin:0 auto 14px !important;box-shadow:0 4px 18px rgba(0,0,0,.35)}}</style>';
+  const ov = document.createElement('div'); ov.id = 'guia-ver';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.75);display:flex;flex-direction:column';
+  ov.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(90deg,#16a34a,#0d9488,#2563eb);color:#fff">'+
+    '<b style="flex:1;font-size:16px">👁 '+esc(titulo)+' <small style="font-weight:400;opacity:.9">· confira antes de imprimir</small></b>'+
+    '<button class="bt" style="background:#fff;color:#0a6cf0;border-color:#fff;font-weight:700" onclick="guiaVerImprimir()">🖨 Imprimir</button>'+
+    '<button class="bt" style="background:transparent;color:#fff;border-color:#fff" onclick="guiaVerFechar()">Fechar</button></div>'+
+    '<iframe id="guia-ver-fr" style="flex:1;width:100%;border:0;background:#6b7280"></iframe>';
+  document.body.appendChild(ov);
+  const fr = document.getElementById('guia-ver-fr'), doc = fr.contentWindow.document;
+  doc.open(); doc.write(html.replace('</head>', tela+'</head>')); doc.close();
+  const ajusta = () => { try{ const w = fr.clientWidth, z = Math.min(1, (w-16)/1090); doc.body.style.zoom = z; }catch(x){} };
+  setTimeout(ajusta, 50); fr._aj = ajusta; window.addEventListener('resize', ajusta); }
+function guiaVerImprimir(){ const fr = document.getElementById('guia-ver-fr'); if(!fr) return;
+  try{ fr.contentWindow.document.body.style.zoom = 1; fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(()=>fr._aj && fr._aj(), 500); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }
+function guiaVerFechar(){ const o = document.getElementById('guia-ver'); if(!o) return; const fr = document.getElementById('guia-ver-fr'); if(fr && fr._aj) window.removeEventListener('resize', fr._aj); o.remove(); }
 function tissFormOp(id){ const f = S.tiss.form; f.opId = id; const ct = S.tiss.contratos.find(c=>c.operadora_id===id && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===id);
   f.ctId = ct?ct.id:''; if(f.tipo==='consulta') tissFormConsultaPadrao(); else tissFormRecalc(); tissGuiaModal(); }
 function tissFormPac(nome){ const f = S.tiss.form; f.paciente = nome; const p = ((S.idad&&S.idad.pac)||[]).find(x=>x.nome===nome);
