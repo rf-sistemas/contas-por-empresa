@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v460">
+<meta name="rf-versao" content="v461">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v460',
+  versao : 'v461',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14570,7 +14570,7 @@ async function rsmGerar(n, F){
     const convSel = F.conv && F.conv!=='part' ? F.conv : '';
     const opOk = id => { if(convSel) return id===convSel; const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; return true; };
     const d2 = d => { const x = String(d||'').slice(0,10).split('-'); return x.length===3 ? x[2]+'/'+x[1]+'/'+x[0].slice(2) : ''; };
-    return rsmPlsGerar(F, opOk, convSel, d2, n, (id,c)=>{ const x = (tissOp(id).nome||'').toUpperCase(); return /UNIMED/.test(x) && !/COOPASE/.test(x) ? (/^0865/.test(soDig(c||'')) ? 'UNIMED-LOCAL CNU' : 'UNIMED INTERCÂMB CNU') : x; }); }   // v415; v416 (Renato 08/12/2026: "Unimed tbm precisa seguir esse padrão"): o 12 também, com a Guia Oper.
+    return rsmPlsGerar(F, opOk, convSel, d2, n, (id,c)=>{ const x = (tissOp(id).nome||'').toUpperCase(); return /UNIMED/.test(x) && !/COOPASE/.test(x) ? (/INTERC/.test(x) || !/^0865/.test(soDig(c||'')) ? 'UNIMED INTERCÂMB CNU' : 'UNIMED-LOCAL CNU') : x; }); }   // v415; v416 (Renato 08/12/2026: "Unimed tbm precisa seguir esse padrão"): o 12 também, com a Guia Oper.
   if(n===27){   // v274 (Sandra/Renato 04/12/2026): "filtrei e não saiu nada" — além das guias do MR, traz os atendimentos do Smart (pendentes e já cobrados) e os atendidos no MR ainda sem guia
     const opOk = id => { const nm = tissOp(id).nome||''; if(n===11 && !/PLANSERV|MAIDA/i.test(nm)) return false; if(n===12 && !/UNIMED/i.test(nm)) return false; if(F.conv && F.conv!=='part' && id!==F.conv) return false; return true; };
     let q = sb.from('tiss_guias').select('*').gte('data_atendimento', F.de).lte('data_atendimento', F.ate).order('data_atendimento').limit(20000); if(F.med) q = q.eq('profissional_id', F.med);
@@ -14690,7 +14690,17 @@ async function rsmPlsGerar(F, opOk, convSel, d2, n, subDe){
   gs.filter(g=>!g.agenda_id || !agId[g.agenda_id]).forEach(g=>{ const c = nmOp(g.operadora_id, g.carteira); L.push({ setor:'RECEPÇÃO IDAD', conv:c, sub:c, ord:g.data_atendimento+' 2'+(g.numero_guia_prestador||''), linhas:[{ OS:'MR', 'Dt. OS':d2(g.data_atendimento), Paciente:g.paciente_nome||'', 'Rótulo':g.tipo==='consulta'?'CONSULTA':'SP/SADT', Valor:g.valor_total!=null?+g.valor_total:null, Qtd:1, 'Cód. Conv.':'', Senha:g.senha||'', Guia:(ehUni(g.operadora_id)?g.numero_guia_prestador:g.goper)||'', 'Guia Oper.':g.goper||'', 'Matrícula':soDig(g.carteira||''), 'Responsável':'' }] }); });
   const out = { smg:true, pls:true, blocos:L, subs:[...new Set(L.map(o=>o.sub))].sort(), sub:'', convTodos: convSel && !ehUni(convSel) ? nmOp(convSel) : convSel ? (tissOp(convSel).nome||'').toUpperCase() : n===12 ? 'UNIMED' : 'PLANSERV IDAD', convCod: convSel ? (/PLANSERV/i.test(tissOp(convSel).nome||'') ? '' : (tissOp(convSel).nome||'').toUpperCase()) : n===12 ? 'UNIMED' : '', cols:['OS','Dt. OS','Paciente','Rótulo','Valor','Qtd','Cód. Conv.','Senha','Guia'].concat(n===12 ? ['Guia Oper.'] : [], ['Matrícula','Responsável']), soma:['Valor','Qtd'] };
   return rsmSmgAgrupa(out); }
-function rsmPlsHtml(res){ const F = res.F, C = res.cols, G = res.grupos||[], W = { OS:6,'Dt. OS':6.5,Paciente:21,'Rótulo':14,Valor:6.5,Qtd:3.5,'Cód. Conv.':7.5,Senha:7.5,Guia:7.5,'Matrícula':10,'Responsável':10 }, dir = c => c==='Valor'||c==='Qtd', ctr = c => c==='Senha'||c==='Guia'||c==='Guia Oper.'||c==='Matrícula';
+/* v461 (Renato 10/12/2026: "os relatórios estão saindo juntos; Unimed Intercâmbio, Unimed CNU e Coopase têm que sair individualmente — veja a regra do Smart"):
+   como no Smart, cada convênio é um relatório: cabeçalho com o convênio, linhas, SubTotal e Total só dele, e folha nova para o próximo. */
+function rsmPlsHtml(res, todos){ const G = res.grupos||[], cv = [...new Set(G.map(g=>g.conv))], op = res.subs||[];
+  if(todos) return cv.map((c,i)=>(i ? '<div style="break-before:page;page-break-before:always;height:14px"></div>' : '')+rsmPlsHtml1(Object.assign({}, res, { subs:[], grupos:G.filter(g=>g.conv===c), convCod:c }))).join('');
+  if(op.length<2) return rsmPlsHtml1(Object.assign({}, res, { subs:[] }));
+  const at = res.sub || cv[0] || op[0];   // na tela, um convênio por vez (uma folha)
+  const bar = '<div class="rsm-nopr" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><b style="font-size:13px">Convênio:</b>'+op.map(x=>'<button class="bt mini'+(x===at?'':' g')+'" onclick="rsmSmgFiltro(\''+esc(x)+'\')">'+esc(x)+'</button>').join('')+
+    '<span style="flex:1"></span><button class="bt mini" onclick="rsmImprimirTodos()">🖨 Imprimir todos · uma folha para cada convênio</button></div>';
+  return bar + rsmPlsHtml1(Object.assign({}, res, { subs:[], grupos:G.filter(g=>g.conv===at), convCod:at })); }
+function rsmImprimirTodos(){ const r = S.rsm.res; if(!r) return; const t = Object.assign({}, r, { sub:'' }); rsmSmgAgrupa(t); rsmJanela(r.nome, rsmPlsHtml(t, true)); }
+function rsmPlsHtml1(res){ const F = res.F, C = res.cols, G = res.grupos||[], W = { OS:6,'Dt. OS':6.5,Paciente:21,'Rótulo':14,Valor:6.5,Qtd:3.5,'Cód. Conv.':7.5,Senha:7.5,Guia:7.5,'Matrícula':10,'Responsável':10 }, dir = c => c==='Valor'||c==='Qtd', ctr = c => c==='Senha'||c==='Guia'||c==='Guia Oper.'||c==='Matrícula';
   const S0 = 'border:0;padding:2px 4px;background:none;color:#111;', al = c => 'text-align:'+(dir(c)?'right':ctr(c)?'center':'left')+';', nv = v => (+v||0).toLocaleString('pt-BR',{ minimumFractionDigits:2, maximumFractionDigits:2 }), nc = C.length, go = C.indexOf('Guia Oper.')>=0 && Object.assign(W, { OS:5.2,'Dt. OS':5.2,Paciente:20.4,'Rótulo':13.2,Valor:5.5,Qtd:3,'Cód. Conv.':6.5,Senha:7.5,Guia:6,'Guia Oper.':7,'Matrícula':10,'Responsável':10 }), iv = C.indexOf('Valor')>=0 ? C.indexOf('Valor') : C.indexOf('Qtd');
   const tot = (t, rows) => '<tr>'+'<td colspan="'+iv+'" style="'+S0+'padding-top:8px">'+t+'</td>'+C.slice(iv).map(c=>'<td style="'+S0+al(c)+'padding-top:8px;white-space:nowrap">'+(c==='Valor'?nv(rows.reduce((s,r)=>s+(+r.Valor||0),0)):c==='Qtd'?rows.reduce((s,r)=>s+(+r.Qtd||0),0):'')+'</td>').join('')+'</tr>', lin = (t,x) => '<tr><td colspan="'+nc+'" style="'+S0+x+'">'+t+'</td></tr>';
   let setor = null, b = ''; G.forEach(g=>{ if(g.setor!==setor){ setor = g.setor; b += lin('Setor Solicitante: '+esc(setor),'padding-top:8px'); } b += lin('Convênio: '+esc(g.conv),'')+g.rows.map(r=>'<tr style="break-inside:avoid">'+C.map(c=>'<td style="'+S0+al(c)+'white-space:nowrap;overflow:hidden">'+(r[c]==null?'':c==='Valor'?nv(r[c]):esc(String(r[c])))+'</td>').join('')+'</tr>').join('')+tot('SubTotal de atendimento:', g.rows); });
@@ -14702,7 +14712,7 @@ function rsmPlsHtml(res){ const F = res.F, C = res.cols, G = res.grupos||[], W =
     '<div style="border-top:1px solid #111;margin-top:12px;padding-top:5px">Sistema MR - '+new Date().toLocaleString('pt-BR').slice(0,17).replace(',','')+'</div></div>'; }
 function rsmSmgAgrupa(res){   // v277: junta tudo (sub vazio) ou só o convênio escolhido no filtro
   const sel = res.sub||'', grp = {};
-  (res.blocos||[]).filter(b=>!sel || b.sub===sel).slice().sort((a,b)=>a.ord.localeCompare(b.ord)).forEach(o=>{ const conv = sel || (res.subs.length>1 ? res.convTodos : (o.sub||o.conv)), k = o.setor+'|'+conv;
+  (res.blocos||[]).filter(b=>!sel || b.sub===sel).slice().sort((a,b)=>a.ord.localeCompare(b.ord)).forEach(o=>{ const conv = sel || o.sub || o.conv, k = conv+'|'+o.setor;   // v461: no "Todos" cada convênio fica separado (antes juntava tudo como UNIMED)
     (grp[k] = grp[k] || { titulo:'Setor Solicitante: '+o.setor+' · Convênio: '+conv, setor:o.setor, conv, rows:[] }).rows.push(...o.linhas.map(r=>Object.assign({}, r))); });
   res.grupos = Object.keys(grp).sort().map(k=>grp[k]);
   if(!rsmVeValor()) res.grupos.forEach(g=>g.rows.forEach(r=>{ delete r.Valor; }));
