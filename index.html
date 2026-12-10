@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v466">
+<meta name="rf-versao" content="v467">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v466',
+  versao : 'v467',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7105,11 +7105,12 @@ function filaAcaoVer(a, cols){ const fim = a.status==='atendido' || a.atend_fim,
     (fim ? filaReabrirBt(a) : '')+(esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+(!fim && !emat && !esp && filaPoe() ? '<button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
 function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!==hojeISO()) return ''; if(!filaMexe()) return filaAcaoVer(a, cols); const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio && a.status!=='faltou', esp = !fim && !emat && a.status==='chegou';
   const B = (on, t, g) => '<button type="button" class="bt'+(g?' g':'')+'" style="'+(g?'padding:12px 15px'+(g===2?';background:#0a6cf0;color:#fff;border-color:#0a6cf0':''):'font-size:18px;padding:13px 24px')+'" onclick="'+on+'">'+t+'</button>', ficha = B('filaFicha()', ehMedicoRestrito()?'Abrir prontuário':'Abrir ficha', 1), E = esp ? filaEsperando(a.profissional_id, null) : [], k = E.findIndex(x=>x.id===a.id);
-  const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'+filaReabrirBt(a)
+  const exc = B('filaExcAbrir()','Excluir da fila',1).replace('padding:12px 15px','padding:12px 15px;color:#dc2626;border-color:#dc2626');   // v467 (Renato 10/12/2026: "tenho que ter uma ferramenta para tirar da fila"): Excluir da fila em todo paciente que não entrou em atendimento
+  const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'+filaReabrirBt(a)+(a.atend_inicio ? '' : exc)
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
-    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','Descer',1) : '')+B('filaTirar()','Tirar da fila',1)+B('filaExcAbrir()','Excluir da fila',1).replace('padding:12px 15px','padding:12px 15px;color:#dc2626;border-color:#dc2626')
-    : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos');
-  if(_fila.exc && _fila.exc.id===a.id && esp) return filaExcHtml(a, cols);   // v420
+    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','Descer',1) : '')+B('filaTirar()','Tirar da fila',1)+exc
+    : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos')+exc;
+  if(_fila.exc && _fila.exc.id===a.id && !emat && !a.atend_inicio) return filaExcHtml(a, cols);   // v467: também agendado e encerrado sem atendimento   // v420
   const tx = _fila.nota && _fila.nota.id===a.id ? _fila.nota.t : (a.fila_anot||''), chip = m => '<button type="button" class="bt g mini" onclick="filaSaiu('+m+')">'+(m<60?m+' min':'1 hora')+'</button>';
   const obs = fim ? '' : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed #86d9b5"><b>Observação para o médico:</b><input id="fila-nota" maxlength="200" value="'+esc(tx)+'" placeholder="ex.: está no carro, precisa de cadeira de rodas" oninput="_fila.nota={id:\''+a.id+'\',t:this.value}" onkeydown="if(event.keyCode===13)filaNotaGravar()" style="flex:1;min-width:230px;margin:0"><button type="button" class="bt" onclick="filaNotaGravar()">Salvar observação</button></div>'+
     (emat ? '' : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'+(a.fila_volta ? '<b style="color:#b91c1c">Saiu, volta às '+filaHM(a.fila_volta)+'.</b>'+B('filaSaiu(0)','Paciente voltou',2)+'<span>mudar:</span>' : '<b>Saiu e volta em:</b>')+chip(15)+chip(30)+chip(45)+chip(60)+'</div>');
