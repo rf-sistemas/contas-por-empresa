@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v464">
+<meta name="rf-versao" content="v465">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v464',
+  versao : 'v465',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6018,7 +6018,7 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
   return { id:a.id, execAg:a.profissional_id||'', os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, resta:agResta(a), data:a.data, hora:agHM(a.hora),
     urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', tipoConsM:!!o.tipoConsM, solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
-    profId:o.medSol||a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
+    profId:o.medTxt ? '' : (o.medSol||a.profissional_id||''), solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
     tipo:a.tipo||'consulta', tempo:o.tempo||'', tempoUn:o.tempoUn||'D', indClin:o.indClin||'', acidente:o.acidente||'9', obsTiss:o.obsTiss||'', entrega:o.entrega||'', lotacao:o.lotacao!=null?o.lotacao:(p.lotacao||''),
     externo:o.externo||'', tpAtd:o.tpAtd||(a.tipo==='consulta'?'04':'23'), saida:o.saida||'', regime:o.regime||'01', saudeOcup:o.saudeOcup||'', cobertura:o.cobertura||'',
     medTxt:o.medTxt||'', medCrm:o.medCrm||'', resp:o.resp||'', ocorrencias:o.ocorrencias||[], comb: o.comb!=null ? o.comb : a.id && a.pagamento && a.pagamento!=='convenio' && !(o.itens && o.itens.length) && +a.valor>0 ? +a.valor : null, itens: o.itens && o.itens.length ? o.itens : o.semItens ? [] : osItensDe(a) }; }
@@ -6249,7 +6249,7 @@ async function osMedSolGuardar(e){ const crm = String(e.medCrm||'').replace(/\D/
 /* v464 (Renato 10/12/2026: "médico de fora tem que deixar imprimir a guia"): ao trocar o Méd. por um médico de fora, o médico do IDAD que estava na OS
    passa para as linhas dos itens (executante) — antes a linha só mostrava o nome dele como "o da OS" e, ao gravar/imprimir, pedia o médico de novo. */
 function osExecGuarda(e){ const ant = e.profId || e.execAg; if(ant) (e.itens||[]).forEach(x=>{ if(x.itemId && !x.profId) x.profId = ant; }); }
-function osMedRot(e){ const p = S.tiss.profs.find(x=>x.id===e.profId); return p ? p.nome : (e.medTxt||''); }
+function osMedRot(e){ if(String(e.medTxt||'').trim()) return e.medTxt; const p = S.tiss.profs.find(x=>x.id===e.profId); return p ? p.nome : ''; }   // v465
 function osMedDigitado(v){ const e = _osEd, t = String(v||'').trim(), n = permNorm(t), p = S.tiss.profs.find(x=>permNorm(x.nome)===n);
   if(p){ e.profId = p.id; e.medTxt = ''; osProfMudou(); } else { osExecGuarda(e); e.profId = ''; e.medTxt = t.toUpperCase(); const el = document.getElementById('os-f-med'); if(el) el.value = e.medTxt; } }
 function osMenuHtml(id, ro){
@@ -6439,7 +6439,14 @@ function osAgPergunta(p, ag, temOs){ return new Promise(ok=>{ const w = document
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:10010"></div><div style="position:fixed;z-index:10011;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,94vw);box-sizing:border-box;background:#fff;color:#0f172a;border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><b style="font-size:18px;color:#0a5bb5">'+(temOs?'Este paciente já tem OS hoje':'Esta OS é do agendamento de hoje?')+'</b><div style="font-size:15px;margin-top:6px"><b>'+esc(String(p.nome||'').toUpperCase())+'</b><br>'+esc((AG_TIPO[ag.tipo]||ag.tipo)+' às '+agHM(ag.hora)+' com '+agNome(ag.profissional_id))+(temOs?'<br>OS nº '+esc(String(ag.os_numero||''))+': '+esc(its):'')+'</div>'+
     (temOs ? '<div style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13.5px"><b>Quer só corrigir a OS nº '+esc(String(ag.os_numero||''))+'?</b> Toque em Voltar, feche esta tela e abra a OS nº '+esc(String(ag.os_numero||''))+' (aba Atendimentos ou agenda).</div>'+B('novo','Gravar outra OS, separada','Só se for um atendimento a mais. A OS nº '+esc(String(ag.os_numero||''))+' continua como está',1) : B('usar','Sim, é deste agendamento (o normal)','A OS fica no horário das '+agHM(ag.hora)+'. É o exame ou a consulta que foi marcado')+B('novo','Não, é outro atendimento','Cria um encaixe a mais. O agendamento das '+agHM(ag.hora)+' continua na agenda',1))+'<div style="text-align:right;margin-top:14px"><button type="button" data-k="" class="bt g">Voltar sem gravar (nada é salvo)</button></div></div>';
   w.onclick = ev => { const b = ev.target.closest('[data-k]'); if(!b) return; w.remove(); ok(b.getAttribute('data-k')); }; document.body.appendChild(w); }); }
-async function osGravar(quieto){ if(document.getElementById('osag-win')) return false;
+/* v465 (Renato 10/12/2026: "ela coloca dr tereza na guia e na impressão está saindo dr vinicius"): médico de fora no Méd. é o SOLICITANTE.
+   O executante (linha do item) só serve para gravar a OS; depois de gravar o Méd. volta a ser o médico de fora, e a guia sai com ele no campo 15. */
+async function osGravar(quieto){ const e = _osEd, fora = e && !e.profId && String(e.medTxt||'').trim();
+  try{ return await osGravar0(quieto); } finally{ if(fora && _osEd===e && String(e.medTxt||'').trim()) e.profId = ''; } }
+function osSolDe(e){ const fora = String(e.medTxt||'').trim().toUpperCase();
+  if(e.solProfId || !fora) return { solProfId:e.solProfId||e.profId||osExec(e), solNome:'', solCrm:'', solUf:'', solCbo:'' };
+  return { solProfId:'', solNome:fora, solCrm:String(e.medCrm||'').replace(/\D/g,'')||'0', solUf:'29', solCbo:'225125' }; }
+async function osGravar0(quieto){ if(document.getElementById('osag-win')) return false;
   const e = _osEd, p = _pacReg;
   if(!e.conv) return aviso('Escolha o convênio ou o particular.','erro'), false;
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId || e.execAg; if(m){ e.profId = m; osExecGuarda(e); } }   // v190; v464: médico de fora usa o executante da marcação: médico escolhido só na linha do item vale para a OS
@@ -6455,7 +6462,7 @@ async function osGravar(quieto){ if(document.getElementById('osag-win')) return 
   const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','tipoConsM','solProfId','valCart','hIni','hFim','grauPart','codProfOp','plano','origem','setor','guia','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm','comb'].forEach(k=>os[k]=e[k]);
   os.resp = e.resp || (S.perfil&&(S.perfil.nome||S.perfil.email)) || '';
   os.semItens = !e.itens.length;   // v457: OS gravada sem item fica sem item (não puxa de novo o procedimento da marcação)
-  const exe = osExec(e); os.medSol = e.profId||'';   // v432: cabeçalho = solicitante; o agendamento fica com o executante   // v280: quem abriu a OS (coluna Responsável do relatório 25, como no Smart)
+  const exe = osExec(e); os.medSol = String(e.medTxt||'').trim() ? '' : (e.profId||'');   // v465: médico de fora não vira solicitante do IDAD   // v432: cabeçalho = solicitante; o agendamento fica com o executante   // v280: quem abriu a OS (coluna Responsável do relatório 25, como no Smart)
   const reg = { profissional_id:exe, data:e.data, hora:e.hora, tipo:e.tipo||'consulta', paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone: soDig(p.celular||p.telefone)||null,
     carteira:e.matric||null, operadora_id: pp?e.conv.slice(3):part?null:e.conv, item_id:(e.itens[0]||{}).itemId||null, pagamento: pp?'prepago':part?e.conv.slice(2):'convenio', valor: part||pp?tot:null, obs:e.obs||null, os, atualizado_em:new Date().toISOString() };
   if((part||pp) && !e.itens.some(x=>x.valor!=null && x.valor!=='')) delete reg.valor;   // v397: item sem valor não zera o combinado na marcação
@@ -6504,7 +6511,7 @@ function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
 function osExec(e){ const x = (e.itens||[]).find(y=>y && y.itemId && !y.pacDe && y.profId && !/ANESTES|PORTE/i.test((tissIt(y.itemId)||{}).descricao||'') && !/NAFS|ANESTESIO/i.test((S.tiss.profs.find(q=>q.id===y.profId)||{}).nome||'')); return (x && x.profId) || e.profId; }
 function osFormDe(e, p, aid, nGuia, procs, desps){ return { numeroGuia:nGuia, agendaId:aid, paciente:p.nome, pacienteId:p.id, carteira:e.matric||'', data:e.data, profId:osExec(e), solProfId:e.profId, procs, desps,
     // v184 (Renato 30/11/2026: "por que não preencheu informações que já tinham sido preenchidas"): a SENHA da OS é o número da autorização
-    numeroGuiaOperadora:e.goper||'', rn:e.rn||'N', solProfId:e.solProfId||e.profId||osExec(e), horaIni:osHms(e.hIni), horaFim:osHms(e.hFim||e.hIni), grauPart:e.grauPart||'12', codProfOp:(osProfCod()||e.codProfOp||'').trim(), senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
+    numeroGuiaOperadora:e.goper||'', rn:e.rn||'N', ...osSolDe(e), horaIni:osHms(e.hIni), horaFim:osHms(e.hFim||e.hIni), grauPart:e.grauPart||'12', codProfOp:(osProfCod()||e.codProfOp||'').trim(), senha:(e.itens.find(x=>x.senha)||{}).senha||'', numeroAutorizacao:(e.itens.find(x=>x.senha)||{}).senha||'', guiaPrincipal:e.guiaPrinc||'', acidente:e.acidente||'9', regime:e.regime||'01', carater: e.urg==='S'?'2':'1',
     tipoAtend:e.tpAtd||'23', indicacao:e.indClin || (e.cid ? e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid)) : '').replace(/ - $/,''),
     dataAut: e.dataAut||'', validadeSenha: e.valSenha||'',   // v190: vêm da OS
     obs:e.obsTiss||'', cobertura:e.cobertura||'', saudeOcup:e.saudeOcup||'', nomeSocial:p.nome_social||'',
@@ -11735,10 +11742,11 @@ async function osGuiaSync(e, quieto){ try{
   const procs = [], desps = []; e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(opId, x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
   if(!procs.length) return g;
   const sig = L => JSON.stringify((L||[]).map(x=>[x.itemId, +x.qtd||1, tissN(+x.valor||0)]));
-  if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps)) return g;
+  const sol = osSolDe(e), solMuda = (old.solProfId||'')!==(sol.solProfId||'') || (old.solNome||'')!==(sol.solNome||'') || (old.solCrm||'')!==(sol.solCrm||'');   // v465
+  if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps) && !solMuda) return g;
   if(old.tipo==='consulta' && (procs.length>1 || desps.length)) return g;   // consulta que virou exame: a guia é refeita na tela da guia
   const usa = (L, O) => { const ja = (O||[]).slice(); return L.map(x=>{ const k = ja.findIndex(y=>y.itemId===x.itemId); if(k<0) return x; const o = ja.splice(k,1)[0]; return Object.assign({}, o, { qtd:x.qtd, valor:x.valor }); }); };
-  const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) });
+  const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) }, sol);
   const bak = S.tiss.form; let tot, modelo; S.tiss.form = f; try{ tot = tissTotais().total; modelo = tissModelo(f, g.numero_guia_prestador); } finally{ S.tiss.form = bak; }
   const r = await sb.from('tiss_guias').update({ valor_total:tot, dados:Object.assign({}, g.dados, { form:Object.assign({}, f, { id:undefined, status:undefined }), modelo }), atualizado_em:new Date().toISOString() })
     .eq('id', g.id).eq('status','aberta').is('pre_fatura_id', null).select().maybeSingle();
