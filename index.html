@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v461">
+<meta name="rf-versao" content="v462">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v461',
+  versao : 'v462',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11282,17 +11282,20 @@ function osPctFalta(){ const e = _osEd, opId = e && pctOp(e.conv), r = []; if(op
   e.itens.forEach((x,i)=>{ if(!x.itemId || (tissIt(x.itemId)||{}).tipo!=='proc') return;   // lançou só o pacote: oferece o conjunto completo do exame
     (S.tiss.pacotes||[]).filter(k=>k.operadora_id===opId && k.pacote_id===x.itemId && k.ativo!==false && !tem.has(k.item_id) && tissIt(k.item_id)).forEach(k=>{ const g = pctDe(opId, k.item_id); if(g.length>=3) r.push({ i, pai:tissIt(k.item_id), de:tissIt(x.itemId), f:g.filter(q=>!tem.has(q.pacote_id) && tissIt(q.pacote_id)) }); }); });
   return r; }
-function osPctHtml(){ const e = _osEd; if(!e || e.guia_id || e._pctOk) return ''; const L = osPctFalta(), tr = osTrocas().map(r=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3a3a3;background:#fee2e2;color:#991b1b;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px"><b>'+esc(r.it.codigo)+'</b> está lançado duas vezes nesta OS (no convênio é <b>'+esc(r.para.codigo)+' · '+esc(r.para.descricao)+'</b>).</span><button type="button" class="bt" onclick="osTroca('+r.i+')">Tirar a linha repetida</button></div>').join(''); if(!L.length) return tr; const n = k => esc(tissIt(k.pacote_id).descricao)+(+k.qtd>1 ? ' ×'+(+k.qtd) : '');
+/* v462 (Renato 10/12/2026: "essa aqui não está pegando a conta aberta… use o que está no Smart"): OS com guia ainda ABERTA (fora de pré-fatura/lote) também mostra
+   o que falta do pacote/conta aberta do convênio e inclui com um toque — a guia acompanha a OS (v455). Antes, OS com guia gerada (ex.: vindas do Smart) não mostravam nada. */
+function osGuiaPresa(e){ if(!e || !e.guia_id) return false; const g = (S.tiss.guias||[]).find(x=>x.id===e.guia_id); return !g || g.status!=='aberta' || !!g.pre_fatura_id; }
+function osPctHtml(){ const e = _osEd; if(!e || osGuiaPresa(e) || e._pctOk) return ''; const L = osPctFalta(), tr = osTrocas().map(r=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3a3a3;background:#fee2e2;color:#991b1b;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px"><b>'+esc(r.it.codigo)+'</b> está lançado duas vezes nesta OS (no convênio é <b>'+esc(r.para.codigo)+' · '+esc(r.para.descricao)+'</b>).</span><button type="button" class="bt" onclick="osTroca('+r.i+')">Tirar a linha repetida</button></div>').join(''); if(!L.length) return tr; const n = k => esc(tissIt(k.pacote_id).descricao)+(+k.qtd>1 ? ' ×'+(+k.qtd) : '');
   return tr+L.map((r,j)=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3d36b;background:#fff4cc;color:#7a5a00;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px">'+
     (r.pai ? '<b>'+esc(r.de.descricao)+'</b> está sozinho. Fez também <b>'+esc(r.pai.descricao)+'</b>? Entram juntos: '+[esc(r.pai.codigo)].concat(r.f.map(n)).join(' · ') : (r.f.every(k=>ehTaxa(tissIt(k.pacote_id))) ? 'Falta a taxa de <b>' : 'Falta do pacote de <b>')+esc(r.de.descricao)+'</b>: '+r.f.map(n).join(' · '))+'</span>'+
     '<button type="button" class="bt" onclick="osPctInclui('+j+')">'+(r.pai ? 'Sim, incluir tudo' : r.f.every(k=>ehTaxa(tissIt(k.pacote_id))) ? 'Incluir a taxa' : 'Incluir o pacote')+'</button><button type="button" class="bt g mini" onclick="_osEd._pctOk=1;document.getElementById(\'os-pct\').innerHTML=\'\'">Não</button></div>').join(''); }
-function osTrocas(){ const e = _osEd, opId = e && convOpId(e.conv), n = c => String(c||'').replace(/[\s.\-]/g,'').toUpperCase(); if(!opId || convPP(e.conv) || e.guia_id) return [];
+function osTrocas(){ const e = _osEd, opId = e && convOpId(e.conv), n = c => String(c||'').replace(/[\s.\-]/g,'').toUpperCase(); if(!opId || convPP(e.conv) || osGuiaPresa(e)) return [];
   return e.itens.map((x,i)=>{ const it = x.itemId && tissIt(x.itemId); if(!it || it.tipo!=='proc' || /CONSULTA|REVIS/i.test(it.descricao||'') || S.tiss.precos.some(q=>q.operadora_id===opId && q.item_id===it.id)) return null; const d = (S.tiss.depara||[]).find(q=>q.operadora_id===opId && n(q.codigo)===n(it.codigo)), para = d && d.item_id!==it.id && tissIt(d.item_id); return para ? { i, it, para } : null; }).filter(Boolean); }
 function osTroca(i){ const r = osTrocas().find(q=>q.i===i); if(!r) return; _osEd.itens.splice(i, 1); pacDesenhar(_pacReg.id); }
 /* v395 (Renato 08/12/2026: "o código que tem que aparecer é o 43010202, deixa como está no Smart"): a coluna Código fica com o código que a recepção usa (x.codDig) e a Cód. Conv com o do convênio, que é o que vai na guia. */
 /* v396 (Renato 08/12/2026: "sempre que ela escolher o médico, o auxiliar já vem preenchido; se tiver mudança ela muda"): auxiliar = médico da linha (ou o da OS) até a recepção escolher outro (auxM). */
 function osAuxAuto(){ const e = _osEd; if(!e || e.guia_id) return; e.itens.forEach(x=>{ if(!x.itemId || x.auxM) return; const m = x.profId || e.profId || ''; if(!x.auxId || x.auxId===x.auxA || x.auxId===m){ x.auxId = m; x.auxA = m; } }); }
-function osTrocaAuto(){ const e = _osEd; if(!e || e.guia_id || e.status==='cancelado') return false; let n = 0;
+function osTrocaAuto(){ const e = _osEd; if(!e || osGuiaPresa(e) || e.status==='cancelado') return false; let n = 0;
   for(const r of osTrocas().reverse()){ if(!/^\d{8}$/.test(r.it.codigo) || e.itens.some(x=>x.itemId===r.para.id)) continue;
     const x = e.itens[r.i]; x.codDig = r.it.codigo; x.itemId = r.para.id; x.codConv = ''; x.auto = true; x.valor = tissPreco(convOpId(e.conv), r.para.id, e.data); osPacotes(r.i); n++; }
   return n>0; }
