@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v457">
+<meta name="rf-versao" content="v458">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v457',
+  versao : 'v458',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6018,7 +6018,9 @@ function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.fi
     medTxt:o.medTxt||'', medCrm:o.medCrm||'', resp:o.resp||'', ocorrencias:o.ocorrencias||[], comb: o.comb!=null ? o.comb : a.id && a.pagamento && a.pagamento!=='convenio' && !(o.itens && o.itens.length) && +a.valor>0 ? +a.valor : null, itens: o.itens && o.itens.length ? o.itens : o.semItens ? [] : osItensDe(a) }; }
 /* v212 (Renato 01/12/2026: "no Smart a ficha já tem o convênio; na OS já tem que vir preenchido"): o convênio da ficha vem com o nome
    curto do Smart (DR SAUDE CENT MEDICO, UNIMED-LOCAL CNU, PLANSER TISS…). Tabela de apelidos + comparação sem acento e por início de palavra. */
-const PAC_CONV_APELIDO = [[/^unimed coopase/,'unimed coopase'],[/^unimed/,'unimed'],[/^planser/,'planserv'],[/^bradesco s operadora/,'bradesco saude operadora de planos'],
+/* v458 (Renato 10/12/2026, Sandra: "não temos Bradesco individual, SulAmérica individual e Unimed intercâmbio"): como no Smart, são convênios separados
+   (tabela de preço própria; o Intercâmbio fatura pelo código 97498161). A ficha do Smart diz qual é. */
+const PAC_CONV_APELIDO = [[/^bradesco ind/,'bradesco saude individual'],[/^sul ?america indiv/,'sulamerica individual'],[/^unimed inter/,'unimed intercambio'],[/^unimed coopase/,'unimed coopase'],[/^unimed/,'unimed'],[/^planser/,'planserv'],[/^bradesco s operadora/,'bradesco saude operadora de planos'],
   [/^bradesco/,'bradesco saude'],[/^uniao med/,'uniao medica'],[/^sul ?america/,'sulamerica'],[/^petrobras/,'saude petrobras'],[/^correios/,'postal saude'],
   [/^capesaude/,'capesaude'],[/^vitallis/,'vitallis (notredame minas)'],[/^dr saude/,'dr saude centro medico'],[/^plan ?assist/,'plan-assist mpf'],[/^clube\+?vida/,'clube+vida ihef'],
   [/^centro med(ico)? regional/,'centro medico regional'],[/^vale saude/,'vale saude'],[/^saude caixa/,'saude caixa']];
@@ -6525,7 +6527,7 @@ function tissSpHtml(f){ const d = tissGcDados(f), prof = d.prof, sol = S.tiss.pr
   const T = (cab, lin, min) => { const l = lin.slice(); while(l.length<min) l.push(cab.map(()=>'')); return '<table><tr>'+cab.map(c=>'<th'+(c[1]?' style="width:'+c[1]+'"':'')+'>'+c[0]+'</th>').join('')+'</tr>'+l.map(r=>'<tr>'+r.map(v=>'<td>'+(v===''||v==null?'&nbsp;':esc(String(v)))+'</td>').join('')+'</tr>').join('')+'</table>'; };
   const P = f.procs.map(x=>Object.assign({ it:tissIt(x.itemId)||{} }, x)), tot = P.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||1)*(+x.red||1)),0), D = {}; (f.desps||[]).forEach(x=>{ const k = String((tissIt(x.itemId)||{}).codigo_despesa||'03').padStart(2,'0'); D[k] = (D[k]||0)+tissN((+x.valor||0)*(+x.qtd||1)*(+x.red||1)); });
   const taxas = (D['05']||0)+(D['07']||0), ger = tot+Object.keys(D).reduce((s,k)=>s+D[k],0);
-  return '<div class="g"><div class="h"><div class="o">'+esc(d.op.nome||'')+'</div><div class="t">GUIA DE SERVIÇO PROFISSIONAL / SERVIÇO AUXILIAR DE<br>DIAGNÓSTICO E TERAPIA - SP/SADT</div><div class="n">2 - Nº Guia no Prestador<br>'+esc(f.numeroGuia||'')+'</div></div>'+
+  return '<div class="g"><div class="h"><div class="o">'+esc(opNomeGuia(d.op))+'</div><div class="t">GUIA DE SERVIÇO PROFISSIONAL / SERVIÇO AUXILIAR DE<br>DIAGNÓSTICO E TERAPIA - SP/SADT</div><div class="n">2 - Nº Guia no Prestador<br>'+esc(f.numeroGuia||'')+'</div></div>'+
     L(B(1,'Registro ANS',d.ans,1),B(3,'Número da Guia Principal',f.guiaPrincipal,2),B(4,'Data da Autorização',dt(f.dataAut),1.2),B(5,'Senha',f.senha,2),B(6,'Data de Validade da Senha',dt(f.validadeSenha),1.3),B(7,'Número da Guia Atribuído pela Operadora',f.numeroGuiaOperadora,2))+
     Sx('Dados do Beneficiário')+L(B(8,'Número da Carteira',f.carteira,2),B(9,'Validade da Carteira',dt(f.validadeCart),1),B(10,'Nome',String(f.paciente||'').toUpperCase(),4),B(89,'Nome Social',String(f.nomeSocial||'').toUpperCase(),2),B(12,'Atendimento a RN',f.rn||'N',.8))+
     Sx('Dados do Solicitante')+L(B(13,'Código na Operadora',d.codOp,1.5),B(14,'Nome do Contratado',d.contratado,4))+
@@ -6545,6 +6547,7 @@ function tissSpHtml(f){ const d = tissGcDados(f), prof = d.prof, sol = S.tiss.pr
    Conta aberta: a SP/SADT sai com a folha anexa GUIA DE OUTRAS DESPESAS (padrão TISS), uma linha por material, medicamento, taxa,
    OPME, gás ou diária, com a descrição embaixo — igual ao papel do Smart (Bradesco, guia 000046239). Numeração das linhas segue a do
    Smart (continua depois dos procedimentos). Até 11 itens por folha; os totais 21–27 saem na última folha. Sem despesas, não sai a folha. */
+function opNomeGuia(o){ return String((o&&o.nome)||'').replace(/\s+(Individual|Intercâmbio|Empresarial)$/i,''); }   // v458: na guia sai a operadora (Bradesco Saúde, SulAmérica, Unimed)
 function tissOdHtml(f){ const L = (f.desps||[]).filter(x=>x && x.itemId); if(!L.length) return '';
   const d = tissGcDados(f), nf = v => v==null || v==='' ? '' : Number(v).toFixed(2).replace('.',','), hm = t => String(t||'').slice(0,5), dt = v => v ? dataBR(v) : '';
   const hi = hm(f.horaIni||f.hora), hf = hm(f.horaFim||f.horaIni||f.hora), ordem = { '02':1, '03':2, '08':3, '01':4, '05':5, '07':6 };
@@ -6552,7 +6555,7 @@ function tissOdHtml(f){ const L = (f.desps||[]).filter(x=>x && x.itemId); if(!L.
     .sort((a,b)=>(ordem[a.cd]||9)-(ordem[b.cd]||9) || a.k-b.k);
   const T = {}; I.forEach(x=>T[x.cd] = tissN((T[x.cd]||0)+x.vt)); const ger = tissN(I.reduce((t,x)=>t+x.vt,0)), base = (f.procs||[]).length || 1;
   const B = (n, r, v, w) => '<div class="b" style="flex:'+(w||1)+' 1 0"><span>'+n+' - '+r+'</span><b>'+(v || v===0 ? esc(String(v)) : '&nbsp;')+'</b></div>', Lx = (...c) => '<div class="l">'+c.join('')+'</div>';
-  const cab = '<div class="h"><div class="o">'+esc(d.op.nome||'')+'</div><div class="t">GUIA DE OUTRAS DESPESAS</div><div class="n">'+esc(d.op.versao||'')+'</div></div>'+
+  const cab = '<div class="h"><div class="o">'+esc(opNomeGuia(d.op))+'</div><div class="t">GUIA DE OUTRAS DESPESAS</div><div class="n">'+esc(d.op.versao||'')+'</div></div>'+
     Lx(B(1,'Registro ANS',d.ans,1),B(2,'Nº da Guia Referenciada',f.numeroGuia,2),'<div style="flex:3 1 0"></div>')+
     '<div class="s">Dados do Contratado</div>'+Lx(B(3,'Código na Operadora/CNPJ/CPF',d.codOp,1.5),B(4,'Nome do Contratado',d.contratado,4),B(5,'Código CNES',d.cnes,1))+
     '<div class="s">Código de Despesas Realizadas &nbsp;CD = 1 - Gases Medicinais, 2 - Medicamentos, 3 - Materiais, 5 - Diárias, 7 - Taxas e Aluguéis, 8 - OPME</div>';
@@ -11603,7 +11606,7 @@ function tissGcImprimir(ff){
     '.l{width:calc(100% + 8px);border-collapse:separate;border-spacing:4px 0;margin:0 -4px 5px;table-layout:fixed}.l td{padding:0;vertical-align:top}'+
     '.b{border:1px solid #000;border-radius:4px;padding:2px 6px 3px;min-height:34px}.b span{display:block;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.b b{display:block;font-size:14px;font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden}.b.a{min-height:58px}'+
     '.s{background:#ccc;font-weight:800;font-size:11.5px;padding:2px 6px;margin:6px 0 5px}.r{font-size:9.5px;margin-top:6px}.g{page-break-after:always}.g:last-child{page-break-after:auto}</style></head><body>'+('<div class="g">'+
-    '<div class="h"><div class="o">'+esc(d.op.nome||'')+'</div><div class="t">GUIA DE CONSULTA<small>'+esc(d.op.versao||'')+'</small></div><div class="n">2 - Nº Guia no Prestador: '+esc(f.numeroGuia||'')+'</div></div>'+
+    '<div class="h"><div class="o">'+esc(opNomeGuia(d.op))+'</div><div class="t">GUIA DE CONSULTA<small>'+esc(d.op.versao||'')+'</small></div><div class="n">2 - Nº Guia no Prestador: '+esc(f.numeroGuia||'')+'</div></div>'+
     L(B(1,'Registro ANS',d.ans,1),B(3,'Número da Guia Atribuído pela Operadora',f.numeroGuiaOperadora,2),'<td colspan="1"><div class="b"><span>Número Autorização</span><b>'+(f.numeroAutorizacao?esc(String(f.numeroAutorizacao)):'&nbsp;')+'</b></div></td>')+S2('Dados do Beneficiário')+
     L(B(4,'Número da carteira',f.carteira,3),B(5,'Validade da Carteira',f.validadeCart?dataBR(f.validadeCart):'',2),B(6,'Atendimento a RN (Sim ou Não)',f.rn||'N',1))+
     L(B(7,'Nome',String(f.paciente||'').toUpperCase(),1))+L(B(26,'Nome Social',String(f.nomeSocial||'').toUpperCase(),1))+S2('Dados do Contratado')+
@@ -12180,7 +12183,7 @@ function ftEspelho(id){
     '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h2 style="flex:1;margin:0">📄 Espelho da fatura nº '+f.numero+'</h2>'+
     '<button class="bt" onclick="ftEspelhoPdf(\''+id+'\')">⬇ Baixar PDF</button><button class="bt g" onclick="ftEspelhoImprimir(\''+id+'\')">🖨 Imprimir</button><button class="bt g" onclick="fecharModal()">Fechar</button></div>';
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px;border:1px solid var(--linha);border-radius:10px;padding:10px 12px;margin-bottom:10px">'+
-    cab('Convênio', esc(d.op.nome||'')+' · ANS '+esc(d.op.ans||''))+cab('Emissão', dataBR(f.emissao))+cab('Vencimento', dataBR(f.vencimento))+cab('Situação','<span style="color:'+st[1]+'">'+st[0]+'</span>'+(f.teste?' <small style="color:#d97706">teste</small>':''))+
+    cab('Convênio', esc(opNomeGuia(d.op))+' · ANS '+esc(d.op.ans||''))+cab('Emissão', dataBR(f.emissao))+cab('Vencimento', dataBR(f.vencimento))+cab('Situação','<span style="color:'+st[1]+'">'+st[0]+'</span>'+(f.teste?' <small style="color:#d97706">teste</small>':''))+
     cab('Pré-faturas', ftPfs(id).map(p=>'nº '+p.numero).join(', ')||'—')+cab('Guias', String(d.guias.length))+cab('Setor', esc(f.setor||'—'))+cab('NF', esc(f.nf||'—'))+
     cab('Envio', f.envio?dataBR(f.envio):'—')+cab('Total', brl(d.total))+'</div>';
   h += '<div style="overflow-x:auto">'+(d.guias.length ? d.guias.map((x,i)=>{ const g = x.g;
@@ -12201,7 +12204,7 @@ function ftEspelhoHtml(id){
   const d = ftEspelhoDados(id), f = d.f;
   return '<!doctype html><html><head><meta charset="utf-8"><title>Espelho fatura '+f.numero+'</title><style>body{font:11.5px Arial;margin:16px}h1{font-size:16px;margin:0 0 4px}.s{color:#555;margin-bottom:8px}'+
     '.g{border:1px solid #999;border-radius:6px;padding:6px 8px;margin:6px 0;page-break-inside:avoid}table{width:100%;border-collapse:collapse;margin-top:4px}th,td{border:1px solid #bbb;padding:3px 5px;text-align:left}th{background:#eee}.n{text-align:right}</style></head><body>'+
-    '<h1>Espelho da fatura nº '+f.numero+' · '+esc(d.op.nome||'')+' (ANS '+esc(d.op.ans||'')+')</h1><div class="s">Emissão '+dataBR(f.emissao)+' · vencimento '+dataBR(f.vencimento)+' · '+(FT_ST[f.status]||[f.status])[0]+(f.setor?' · setor '+esc(f.setor):'')+(f.nf?' · NF '+esc(f.nf):'')+' · '+d.guias.length+' guia(s) · total '+brl(d.total)+'</div>'+
+    '<h1>Espelho da fatura nº '+f.numero+' · '+esc(opNomeGuia(d.op))+' (ANS '+esc(d.op.ans||'')+')</h1><div class="s">Emissão '+dataBR(f.emissao)+' · vencimento '+dataBR(f.vencimento)+' · '+(FT_ST[f.status]||[f.status])[0]+(f.setor?' · setor '+esc(f.setor):'')+(f.nf?' · NF '+esc(f.nf):'')+' · '+d.guias.length+' guia(s) · total '+brl(d.total)+'</div>'+
     d.guias.map((x,i)=>{ const g = x.g; return '<div class="g"><b>'+(i+1)+'. '+esc(g.paciente_nome||'')+'</b> · '+TISS_TIPOS[g.tipo]+' · '+dataBR(g.data_atendimento)+' · carteira '+esc(g.carteira||'—')+' · guia prestador '+esc(g.numero_guia_prestador||'—')+
       ' · guia operadora '+esc(x.fm.numeroGuiaOperadora||'—')+' · autorização '+esc(x.fm.numeroAutorizacao||x.fm.senha||'—')+' · médico '+esc(x.medico||'—')+' · <b>'+brl(+g.valor_total)+'</b>'+
       (x.itens.length?'<table><tr><th>Código</th><th>Descrição</th><th>Qtd</th><th class="n">Unitário</th><th class="n">Total</th></tr>'+x.itens.map(it=>'<tr><td>'+esc(it.cod)+'</td><td>'+esc(it.desc)+'</td><td>'+it.qtd+'</td><td class="n">'+brl(it.unit)+'</td><td class="n">'+brl(it.total)+'</td></tr>').join('')+'</table>':'')+'</div>'; }).join('')+
