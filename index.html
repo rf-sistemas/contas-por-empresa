@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v465">
+<meta name="rf-versao" content="v466">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v465',
+  versao : 'v466',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11410,7 +11410,12 @@ function osPctInclui(j){ const e = _osEd, r = osPctFalta()[j]; if(!r) return; le
   const p = osPacotes(i); pacDesenhar(_pacReg.id); aviso((!r.pai && p.every(ehTaxa) ? '✔ Taxa incluída: ' : '📦 Pacote incluído: ')+(r.pai ? [r.pai] : []).concat(p).map(q=>q.descricao).join(' · ')+'. Grave a OS.'); }
 function osPacotes(i){ const e = _osEd, x = e.itens[i], opId = pctOp(e.conv); if(!x || !x.itemId || opId==='') return [];
   const novos = [];
-  pctDe(opId, x.itemId).forEach(k=>{ if(e.itens.some(y=>y.itemId===k.pacote_id)) return; const it = tissIt(k.pacote_id); if(!it) return;
+  pctDe(opId, x.itemId).forEach(k=>{ const it = tissIt(k.pacote_id); if(!it) return;
+    if(ehTaxa(it)){   // v466 (Renato 10/12/2026, regra do Smart): taxa de sala é uma por exame — dois exames na OS, duas taxas
+      if(e.itens.some(y=>y.itemId===k.pacote_id && y.pacDe===x.itemId)) return;
+      const precisa = e.itens.slice(0, i+1).filter(z=>z.itemId && !z.pacDe && pctDe(opId, z.itemId).some(q=>q.pacote_id===k.pacote_id)).length;
+      if(e.itens.filter(y=>y.itemId===k.pacote_id).length >= precisa) return; }
+    else if(e.itens.some(y=>y.itemId===k.pacote_id)) return;
     const n = { itemId:it.id, qtd:Number(k.qtd)||1, valor:opId ? tissPreco(opId, it.id, e.data, x.profId||e.profId) : partPreco(it.id, x.profId||e.profId), stExe:x.stExe||'Pendente', setor:x.setor||'CON', profId:x.profId||'', auxId:'', ch:'', codConv:'', senha:x.senha||'', auto:true, pacDe:x.itemId };
     e.itens.splice(i+1+novos.length, 0, n); novos.push(it); });
   return novos; }
