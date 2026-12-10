@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v468">
+<meta name="rf-versao" content="v469">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v468',
+  versao : 'v469',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6237,7 +6237,7 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
    CRM novo + nome digitado → fica cadastrado em idad_medicos_sol ao gravar a OS. */
 function osMedCrm(e){ const p = S.tiss.profs.find(x=>x.id===e.profId); return p ? String(p.numero||'') : (e.medCrm||''); }
 async function osCrmDigitado(v){ const e = _osEd, crm = String(v||'').replace(/\D/g,''); e.medCrm = crm; if(!crm) return;
-  const p = S.tiss.profs.find(x=>String(x.numero||'').replace(/\D/g,'')===crm);
+  const p = S.tiss.profs.find(x=>String(x.numero||'').replace(/\D/g,'')===crm && (x.conselho||'06')==='06');   // v469: o número digitado é CRM; psicólogo (CRP) etc. se escolhe pelo nome
   let nome = null;
   if(p){ e.profId = p.id; e.medTxt = ''; nome = p.nome; osProfMudou(); }
   else { try{ const r = await sb.from('idad_medicos_sol').select('nome,uf').eq('crm', crm).limit(1); if(!r.error && r.data && r.data[0]) nome = r.data[0].nome; }catch(er){}
@@ -6547,7 +6547,7 @@ function tissSpHtml(f){ const d = tissGcDados(f), prof = d.prof, sol = S.tiss.pr
     L(B(1,'Registro ANS',d.ans,1),B(3,'Número da Guia Principal',f.guiaPrincipal,2),B(4,'Data da Autorização',dt(f.dataAut),1.2),B(5,'Senha',f.senha,2),B(6,'Data de Validade da Senha',dt(f.validadeSenha),1.3),B(7,'Número da Guia Atribuído pela Operadora',f.numeroGuiaOperadora,2))+
     Sx('Dados do Beneficiário')+L(B(8,'Número da Carteira',f.carteira,2),B(9,'Validade da Carteira',dt(f.validadeCart),1),B(10,'Nome',String(f.paciente||'').toUpperCase(),4),B(89,'Nome Social',String(f.nomeSocial||'').toUpperCase(),2),B(12,'Atendimento a RN',f.rn||'N',.8))+
     Sx('Dados do Solicitante')+L(B(13,'Código na Operadora',d.codOp,1.5),B(14,'Nome do Contratado',d.contratado,4))+
-    L(B(15,'Nome do Profissional Solicitante',String(sol.nome||'').toUpperCase(),4),B(16,'Conselho Profissional',sol.id?'06':'',1),B(17,'Número no Conselho',sol.numero,1.2),B(18,'UF',sol.id?osUfSigla(sol.uf):'',.5),B(19,'Código CBO',sol.cbo,1),B(20,'Assinatura do Profissional Solicitante','',3))+
+    L(B(15,'Nome do Profissional Solicitante',String(sol.nome||'').toUpperCase(),4),B(16,'Conselho Profissional',sol.id?(sol.conselho||'06'):'',1),B(17,'Número no Conselho',sol.numero,1.2),B(18,'UF',sol.id?osUfSigla(sol.uf):'',.5),B(19,'Código CBO',sol.cbo,1),B(20,'Assinatura do Profissional Solicitante','',3))+
     Sx('Dados da Solicitação / Procedimentos ou Itens Assistenciais Solicitados')+L(B(21,'Caráter do Atendimento',f.carater||'1',1),B(22,'Data da Solicitação',dt(f._solData||f.data),1),B(23,'Indicação Clínica',f.indicacao,5),B(90,'Indicador de Cobertura Especial',f.cobertura,1.4))+
     T([['24 - Tabela','7%'],['25 - Código do Procedimento','14%'],['26 - Descrição'],['27 - Qtde. Solic.','9%'],['28 - Qtde. Aut.','9%']], P.map(x=>[x.it.tabela,x.it.codigo,x.it.descricao,x.qtd||1,f.senha ? x.qtd||1 : '']), 5)+
     Sx('Dados do Contratado Executante')+L(B(29,'Código na Operadora',d.codOp,1.5),B(30,'Nome do Contratado',d.contratado,4),B(31,'Código CNES',d.cnes,1))+
@@ -11599,7 +11599,7 @@ function tissGuiaModal(){
   const opsOpt = tissOpsAtivas().map(o=>'<option value="'+o.id+'"'+(f.opId===o.id?' selected':'')+'>'+esc(o.nome)+' · ANS '+o.ans+'</option>').join('');
   const cts = S.tiss.contratos.filter(c=>c.operadora_id===f.opId);
   const profs = S.tiss.profs.slice().sort((a,b)=>(b.ativo-a.ativo)||a.nome.localeCompare(b.nome));
-  const profOpt = sel => '<option value="">—</option>'+profs.map(p=>'<option value="'+p.id+'"'+(sel===p.id?' selected':'')+'>'+esc(p.nome)+' · CRM '+esc(p.numero)+(p.ativo?'':' (antigo)')+'</option>').join('');
+  const profOpt = sel => '<option value="">—</option>'+profs.map(p=>'<option value="'+p.id+'"'+(sel===p.id?' selected':'')+'>'+esc(p.nome)+' · '+conSigla(p.conselho)+' '+esc(p.numero)+(p.ativo?'':' (antigo)')+'</option>').join('');
   const pacs = (S.idad && S.idad.pac) || [];
   const I = (k, rot, tipo, extra) => '<label style="flex:1;min-width:150px">'+rot+'<input id="tg-'+k+'"'+(tipo?' type="'+tipo+'"':'')+' value="'+esc(f[k]||'')+'" oninput="S.tiss.form.'+k+'=this.value" onchange="S.tiss.form.'+k+'=this.value'+(extra||'')+'"'+(ro?' disabled':'')+'></label>';   // v175
   const Sel = (k, rot, ops, extra) => '<label style="flex:1;min-width:150px">'+rot+'<select onchange="S.tiss.form.'+k+'=this.value'+(extra||'')+'"'+(ro?' disabled':'')+'>'+ops.map(o=>'<option value="'+o[0]+'"'+(String(f[k])===String(o[0])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';
@@ -13659,7 +13659,7 @@ function agDiaHtml(){
     const fora = ags.filter(a=>!usados.has(a.id));
     linhas = linhas.concat(fora.map(a=>'<tr><td style="width:62px;color:#d97706;font-weight:700">'+agHM(a.hora)+'</td><td>'+agCartao(a)+'</td></tr>'));
     h += '<div class="card" style="padding:8px 10px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px"><b style="font-size:15px">'+esc(p.nome)+'</b>'+
-      '<small style="color:var(--fraco)">CRM '+esc(p.numero)+' · '+(trabalha ? agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min' : 'sem grade neste dia')+'</small>'+
+      '<small style="color:var(--fraco)">'+conSigla(p.conselho)+' '+esc(p.numero)+' · '+(trabalha ? agHM(g.inicio)+'–'+agHM(g.fim)+' · '+g.duracao+' min' : 'sem grade neste dia')+'</small>'+
       '<span style="flex:1"></span><button class="bt g mini" onclick="agGradeAbrir(\''+p.id+'\')">Horários</button><button class="bt mini" onclick="agNovo(\''+p.id+'\',\'\',true)">+ Encaixe</button></div>'+
       (linhas.length ? '<table>'+linhas.join('')+'</table>' : '<div style="color:var(--fraco);font-size:13px">Sem horário neste dia.</div>')+'</div>';
   });
@@ -14315,7 +14315,7 @@ function hmModal(){
   let h = '<h2>⚙ Horários dos médicos</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>Médico:</b>'+sel+'<button class="bt g mini" onclick="hmNovoMed()">+ Médico novo</button></div>';
   if(E.novo) return abrirModal(h+hmNovoHtml());
   if(!p) return abrirModal(h+'<div class="vazio">Escolha o médico ou cadastre um médico novo.</div><div style="text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
-  h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--fraco);margin-bottom:8px"><span>'+esc(p.nome)+' · CRM '+esc(p.numero||'—')+(p.especialidade?' · '+esc(p.especialidade):'')+'</span>'+
+  h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--fraco);margin-bottom:8px"><span>'+esc(p.nome)+' · '+conSigla(p.conselho)+' '+esc(p.numero||'—')+(p.especialidade?' · '+esc(p.especialidade):'')+'</span>'+
     (p.ativo ? '<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:3px 10px;font-weight:700">● Ativo · aparece na lista de médicos</span>' : '<span style="background:#fee2e2;color:#991b1b;border-radius:20px;padding:3px 10px;font-weight:700">● Inativo · não aparece na lista de médicos</span>')+
     (medAtivoPode() ? (p.ativo ? '<button class="bt g mini" style="color:#dc2626;border-color:#dc2626" onclick="medAtivoSet(\''+p.id+'\',false).then(ok=>ok&&hmModal())">Desativar médico</button>' : '<button class="bt mini" onclick="medAtivoSet(\''+p.id+'\',true).then(ok=>ok&&hmModal())">Ativar médico</button>') : '')+'</div>';
   // 1) escala semanal
@@ -14424,16 +14424,21 @@ function hmMostraFora(l, tit){
     '</tbody></table><div style="text-align:right;margin-top:8px"><button class="bt g" onclick="hmModal()">Voltar aos horários</button> <button class="bt" onclick="fecharModal()">Fechar</button></div>');
 }
 /* médico novo */
-function hmNovoMed(){ S.hm.novo = { nome:'', numero:'', apelido:'', especialidade:'', cpf:'' }; hmModal(); }
+/* v469 (Renato 10/12/2026: "para psicóloga não é CRM, é CRP; como isso está no Smart"): no Smart cada profissional tem o seu conselho (psv_conselho: CRM, CRP, CRN, COREN, CRFA…).
+   Tabela TISS 26 (conselho profissional): o código vai na guia (campos 16 e 52) e a sigla aparece na tela e nas assinaturas. */
+const CONSELHOS = [['06','CRM','médico'],['09','CRP','psicólogo'],['07','CRN','nutricionista'],['04','CRFA','fonoaudiólogo'],['02','COREN','enfermagem'],['05','CREFITO','fisioterapeuta'],['08','CRO','dentista'],['03','CRF','farmacêutico'],['01','CRAS','assistente social'],['10','OUT','outros']];
+const CBO_CONSELHO = { '09':'251510', '07':'223710', '04':'223810', '02':'223505', '05':'223605', '08':'223208', '03':'223405', '01':'251605' };
+function conSigla(c){ return (CONSELHOS.find(x=>x[0]===String(c||'06'))||CONSELHOS[0])[1]; }
+function hmNovoMed(){ S.hm.novo = { nome:'', numero:'', apelido:'', especialidade:'', cpf:'', conselho:'06' }; hmModal(); }
 function hmNovoHtml(){ const N = S.hm.novo, f = (k, t, ph) => '<label style="flex:1;min-width:200px">'+t+'<input value="'+esc(N[k]||'')+'" oninput="S.hm.novo.'+k+'=this.value" placeholder="'+(ph||'')+'"></label>';
-  return '<div class="card" style="padding:10px"><b>Médico novo</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+f('nome','Nome completo','como no conselho')+f('numero','CRM','só o número')+f('apelido','Nome na agenda','ex.: VALDEMIR OLIVEIRA')+f('especialidade','Especialidade','ex.: Gastroenterologia')+f('cpf','CPF (para a guia TISS)','')+'</div>'+
+  return '<div class="card" style="padding:10px"><b>Médico novo</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+f('nome','Nome completo','como no conselho')+'<label style="min-width:170px">Conselho<select onchange="S.hm.novo.conselho=this.value;hmModal()">'+CONSELHOS.map(c=>'<option value="'+c[0]+'"'+((N.conselho||'06')===c[0]?' selected':'')+'>'+c[1]+' · '+c[2]+'</option>').join('')+'</select></label>'+f('numero','Nº no '+conSigla(N.conselho),'só o número')+f('apelido','Nome na agenda','ex.: VALDEMIR OLIVEIRA')+f('especialidade','Especialidade','ex.: Gastroenterologia')+f('cpf','CPF (para a guia TISS)','')+'</div>'+
     '<div style="font-size:12px;color:var(--fraco)">Depois de salvar, monte a escala da semana e gere a agenda.</div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="S.hm.novo=null;hmModal()">Cancelar</button><button class="bt" onclick="hmNovoSalvar()">Salvar médico</button></div></div>'; }
 async function hmNovoSalvar(){ const N = S.hm.novo, nome = String(N.nome||'').trim().toUpperCase(), crm = soDig(N.numero);
-  if(nome.split(' ').length < 2) return aviso('Informe o nome completo do médico.','erro'); if(!crm) return aviso('Informe o CRM.','erro');
-  if(S.tiss.profs.some(p=>soDig(p.numero)===crm)) return aviso('Já existe médico com o CRM '+crm+' — escolha ele na lista.','erro');
+  if(nome.split(' ').length < 2) return aviso('Informe o nome completo do médico.','erro'); const con = N.conselho||'06', sg = conSigla(con); if(!crm) return aviso('Informe o número no '+sg+'.','erro');
+  if(S.tiss.profs.some(p=>soDig(p.numero)===crm && (p.conselho||'06')===con)) return aviso('Já existe profissional com o '+sg+' '+crm+' — escolha na lista.','erro');
   const ap = String(N.apelido||'').trim().toUpperCase() || (nome.split(' ')[0]+' '+nome.split(' ').slice(-1)[0]);
-  const r = await sb.from('tiss_profissionais').insert({ nome, numero:crm, cpf: soDig(N.cpf)||null, especialidade: String(N.especialidade||'').trim()||null, ativo:true, codigos:{ smart_apelido: ap } }).select().maybeSingle();
+  const r = await sb.from('tiss_profissionais').insert({ nome, numero:crm, conselho:con, uf:'29', cbo: CBO_CONSELHO[con]||null, cpf: soDig(N.cpf)||null, especialidade: String(N.especialidade||'').trim()||null, ativo:true, codigos:{ smart_apelido: ap } }).select().maybeSingle();
   if(r.error || !r.data) return aviso('Não cadastrou: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   S.tiss.profs.push(r.data); S.hm.novo = null; S.hm.pid = r.data.id; S.hm.lin = []; aviso('✔ '+ap+' cadastrado. Agora monte a escala da semana.'); hmMais(); }
 
@@ -14978,7 +14983,7 @@ function rsmAtestado(i){ const r = S.rsm.res.rows[i], a = r._a, p = S.tiss.profs
   rsmJanela('Atestado - '+r.Paciente, '<div style="max-width:640px;margin:40px auto;font-size:14px;line-height:1.8"><h1 style="text-align:center;font-size:20px;margin-bottom:30px">ATESTADO</h1>'+
     '<p>Atesto, para os devidos fins, que <b>'+esc(r.Paciente)+'</b>'+(r['Pront.']?' (prontuário '+esc(r['Pront.'])+')':'')+' esteve nesta unidade no dia <b>'+esc(r.Data)+'</b>, das <b>'+esc(hi)+'</b> às <b>'+esc(hf)+'</b>, para '+esc((r.Procedimento||'atendimento').toLowerCase())+'.</p>'+
     '<p>Período de afastamento: ________ dia(s).  CID (com autorização do paciente): __________</p><p style="margin-top:30px">Feira de Santana/BA, '+esc(r.Data)+'.</p>'+
-    '<div style="margin-top:70px;text-align:center;border-top:1px solid #333;width:60%;margin-left:20%;padding-top:4px">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div>'); }
+    '<div style="margin-top:70px;text-align:center;border-top:1px solid #333;width:60%;margin-left:20%;padding-top:4px">'+esc(p.nome||'')+'<br>'+conSigla(p.conselho)+' '+esc(p.numero||'')+'/BA</div></div>'); }
 
 /* ===== v267 (Renato 03/12/2026): CONSULTÓRIO DO MÉDICO — a tela do médico do Smart no MR.
    No Smart: fila do médico (fle) → chamar/atender → documentos do atendimento (rcl: ficha clínica Anamnese/Exame físico/Diagnóstico/Conduta,
@@ -16182,7 +16187,7 @@ function exlAssinar(){ exlGuardar(); const a = cmAtual(), E = EXL[exlK(a)], p = 
   let w = document.getElementById('exl-win'); if(!w){ w = document.createElement('div'); w.id = 'exl-win'; document.body.appendChild(w); }
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998"></div><form onsubmit="event.preventDefault();exlGravar()" autocomplete="off" style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);background:#fff;color:#0f172a;border-radius:14px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35)">'+
     '<b style="font-size:19px;color:#0a5bb5">Assinatura do médico</b><div style="font-size:14px;color:#475569;margin:6px 0 14px">Laudo de <b>'+esc(a.paciente_nome||'')+'</b> · '+n+' foto(s)</div>'+
-    (ehMedicoRestrito() ? '<div style="font-size:15px">Você está no seu login. Ao confirmar, o laudo é assinado por <b>'+esc(p.nome||'')+'</b>, CRM '+esc(p.numero||'')+'.</div>' : '<label>Login do médico<input id="exl-em" value="'+esc(p.nome?mlEmail(p.nome):'')+'" autocomplete="off"></label><label style="margin-top:8px;display:block">Senha do médico<input id="exl-se" type="password" autocomplete="new-password"></label>')+'<div id="exl-er" style="color:#b91c1c;font-size:14px;min-height:20px;margin:6px 0"></div>'+
+    (ehMedicoRestrito() ? '<div style="font-size:15px">Você está no seu login. Ao confirmar, o laudo é assinado por <b>'+esc(p.nome||'')+'</b>, '+conSigla(p.conselho)+' '+esc(p.numero||'')+'.</div>' : '<label>Login do médico<input id="exl-em" value="'+esc(p.nome?mlEmail(p.nome):'')+'" autocomplete="off"></label><label style="margin-top:8px;display:block">Senha do médico<input id="exl-se" type="password" autocomplete="new-password"></label>')+'<div id="exl-er" style="color:#b91c1c;font-size:14px;min-height:20px;margin:6px 0"></div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="bt g" onclick="exlFechar()">Cancelar</button><button class="bt" id="exl-ok">Assinar e gravar</button></div></form>'; setTimeout(()=>{ const e = document.getElementById('exl-se'); if(e) e.focus(); }, 50); }
 /* ===== v355 (Dr. Valdemir, 07/12/2026: esqueceu de escrever algo no laudo já assinado): CORRIGIR LAUDO. Reabre o texto, o MESMO médico assina de novo e nasce
    uma versão nova; a anterior fica guardada e marcada SUBSTITUÍDO (gatilho cpe_laudo_corrige). O laudo novo leva a linha "Laudo corrigido em…". ===== */
@@ -16388,7 +16393,7 @@ function cmImprimirCore(texto, tipo, crm, imgs){
   const ras = '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:4px;margin-bottom:8px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>';
   const cab = n => '<div class="cab"><div><b style="font-size:16px">IDAD Hospital Day</b><br><small>'+(n>1 ? 'Feira de Santana · BA' : IDAD_CONT.end+'<br>WhatsApp '+IDAD_CONT.zap+' · '+IDAD_CONT.site)+'</small>'+(n>1?'<br>'+esc(exa.slice(0,70)):'')+'</div><div style="text-align:right;font-size:12px"><b style="font-size:14px">'+nome+'</b><br>'+(P.prontuario?'Reg. '+esc(String(P.prontuario))+' · ':'')+(P.nascimento?'Nasc. '+dataBR(P.nascimento)+' · ':'')+(tipo==='atestado'?'Emitido em ':'')+dt.toLocaleDateString('pt-BR')+(n>1?'<br>'+esc(p.nome||'')+' · CRM '+esc(p.numero||'')+'/BA':'')+(pgs.length?'<br>Folha '+n+' de '+(pgs.length+1):'')+'</div></div>';
   w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(CM_NOME[tipo]||'Documento')+'</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:0;color:#111;font-kerning:none;text-rendering:optimizeSpeed;word-spacing:1px}.pg{padding:16mm 16mm 10mm}@page{size:A4;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e9f8a;padding-bottom:6px;margin-bottom:18px}.tx{white-space:pre-wrap;line-height:1.55;min-height:150mm}.pf{page-break-before:always;padding:9mm 12mm 0;box-sizing:border-box}.pf .cab{margin-bottom:8px}.gf{display:grid;grid-template-columns:repeat('+c+',1fr);gap:2mm 3mm}.if{text-align:center;page-break-inside:avoid;font-size:9.5px;line-height:1.15;overflow:hidden}.if div{padding-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.if img{width:'+(c===1?'117mm;margin:0 auto':'100%')+';height:'+hf+'mm;object-fit:contain;background:#000;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ass{page-break-inside:avoid;margin:40px auto 0;width:70%;border-top:1px solid #333;text-align:center;padding-top:4px}</style></head><body><div class="pg">'+(soVer?'<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:bold;text-align:center;padding:6px;margin-bottom:10px">RASCUNHO · SEM ASSINATURA · NÃO ENTREGAR AO PACIENTE</div>':'')+
-    cab(1)+'<div class="tx"'+(L.length?' style="min-height:120mm"':'')+'>'+cmTxtFmt(texto)+'</div><div class="ass">'+esc(p.nome||'')+'<br>CRM '+esc(p.numero||'')+'/BA</div></div>'+
+    cab(1)+'<div class="tx"'+(L.length?' style="min-height:120mm"':'')+'>'+cmTxtFmt(texto)+'</div><div class="ass">'+esc(p.nome||'')+'<br>'+conSigla(p.conselho)+' '+esc(p.numero||'')+'/BA</div></div>'+
     pgs.map((g,n)=>'<div class="pg pf">'+(soVer?ras:'')+cab(n+2)+'<div class="gf">'+g.map((x,q)=>'<div class="if"><img src="'+x.url+'"><div><b>'+(n*por+q+1)+'</b> · '+nome+(x.legenda?(c===1?' · ':'<br>')+esc(x.legenda):'')+'</div></div>').join('')+'</div></div>').join('')+'</body></html>');
   w.document.close();
   /* v372 (consultório da Dra. Mabel: "coloquei em imprimir e não está imprimindo"): no computador, documento sem fotos já abre a janela da impressora; a prévia (Ver) e o tablet seguem como antes */
