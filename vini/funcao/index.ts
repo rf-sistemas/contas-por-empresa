@@ -7,7 +7,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 
-const VERSAO = "vini-ponte v23 (21/11/2026)";
+const VERSAO = "vini-ponte v27 (10/12/2026)";
+// v27 (10/12/2026): GRUPO FINANCEIRO — a Vica escuta o grupo (vini_grupos), lê comprovante, lança sozinha (entre empresas: dos dois lados, em fin_intercompany) e confirma no grupo.
 // v23 (21/11/2026): arquivo GRANDE (mais de 8 MB) — o motor v4 sobe direto no armazenamento (acao upload_url) e manda só o caminho;
 //   pasta .zip com muitos arquivos é lida em partes de 15 (acao continuar_lote), com um resumo por parte. Limite: 300 arquivos por pasta.
 // v22 (21/11/2026): pasta compactada (.zip) — o Vini abre, tira cada PDF/foto de dentro e trata como se fossem mandados um por um (mesmo resumo).
@@ -1003,6 +1004,182 @@ async function aplicarMarcas(acao: any, contato: any): Promise<string> {
   return `✅ Gravado: ${nO} na *Obra do IDAD*, ${nP} como *pessoal*${area ? ` (${area.nome})` : ""}, ${nE} em outros CNPJs.${resto ? `\n${resto} ficaram no *Apontar depois* (dá para separar pela tela).` : ""}` + (avisos.length ? "\n" + avisos.map((a) => "⚠️ " + a).join("\n") : "");
 }
 
+
+/* ---------- v27 (10/12/2026): GRUPO FINANCEIRO — a Vica escuta o grupo inteiro, lê comprovante e lança sozinha ----------
+   Pedido do Renato (10/12): no grupo FINANCEIRO (Vinicius, Neuza, Carol, Renato) a Vica pega cada comprovante/mensagem de
+   transferência e já lança no sistema, discriminado, e confirma no grupo. Autonomia para lançar; pergunta só se tiver dúvida.
+   Sem data/comprovante: lança assim mesmo e responde "valor lançado, preciso do comprovante e da data".
+   Entre empresas do grupo (ex.: CMVR → IDAD): lança dos dois lados (saída e entrada) e liga em fin_intercompany.
+   Item = comprovante + o texto que a pessoa manda junto ou logo depois (até ~70 s). Grupos ouvidos: tabela vini_grupos. */
+const FIN_ESPERA = 70000;
+const CAT_IC: Record<string, [string, string]> = {
+  emprestimo: ["Empréstimo concedido", "Empréstimo recebido"],
+  devolucao: ["Devolução de empréstimo", "Empréstimo devolvido"],
+  aporte: ["Aporte enviado", "Aporte recebido"],
+  transferencia: ["Transferência entre empresas", "Transferência entre empresas"],
+};
+const PROMPT_COMP = `Voce le um COMPROVANTE bancario (Pix, TED, DOC, boleto pago, deposito) mandado num grupo de WhatsApp do financeiro.
+Responda SOMENTE JSON:
+{"eh_comprovante":true,"tipo":"pix|ted|doc|boleto|deposito|outro","valor":0,"data":"AAAA-MM-DD ou null","hora":"HH:MM ou vazio",
+ "pagador_nome":"","pagador_doc":"so numeros (CNPJ/CPF, pode vir mascarado)","recebedor_nome":"","recebedor_doc":"so numeros","pix_id":"ID/E2E da transacao ou vazio","banco_pagador":"","resumo":"1 frase"}
+Se a imagem NAO for comprovante de pagamento/transferencia, responda {"eh_comprovante":false,"resumo":"o que e"}.`;
+async function lerComprovante(b64: string, mime: string) {
+  const anexo = /pdf/i.test(mime) ? { type: "file", file: { filename: "comprovante.pdf", file_data: `data:application/pdf;base64,${b64}` } }
+    : { type: "image_url", image_url: { url: `data:${mime};base64,${b64}`, detail: "high" } };
+  const msg = await ia([{ role: "user", content: [{ type: "text", text: PROMPT_COMP }, anexo] }], undefined, true, MODELO_LEITURA, { ferramenta: "comprovante" });
+  try { return JSON.parse(String(msg?.content || "").replace(/^```json|```$/g, "")); } catch { return { eh_comprovante: false, resumo: "não consegui ler" }; }
+}
+const PROMPT_FIN = (emp: string, rg: string) => `Voce e a Vica, do financeiro do Sistema MR. Voce le o que foi mandado no grupo FINANCEIRO (comprovante lido + texto da pessoa + conversa recente) e decide o que LANCAR.
+EMPRESAS DO GRUPO (CNPJs da casa): ${emp}
+Responda SOMENTE JSON: {"ignorar":false,"duvida":"pergunta curta ou vazio","lancamentos":[{"natureza":"emprestimo|devolucao|aporte|transferencia|pagamento|recebimento","de":"empresa do grupo que PAGOU (apelido) ou vazio","para":"empresa do grupo que RECEBEU (apelido) ou vazio","contraparte":"nome de quem paga/recebe quando NAO e do grupo","valor":0,"data":"AAAA-MM-DD ou null","descricao":"curta, ex.: Emprestimo CMVR para IDAD","do_comprovante":true,"so_total":false}]}
+REGRAS:
+- Comprovante entre duas empresas do grupo = um lancamento com "de" e "para". A natureza vem do texto (emprestimo, devolucao, aporte); sem pista use "transferencia".
+- Pagamento de uma empresa do grupo para fora = "pagamento" (de = empresa, contraparte = quem recebeu). Recebimento de fora = "recebimento".
+- Valores citados no texto SEM comprovante (ex.: "Anteriores 5.000 / 20.000") sao lancamentos separados com do_comprovante=false e data null, com o mesmo de/para do assunto.
+- "Total", "total investido", "soma", "saldo" e afins sao so_total=true (NAO lancar, so conferir).
+- Valores em formato brasileiro: 40.000 = 40000; 1.234,56 = 1234.56.
+- Conversa que nao manda lancar nada (pergunta, comentario, cobranca, "ok") => {"ignorar":true}.
+- So pergunte (duvida) se nao der para saber a empresa do grupo ou o valor. Nunca invente empresa.
+REGRAS APRENDIDAS: ${rg || "(nenhuma)"}`;
+async function grupoOuvido(chat: string) { const { data } = await sb.from("vini_grupos").select("modo,ativo").eq("chat", chat).maybeSingle(); return data?.ativo ? data : null; }
+function acharEmpresa(lista: any[], nome: string, doc = "") {
+  const d = so(doc);
+  if (d.length >= 8) { const x = lista.find((e) => so(e.cnpj) && (so(e.cnpj) === d || (d.length < 14 && so(e.cnpj).startsWith(d.slice(0, 8))))); if (x) return x; }
+  const n = norm(nome); if (!n) return null;
+  return lista.find((e) => norm(e.apelido) === n) || lista.find((e) => norm(e.nome) === n)
+    || lista.find((e) => norm(e.apelido).length >= 3 && (` ${n} `.includes(` ${norm(e.apelido)} `) || n.startsWith(norm(e.apelido))))
+    || lista.find((e) => nomeParecido(e.nome, nome) && norm(e.nome).split(" ")[0] === n.split(" ")[0]) || null;
+}
+async function acharMov(tipo: string, empresa_id: string, valor: number, data: string | null) {
+  if (!data) return null;
+  const d0 = new Date(Date.parse(data) - 2 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(data) + 2 * 864e5).toISOString().slice(0, 10);
+  const { data: ms } = await sb.from("movimentos").select("id,empresa_id,categoria,observacao").eq("tipo", tipo).eq("valor", valor).eq("pessoal", false).gte("data_movimento", d0).lte("data_movimento", d1).or(`empresa_id.eq.${empresa_id},empresa_id.is.null`).limit(5);
+  for (const m of ms || []) {
+    const { count } = await sb.from("fin_intercompany").select("id", { count: "exact", head: true }).or(`mov_saida_id.eq.${m.id},mov_entrada_id.eq.${m.id}`);
+    if (!count) return m;
+  }
+  return null;
+}
+async function gravarMov(tipo: string, emp: any, outro: { nome: string; cnpj?: string }, valor: number, data: string | null, cat: string, desc: string, obs: string, anexo: string | null, pendente: boolean) {
+  const dia = data || hojeBahia();
+  const achado = await acharMov(tipo, emp.id, valor, data);   // extrato já importado: liga em vez de duplicar
+  if (achado) {
+    await sb.from("movimentos").update({ empresa_id: emp.id, categoria: cat, observacao: ((achado.observacao ? achado.observacao + " | " : "") + obs).slice(0, 1000), ...(anexo ? { anexo_path: anexo, anexo_nome: "comprovante (grupo FINANCEIRO)" } : {}), atualizado_em: new Date().toISOString() }).eq("id", achado.id);
+    return achado.id;
+  }
+  const { data: m, error } = await sb.from("movimentos").insert({ tipo, empresa_id: emp.id, descricao: desc, fornecedor: outro.nome, cnpj_fornecedor: outro.cnpj || null, categoria: cat, valor, data_movimento: dia, pago: true, data_pagamento: dia,
+    anexo_path: anexo, anexo_nome: anexo ? "comprovante (grupo FINANCEIRO)" : null, lido_por_ia: true, observacao: obs.slice(0, 1000), conferir: pendente }).select("id").single();
+  if (error) throw new Error("movimento: " + error.message);
+  return m.id;
+}
+async function lancarFin(item: any, contato: any): Promise<string> {
+  const emps = ((await sb.from("empresas").select("id,nome,apelido,cnpj,ativo")).data || []).filter((e: any) => e.ativo !== false);
+  const empTxt = emps.map((e: any) => `${e.apelido || e.nome} (${e.nome}, CNPJ ${e.cnpj || "?"})`).join("; ");
+  const { data: hist } = await sb.from("vini_mensagens").select("direcao,autor_nome,texto").eq("chat", item.chat).order("em", { ascending: false }).limit(8);
+  const conversaTxt = (hist || []).reverse().map((h: any) => `${h.direcao === "saida" ? "Vica" : h.autor_nome || "pessoa"}: ${String(h.texto || "").replace(ASSINA, "").slice(0, 300)}`).join("\n");
+  const entradaTxt = `COMPROVANTE LIDO: ${item.comp ? JSON.stringify(item.comp) : "(nenhum)"}\nTEXTO DE ${contato.nome}: ${item.legenda || "(nenhum)"}\nCONVERSA RECENTE DO GRUPO:\n${conversaTxt}\nHOJE: ${hojeBahia()}`;
+  const msg = await ia([{ role: "system", content: PROMPT_FIN(empTxt, await regras()) }, { role: "user", content: entradaTxt }], undefined, true, MODELO_CONVERSA, { chat: item.chat, quem: contato.nome, ferramenta: "financeiro_grupo" });
+  let r: any; try { r = JSON.parse(String(msg?.content || "").replace(/^```json|```$/g, "")); } catch { r = { duvida: "Não entendi o que lançar. Pode explicar em uma linha (de qual empresa, para quem, valor)?" }; }
+  if (r.ignorar || !(r.lancamentos || []).length) {
+    if (r.duvida) { await sb.from("vini_fin_itens").update({ status: "duvida", resultado: r.duvida }).eq("id", item.id); return "❓ " + r.duvida; }
+    await sb.from("vini_fin_itens").update({ status: "ignorado" }).eq("id", item.id); return "";
+  }
+  const linhas: string[] = [], pares = new Set<string>(); let falta = false, totalInf = 0;
+  const comp = item.comp || {};
+  for (const l of r.lancamentos) {
+    const valor = Math.round((+l.valor || 0) * 100) / 100; if (!valor) continue;
+    if (l.so_total) { totalInf = valor; continue; }
+    const usaComp = !!l.do_comprovante && !!item.comp;
+    const data = (usaComp ? comp.data : null) || l.data || null;
+    const pix = usaComp && comp.pix_id ? String(comp.pix_id).replace(/\s/g, "") : null;
+    const anexo = usaComp ? item.path : null;
+    const de = acharEmpresa(emps, l.de, usaComp ? comp.pagador_doc : ""), para = acharEmpresa(emps, l.para, usaComp ? comp.recebedor_doc : "");
+    const nat = String(l.natureza || "transferencia");
+    const quem = `${contato.nome} no grupo FINANCEIRO`;
+    if (de && para && de.id !== para.id) {
+      const cats = CAT_IC[nat] || CAT_IC.transferencia, rot = `${de.apelido || de.nome} → ${para.apelido || para.nome}`;
+      pares.add(de.id + "|" + para.id);
+      if (pix) { const { data: ja } = await sb.from("fin_intercompany").select("id").eq("pix_id", pix).maybeSingle(); if (ja) { linhas.push(`♻️ ${rot} · ${brl(valor)} já estava lançado (mesmo comprovante).`); continue; } }
+      // completa um lançamento antigo que estava sem data/comprovante
+      const { data: abertos } = await sb.from("fin_intercompany").select("*").eq("de_empresa_id", de.id).eq("para_empresa_id", para.id).eq("valor", valor).order("id");
+      const pend = (abertos || []).find((x: any) => (x.sem_comprovante || x.sem_data) && usaComp);
+      if (pend) {
+        await sb.from("fin_intercompany").update({ data, pix_id: pix, comprovante_path: anexo, sem_data: !data, sem_comprovante: !anexo, atualizado_em: new Date().toISOString() }).eq("id", pend.id);
+        const up: any = { conferir: !anexo || !data, ...(anexo ? { anexo_path: anexo, anexo_nome: "comprovante (grupo FINANCEIRO)" } : {}), ...(data ? { data_movimento: data, data_pagamento: data } : {}) };
+        await sb.from("movimentos").update(up).in("id", [pend.mov_saida_id, pend.mov_entrada_id].filter(Boolean));
+        linhas.push(`📎 ${rot} · *${brl(valor)}*: comprovante${data ? " e data (" + dbr(data) + ")" : ""} anexados ao lançamento que estava pendente.`); continue;
+      }
+      if (data && (abertos || []).some((x: any) => x.data && Math.abs(Date.parse(x.data) - Date.parse(data)) <= 2 * 864e5)) { linhas.push(`♻️ ${rot} · ${brl(valor)} de ${dbr(data)} já estava lançado.`); continue; }
+      const semDado = !data || !anexo;
+      const obs = `${l.descricao || cats[0]} — lançado pela Vica (${quem})${item.legenda ? ': "' + item.legenda.slice(0, 200) + '"' : ""}${pix ? " · Pix " + pix : ""}${semDado ? " · AGUARDANDO " + [!anexo ? "COMPROVANTE" : "", !data ? "DATA" : ""].filter(Boolean).join(" E ") : ""}`;
+      const ms = await gravarMov("saida", de, { nome: para.nome, cnpj: para.cnpj }, valor, data, cats[0], `${cats[0]} — ${para.apelido || para.nome}`, obs, anexo, semDado);
+      const me = await gravarMov("entrada", para, { nome: de.nome, cnpj: de.cnpj }, valor, data, cats[1], `${cats[1]} — ${de.apelido || de.nome}`, obs, anexo, semDado);
+      await sb.from("fin_intercompany").insert({ de_empresa_id: de.id, para_empresa_id: para.id, valor, data, natureza: CAT_IC[nat] ? nat : "transferencia", descricao: l.descricao || null, mov_saida_id: ms, mov_entrada_id: me, comprovante_path: anexo, pix_id: pix, sem_data: !data, sem_comprovante: !anexo, chat: item.chat, autor: item.autor, autor_nome: contato.nome });
+      if (semDado) falta = true;
+      linhas.push(`✅ *Lançado* — ${rot} · *${brl(valor)}*${data ? " · " + dbr(data) : " · _sem data_"} · ${cats[0].replace(" concedido", "").replace(" enviado", "")}${semDado ? " ⚠️ *preciso do comprovante e da data*" : " · comprovante ✓"}`);
+      continue;
+    }
+    const emp = nat === "recebimento" ? (para || de) : (de || para);
+    if (!emp) { await sb.from("vini_fin_itens").update({ status: "duvida", resultado: "empresa" }).eq("id", item.id); linhas.push(`❓ ${brl(valor)}${l.contraparte ? " (" + l.contraparte + ")" : ""}: de qual empresa do grupo é? (${emps.map((e: any) => e.apelido || e.nome).join(", ")})`); continue; }
+    const tipo = nat === "recebimento" || (!de && para) ? "entrada" : "saida";
+    const outroNome = l.contraparte || (tipo === "saida" ? comp.recebedor_nome : comp.pagador_nome) || "—";
+    const outroDoc = so(tipo === "saida" ? comp.recebedor_doc : comp.pagador_doc);
+    const semDado = !data || !anexo;
+    const obs = `${l.descricao || ""} — lançado pela Vica (${quem})${item.legenda ? ': "' + item.legenda.slice(0, 200) + '"' : ""}${pix ? " · Pix " + pix : ""}${semDado ? " · AGUARDANDO COMPROVANTE/DATA" : ""}`;
+    await gravarMov(tipo, emp, { nome: outroNome, cnpj: outroDoc.length === 14 ? outroDoc : undefined }, valor, data, tipo === "saida" ? "Pagamento" : "Recebimento", l.descricao || `${tipo === "saida" ? "Pagamento a" : "Recebido de"} ${outroNome}`, obs, anexo, semDado);
+    if (semDado) falta = true;
+    linhas.push(`✅ *Lançado* — ${emp.apelido || emp.nome} · ${tipo === "saida" ? "saída para" : "entrada de"} ${outroNome} · *${brl(valor)}*${data ? " · " + dbr(data) : " · _sem data_"}${semDado ? " ⚠️ *preciso do comprovante e da data*" : ""}`);
+  }
+  for (const p of pares) {
+    const [a, b] = p.split("|");
+    const { data: rs } = await sb.from("fin_intercompany").select("valor,natureza,de_empresa_id").or(`and(de_empresa_id.eq.${a},para_empresa_id.eq.${b}),and(de_empresa_id.eq.${b},para_empresa_id.eq.${a})`);
+    let tot = 0; for (const x of rs || []) { if (x.de_empresa_id === a && x.natureza !== "devolucao") tot += +x.valor; if (x.de_empresa_id === b && x.natureza === "devolucao") tot -= +x.valor; }
+    const ea = emps.find((e: any) => e.id === a), eb = emps.find((e: any) => e.id === b);
+    linhas.push(`📊 Total ${ea?.apelido || ea?.nome} → ${eb?.apelido || eb?.nome}: *${brl(tot)}*${totalInf && Math.abs(totalInf - tot) > 0.01 ? ` (vocês citaram ${brl(totalInf)} — confere?)` : ""}`);
+  }
+  if (falta) linhas.push("_Quando tiver o comprovante, é só mandar aqui que eu anexo e acerto a data._");
+  if (r.duvida && linhas.every((x) => !x.startsWith("❓"))) linhas.push("❓ " + r.duvida);
+  await sb.from("vini_fin_itens").update({ status: linhas.some((x) => x.startsWith("❓")) ? "duvida" : "processado", resultado: linhas.join("\n").slice(0, 2000) }).eq("id", item.id);
+  return linhas.join("\n");
+}
+function agendarFin(id: number, contato: any) {
+  // @ts-ignore EdgeRuntime existe no Supabase
+  EdgeRuntime.waitUntil((async () => {
+    await new Promise((ok) => setTimeout(ok, FIN_ESPERA));
+    const { data: it } = await sb.from("vini_fin_itens").select("*").eq("id", id).maybeSingle();
+    if (!it || it.status !== "aberto" || Date.now() - Date.parse(it.ultimo_em) < FIN_ESPERA - 3000) return;   // chegou texto depois: o último agendamento processa
+    const { count } = await sb.from("vini_fin_itens").update({ status: "processando" }, { count: "exact" }).eq("id", id).eq("status", "aberto");
+    if (!count) return;
+    try { const t = await lancarFin(it, contato); if (t) await sb.from("vini_saida").insert({ chat: it.chat, texto: t }); }
+    catch (e) { await sb.from("vini_fin_itens").update({ status: "erro", resultado: String((e as Error).message).slice(0, 500) }).eq("id", id); await erro("ferramenta_falhou", { chat: it.chat, quem: contato.nome, ferramenta: "financeiro_grupo", detalhe: (e as Error).message });
+      await sb.from("vini_saida").insert({ chat: it.chat, texto: "⚠️ Não consegui lançar esse comprovante (" + String((e as Error).message).slice(0, 120) + "). A equipe técnica vai ver." }); }
+  })());
+}
+const TEM_VALOR = /(\d{1,3}(\.\d{3})+(,\d{2})?|\d+,\d{2}|\b\d{3,}\b|\bmil\b|\bk\b)/i;
+async function financeiroGrupo(b: any, chat: string, autor: string, contato: any, texto: string): Promise<string[] | null> {
+  const mime = String(b.midia?.mime || "");
+  if (b.midia && (/^image\//.test(mime) || /pdf/i.test(mime))) {
+    const comp = await lerComprovante(b.midia.b64, mime);
+    if (!comp?.eh_comprovante) return b.mencionado ? null : [];
+    const ext = /pdf/i.test(mime) ? "pdf" : /png/i.test(mime) ? "png" : "jpg", path = `vini/financeiro/${crypto.randomUUID()}.${ext}`;
+    await sb.storage.from("notas").upload(path, b64bytes(b.midia.b64), { contentType: mime });
+    const { data: it } = await sb.from("vini_fin_itens").insert({ chat, autor, autor_nome: contato.nome, path, mime, comp, legenda: texto || null }).select("id").single();
+    agendarFin(it.id, contato); return [];
+  }
+  if (b.midia || !texto) return b.mencionado ? null : [];
+  // texto logo depois do comprovante (até 3 min) = legenda dele
+  const { data: ab } = await sb.from("vini_fin_itens").select("id,legenda,status").eq("chat", chat).eq("autor", autor).in("status", ["aberto", "duvida"]).gte("ultimo_em", new Date(Date.now() - (3 * 60e3)).toISOString()).order("id", { ascending: false }).limit(1).maybeSingle();
+  const { data: dv } = ab ? { data: null } : await sb.from("vini_fin_itens").select("id,legenda,status").eq("chat", chat).eq("status", "duvida").gte("ultimo_em", new Date(Date.now() - 30 * 60e3).toISOString()).order("id", { ascending: false }).limit(1).maybeSingle();
+  const alvo = ab || dv;
+  if (alvo) {
+    await sb.from("vini_fin_itens").update({ legenda: ((alvo.legenda ? alvo.legenda + "\n" : "") + texto).slice(0, 1500), status: "aberto", ultimo_em: new Date().toISOString() }).eq("id", alvo.id);
+    agendarFin(alvo.id, contato); return [];
+  }
+  if (!TEM_VALOR.test(texto)) return b.mencionado ? null : [];
+  const { data: it } = await sb.from("vini_fin_itens").insert({ chat, autor, autor_nome: contato.nome, legenda: texto }).select("id").single();
+  agendarFin(it.id, contato); return [];
+}
+
 /* ---------- Mensagem recebida ---------- */
 // info (v12): o handler lê info.voz (responder também em áudio) e info.audio (a pessoa mandou áudio)
 async function entrada(b: any, info: any = {}): Promise<string[]> {
@@ -1021,6 +1198,10 @@ async function entrada(b: any, info: any = {}): Promise<string[]> {
   if (st?.pausado) return [];
   const { data: cts } = await sb.from("vini_contatos").select("*").in("telefone", variantes(autor)).eq("ativo", true).limit(1);
   const contato = cts?.[0] || null;
+  if (grupo && contato && !ehAudio && (await grupoOuvido(chat))?.modo === "financeiro") {   // v27: grupo FINANCEIRO, a Vica lança sozinha
+    const rf = await financeiroGrupo(b, chat, autor, contato, texto);
+    if (rf) return rf;
+  }
   if (grupo && !b.mencionado) return [];                             // em grupo, só quando chamado ("Vini" ou @)
   if (!contato) {
     if (grupo) return [];

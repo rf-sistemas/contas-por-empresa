@@ -1,0 +1,30 @@
+MOTOR DA VICA (ex-Vini) — atualização v5 (10/12/2026): ESCUTAR O GRUPO FINANCEIRO
+====================================================================================
+Para quem tem acesso à VPS (srv2021578, pasta /opt/vini, serviço "vini" do systemd).
+NÃO mexe no Ravi. Leva uns 3 minutos. Faça sobre o vini.js que está na VPS (v4). NÃO troque o arquivo inteiro.
+
+O que muda: hoje o motor descarta toda mensagem de grupo que não chama "Vini" (linha "if (grupo && !mencionado) return;").
+Por isso a Vica não vê os comprovantes do grupo FINANCEIRO. No v5 ela recebe TUDO desse grupo (só dele) e também
+atende quando chamam "Vica". A ponte (vini-ponte v27, já no ar) lê o comprovante, lança e confirma no grupo.
+
+1) Trocar a linha da VERSAO por:
+   const VERSAO = 'motor-vini v5 (10/12/2026)';   // v5: escuta inteiro o grupo FINANCEIRO (VINI_OUVIR) e atende "Vica"
+
+2) Logo ABAIXO da linha da VERSAO, colar:
+   const OUVIR = new Set((process.env.VINI_OUVIR || '120363416696864799@g.us').split(',').map((s) => s.trim()).filter(Boolean));
+
+3) Dentro de recebida(m), trocar:
+      const mencionado = /\bvini\b/i.test(texto) || mencoes.some(...);
+   para (só a regex muda):
+      const mencionado = /\b(vini|vica)\b/i.test(texto) || mencoes.some(j => (eu && j.startsWith(eu)) || (euLid && j.startsWith(euLid)));
+
+4) Logo abaixo, trocar:
+      if (grupo && !mencionado) return;
+   por:
+      if (grupo && !mencionado && !OUVIR.has(chat)) return;   // v5: grupo FINANCEIRO chega inteiro
+
+Depois:  systemctl restart vini   e   journalctl -u vini -n 30   (deve aparecer "motor-vini v5 ... iniciando").
+Teste: no grupo FINANCEIRO, mandar um comprovante de Pix entre duas empresas do grupo com a legenda
+"teste empréstimo". Em ~1 min a Vica responde "✅ Lançado — ...". (Depois apagar o teste no sistema.)
+Outro grupo para ouvir: acrescentar o id em VINI_OUVIR (separado por vírgula) no arquivo de ambiente do serviço
+E cadastrar o grupo na tabela vini_grupos do Supabase do MR.
