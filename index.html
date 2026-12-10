@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v459">
+<meta name="rf-versao" content="v460">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v459',
+  versao : 'v460',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5700,7 +5700,10 @@ const PAC_ABAS = {
 };
 const PAC_BOTOES = [['dados','Dados Complementares'],['conv2','Conv. Secundário'],['guias','Guias'],['prontuario','Prontuário'],['quest','Questionários'],['acomp','Acompanhantes'],['trat','Trat. Ambulatorial']];
 function pacTodosCampos(){ const r=[]; PAC_LINHAS.forEach(l=>{ if(Array.isArray(l)) l.forEach(c=>r.push(c)); }); Object.values(PAC_ABAS).forEach(a=>a[1].forEach(l=>l.forEach(c=>r.push(c)))); return r; }
-function pacConvenios(){ const v = {}; ['SUS','Particular'].concat(S.idad.pac.map(x=>x.convenio), S.idad.pac.map(x=>x.conv2)).forEach(c=>{ if(c) v[c]=1; }); return Object.keys(v).sort(); }
+/* v460 (Renato 10/12/2026: "não está aparecendo para a Sandra Vasconcelos a opção dos planos"): a lista do Conv. da ficha vinha só dos pacientes
+   já carregados na tela (o login mestre carrega muitos, os outros quase nenhum). Agora traz sempre os 41 convênios ativos do Smart (cnv_stat = A). */
+const SMART_CNV_ATIVOS = ['46','2','76','57','38','84','48','49','6','7','92','86','79','70','63','99S','13','52','802','88','1','123','66','25','500','72','91','32','1C','58','42','501','845','61','55','85','83','82','102','56','87'];
+function pacConvenios(){ const v = {}; ['SUS','Particular'].concat(SMART_CNV_ATIVOS.map(c=>SMART_CNV[c]), S.idad.pac.map(x=>x.convenio), S.idad.pac.map(x=>x.conv2)).forEach(c=>{ if(c) v[c]=1; }); return Object.keys(v).sort(); }
 /* v151 (Renato/Sandra, 24/11/2026): campos obrigatórios em AMARELO, como no Smart; ao preencher ficam VERDE-CLARO.
    CID passa a ser obrigatório. Os campos do convênio só cobram quando o paciente tem convênio (particular não). */
 const PAC_OBRIG = ['nome_mae','estado_civil','rg_orgao','rg_uf','celular','endereco','bairro','cidade'];
