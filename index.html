@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v450">
-<meta name="rf-afeta" content="idad">
+<meta name="rf-versao" content="v451">
+<meta name="rf-afeta" content="todos">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -94,6 +94,10 @@
   header.top{background:var(--carvao);border-bottom:1px solid var(--linha);position:sticky;top:0;z-index:40}
   .topin{max-width:1280px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .marca{display:flex;align-items:center;gap:9px}
+  .mr-sol-g{display:block;width:78px;max-width:30vw;height:auto;margin:0 auto 16px;opacity:.7}
+  .mr-sol-t{display:block;height:12px;width:auto;align-self:flex-end;margin-bottom:5px;opacity:.65}
+  body[data-tema="escuro"] .mr-sol-g,body[data-tema="escuro"] .mr-sol-t{background:#f2f6fb;border-radius:10px;padding:4px 8px}
+  @media (max-width:600px){ .mr-sol-t{height:10px} }
   .marca b{font-size:16px;letter-spacing:.5px}
   .marca span{font-weight:300;letter-spacing:2px;font-size:11px;color:var(--fraco);display:block}
   .quem{margin-left:auto;text-align:right;font-size:12px;color:var(--fraco)}
@@ -322,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v450',
+  versao : 'v451',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -383,9 +387,8 @@ async function iniciar(){
 
   if(CFG.anon.indexOf('COLE_AQUI')===0){
     document.getElementById('app').innerHTML =
-      '<div class="login"><div style="margin-bottom:14px">'+marcaSVG(64)+'</div>'+
-      '<h2 style="margin:0 0 2px;letter-spacing:.5px">SISTEMA MR</h2>'+
-      '<div style="color:var(--fraco);font-size:12px;letter-spacing:2px;margin-bottom:18px">'+SISTEMA.casa.toUpperCase()+'</div>'+
+      '<div class="login"><div style="margin-bottom:8px">'+marcaSVG(120)+'</div>'+
+      '<img src="marca/solutions.png?v=451" class="mr-sol-g" alt="Solutions — Tecnologia e Inteligência Artificial">'+
       '<div class="card">'+
         '<h3 style="margin-top:0">Primeira vez neste aparelho</h3>'+
         '<div class="aviso">Cole a chave <b>anon public</b> do projeto. Ela fica guardada aqui e você não precisa fazer isso de novo.<br>'+
@@ -780,7 +783,7 @@ function renderBase(){
   const nf = fila().length;
   app.innerHTML =
     '<header class="top"><div class="topin">'+
-      '<div class="marca" style="cursor:pointer" onclick="irPara(\'inicio\')">'+marcaSVG(38)+'<div><b>SISTEMA MR</b><span>'+SISTEMA.casa.toUpperCase()+'</span></div></div>'+
+      '<div class="marca" style="cursor:pointer" onclick="irPara(\'inicio\')">'+marcaSVG(46)+'<img src="marca/solutions-texto.png?v=451" class="mr-sol-t" alt="Solutions"></div>'+
       '<button class="bt g mini" style="margin-left:auto" onclick="atualizarAgora()" title="Buscar dados novos">⟳</button>'+
       '<button class="bt g mini" style="margin-left:6px" onclick="trocarTema()" title="Claro / escuro">'+(temaAtual()==='escuro'?'☀ claro':'🌙 escuro')+'</button>'+
       '<div class="quem" style="margin-left:12px"><b>'+esc(S.perfil? (S.perfil.nome||S.perfil.email) : '')+'</b>'+
@@ -865,8 +868,8 @@ function mfaDigitou(i){
 function mfaVerChave(){ const d=document.getElementById('mfa-chave'); if(d) d.style.display = d.style.display==='none' ? 'block' : 'none'; }
 function telaMfa(){
   const m = S.mfa, cad = m.fase==='cadastro', cel = mfaCelular();
-  const topo = '<div style="margin-bottom:12px;display:flex;justify-content:center">'+marcaSVG(56)+'</div>'+
-    '<h2 style="margin:0 0 2px;letter-spacing:.5px">SISTEMA MR</h2>'+
+  const topo = '<div style="margin-bottom:8px;display:flex;justify-content:center">'+marcaSVG(104)+'</div>'+
+    '<img src="marca/solutions.png?v=451" class="mr-sol-g" alt="Solutions — Tecnologia e Inteligência Artificial">'+
     '<div style="color:var(--fraco);font-size:12px;letter-spacing:2px;margin-bottom:16px">VERIFICAÇÃO EM DUAS ETAPAS</div>'+
     (S.msg? '<div class="'+S.msgTipo+'">'+esc(S.msg)+'</div>' : '');
   if(m.fase==='erro') return '<div class="login">'+topo+'<div class="card"><div class="aviso">Não foi possível abrir a verificação: '+esc(m.msg)+'</div>'+
@@ -905,9 +908,8 @@ function telaMfa(){
 }
 function telaLogin(){
   return '<div class="login">'+
-    '<div style="margin-bottom:14px;display:flex;justify-content:center">'+marcaSVG(64)+'</div>'+
-    '<h2 style="margin:0 0 2px;letter-spacing:.5px">SISTEMA MR</h2>'+
-    '<div style="color:var(--fraco);font-size:12px;letter-spacing:2px;margin-bottom:18px">'+SISTEMA.casa.toUpperCase()+'</div>'+
+    '<div style="margin-bottom:8px;display:flex;justify-content:center">'+marcaSVG(120)+'</div>'+
+    '<img src="marca/solutions.png?v=451" class="mr-sol-g" alt="Solutions — Tecnologia e Inteligência Artificial">'+
     (S.msg? '<div class="'+S.msgTipo+'">'+esc(S.msg)+'</div>' : '')+
     '<div class="card">'+
       '<label>E-mail</label><input id="lg-email" type="email" autocomplete="username">'+
@@ -1164,6 +1166,8 @@ function mresBloco(tipo){ const L = mresDe(tipo), adm = pesAdmin(), ent = tipo==
     '<div class="bxs">'+L.map(cx).join('')+(adm ? vazio : (L.length ? '' : vazio))+'</div>'; }
 function telaMrFin(){ if(S.mres.lista===null){ mresCarregar(); return '<div class="vazio">Carregando…</div>'; }
   return (S.mres.ed ? mresEdHtml() : '')+mresBloco('entrada')+mresBloco('saida'); }
+/* v451 (Renato 09/12/2026: "o MR continua, o que está circulado de vermelho será essa"): o texto SISTEMA MR / RF SISTEMAS sai e entra a logo Solutions
+   (marca/solutions.png no login e na verificação em duas etapas; marca/solutions-texto.png no topo). A logo MR continua. */
 /* v450 (Renato 09/12/2026): cartão Captura de imagens ganha o ícone 3D da câmera (icones/cap.webp), no padrão dos outros cartões do IDAD. */
 /* v449 (Renato 09/12/2026: "IDAD I será EMPRÉSTIMOS, DR EUGÊNIO e CARTÕES, são três abas"): cada módulo pode ter abas (mr_es_abas). Ainda sem dados. */
 S.mres.abas = {}; S.mres.aba = {}; S.mres.edA = null;
