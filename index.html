@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v454">
+<meta name="rf-versao" content="v455">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v454',
+  versao : 'v455',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6458,6 +6458,7 @@ async function osGravar(quieto){ if(document.getElementById('osag-win')) return 
   if(!quieto) aviso('✔ OS nº '+a.os_numero+' gravada.');
   osMedSolGuardar(e);   // v210: médico de fora digitado com CRM fica cadastrado
   osBaixaKit(a.id);   // v207: exame executado → saída do kit da farmácia (uma vez por OS)
+  if(_osEd.guia_id) await osGuiaSync(_osEd, quieto);   // v455: guia aberta acompanha a OS
   pacDesenhar(p.id); return a;
 }
 /* v207 (Renato 01/12/2026: "o certo é juntar as duas partes"): como no Smart, a farmácia sabe pelo código do exame qual kit usar.
@@ -6497,13 +6498,16 @@ async function osGuiaImprimir(){ const e = _osEd, p = _pacReg; if(!e || !p) retu
   if(e.itens.some(x=>x.itemId && x.itemId===agAdmIt())) return aviso('Motivo sem cobrança não tem guia. Se virou consulta ou exame, troque o procedimento na OS.','erro');
   if(!e.itens.some(x=>(tissIt(x.itemId)||{}).tipo==='proc')) return aviso('Lance o procedimento na OS antes de imprimir a guia.','erro');
   if(!S.tiss.contratos.some(c=>c.operadora_id===opId)) return aviso('Os dados do IDAD neste convênio não carregaram. Aperte F5 e abra a OS de novo.','erro');
-  const g = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null; let f;
-  if(g && g.dados && g.dados.form) f = Object.assign({}, g.dados.form, { numeroGuia:g.numero_guia_prestador });
+  let g = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null, f;
+  if(g && g.status==='aberta' && !g.pre_fatura_id){ const a = await osGravar(true); if(!a) return; g = S.tiss.guias.find(x=>x.id===_osEd.guia_id) || g; }   // v455: a guia aberta sai com o valor real da OS
+  if(g && g.dados && g.dados.form){ f = Object.assign({}, g.dados.form, { numeroGuia:g.numero_guia_prestador });
+    const tOs = tissN((_osEd||e).itens.filter(x=>x.itemId).reduce((t,x)=>t+(+x.valor||0)*(+x.qtd||1),0)), tG = tissN(+g.valor_total||0);
+    if(Math.abs(tOs-tG)>0.009) f._aviso = 'Atenção: a OS soma '+brl(tOs)+' e esta guia está com '+brl(tG)+'. '+(g.status!=='aberta'||g.pre_fatura_id ? 'A guia já está na Pré-Fatura/lote e não muda sozinha: tire da Pré-Fatura para corrigir.' : 'Confira os itens da OS e grave de novo.'); }
   else { await osTipoAuto(); const a = await osGravar(true); if(!a) return; const ct = S.tiss.contratos.find(c=>c.operadora_id===opId && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===opId), procs = [], desps = [], cp = /^Planserv/i.test(tissOp(opId).nome||'') ? '00014302' : '10101012';
     e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId)||{}; let id = tissCobr(opId, x.itemId); if(tissSemCobr(it)) id = (S.tiss.itens.find(i=>i.codigo===cp && i.tabela==='22')||{ id }).id; (it.tipo!=='proc' ? desps : procs).push({ itemId:id, qtd:x.qtd||1, valor:x.valor, red:x.red||1 }); });
     f = Object.assign({ opId, ctId:ct.id, tipo: procs.length===1 && !desps.length && osEhConsulta(e) ? 'consulta' : 'sadt' }, osFormDe(e, p, a.id, osGuiaNum(e, a.os_numero), procs, desps)); }
   f._cop = n; f._solData = e.solic||e.data; if(f.tipo==='consulta') tissGcImprimir(f); else tissSpImprimir(f); }
-function tissSpImprimir(f){ f = f || S.tiss.form; guiaVer('Guia SP/SADT '+(f.numeroGuia||''), '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Guia SP-SADT '+esc(f.numeroGuia||'')+'</title><style>'+tissSpCss()+'</style></head><body>'+Array(f._cop||1).fill(tissSpHtml(f)).join('')+'</body></html>'); }
+function tissSpImprimir(f){ f = f || S.tiss.form; guiaVer('Guia SP/SADT '+(f.numeroGuia||''), '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Guia SP-SADT '+esc(f.numeroGuia||'')+'</title><style>'+tissSpCss()+'</style></head><body>'+Array(f._cop||1).fill(tissSpHtml(f)).join('')+'</body></html>', f._aviso); }
 function tissSpCss(){ return '@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}.g{border:1.3px solid #000;border-radius:5px;padding:4px 7px;page-break-after:always}.g:last-child{page-break-after:auto}'+
   '.h{display:flex;align-items:center;margin-bottom:3px}.h .o{font-weight:800;font-size:16px;width:22%}.h .t{flex:1;text-align:center;font-weight:800;font-size:13px;line-height:1.15}.h .n{width:24%;text-align:right;font-weight:700;font-size:12px}'+
   '.l{display:flex;gap:3px;margin-bottom:2px}.b{border:1px solid #000;border-radius:3px;padding:1px 4px;min-width:0;height:24px;overflow:hidden}.b span{display:block;font-size:7px;white-space:nowrap}.b b{display:block;font-size:10.5px;font-weight:400;white-space:nowrap;overflow:hidden}'+
@@ -11580,12 +11584,32 @@ function tissGcImprimir(ff){
     L(B(18,'Data do Atendimento',dataBR(f.data),2),B(19,'Tipo de Consulta',f.tipoConsulta||'1',1),B(20,'Tabela',d.it?d.it.tabela:'',1),B(21,'Código do Procedimento',d.it?d.it.codigo:'',2),B(22,'Valor do Procedimento',valor,2))+
     L(B(23,'Observação / Justificativa',f.obs,1))+L(B(24,'Assinatura do Profissional Executante','',1,1),B(25,'Assinatura do Beneficiário ou Responsável','',1,1))+
     '<div class="r">'+esc(tissGcRodape(f))+'</div></div>').repeat(f._cop||1)+'</body></html>';
-  guiaVer('Guia de Consulta '+(f.numeroGuia||''), html);
+  guiaVer('Guia de Consulta '+(f.numeroGuia||''), html, f._aviso);
 }
+/* ===== v455 (Renato 10/12/2026: "se atualizou teria que colocar o valor real!") =====
+   Guia ABERTA (fora de Pré-Fatura e lote) acompanha a OS: ao gravar a OS, imprimir a guia ou ir para a Pré-Fatura, os procedimentos,
+   materiais, taxas e medicamentos da guia passam a ser os da OS, e o valor total também. Senha, datas e demais campos da guia ficam como estão. */
+async function osGuiaSync(e, quieto){ try{
+  const g = S.tiss.guias.find(x=>x.id===e.guia_id); if(!g || g.status!=='aberta' || g.pre_fatura_id || !g.dados || !g.dados.form) return g;
+  const opId = convOpId(e.conv), old = g.dados.form; if(!opId || opId!==g.operadora_id) return g;
+  const procs = [], desps = []; e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(opId, x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
+  if(!procs.length) return g;
+  const sig = L => JSON.stringify((L||[]).map(x=>[x.itemId, +x.qtd||1, tissN(+x.valor||0)]));
+  if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps)) return g;
+  if(old.tipo==='consulta' && (procs.length>1 || desps.length)) return g;   // consulta que virou exame: a guia é refeita na tela da guia
+  const usa = (L, O) => { const ja = (O||[]).slice(); return L.map(x=>{ const k = ja.findIndex(y=>y.itemId===x.itemId); if(k<0) return x; const o = ja.splice(k,1)[0]; return Object.assign({}, o, { qtd:x.qtd, valor:x.valor }); }); };
+  const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) });
+  const bak = S.tiss.form; let tot, modelo; S.tiss.form = f; try{ tot = tissTotais().total; modelo = tissModelo(f, g.numero_guia_prestador); } finally{ S.tiss.form = bak; }
+  const r = await sb.from('tiss_guias').update({ valor_total:tot, dados:Object.assign({}, g.dados, { form:Object.assign({}, f, { id:undefined, status:undefined }), modelo }), atualizado_em:new Date().toISOString() })
+    .eq('id', g.id).eq('status','aberta').is('pre_fatura_id', null).select().maybeSingle();
+  if(r.error || !r.data) return g;
+  const i = S.tiss.guias.findIndex(x=>x.id===g.id); if(i>=0) S.tiss.guias[i] = r.data;
+  aviso('✔ Guia '+g.numero_guia_prestador+' atualizada pela OS: '+brl(tot)+'.');
+  return r.data; }catch(x){ console.warn('osGuiaSync', x); return null; } }
 /* ===== v454 (Renato 10/12/2026: "preciso ter acesso ou visualizar as guias para conferir se está ok") =====
    Toda impressão de guia TISS (botão da OS, F8, tela da guia e "Salvar guia e imprimir") abre antes a guia na tela, do jeito que vai sair no papel.
    A recepção confere e só então aperta Imprimir. Nada é gravado nem gerado aqui: é só a visualização do mesmo papel. */
-function guiaVer(titulo, html){ guiaVerFechar();
+function guiaVer(titulo, html, alerta){ guiaVerFechar();
   const tela = '<style>@media screen{html{background:#6b7280}body{padding:14px 0}.g{background:#fff;width:285mm;margin:0 auto 14px !important;box-shadow:0 4px 18px rgba(0,0,0,.35)}}</style>';
   const ov = document.createElement('div'); ov.id = 'guia-ver';
   ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.75);display:flex;flex-direction:column';
@@ -11593,6 +11617,7 @@ function guiaVer(titulo, html){ guiaVerFechar();
     '<b style="flex:1;font-size:16px">👁 '+esc(titulo)+' <small style="font-weight:400;opacity:.9">· confira antes de imprimir</small></b>'+
     '<button class="bt" style="background:#fff;color:#0a6cf0;border-color:#fff;font-weight:700" onclick="guiaVerImprimir()">🖨 Imprimir</button>'+
     '<button class="bt" style="background:transparent;color:#fff;border-color:#fff" onclick="guiaVerFechar()">Fechar</button></div>'+
+    (alerta ? '<div style="background:#dc2626;color:#fff;font-weight:700;padding:9px 14px;font-size:14.5px">⚠ '+esc(alerta)+'</div>' : '')+
     '<iframe id="guia-ver-fr" style="flex:1;width:100%;border:0;background:#6b7280"></iframe>';
   document.body.appendChild(ov);
   const fr = document.getElementById('guia-ver-fr'), doc = fr.contentWindow.document;
@@ -11866,7 +11891,8 @@ function flTela(){ const M = flMarcas(), marcas = Object.keys(M).sort((a,b)=>a.l
   const e6 = ftRec.map(f=>{ const gl = (+f.valor_total||0)-(+f.valor_recebido||0); return '<tr><td>Nº '+f.numero+nomeOp(f.operadora_id)+'</td><td>'+dataBR(f.recebimento)+'</td><td style="text-align:right">'+brl(f.valor_total)+'</td><td style="text-align:right">'+brl(f.valor_recebido)+'</td><td style="text-align:right;color:'+(gl>0.005?'#b91c1c':'inherit')+'">'+(gl>0.005?brl(gl):'—')+'</td></tr>'; });
   h += etapa('e6','6','Recebidas (últimos 90 dias)', ftRec.length, soma(ftRec,'valor_recebido'), '#16a34a', tb(['Fatura','Recebida em','Faturado','Recebido','Glosa'], e6));
   return h; }
-function osIrPreFatura(){
+async function osIrPreFatura(){
+  { const g0 = S.tiss.guias.find(x=>x.id===(_osEd||{}).guia_id); if(g0 && g0.status==='aberta' && !g0.pre_fatura_id && _osEd && !(await osGravar(true))) return; }   // v455: leva a guia com o valor real da OS
   const g = S.tiss.guias.find(x=>x.id===(_osEd||{}).guia_id); if(!g) return aviso('A guia desta OS não foi encontrada. Atualize a tela.','erro');
   if(pfAtiva(g.pre_fatura_id)){ const p = S.tiss.prefats.find(x=>x.id===g.pre_fatura_id); _pf.ver = p.id; }
   _pf = Object.assign(_pf, { op:g.operadora_id, de:g.data_atendimento, ate:g.data_atendimento, tipo:'', prof:'', res:null, marc:{} });
