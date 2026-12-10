@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v452">
+<meta name="rf-versao" content="v453">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-09">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v452',
+  versao : 'v453',
   data   : '09/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -804,7 +804,7 @@ function trocarTema(){ const novo = temaAtual()==='escuro'?'claro':'escuro';
   try{ localStorage.setItem('cpe_tema',novo); }catch(e){} aplicarTema(); render(); }
 
 function aba(id,rot){ return '<button class="'+(S.tela===id?'on':'')+'" onclick="irPara(\''+id+'\')">'+rot+'</button>'; }
-function irPara(t){ if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
+function irPara(t){ if(!/^(pessoais|fin(hub|ent|sai|deb|cred|obr))$/.test(t)) S.pesDeMod = null; if((t==='idadagenda'||t==='idadreceb'||t==='idadexames'||t==='idadrelsm') && !agPode()){ aviso('Você não tem acesso à Agenda.','erro'); return; } if((t==='idadtiss'||t==='idadrel') && !tissPode()){ aviso('Você não tem acesso ao Faturamento TISS.','erro'); return; } if((t==='vini'||t==='robos') && !viniDono()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t==='acessos' && !navPode()){ aviso('Você não tem acesso a esta aba.','erro'); return; } if(t!=='inicio' && t!=='usuarios' && t!=='meus' && t!=='vini' && t!=='robos' && t!=='acessos' && !ehAnes() && !veAba(abaDaTela(t))){ aviso('Você não tem acesso a esta aba.','erro'); return; } if((t==='terceirizados'||t==='saldo') && S.saldo && S.tela!=='terceirizados' && S.tela!=='saldo'){ S.saldo.carregado=false; }   // v79: busca o saldo de novo ao entrar no Financeiro
   if(t==='pessoais' && S.tela!=='pessoais' && !/^fin(hub|ent|sai|deb|cred|obr)$/.test(S.tela) && (pesMinhas().length>1 || mresVe())){   // v161: voltando das caixas do financeiro pessoal, fica na mesma pessoa
   S.pesDono=null; S.pesCat=''; }   // v100: ao entrar, mostra as áreas de todos (não fica preso na última aberta)
   S.tela=t; S.msg=null; render(); }
@@ -1049,7 +1049,7 @@ function telaPessoais(){
     '<h3 style="margin:0 0 4px">👤 MR · '+esc(area.nome).toUpperCase()+' <span style="font-weight:400;color:var(--fraco);font-size:12px">· '+pfTexto()+'</span></h3>'+
     '<div style="color:var(--fraco);font-size:12.5px">'+(minha?'Sua área. ':'Área de '+esc(area.nome)+(pesAdmin()?'. ':', liberada para você. '))+'Fica fora dos CNPJs e do resumo geral.</div></div>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-      (minhas.length>1? '<button class="bt g mini" onclick="S.pesDono=null;S.pesCat=\'\';render()">⇄ trocar de pessoa</button>' : '')+
+      (minhas.length>1 && !S.pesDeMod? '<button class="bt g mini" onclick="S.pesDono=null;S.pesCat=\'\';render()">⇄ trocar de pessoa</button>' : '')+
       (minha || pesAdmin()? '<button class="bt g mini" onclick="pesQuemVe()">🔒 Quem vê'+(quem.length?' · '+quem.length:'')+'</button>' : '')+
     '</div></div>'+
     '<div class="kpis">'+
@@ -1121,7 +1121,7 @@ function pesHub(minhas){
   const eu = S.user.id;
   return '<div class="card"><h3 style="margin:0 0 4px">👤 MR <span style="font-weight:400;color:var(--fraco);font-size:12px">· '+pfTexto()+'</span></h3>'+
     '<div style="color:var(--fraco);font-size:12.5px">'+(pesAdmin()?'Administrador: você vê a área de todos.':'Cada pessoa tem a sua área. Você vê a sua e as que foram liberadas para você.')+'</div></div>'+
-    '<div class="bxs">'+minhas.map(a=>{ const ms = S.movimentos.filter(m=>m.pessoal && m.pessoa_id===a.dono_id && pfOk(m) && m.tipo!=='entrada');
+    '<div class="bxs">'+(S.mres.lista===null ? (mresCarregar(), []) : minhas.filter(a=>!mresLigadas().has(a.dono_id))).map(a=>{ const ms = S.movimentos.filter(m=>m.pessoal && m.pessoa_id===a.dono_id && pfOk(m) && m.tipo!=='entrada');
       const t = ms.reduce((s,x)=>s+(Number(x.valor)||0),0);
       return '<button type="button" class="bx" onclick="S.pesDono=\''+a.dono_id+'\';S.pesCat=\'\';render()"><div class="ic">👤</div>'+
         '<div><b>'+esc(a.nome)+(a.dono_id===eu?' <span class="ptag">sua</span>':'')+'</b><small>'+brl(t)+' em '+pfTexto()+' · '+ms.length+' lançamento'+(ms.length===1?'':'s')+(a.dono_id===eu||pesAdmin()?'':' · liberada para você')+'</small></div><span class="seta">›</span></button>'; }).join('')+'</div>'+
@@ -1160,7 +1160,7 @@ function mresEdHtml(){ const e = S.mres.ed;
       (S.pesAreas||[]).filter(a=>a.dono_id==='33cbfca4-e51e-452d-8535-fd2485cb70b9'||a.dono_id==='90f0c975-8a8d-4fb0-97d6-247fdf979799'||a.dono_id===e.pessoal_de).map(a=>'<option value="'+a.dono_id+'"'+(a.dono_id===e.pessoal_de?' selected':'')+'>'+esc(a.nome)+' — só ela/ele vê</option>').join('')+'</select></label>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+(e.id?'<button type="button" class="bt g" style="color:#dc2626;margin-right:auto" onclick="mresTirar(\''+e.id+'\')">Tirar módulo</button>':'')+'<button type="button" class="bt g" onclick="S.mres.ed=null;render()">Cancelar</button><button type="button" class="bt" onclick="mresSalvar(this)">Salvar</button></div></div>'; }
 function mresBloco(tipo){ const L = mresDe(tipo), adm = pesAdmin(), ent = tipo==='entrada';
-  const cx = m => '<button type="button" class="bx" onclick="S.mres.sel=\''+m.id+'\';irPara(\'finmrm\')"><div class="ic">'+esc(m.icone||(ent?'📥':'📤'))+'</div><div><b>'+esc(m.nome)+'</b><small>'+(m.pessoal_de?'🔒 pessoal · ':'')+'em montagem</small></div>'+
+  const cx = m => '<button type="button" class="bx" onclick="'+(m.pessoal_de?'mresAbrirPessoal(\''+m.id+'\')':'S.mres.sel=\''+m.id+'\';irPara(\'finmrm\')')+'"><div class="ic">'+esc(m.icone||(ent?'📥':'📤'))+'</div><div><b>'+esc(m.nome)+'</b><small>'+(m.pessoal_de?'🔒 pessoal · '+mresResumo(m.pessoal_de):'em montagem')+'</small></div>'+
       (adm ? '<span class="bt g mini" style="margin-left:auto" onclick="event.stopPropagation();mresEditar(\''+m.id+'\')">✎</span>' : '<span class="seta">›</span>')+'</button>';
   const vazio = '<button type="button" class="bx" style="border:2px dashed #94a3b8;background:transparent;justify-content:center;color:#475569"'+(adm?' onclick="mresNovo(\''+tipo+'\')"':' disabled')+'><div><b>＋ Criar módulo de '+(ent?'entrada':'saída')+'</b>'+(adm?'':'<small>só o administrador cria</small>')+'</div></button>';
   /* v448 (Renato 09/12/2026: "preciso deixar o campo aberto de criação de módulos"): sem limite — sempre há um "＋ Criar módulo" no fim */
@@ -1171,6 +1171,16 @@ function telaMrFin(){ if(S.mres.lista===null){ mresCarregar(); return '<div clas
 /* v452 (Renato 10/12/2026: "libera a caixa MR para a Carol, porém não a caixa pessoal do Vinicius; os dois veem tudo, só não o pessoal, cada um vê o seu"):
    a Entrada/Saída do MR aparece para os logins "dono" (Vinicius e Carolina) mesmo com uma área só; módulo com pessoal_de só aparece para essa pessoa
    (VINICIUS → Vinicius, CAROLINA → Carolina). O banco trava igual (mr_es_ve_modulo). O administrador marca no ✎ de cada módulo de quem é a caixa pessoal. */
+/* v453 (Renato 10/12/2026: "a caixa Vinicius da tela MR vai deslocar e substituir a caixa VINICIUS da Entrada/Saída, e o mesmo com a Carolina Moreira"):
+   a área pessoal de quem tem um módulo com pessoal_de sai da lista de pessoas do MR e passa a abrir pelo módulo (VINICIUS → área do Vinicius,
+   CAROLINA → área da Carolina Moreira), com os mesmos lançamentos. Voltar leva para a Entrada/Saída. */
+S.pesDeMod = null;
+function mresLigadas(){ return new Set((S.mres.lista||[]).filter(m=>m.pessoal_de).map(m=>m.pessoal_de)); }
+function mresAbrirPessoal(mid){ const m = (S.mres.lista||[]).find(x=>x.id===mid); if(!m) return;
+  if(!pesArea(m.pessoal_de)) return aviso('A área pessoal de '+m.nome+' não foi encontrada.','erro');
+  S.pesDono = m.pessoal_de; S.pesCat = ''; S.pesDeMod = m.id; S.tela = 'pessoais'; S.msg = null; window.scrollTo(0,0); render(); }
+function mresResumo(id){ const ms = (S.movimentos||[]).filter(x=>x.pessoal && x.pessoa_id===id && pfOk(x) && x.tipo!=='entrada');
+  return brl(ms.reduce((t,x)=>t+(Number(x.valor)||0),0))+' · '+ms.length+' lançamento'+(ms.length===1?'':'s'); }
 function mresVe(){ return pesAdmin() || !!(S.perfil && S.perfil.papel==='dono'); }
 /* v451 (Renato 09/12/2026: "o MR continua, o que está circulado de vermelho será essa"): o texto SISTEMA MR / RF SISTEMAS sai e entra a logo Solutions
    (marca/solutions.png no login e na verificação em duas etapas; marca/solutions-texto.png no topo). A logo MR continua. */
@@ -4402,6 +4412,11 @@ function cpeTrilha(){
   if(ehAnes()){
     if(S.tela==='escala') return '<div style="height:8px"></div>';
     return '<div class="trilha"><button class="bt g" onclick="irPara(\'escala\')">‹ Voltar</button><span class="cam"><a href="#" onclick="irPara(\'escala\');return false">'+escGrupo()+'</a> › <b>Minha escala</b></span></div>';
+  }
+  if(S.tela==='pessoais' && S.pesDono && S.pesDeMod){   // v453: área aberta pelo módulo da Entrada/Saída
+    const mm = (S.mres.lista||[]).find(x=>x.id===S.pesDeMod);
+    return '<div class="trilha"><button class="bt g" onclick="irPara(\'finmr\')">‹ Voltar</button>'+
+      '<span class="cam"><a href="#" onclick="irPara(\'inicio\');return false">Início</a> › <a href="#" onclick="irPara(\'pessoais\');return false">MR</a> › <a href="#" onclick="irPara(\'finmr\');return false">Entrada/Saída</a> › <b>'+esc(mm?mm.nome:pesNome(S.pesDono))+'</b></span></div>';
   }
   if(S.tela==='pessoais' && S.pesDono && (pesMinhas().length>1 || mresVe())){   // v100: dentro de uma área, Voltar leva para a lista de pessoas
     return '<div class="trilha"><button class="bt g" onclick="S.pesDono=null;S.pesCat=\'\';render()">‹ Voltar</button>'+
