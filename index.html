@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v455">
+<meta name="rf-versao" content="v456">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v455',
+  versao : 'v456',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6507,8 +6507,8 @@ async function osGuiaImprimir(){ const e = _osEd, p = _pacReg; if(!e || !p) retu
     e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId)||{}; let id = tissCobr(opId, x.itemId); if(tissSemCobr(it)) id = (S.tiss.itens.find(i=>i.codigo===cp && i.tabela==='22')||{ id }).id; (it.tipo!=='proc' ? desps : procs).push({ itemId:id, qtd:x.qtd||1, valor:x.valor, red:x.red||1 }); });
     f = Object.assign({ opId, ctId:ct.id, tipo: procs.length===1 && !desps.length && osEhConsulta(e) ? 'consulta' : 'sadt' }, osFormDe(e, p, a.id, osGuiaNum(e, a.os_numero), procs, desps)); }
   f._cop = n; f._solData = e.solic||e.data; if(f.tipo==='consulta') tissGcImprimir(f); else tissSpImprimir(f); }
-function tissSpImprimir(f){ f = f || S.tiss.form; guiaVer('Guia SP/SADT '+(f.numeroGuia||''), '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Guia SP-SADT '+esc(f.numeroGuia||'')+'</title><style>'+tissSpCss()+'</style></head><body>'+Array(f._cop||1).fill(tissSpHtml(f)).join('')+'</body></html>', f._aviso); }
-function tissSpCss(){ return '@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}.g{border:1.3px solid #000;border-radius:5px;padding:4px 7px;page-break-after:always}.g:last-child{page-break-after:auto}'+
+function tissSpImprimir(f){ f = f || S.tiss.form; guiaVer('Guia SP/SADT '+(f.numeroGuia||''), '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Guia SP-SADT '+esc(f.numeroGuia||'')+'</title><style>'+tissSpCss()+'</style></head><body>'+Array(f._cop||1).fill(tissSpHtml(f)+tissOdHtml(f)).join('')+'</body></html>', f._aviso); }
+function tissSpCss(){ return '.od table{margin-top:2px}.od .odh th{border-bottom:1px solid #000}.od .od1 td{border-top:1px solid #000;font-size:10px}.od .od2 td{border-top:1px dotted #aaa;font-size:9px;height:15px}.od .od2 td b{font-size:10.5px;text-decoration:underline}@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}.g{border:1.3px solid #000;border-radius:5px;padding:4px 7px;page-break-after:always}.g:last-child{page-break-after:auto}'+
   '.h{display:flex;align-items:center;margin-bottom:3px}.h .o{font-weight:800;font-size:16px;width:22%}.h .t{flex:1;text-align:center;font-weight:800;font-size:13px;line-height:1.15}.h .n{width:24%;text-align:right;font-weight:700;font-size:12px}'+
   '.l{display:flex;gap:3px;margin-bottom:2px}.b{border:1px solid #000;border-radius:3px;padding:1px 4px;min-width:0;height:24px;overflow:hidden}.b span{display:block;font-size:7px;white-space:nowrap}.b b{display:block;font-size:10.5px;font-weight:400;white-space:nowrap;overflow:hidden}'+
   '.s{background:#ccc;font-weight:800;font-size:8.5px;padding:1px 5px;margin:2px 0}table{width:100%;border-collapse:collapse;border:1px solid #000;margin-bottom:2px}th{font-size:7px;font-weight:400;text-align:left;padding:1px 4px;white-space:nowrap}td{font-size:9.5px;padding:0 4px;height:13px;white-space:nowrap;overflow:hidden;border-top:1px dotted #aaa}'+
@@ -6534,6 +6534,29 @@ function tissSpHtml(f){ const d = tissGcDados(f), prof = d.prof, sol = S.tiss.pr
     L(B(56,'Data de Realização de Procedimentos em Série / 57 - Assinatura do Beneficiário ou Responsável','',1))+L(B(58,'Observação / Justificativa',f.obs,1))+
     L(B(59,'Total de Procedimentos (R$)',nf(tot)),B(60,'Total de Taxas e Aluguéis (R$)',nf(taxas)),B(61,'Total de Materiais (R$)',nf(D['03']||0)),B(62,'Total de OPME (R$)',nf(D['08']||0)),B(63,'Total de Medicamentos (R$)',nf(D['02']||0)),B(64,'Total de Gases Medicinais (R$)',nf(D['01']||0)),B(65,'Total Geral (R$)',nf(ger)))+
     L(B(66,'Assinatura do Responsável pela Autorização','',1,'a'),B(67,'Assinatura do Beneficiário ou Responsável','',1,'a'),B(68,'Assinatura do Contratado','',1,'a'))+'<div class="r">'+esc(tissGcRodape(f))+'</div></div>'; }
+/* ===== v456 (Renato 10/12/2026: "esse plano é conta aberta e temos que seguir como está no Smart") =====
+   Conta aberta: a SP/SADT sai com a folha anexa GUIA DE OUTRAS DESPESAS (padrão TISS), uma linha por material, medicamento, taxa,
+   OPME, gás ou diária, com a descrição embaixo — igual ao papel do Smart (Bradesco, guia 000046239). Numeração das linhas segue a do
+   Smart (continua depois dos procedimentos). Até 11 itens por folha; os totais 21–27 saem na última folha. Sem despesas, não sai a folha. */
+function tissOdHtml(f){ const L = (f.desps||[]).filter(x=>x && x.itemId); if(!L.length) return '';
+  const d = tissGcDados(f), nf = v => v==null || v==='' ? '' : Number(v).toFixed(2).replace('.',','), hm = t => String(t||'').slice(0,5), dt = v => v ? dataBR(v) : '';
+  const hi = hm(f.horaIni||f.hora), hf = hm(f.horaFim||f.horaIni||f.hora), ordem = { '02':1, '03':2, '08':3, '01':4, '05':5, '07':6 };
+  const I = L.map((x,k)=>{ const it = tissIt(x.itemId)||{}, cd = String(it.codigo_despesa||'03').padStart(2,'0'); return { k, it, cd, qtd:+x.qtd||1, red:+x.red||1, vu:tissN(+x.valor||0), vt:tissN((+x.valor||0)*(+x.qtd||1)*(+x.red||1)) }; })
+    .sort((a,b)=>(ordem[a.cd]||9)-(ordem[b.cd]||9) || a.k-b.k);
+  const T = {}; I.forEach(x=>T[x.cd] = tissN((T[x.cd]||0)+x.vt)); const ger = tissN(I.reduce((t,x)=>t+x.vt,0)), base = (f.procs||[]).length || 1;
+  const B = (n, r, v, w) => '<div class="b" style="flex:'+(w||1)+' 1 0"><span>'+n+' - '+r+'</span><b>'+(v || v===0 ? esc(String(v)) : '&nbsp;')+'</b></div>', Lx = (...c) => '<div class="l">'+c.join('')+'</div>';
+  const cab = '<div class="h"><div class="o">'+esc(d.op.nome||'')+'</div><div class="t">GUIA DE OUTRAS DESPESAS</div><div class="n">'+esc(d.op.versao||'')+'</div></div>'+
+    Lx(B(1,'Registro ANS',d.ans,1),B(2,'Nº da Guia Referenciada',f.numeroGuia,2),'<div style="flex:3 1 0"></div>')+
+    '<div class="s">Dados do Contratado</div>'+Lx(B(3,'Código na Operadora/CNPJ/CPF',d.codOp,1.5),B(4,'Nome do Contratado',d.contratado,4),B(5,'Código CNES',d.cnes,1))+
+    '<div class="s">Código de Despesas Realizadas &nbsp;CD = 1 - Gases Medicinais, 2 - Medicamentos, 3 - Materiais, 5 - Diárias, 7 - Taxas e Aluguéis, 8 - OPME</div>';
+  const th = '<tr class="odh"><th style="width:5%">6 - CD</th><th style="width:8%">7 - Data</th><th style="width:6%">8 - Hora Inicial</th><th style="width:6%">9 - Hora Final</th><th style="width:5%">10 - Tabela</th><th style="width:12%">11 - Código do Item</th><th style="width:6%">12 - Qtde</th><th style="width:9%">13 - Unidade de Medida</th><th style="width:9%">14 - Fator Red./Acrésc.</th><th style="width:11%">15 - Valor Unitário (R$)</th><th>16 - Valor Total (R$)</th></tr>'+
+    '<tr class="odh"><th colspan="3">17 - Registro ANVISA do Material</th><th colspan="4">18 - Referência do Material no Fabricante</th><th colspan="4">19 - Nº Autorização de Funcionamento</th></tr>';
+  const lin = (x,n) => '<tr class="od1"><td>'+n+' - '+Number(x.cd)+'</td><td>'+dt(f.data)+'</td><td>'+hi+'</td><td>'+hf+'</td><td>'+esc(x.it.tabela||'')+'</td><td>'+esc(x.it.codigo||'')+'</td><td>'+x.qtd+'</td><td>'+esc(x.it.unidade||'036')+'</td><td>'+nf(x.red)+'</td><td>'+nf(x.vu)+'</td><td>'+nf(x.vt)+'</td></tr>'+
+    '<tr class="od2"><td colspan="11">20 - Descrição: <b>'+esc(x.it.descricao||'')+'</b></td></tr>';
+  const tot = Lx(B(21,'Total de Gases Medicinais R$',nf(T['01']||0)),B(22,'Total de Medicamentos R$',nf(T['02']||0)),B(23,'Total de Materiais R$',nf(T['03']||0)),B(24,'Total de OPME R$',nf(T['08']||0)),B(25,'Total de Taxas e Aluguéis R$',nf(T['07']||0)),B(26,'Total de Diárias R$',nf(T['05']||0)),B(27,'Total Geral R$',nf(ger)));
+  let h = ''; for(let i=0; i<I.length; i+=11){ const pg = I.slice(i, i+11);
+    h += '<div class="g od">'+cab+'<table>'+th+pg.map((x,j)=>lin(x, base+1+i+j)).join('')+'</table>'+(i+11>=I.length ? tot : '<div style="text-align:right;font-size:9px">continua na próxima folha…</div>')+'<div class="r">'+esc(tissGcRodape(f))+'</div></div>'; }
+  return h; }
 async function osGuia(){
   const e = _osEd; if(e.guia_id) return tissGuiaAbrir(e.guia_id);
   if(e.itens.some(x=>x.itemId && x.itemId===agAdmIt())) return aviso('Motivo sem cobrança não tem guia. Se virou consulta ou exame, troque o procedimento na OS.','erro');   // v385
