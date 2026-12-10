@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v463">
+<meta name="rf-versao" content="v464">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-10">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v463',
+  versao : 'v464',
   data   : '10/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6015,7 +6015,7 @@ function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_
       return [Object.assign({ itemId:a.item_id, qtd:1, valor:v, auto:v===tissN(n-t) }, b)].concat(tx.map(x=>Object.assign({ itemId:x.k.pacote_id, qtd:+x.k.qtd||1, valor:x.v, auto:true, pacDe:a.item_id }, b))); } }
   return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
-  return { id:a.id, os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, resta:agResta(a), data:a.data, hora:agHM(a.hora),
+  return { id:a.id, execAg:a.profissional_id||'', os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, resta:agResta(a), data:a.data, hora:agHM(a.hora),
     urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', tipoConsM:!!o.tipoConsM, solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
     plano:o.plano||p.plano||'', origem:o.origem||'', setor:o.setor||'RECEPÇÃO IDAD', guia:g?g.numero_guia_prestador:(o.guia||''), guiaPrinc:o.guiaPrinc||'',
     profId:o.medSol||a.profissional_id||'', solic:o.solic||a.data, obs:a.obs||'', cpf:o.cpf!=null?o.cpf:(p.cpf||''), matric:a.carteira||p.carteirinha||'', cid:o.cid!=null?o.cid:(p.cid||''), cidDesc:o.cidDesc||osCidDesc(o.cid!=null?o.cid:(p.cid||'')), solicHora:o.solicHora||agHM(a.hora)||'',
@@ -6241,14 +6241,17 @@ async function osCrmDigitado(v){ const e = _osEd, crm = String(v||'').replace(/\
   let nome = null;
   if(p){ e.profId = p.id; e.medTxt = ''; nome = p.nome; osProfMudou(); }
   else { try{ const r = await sb.from('idad_medicos_sol').select('nome,uf').eq('crm', crm).limit(1); if(!r.error && r.data && r.data[0]) nome = r.data[0].nome; }catch(er){}
-    e.profId = ''; if(nome) e.medTxt = nome; }
+    osExecGuarda(e); e.profId = ''; if(nome) e.medTxt = nome; }
   const a = document.getElementById('os-f-crm'), b = document.getElementById('os-f-med'); if(a) a.value = crm;
   if(b){ b.value = p ? p.nome : (nome || e.medTxt || ''); if(!nome && !p){ b.focus(); aviso('CRM '+crm+' sem cadastro — digite o nome do médico; ele fica gravado para as próximas vezes.'); } } }
 async function osMedSolGuardar(e){ const crm = String(e.medCrm||'').replace(/\D/g,''), nome = String(e.medTxt||'').trim(); if(!crm || !nome || e.profId) return;
   try{ await sb.from('idad_medicos_sol').upsert({ crm, uf:'BA', nome:nome.toUpperCase() }, { onConflict:'crm,uf', ignoreDuplicates:true }); }catch(er){} }
+/* v464 (Renato 10/12/2026: "médico de fora tem que deixar imprimir a guia"): ao trocar o Méd. por um médico de fora, o médico do IDAD que estava na OS
+   passa para as linhas dos itens (executante) — antes a linha só mostrava o nome dele como "o da OS" e, ao gravar/imprimir, pedia o médico de novo. */
+function osExecGuarda(e){ const ant = e.profId || e.execAg; if(ant) (e.itens||[]).forEach(x=>{ if(x.itemId && !x.profId) x.profId = ant; }); }
 function osMedRot(e){ const p = S.tiss.profs.find(x=>x.id===e.profId); return p ? p.nome : (e.medTxt||''); }
 function osMedDigitado(v){ const e = _osEd, t = String(v||'').trim(), n = permNorm(t), p = S.tiss.profs.find(x=>permNorm(x.nome)===n);
-  if(p){ e.profId = p.id; e.medTxt = ''; osProfMudou(); } else { e.profId = ''; e.medTxt = t.toUpperCase(); const el = document.getElementById('os-f-med'); if(el) el.value = e.medTxt; } }
+  if(p){ e.profId = p.id; e.medTxt = ''; osProfMudou(); } else { osExecGuarda(e); e.profId = ''; e.medTxt = t.toUpperCase(); const el = document.getElementById('os-f-med'); if(el) el.value = e.medTxt; } }
 function osMenuHtml(id, ro){
   const e = _osEd, itsE = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsE.length===1 && tissEhCons(tissIt(itsE[0].itemId)));   // v219: mesma regra do cabeçalho, para pintar a Senha do item
   if(_osMenu==='atend'){ const l = _pacOS.lista; if(!l.length) return '<div class="vazio">Nenhuma OS anterior.</div>';
@@ -6439,7 +6442,7 @@ function osAgPergunta(p, ag, temOs){ return new Promise(ok=>{ const w = document
 async function osGravar(quieto){ if(document.getElementById('osag-win')) return false;
   const e = _osEd, p = _pacReg;
   if(!e.conv) return aviso('Escolha o convênio ou o particular.','erro'), false;
-  if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId; if(m) e.profId = m; }   // v190: médico escolhido só na linha do item vale para a OS
+  if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId || e.execAg; if(m){ e.profId = m; osExecGuarda(e); } }   // v190; v464: médico de fora usa o executante da marcação: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
   if(!convPP(e.conv) && convOpId(e.conv)){ const c = cartErro(convOpId(e.conv), e.matric, false); if(c) return aviso(c,'erro'), false; }   // v429
