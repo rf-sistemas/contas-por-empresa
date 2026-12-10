@@ -7,7 +7,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 
-const VERSAO = "vini-ponte v27 (10/12/2026)";
+const VERSAO = "vini-ponte v28 (10/12/2026)";
+// v28 (10/12/2026): texto e comprovante encaminhados juntos viram UM item; valor sem comprovante já lançado não duplica; comprovante novo anexa no lançamento que tinha só o Pix; ação fin_reprocessar.
 // v27 (10/12/2026): GRUPO FINANCEIRO — a Vica escuta o grupo (vini_grupos), lê comprovante, lança sozinha (entre empresas: dos dois lados, em fin_intercompany) e confirma no grupo.
 // v23 (21/11/2026): arquivo GRANDE (mais de 8 MB) — o motor v4 sobe direto no armazenamento (acao upload_url) e manda só o caminho;
 //   pasta .zip com muitos arquivos é lida em partes de 15 (acao continuar_lote), com um resumo por parte. Limite: 300 arquivos por pasta.
@@ -1099,7 +1100,13 @@ async function lancarFin(item: any, contato: any): Promise<string> {
     if (de && para && de.id !== para.id) {
       const cats = CAT_IC[nat] || CAT_IC.transferencia, rot = `${de.apelido || de.nome} → ${para.apelido || para.nome}`;
       pares.add(de.id + "|" + para.id);
-      if (pix) { const { data: ja } = await sb.from("fin_intercompany").select("id").eq("pix_id", pix).maybeSingle(); if (ja) { linhas.push(`♻️ ${rot} · ${brl(valor)} já estava lançado (mesmo comprovante).`); continue; } }
+      if (pix) { const { data: ja } = await sb.from("fin_intercompany").select("id,comprovante_path,mov_saida_id,mov_entrada_id").eq("pix_id", pix).maybeSingle();
+        if (ja) {
+          if (!ja.comprovante_path && anexo) { await sb.from("fin_intercompany").update({ comprovante_path: anexo, sem_comprovante: false, atualizado_em: new Date().toISOString() }).eq("id", ja.id);
+            await sb.from("movimentos").update({ anexo_path: anexo, anexo_nome: "comprovante (grupo FINANCEIRO)" }).in("id", [ja.mov_saida_id, ja.mov_entrada_id].filter(Boolean));
+            linhas.push(`♻️ ${rot} · ${brl(valor)} já estava lançado — anexei o comprovante.`); }
+          else linhas.push(`♻️ ${rot} · ${brl(valor)} já estava lançado (mesmo comprovante).`);
+          continue; } }
       // completa um lançamento antigo que estava sem data/comprovante
       const { data: abertos } = await sb.from("fin_intercompany").select("*").eq("de_empresa_id", de.id).eq("para_empresa_id", para.id).eq("valor", valor).order("id");
       const pend = (abertos || []).find((x: any) => (x.sem_comprovante || x.sem_data) && usaComp);
@@ -1109,6 +1116,7 @@ async function lancarFin(item: any, contato: any): Promise<string> {
         await sb.from("movimentos").update(up).in("id", [pend.mov_saida_id, pend.mov_entrada_id].filter(Boolean));
         linhas.push(`📎 ${rot} · *${brl(valor)}*: comprovante${data ? " e data (" + dbr(data) + ")" : ""} anexados ao lançamento que estava pendente.`); continue;
       }
+      if (!usaComp && (abertos || []).length) { const x = (abertos || [])[0]; linhas.push(`♻️ ${rot} · ${brl(valor)} já estava lançado${x.data ? " (" + dbr(x.data) + ")" : " (sem data)"}${x.sem_comprovante ? " — ainda falta o comprovante" : ""}.`); continue; }
       if (data && (abertos || []).some((x: any) => x.data && Math.abs(Date.parse(x.data) - Date.parse(data)) <= 2 * 864e5)) { linhas.push(`♻️ ${rot} · ${brl(valor)} de ${dbr(data)} já estava lançado.`); continue; }
       const semDado = !data || !anexo;
       const obs = `${l.descricao || cats[0]} — lançado pela Vica (${quem})${item.legenda ? ': "' + item.legenda.slice(0, 200) + '"' : ""}${pix ? " · Pix " + pix : ""}${semDado ? " · AGUARDANDO " + [!anexo ? "COMPROVANTE" : "", !data ? "DATA" : ""].filter(Boolean).join(" E ") : ""}`;
@@ -1163,6 +1171,8 @@ async function financeiroGrupo(b: any, chat: string, autor: string, contato: any
     if (!comp?.eh_comprovante) return b.mencionado ? null : [];
     const ext = /pdf/i.test(mime) ? "pdf" : /png/i.test(mime) ? "png" : "jpg", path = `vini/financeiro/${crypto.randomUUID()}.${ext}`;
     await sb.storage.from("notas").upload(path, b64bytes(b.midia.b64), { contentType: mime });
+    const { data: tx } = await sb.from("vini_fin_itens").select("id,legenda").eq("chat", chat).eq("autor", autor).eq("status", "aberto").is("path", null).gte("ultimo_em", new Date(Date.now() - 2 * 60e3).toISOString()).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (tx) { await sb.from("vini_fin_itens").update({ path, mime, comp, legenda: [tx.legenda, texto].filter(Boolean).join("\n").slice(0, 1500) || null, ultimo_em: new Date().toISOString() }).eq("id", tx.id); agendarFin(tx.id, contato); return []; }
     const { data: it } = await sb.from("vini_fin_itens").insert({ chat, autor, autor_nome: contato.nome, path, mime, comp, legenda: texto || null }).select("id").single();
     agendarFin(it.id, contato); return [];
   }
@@ -1332,6 +1342,15 @@ Deno.serve(async (req) => {
     if (!TOKEN) TOKEN = (await sb.from("vini_segredo").select("token").eq("id", 1).maybeSingle()).data?.token || "";
     if (!TOKEN || req.headers.get("x-vini-token") !== TOKEN) return J({ erro: "não autorizado" }, 401);
     const b = await req.json(), agora = new Date().toISOString();
+    if (b.acao === "fin_reprocessar") {   // v28: reprocessa um item do grupo FINANCEIRO (equipe técnica)
+      const { data: it } = await sb.from("vini_fin_itens").select("*").eq("id", Number(b.id)).maybeSingle();
+      if (!it) return J({ erro: "item não existe" }, 404);
+      const { data: cts } = await sb.from("vini_contatos").select("*").in("telefone", variantes(so(it.autor))).limit(1);
+      const contato = cts?.[0] || { nome: it.autor_nome || "equipe" };
+      await sb.from("vini_fin_itens").update({ status: "processando" }).eq("id", it.id);
+      const t = await lancarFin(it, contato); if (t && b.enviar !== false) await sb.from("vini_saida").insert({ chat: it.chat, texto: t });
+      return J({ ok: true, texto: t });
+    }
     if (b.acao === "status") {
       const up: any = { visto_em: agora, motor_versao: b.versao || null };
       for (const k of ["conectado", "numero", "nome", "qr", "grupos", "erro"]) if (k in b) up[k] = b[k];
