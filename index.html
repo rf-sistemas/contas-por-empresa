@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v485">
+<meta name="rf-versao" content="v486">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v485',
+  versao : 'v486',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6854,7 +6854,12 @@ function filaVai(a){ if(a.fila_vai) return String(a.fila_vai).toUpperCase(); con
 function filaVaiHtml(a){ const v = filaVai(a); let o = /^Smart \d+\/\d+:/.test(a.obs||'') ? String(a.obs).split(' · ').slice(2).join(' · ') : String(a.obs||''); if(!filaVeValor()) o = /^Smart/.test(a.obs||'') ? '' : capObs(a);
   if(o && v && o.toUpperCase().indexOf(v)>=0) o = '';
   const ed = filaPoe() ? '<button type="button" class="bt g mini" style="margin-left:6px;padding:4px 9px" onclick="event.stopPropagation();filaVaiAbrir(\''+a.id+'\')" ondblclick="event.stopPropagation()">✎ Mudar</button>' : '';
-  return (v ? '<b style="color:#0a5bb5">'+esc(v)+'</b>' : '<b style="color:#b91c1c">'+(AG_TIPO[a.tipo]||'Exame').toUpperCase()+' — não informado</b>')+ed+(o ? '<div style="font-size:12px;color:#475569">'+esc(o)+'</div>' : ''); }
+  return (v ? '<b style="color:#0a5bb5">'+esc(v)+'</b>' : '<b style="color:#b91c1c">'+(AG_TIPO[a.tipo]||'Exame').toUpperCase()+' — não informado</b>')+ed+(o ? '<div onclick="event.stopPropagation()" ondblclick="event.stopPropagation()" style="font-size:12px;color:#475569;user-select:text;-webkit-user-select:text;cursor:text">'+filaObsCopia(o)+'</div>' : ''); }
+/* v486 (Renato 11/12/2026: "a Poli precisa que esse campo com o código fique copiável — ela sempre pega esses códigos para copiar no pedido do plano"):
+   o recado da marcação dá para selecionar e copiar, e cada número de guia/senha (6 dígitos ou mais) vira um botão: um toque copia o número. */
+function filaObsCopia(o){ return esc(o).replace(/\b(\d{6,})\b/g, (m)=>'<span role="button" title="Toque para copiar" onclick="event.stopPropagation();filaCopiar(\''+m+'\', this)" style="display:inline-block;background:#e8f1ff;color:#0a5bb5;border:1px solid #93c5fd;border-radius:6px;padding:0 6px;margin:1px 2px;font-weight:800;cursor:copy;user-select:all;-webkit-user-select:all">📋 '+m+'</span>'); }
+async function filaCopiar(t, el){ let ok = false; try{ await navigator.clipboard.writeText(t); ok = true; }catch(e){ try{ const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); ok = document.execCommand('copy'); x.remove(); }catch(e2){} }
+  if(ok){ aviso('📋 Copiado: '+t,'ok'); if(el){ const b = el.style.background; el.style.background = '#bbf7d0'; setTimeout(()=>{ el.style.background = b; }, 700); } } else aviso('Não copiou. Selecione o número e use Ctrl+C.','erro'); }
 function filaConv(a){ const p = _fila.pac[a.paciente_id]||{}; return (tissOp(a.operadora_id).nome || p.convenio || (a.pagamento && a.pagamento!=='convenio' ? 'PARTICULAR' : '') || '').toUpperCase(); }
 function filaLinhas(){
   const b = String(_fila.busca||'').trim().toUpperCase();
