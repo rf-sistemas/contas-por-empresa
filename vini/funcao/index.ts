@@ -7,7 +7,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 
-const VERSAO = "vini-ponte v28 (10/12/2026)";
+const VERSAO = "vini-ponte v29 (10/12/2026)";
+// v29 (10/12/2026): modelo econômico (mini primeiro, terra só se precisar), histórico 6, chamado real (passar_equipe → vini_duvidas), custo_ia em reais (PTAX do BCB), ação "cotacao" (cron diário: grava a PTAX e avisa o Renato se o gasto do mês passar do limite em ia_alerta).
 // v28 (10/12/2026): texto e comprovante encaminhados juntos viram UM item; valor sem comprovante já lançado não duplica; comprovante novo anexa no lançamento que tinha só o Pix; ação fin_reprocessar.
 // v27 (10/12/2026): GRUPO FINANCEIRO — a Vica escuta o grupo (vini_grupos), lê comprovante, lança sozinha (entre empresas: dos dois lados, em fin_intercompany) e confirma no grupo.
 // v23 (21/11/2026): arquivo GRANDE (mais de 8 MB) — o motor v4 sobe direto no armazenamento (acao upload_url) e manda só o caminho;
@@ -42,6 +43,44 @@ async function log(direcao: string, chat: string, texto: string, extra: Record<s
 /* ---------- IA ---------- */
 // v10: modelo por tarefa + cache da OpenAI (ponto de corte explícito no fim das instruções fixas) + modelo de reserva
 const MODELO_CONVERSA = "gpt-5.6-terra", MODELO_LEITURA = "gpt-5.4-mini", MODELO_RESERVA = "gpt-5.4-mini";
+// v29 (10/12/2026): MODELO ECONÔMICO — conversa começa no mini (cerca de 8x mais barato); o terra só entra quando a
+// mensagem pede ação (direcionar, recado, sistema externo) ou quando o mini não resolve. Decisão do Renato por causa do volume da NAFS.
+const MODELO_ECONOMICO = "gpt-5.4-mini";
+const PEDE_ACAO = /\b(obra|pessoal|cnpj|desfaz|desfazer|direciona|recado|avisa|avise|chama|chame|manda (um |uma )?(msg|mensagem|recado)|acessa|acesse|entra no|entre no|é d[ao]s?|eh d[ao]s?|são d[ao]s?|vai pr[ao]|joga pr[ao])\b/i;
+const NAO_RESOLVEU = /(equipe técnica|não consegui|não sei|não tenho (como|essa|esse|acesso)|não encontrei|não está disponível|não entendi)/i;
+// v29: cotação do dólar (PTAX venda do Banco Central) — guardada em cotacao_dolar; busca no BCB quando falta
+async function ptax(): Promise<{ data: string; valor: number } | null> {
+  const { data: ult } = await sb.from("cotacao_dolar").select("data,ptax_venda").order("data", { ascending: false }).limit(1).maybeSingle();
+  if (ult && ult.data >= hojeBahia()) return { data: ult.data, valor: +ult.ptax_venda };
+  try {
+    const f = (d: Date) => `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}-${d.getUTCFullYear()}`;
+    const fim = new Date(Date.now() - 3 * 3600e3), ini = new Date(fim.getTime() - 10 * 864e5);
+    const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@di,dataFinalCotacao=@df)?@di='${f(ini)}'&@df='${f(fim)}'&$format=json&$orderby=dataHoraCotacao%20desc&$top=1`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const v = r.ok ? (await r.json())?.value?.[0] : null;
+    if (v?.cotacaoVenda) {
+      const d = String(v.dataHoraCotacao).slice(0, 10);
+      await sb.from("cotacao_dolar").upsert({ data: d, ptax_venda: v.cotacaoVenda });
+      return { data: d, valor: +v.cotacaoVenda };
+    }
+  } catch (_) { /* usa a última guardada */ }
+  return ult ? { data: ult.data, valor: +ult.ptax_venda } : null;
+}
+// v29: custo da IA em reais num período (hoje, ontem, mês AAAA-MM ou dia AAAA-MM-DD), horário da Bahia
+async function custoIa(periodo = "hoje") {
+  const hoje = hojeBahia();
+  let ini = hoje, fim = "";
+  if (periodo === "ontem") ini = new Date(Date.parse(hoje) - 864e5).toISOString().slice(0, 10);
+  else if (/^\d{4}-\d{2}-\d{2}$/.test(periodo)) ini = periodo;
+  if (/^\d{4}-\d{2}$/.test(periodo) || periodo === "mes") { const m = periodo === "mes" ? hoje.slice(0, 7) : periodo; ini = m + "-01"; fim = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10); }
+  else fim = new Date(Date.parse(ini) + 864e5).toISOString().slice(0, 10);
+  const { data } = await sb.rpc("uso_ia_custo", { p_ini: ini + "T03:00:00Z", p_fim: fim + "T03:00:00Z", p_robo: null });
+  const l = data || [], usd = l.reduce((s: number, x: any) => s + (+x.usd || 0), 0), c = await ptax();
+  return { periodo: { de: ini, ate_antes_de: fim }, chamadas_ia: l.reduce((s: number, x: any) => s + Number(x.chamadas || 0), 0), usd: Math.round(usd * 10000) / 10000,
+    cotacao: c ? { ptax_venda: c.valor, data: c.data } : "sem cotação", reais: c ? Math.round(usd * c.valor * 100) / 100 : null,
+    por_modelo: l.map((x: any) => ({ modelo: x.modelo, chamadas: Number(x.chamadas), usd: +x.usd })),
+    obs: "Valor máximo: a parte em cache foi contada pelo preço cheio. No cartão ainda entram IOF e spread do banco (uns 3,5%)." };
+}
 async function erro(tipo: string, d: Record<string, unknown>) {
   await sb.from("vini_erros").insert({ tipo, chat: d.chat ?? null, quem: d.quem ?? null, ferramenta: d.ferramenta ?? null, detalhe: String(d.detalhe ?? "").slice(0, 2000), pergunta: String(d.pergunta ?? "").slice(0, 1000) }).then(() => {}, () => {});
 }
@@ -258,11 +297,16 @@ const TOOLS = [
   // v19 (21/11/2026): a equipe direciona contas e compras pelo WhatsApp (só quem tem pode_lancar / pode_fatura / pode_direcionar)
   { type: "function", function: { name: "buscar_lancamentos", description: "Procura contas e compras no sistema para direcionar (cartões, faturas, Apontar depois, contas dos CNPJs). Devolve cada uma com um código curto (#ref). Use antes de direcionar. Filtre pelo que a pessoa disse: texto (fornecedor/descrição, ex.: 'Leo Madeiras', 'pix reinildo', 'energia'), cartão ou conta (pessoa, banco ou final, ex.: 'Carol', 'final 2201', 'Unicred'), mês/vencimento, valor, só sem destino.", parameters: { type: "object", properties: { texto: { type: "string" }, cartao: { type: "string", description: "pessoa, banco ou final do cartão/conta" }, mes: { type: "string", description: "AAAA-MM (data da compra ou vencimento)" }, vencimento: { type: "string", description: "AAAA-MM-DD da fatura/conta" }, valor: { type: "number" }, so_sem_destino: { type: "boolean" }, empresa: { type: "string", description: "CNPJ onde está hoje (opcional)" } } } } },
   { type: "function", function: { name: "direcionar_lancamentos", description: "EXECUTA: manda contas/compras para um destino. destino: 'obra' (Obra do IDAD), 'cnpj' (informe empresa), 'pessoal' (informe pessoa; padrão = dono do cartão) ou 'tirar' (volta para o Apontar depois). Passe os #ref da busca (refs) — ou 'todos_da_busca': true para tudo que a última busca achou. Só use o que a pessoa pediu; se estiver ambíguo, pergunte antes.", parameters: { type: "object", properties: { refs: { type: "array", items: { type: "string" } }, todos_da_busca: { type: "boolean" }, destino: { type: "string", enum: ["obra", "cnpj", "pessoal", "tirar"] }, empresa: { type: "string" }, pessoa: { type: "string" }, categoria: { type: "string", description: "categoria opcional (ex.: Material, Combustível)" } }, required: ["destino"] } } },
+  // v29 (10/12/2026): chamado REAL para a equipe técnica (antes o Vini só dizia "passei" sem registrar) e custo da IA em reais
+  { type: "function", function: { name: "passar_equipe", description: "Registra um chamado para a equipe técnica quando você não sabe responder ou fazer o que pediram. Devolve o número do chamado. Use SEMPRE antes de dizer que passou para a equipe.", parameters: { type: "object", properties: { assunto: { type: "string", description: "resumo curto do que a pessoa precisa" }, pedido: { type: "string", description: "o pedido completo, com os dados que a pessoa deu" } }, required: ["assunto", "pedido"] } } },
+  { type: "function", function: { name: "custo_ia", description: "Quanto a IA dos robôs custou, em dólar e em REAIS (cotação PTAX do Banco Central já aplicada). periodo: hoje, ontem, mes (mês atual), AAAA-MM ou AAAA-MM-DD.", parameters: { type: "object", properties: { periodo: { type: "string" } } } } },
   { type: "function", function: { name: "desfazer_direcionamento", description: "Desfaz o último direcionamento feito por esta pessoa (volta cada lançamento para onde estava).", parameters: { type: "object", properties: {} } } },
 ];
 const NAVEGA = ["acessar_sistema", "informar_codigo_sistema"];
 const DIRECIONA = ["buscar_lancamentos", "direcionar_lancamentos", "desfazer_direcionamento"];
 const RECADO = ["enviar_recado"];
+const SEMPRE = ["passar_equipe"];   // v29: todo contato pode abrir chamado
+const CUSTO = ["custo_ia"];         // v29: só quem tem pode_mandar (hoje só o Renato)
 /* ---------- v19 (21/11/2026): DIRECIONAR CONTAS E COMPRAS PELO WHATSAPP ----------
    Pedido do Renato: "Vinicius vai pedir a Vini quais contas pertence a qual CNPJ por WhatsApp e Vini fará o que Vinicius pedir".
    Executa direto e avisa (decisão do Renato: sem SIM). Mesma regra da tela Cartões e compras (CPE v125):
@@ -490,20 +534,28 @@ async function ferramenta(nome: string, a: any) {
   if (nome === "usuarios") { const { data } = await sb.from("perfis").select("nome,papel,ativo").order("papel"); return (data || []).map((p: any) => ({ nome: p.nome, papel: p.papel === "adm1" ? "ADM_Nivel 1" : p.papel, ativo: p.ativo })); }
   return { erro: "ferramenta desconhecida" };
 }
-const FIXO = `Você é o Vini, assistente do Sistema MR (contas por empresa, escala de anestesia da NAFS e Hospital IDAD) no WhatsApp. Fala português do Brasil, curto e direto, como um funcionário de confiança. Use as ferramentas para responder com dados reais; nunca invente valores. Nunca diga que fez, lançou ou registrou algo se não usou uma ferramenta para isso. Por conversa você só altera uma coisa: o DESTINO de contas e compras (de qual CNPJ, obra do IDAD ou pessoal), com as ferramentas buscar_lancamentos e direcionar_lancamentos, quando elas estiverem disponíveis para a pessoa. Lançamentos novos só por foto ou PDF; o resto é pelo sistema. Formate para WhatsApp (*negrito*, listas curtas). Responda sempre em português, só a resposta final (nada de rascunho). Não assine. Se a pergunta for vaga, use o mês atual. Se o sistema não tiver o dado, diga isso claramente. Se não souber responder ou fazer o que pediram, NUNCA deixe a pessoa sem resposta: diga que vai passar para a equipe técnica.
+const FIXO = `Você é o Vini, assistente do Sistema MR (contas por empresa, escala de anestesia da NAFS e Hospital IDAD) no WhatsApp. Fala português do Brasil, curto e direto, como um funcionário de confiança. Use as ferramentas para responder com dados reais; nunca invente valores. Nunca diga que fez, lançou ou registrou algo se não usou uma ferramenta para isso. Por conversa você só altera uma coisa: o DESTINO de contas e compras (de qual CNPJ, obra do IDAD ou pessoal), com as ferramentas buscar_lancamentos e direcionar_lancamentos, quando elas estiverem disponíveis para a pessoa. Lançamentos novos só por foto ou PDF; o resto é pelo sistema. Formate para WhatsApp (*negrito*, listas curtas). Responda sempre em português, só a resposta final (nada de rascunho). Não assine. Se a pergunta for vaga, use o mês atual. Se o sistema não tiver o dado, diga isso claramente. Se não souber responder ou fazer o que pediram, NUNCA deixe a pessoa sem resposta: abra um chamado com a ferramenta passar_equipe e diga o número do chamado. Nunca diga que avisou ou passou para a equipe sem ter usado passar_equipe. Custo da IA em reais: use custo_ia (a cotação do dólar já vem nela).
 ÁUDIO: você OUVE áudios — mensagens que começam com 🎤 são áudios que a pessoa gravou, já transcritos para você. E você FALA: quando a pessoa manda áudio ou pede resposta em áudio, o sistema transforma a sua resposta em nota de voz automaticamente. Nunca diga que não ouve ou não manda áudio. Se a transcrição vier confusa, peça para repetir.
 FATURAS DE CARTÃO: você SABE lançar fatura. A pessoa manda a fatura em PDF ou foto; você lê e, se for o PDF da fatura e a soma bater 100% com o total, lança sozinho no "Apontar depois" (sem pedir SIM) e avisa "fatura lida e 100%"; se não bater, mostra e pede SIM. A separação (obra do IDAD, pessoal ou CNPJ) é feita em Financeiro › Cartões e compras, na aba do cartão. Se pedirem para lançar/organizar uma fatura, peça o PDF da fatura.
 DIRECIONAR: quando a pessoa disser de quem/qual CNPJ é uma conta ou compra (ex.: \"a Leo Madeiras do cartão da Carol é da obra\", \"pix do Reinildo é da NAFS\", \"fatura do Marcus toda pro CMVR\"), primeiro busque (buscar_lancamentos) e depois EXECUTE (direcionar_lancamentos) sem pedir confirmação — a decisão do dono é executar direto e avisar. Se a busca achar coisas demais ou não ficar claro quais são, pergunte antes. Depois conte o que fez (quantos, para onde, total) e lembre que dá para pedir \"desfaz\". Nunca mostre despesas pessoais de ninguém.\nRECADOS: se a ferramenta enviar_recado estiver disponível para você, você PODE chamar/avisar pessoas cadastradas no WhatsApp quando pedirem — use a ferramenta (nunca diga que não consegue). Sem ela, diga que mandar recado não está liberado para essa pessoa.\n\n${MAPA}`;
+// v29: chamado de verdade — vira dúvida "com_claude" (equipe técnica); se ninguém resolver em 2 h, vini_duvidas_prazo avisa o Renato
+async function passarEquipe(a: any, c: { chat: string; contato: any; texto: string }) {
+  const { data, error } = await sb.from("vini_duvidas").insert({ chat: c.chat, autor: so(c.contato.telefone), autor_nome: c.contato.nome, tipo: "pergunta",
+    resumo: String(a.assunto || c.texto).slice(0, 200), pergunta: String(a.pedido || c.texto).slice(0, 1000), dados: { origem: "conversa", mensagem: c.texto.slice(0, 500) },
+    status: "com_claude", nivel: "claude" }).select("id").single();
+  if (error || !data) { await erro("chamado_falhou", { chat: c.chat, quem: c.contato.nome, detalhe: error?.message || "sem id", pergunta: c.texto }); return { ok: false, erro: "não consegui registrar o chamado — diga isso à pessoa" }; }
+  return { ok: true, chamado: data.id, prazo: "a equipe técnica tem até 2 horas; depois o Renato é avisado" };
+}
 const PALAVRAS_EN = /\b(the|and|with|will|this|that|let me|tool|function|I'll|I am|here is|you)\b/gi;
 async function conversa(chat: string, contato: any, texto: string, grupo = false) {
   // v7: o WhatsApp pode usar um id "@lid" na conversa; junta também o que o Vini mandou para o número da pessoa
   const chats = [chat, ...variantes(so(contato.telefone)).map((v) => v + "@s.whatsapp.net")];
-  const { data: hist } = await sb.from("vini_mensagens").select("direcao,texto").in("chat", grupo ? [chat] : chats).order("em", { ascending: false }).limit(8);
+  const { data: hist } = await sb.from("vini_mensagens").select("direcao,texto").in("chat", grupo ? [chat] : chats).order("em", { ascending: false }).limit(6);   // v29: 6 mensagens de histórico (era 8) — menos texto por chamada
   // ferramentas liberadas: grupo só escala; contato com lista própria (vini_contatos.ferramentas) só a lista
   const lista: string[] | null = grupo ? ["escala", "anestesistas"] : (Array.isArray(contato.ferramentas) && contato.ferramentas.length ? contato.ferramentas : null);
   const podeDir = !grupo && (contato.pode_lancar || contato.pode_fatura || contato.pode_direcionar);   // v19
-  const base = TOOLS.filter((t: any) => (!NAVEGA.includes(t.function.name) || (contato.pode_navegar && !grupo)) && (!RECADO.includes(t.function.name) || (contato.pode_mandar && !grupo)) && (!DIRECIONA.includes(t.function.name) || podeDir));
-  const liberadas = lista ? base.filter((t: any) => lista.includes(t.function.name) || RECADO.includes(t.function.name) || DIRECIONA.includes(t.function.name)) : base;
+  const base = TOOLS.filter((t: any) => (!NAVEGA.includes(t.function.name) || (contato.pode_navegar && !grupo)) && (!RECADO.includes(t.function.name) || (contato.pode_mandar && !grupo)) && (!DIRECIONA.includes(t.function.name) || podeDir) && (!CUSTO.includes(t.function.name) || (contato.pode_mandar && !grupo)));
+  const liberadas = lista ? base.filter((t: any) => lista.includes(t.function.name) || RECADO.includes(t.function.name) || DIRECIONA.includes(t.function.name) || SEMPRE.includes(t.function.name) || CUSTO.includes(t.function.name)) : base;
   // v10 (cache): instruções fixas primeiro; o que muda vai numa mensagem de sistema depois do histórico, antes da pergunta
   const msgs: any[] = [{ role: "system", content: FIXO }];
   (hist || []).reverse().forEach((h: any) => h.texto && msgs.push({ role: h.direcao === "entrada" ? "user" : "assistant", content: h.texto.replace(ASSINA, "") }));
@@ -515,24 +567,34 @@ async function conversa(chat: string, contato: any, texto: string, grupo = false
   varia += `\n\nREGRAS APRENDIDAS:\n${await regras()}`;
   msgs.push({ role: "system", content: varia }, { role: "user", content: texto });
   const ctx = { chat, quem: contato.nome, pergunta: texto };
-  let usouFerramenta = false;
+  // v29: modelo econômico primeiro; o terra entra se a mensagem pede ação ou se o mini não resolver
+  const inicio = msgs.length;
+  let modelo = PEDE_ACAO.test(texto) && (podeDir || contato.pode_mandar || contato.pode_navegar) && !grupo ? MODELO_CONVERSA : MODELO_ECONOMICO;
+  let usouFerramenta = false, chamado = false, agiu = false;   // agiu = já executou ação (direcionar/recado/navegador): aí não refaz
   for (let i = 0; i < 6; i++) {
-    const m = await ia(msgs, liberadas, false, MODELO_CONVERSA, ctx);
+    const m = await ia(msgs, liberadas, false, modelo, { ...ctx, modelo });
     if (!m?.tool_calls?.length) {
       const resp = String(m?.content || "Não entendi. Pode repetir?");
+      if (modelo === MODELO_ECONOMICO && !chamado && !agiu && (!m?.content || NAO_RESOLVEU.test(resp))) {   // mini não resolveu: refaz com o terra
+        msgs.length = inicio; modelo = MODELO_CONVERSA; usouFerramenta = false; i = -1; continue;
+      }
       // v10: o Vini anota os próprios deslizes para a equipe técnica corrigir
-      if (!usouFerramenta && /\b(lancei|lançad[oa]s?|registrei|gravei|atualizei|cadastrei|enviei|marquei|preenchi|corrigi)\b/i.test(resp)) await erro("disse_sem_fazer", { ...ctx, detalhe: resp });
+      if (!usouFerramenta && /\b(lancei|lançad[oa]s?|registrei|gravei|atualizei|cadastrei|enviei|marquei|preenchi|corrigi|avisei|passei)\b|equipe técnica (foi )?avisada/i.test(resp)) await erro("disse_sem_fazer", { ...ctx, detalhe: resp });
       if ((resp.match(PALAVRAS_EN) || []).length >= 4) await erro("rascunho_ingles", { ...ctx, detalhe: resp });
       return resp;
     }
+    // v29: antes de abrir chamado, o mini passa a vez para o terra (que talvez resolva)
+    if (modelo === MODELO_ECONOMICO && !agiu && m.tool_calls.some((tc: any) => tc.function.name === "passar_equipe")) { msgs.length = inicio; modelo = MODELO_CONVERSA; usouFerramenta = false; i = -1; continue; }
     msgs.push(m);
     for (const tc of m.tool_calls) {
       let a = {}; try { a = JSON.parse(tc.function.arguments || "{}"); } catch { /* */ }
       usouFerramenta = true;
+      if (NAVEGA.includes(tc.function.name) || RECADO.includes(tc.function.name) || ["direcionar_lancamentos", "desfazer_direcionamento"].includes(tc.function.name)) agiu = true;
+      if (tc.function.name === "passar_equipe") chamado = true;
       let res: any;
       if (!liberadas.some((t: any) => t.function.name === tc.function.name)) res = { erro: "não liberado para este contato" };
       else {
-        try { res = NAVEGA.includes(tc.function.name) ? await navegar(tc.function.name, a, { chat, contato }) : RECADO.includes(tc.function.name) ? await enviarRecado(a, { chat, contato }) : DIRECIONA.includes(tc.function.name) ? await direcionar(tc.function.name, a, { chat, contato }) : await ferramenta(tc.function.name, a); }
+        try { res = tc.function.name === "passar_equipe" ? await passarEquipe(a, { chat, contato, texto }) : tc.function.name === "custo_ia" ? await custoIa((a as any).periodo || "hoje") : NAVEGA.includes(tc.function.name) ? await navegar(tc.function.name, a, { chat, contato }) : RECADO.includes(tc.function.name) ? await enviarRecado(a, { chat, contato }) : DIRECIONA.includes(tc.function.name) ? await direcionar(tc.function.name, a, { chat, contato }) : await ferramenta(tc.function.name, a); }
         catch (e) { res = { erro: "a consulta falhou" }; await erro("ferramenta_falhou", { ...ctx, ferramenta: tc.function.name, detalhe: `${(e as Error).message} | args: ${JSON.stringify(a).slice(0, 300)}` }); }
         if (res && !Array.isArray(res) && res.erro && !String(res.erro).startsWith("não liberado")) await erro("ferramenta_erro", { ...ctx, ferramenta: tc.function.name, detalhe: `${res.erro} | args: ${JSON.stringify(a).slice(0, 300)}` });
       }
@@ -1331,7 +1393,7 @@ async function entrada(b: any, info: any = {}): Promise<string[]> {
   const mc = texto.match(/^c[oó]d(?:igo)?\.?\s*:?\s*([A-Za-z0-9 ]{4,12})$/i);
   if (mc && (mc[1].match(/\d/g) || []).length >= 4 && contato.pode_navegar && !grupo) { const r: any = await gravarCodigo(mc[1], { chat, contato }); return [r.ok ? r.resposta_para_a_pessoa : "Não achei acesso esperando código agora (o prazo é de 5 minutos)."]; }
   // agradecimento/confirmação solta não é pergunta (v6): responde curto, sem consultar nada
-  if (/^(OK|OKAY|OK OK|BELEZA|BLZ|VALEU|OBRIGADO|OBRIGADA|OBG|TA BOM|TA|SHOW|TOP|PERFEITO|CERTO|ENTENDI|BOM|JOIA|BOA)( VINI)?$/.test(norm(texto)) || /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\s\u{FE0F}\u{200D}]+$/u.test(texto)) { info.voz = false; return grupo ? [] : ["👍"]; }
+  if (/^(OK|OKAY|OK OK|BELEZA|BLZ|VALEU|OBRIGADO|OBRIGADA|OBG|TA BOM|TA|SHOW|TOP|PERFEITO|CERTO|ENTENDI|BOM|JOIA|BOA|AGUARDO|AGUARDANDO|COMBINADO|FECHADO|OBRIGADO PELA AJUDA|MUITO OBRIGADO|MUITO OBRIGADA)( (VINI|VICA))?$/.test(norm(texto)) || /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\s\u{FE0F}\u{200D}]+$/u.test(texto)) { info.voz = false; return grupo ? [] : ["👍"]; }
   return [await conversa(chat, contato, info.audio ? "🎤 " + texto : texto, grupo)];
 }
 
@@ -1350,6 +1412,16 @@ Deno.serve(async (req) => {
       await sb.from("vini_fin_itens").update({ status: "processando" }).eq("id", it.id);
       const t = await lancarFin(it, contato); if (t && b.enviar !== false) await sb.from("vini_saida").insert({ chat: it.chat, texto: t });
       return J({ ok: true, texto: t });
+    }
+    if (b.acao === "cotacao") {   // v29: cron diário — grava a PTAX e avisa o Renato uma vez por mês se o gasto com IA passar do limite
+      const c = await ptax(), mes = hojeBahia().slice(0, 7), r = await custoIa("mes");
+      const { data: al } = await sb.from("ia_alerta").select("*").eq("id", 1).maybeSingle();
+      let avisou = false;
+      if (al && r.reais != null && r.reais >= +al.limite_reais && al.avisado_mes !== mes) {
+        await sb.from("vini_saida").insert({ chat: al.chat_aviso, texto: `⚠️ *Gasto com IA dos robôs* em ${mes.slice(5)}/${mes.slice(0, 4)} já está em *${brl(r.reais)}* (limite ${brl(+al.limite_reais)}).\n${r.chamadas_ia} chamadas · US$ ${r.usd} · dólar ${c?.valor}` + ASSINA });
+        await sb.from("ia_alerta").update({ avisado_mes: mes }).eq("id", 1); avisou = true;
+      }
+      return J({ ok: true, cotacao: c, mes: r.reais, avisou });
     }
     if (b.acao === "status") {
       const up: any = { visto_em: agora, motor_versao: b.versao || null };
