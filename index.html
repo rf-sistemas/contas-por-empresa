@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v492">
-<meta name="rf-afeta" content="idad">
+<meta name="rf-versao" content="v493">
+<meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v492',
+  versao : 'v493',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -1222,7 +1222,7 @@ function mresEdHtml(){ const e = S.mres.ed;
       (S.pesAreas||[]).filter(a=>a.dono_id==='33cbfca4-e51e-452d-8535-fd2485cb70b9'||a.dono_id==='90f0c975-8a8d-4fb0-97d6-247fdf979799'||a.dono_id===e.pessoal_de).map(a=>'<option value="'+a.dono_id+'"'+(a.dono_id===e.pessoal_de?' selected':'')+'>'+esc(a.nome)+' — só ela/ele vê</option>').join('')+'</select></label>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+(e.id?'<button type="button" class="bt g" style="color:#dc2626;margin-right:auto" onclick="mresTirar(\''+e.id+'\')">Tirar módulo</button>':'')+'<button type="button" class="bt g" onclick="S.mres.ed=null;render()">Cancelar</button><button type="button" class="bt" onclick="mresSalvar(this)">Salvar</button></div></div>'; }
 function mresBloco(tipo){ const L = mresDe(tipo), adm = pesAdmin(), ent = tipo==='entrada';
-  const cx = m => '<button type="button" class="bx" onclick="'+(m.pessoal_de?'mresAbrirPessoal(\''+m.id+'\')':'S.mres.sel=\''+m.id+'\';irPara(\'finmrm\')')+'"><div class="ic">'+esc(m.icone||(ent?'📥':'📤'))+'</div><div><b>'+esc(m.nome)+'</b><small>'+(m.pessoal_de?'🔒 pessoal · '+mresResumo(m.pessoal_de):'em montagem')+'</small></div>'+
+  const cx = m => '<button type="button" class="bx" onclick="'+(m.pessoal_de?'mresAbrirPessoal(\''+m.id+'\')':'S.mres.sel=\''+m.id+'\';irPara(\'finmrm\')')+'"><div class="ic">'+esc(m.icone||(ent?'📥':'📤'))+'</div><div><b>'+esc(m.nome)+'</b><small>'+(m.pessoal_de?'🔒 pessoal · '+mresResumo(m.pessoal_de):(m.recebe_financeiro?'recebe do grupo FINANCEIRO':'em montagem'))+'</small></div>'+
       (adm ? '<span class="bt g mini" style="margin-left:auto" onclick="event.stopPropagation();mresEditar(\''+m.id+'\')">✎</span>' : '<span class="seta">›</span>')+'</button>';
   const vazio = '<button type="button" class="bx" style="border:2px dashed #94a3b8;background:transparent;justify-content:center;color:#475569"'+(adm?' onclick="mresNovo(\''+tipo+'\')"':' disabled')+'><div><b>＋ Criar módulo de '+(ent?'entrada':'saída')+'</b>'+(adm?'':'<small>só o administrador cria</small>')+'</div></button>';
   /* v448 (Renato 09/12/2026: "preciso deixar o campo aberto de criação de módulos"): sem limite — sempre há um "＋ Criar módulo" no fim */
@@ -1269,6 +1269,7 @@ function mresAbaEdHtml(){ const e = S.mres.edA;
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+(e.id?'<button type="button" class="bt g" style="color:#dc2626;margin-right:auto" onclick="mresAbaTirar(\''+e.mid+'\',\''+e.id+'\')">Tirar aba</button>':'')+'<button type="button" class="bt g" onclick="S.mres.edA=null;render()">Cancelar</button><button type="button" class="bt" onclick="mresAbaSalvar(this)">Salvar</button></div></div>'; }
 function telaMrMod(){ const m = (S.mres.lista||[]).find(x=>x.id===S.mres.sel); if(!m){ S.tela = 'finmr'; return telaMrFin(); }
   const cab = '<div class="secao"><b>'+esc(String(m.nome).toUpperCase())+'</b><span>Entrada/Saída · '+(m.tipo==='entrada'?'entrada de valores':'saída de valores')+'</span></div>';
+  if(m.recebe_financeiro) return cab+telaMrFluxo(m);   // v493: IDAD II recebe o que a Vica lança do grupo FINANCEIRO
   if(S.mres.abas[m.id]===undefined){ mresAbasCarregar(m.id); return cab+'<div class="vazio">Carregando…</div>'; }
   const L = S.mres.abas[m.id]; if(L===null) return cab+'<div class="vazio">Carregando…</div>';
   const adm = pesAdmin(), ed = (S.mres.edA && S.mres.edA.mid===m.id) ? mresAbaEdHtml() : '';
@@ -1280,6 +1281,76 @@ function telaMrMod(){ const m = (S.mres.lista||[]).find(x=>x.id===S.mres.sel); i
   return cab+nav+ed+'<div class="card" style="text-align:center;padding:40px 20px"><b style="font-size:18px">'+esc(a.nome)+'</b>'+
     (adm?' <span class="bt g mini" style="cursor:pointer" onclick="mresAbaEditar(\''+m.id+'\',\''+a.id+'\')">✎</span>':'')+
     '<div style="color:var(--fraco);margin-top:6px">Aba em montagem. Ainda sem dados.</div></div>'; }
+
+/* v493 (tela feita em 11/12 como v474, não tinha sido publicada; Renato 11/12/2026: "os dados lançados deste grupo no CMVR irão também para a aba IDAD II, é lá que vamos organizar esse fluxo; não deixa de ir para a CMVR.
+   A aba IDAD II tem que receber esses valores e discriminar um por um de onde veio e para onde foi"): tabela mr_es_fluxo, gravada pela Vica (vini-ponte v31).
+   Na tela só se troca o "referente a" (o banco trava o resto). */
+S.mresF = { rows:{}, mes:null, de:'', ref:'', semRef:false };
+const MRESF_CORES = { 'IDAD':['#e9f6fd','#0b4a6e'], 'NAFS':['#efe9fd','#4b2a8f'], 'Instituto':['#e6f7f1','#0e7f63'], 'Débitos dos médicos':['#fff3dd','#8a5200'], 'Casa':['#fde9ec','#8f2a3c'], 'Festa':['#f1f3f5','#3d454d'], 'Obra do IDAD':['#e8f0ff','#1d4ed8'] };
+const MRESF_REFS = ['IDAD','NAFS','Instituto','Débitos dos médicos','Casa','Festa','Obra do IDAD','Pessoal Vinicius','Pessoal Carol','Investimentos'];
+function mresfChip(r){ if(!r) return '<span class="bt g mini" style="color:#b23a24;border-color:#f3c2b8">sem referência</span>'; const c = MRESF_CORES[r]||['#eef1f4','#3d454d'];
+  return '<span style="display:inline-block;font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;background:'+c[0]+';color:'+c[1]+'">'+esc(r)+'</span>'; }
+async function mresfCarregar(mid){ S.mresF.rows[mid] = null;
+  const r = await sb.from('mr_es_fluxo').select('*').eq('modulo_id', mid).order('data', { ascending:false }).order('hora', { ascending:false }).order('id', { ascending:false }).limit(2000);
+  S.mresF.rows[mid] = r.error ? [] : (r.data||[]); if(r.error) aviso('Não carregou o fluxo: '+r.error.message,'erro'); render(); }
+function mresfFiltrados(mid){ const L = S.mresF.rows[mid]||[], f = S.mresF;
+  return L.filter(x=>(!f.mes || String(x.data||'').slice(0,7)===f.mes) && (!f.de || (x.de_nome||'')===f.de) && (!f.ref || (x.referente||'')===f.ref) && (!f.semRef || !x.referente)); }
+async function mresfRef(mid, id){ const x = (S.mresF.rows[mid]||[]).find(y=>y.id===id); if(!x) return;
+  const outros = [...new Set((S.mresF.rows[mid]||[]).map(y=>y.referente).filter(Boolean))].filter(r=>MRESF_REFS.indexOf(r)<0);
+  abrirModal('<h2>Referente a</h2><div style="color:var(--fraco);font-size:12.5px;margin-bottom:10px">'+brl(x.valor)+' · '+esc(x.de_nome||'?')+' → '+esc(x.para_nome||'?')+'</div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:8px">'+MRESF_REFS.concat(outros).map(r=>'<button type="button" class="bt'+(r===x.referente?'':' g')+'" onclick="mresfRefSalvar(\''+mid+'\','+id+',this.dataset.r)" data-r="'+esc(r)+'">'+esc(r)+'</button>').join('')+'</div>'+
+    '<label style="display:block;margin-top:12px">Outro<input id="mresf-outro" maxlength="40" placeholder="ex.: Reforma"></label>'+
+    '<div style="display:flex;gap:8px;margin-top:12px"><button class="bt" onclick="mresfRefSalvar(\''+mid+'\','+id+',document.getElementById(\'mresf-outro\').value)">Salvar outro</button>'+
+    '<button class="bt g" onclick="mresfRefSalvar(\''+mid+'\','+id+',\'\')">Tirar referência</button><button class="bt g" style="margin-left:auto" onclick="fecharModal()">Cancelar</button></div>'); }
+async function mresfRefSalvar(mid, id, r){ r = String(r||'').trim().replace(/\s+/g,' ') || null;
+  const q = await sb.from('mr_es_fluxo').update({ referente:r }).eq('id', id).select('id,referente').maybeSingle();
+  if(q.error || !q.data) return aviso('Não salvou: '+((q.error&&q.error.message)||'sem permissão'),'erro');
+  const x = (S.mresF.rows[mid]||[]).find(y=>y.id===id); if(x) x.referente = q.data.referente; fecharModal(); aviso('✔ Referente a: '+(r||'—'),'ok'); render(); }
+function mresfExportar(mid){ const L = mresfFiltrados(mid), q = v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const lin = [['Data','Hora','Valor','De onde veio','Conta de origem','Para onde foi','Documento','Conta de destino','Referente a','Texto do grupo','Quem mandou','Pix']].concat(
+    L.map(x=>[dataBR(x.data), x.hora||'', String(Number(x.valor).toFixed(2)).replace('.',','), x.de_nome, x.de_conta, x.para_nome, x.para_doc, x.para_conta, x.referente, x.texto_grupo, x.autor_nome, x.pix_id]));
+  const b = new Blob(['﻿'+lin.map(l=>l.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = 'IDAD-II-fluxo-'+(S.mresF.mes||'tudo')+'.csv'; a.click(); }
+function telaMrFluxo(m){ const mid = m.id;
+  if(S.mresF.rows[mid]===undefined){ mresfCarregar(mid); return '<div class="vazio">Carregando…</div>'; }
+  if(S.mresF.rows[mid]===null) return '<div class="vazio">Carregando…</div>';
+  const todos = S.mresF.rows[mid]; const meses = [...new Set(todos.map(x=>String(x.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  if(S.mresF.mes===null) S.mresF.mes = meses[0] || '';
+  const L = mresfFiltrados(mid), tot = L.reduce((t,x)=>t+Number(x.valor||0),0);
+  const agr = (k)=>{ const o = {}; L.forEach(x=>{ const c = x[k]||''; (o[c] = o[c]||{n:0,v:0}).n++; o[c].v += Number(x.valor||0); }); return Object.entries(o).sort((a,b)=>b[1].v-a[1].v); };
+  const porDe = agr('de_nome'), porRef = agr('referente'), semRef = L.filter(x=>!x.referente).length;
+  const contaDe = n => { const c = L.find(x=>(x.de_nome||'')===n && x.de_conta); return c ? c.de_conta : ''; };
+  const barra = (v) => '<div style="flex:1;height:8px;background:#eef1f4;border-radius:6px;overflow:hidden;min-width:60px"><i style="display:block;height:100%;width:'+(tot?Math.max(1,Math.round(v/tot*100)):0)+'%;background:linear-gradient(90deg,#13b981,#00b8d9,#0a6cf0)"></i></div>';
+  const mesTx = mm => { if(!mm) return 'Todos os meses'; const [a,b] = mm.split('-'); return ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][+b-1]+'/'+a; };
+  const opts = (lista, atual, rot) => '<option value="">'+rot+'</option>'+lista.map(v=>'<option value="'+esc(v)+'"'+(v===atual?' selected':'')+'>'+esc(v)+'</option>').join('');
+  const filtros = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">'+
+    '<select style="width:auto;min-width:170px;margin:0" onchange="S.mresF.mes=this.value;render()"><option value=""'+(!S.mresF.mes?' selected':'')+'>Todos os meses</option>'+meses.map(mm=>'<option value="'+mm+'"'+(mm===S.mresF.mes?' selected':'')+'>'+mesTx(mm)+'</option>').join('')+'</select>'+
+    '<select style="width:auto;min-width:170px;margin:0" onchange="S.mresF.de=this.value;render()">'+opts([...new Set(todos.map(x=>x.de_nome).filter(Boolean))], S.mresF.de, 'De onde: todas')+'</select>'+
+    '<select style="width:auto;min-width:170px;margin:0" onchange="S.mresF.ref=this.value;render()">'+opts([...new Set(todos.map(x=>x.referente).filter(Boolean))], S.mresF.ref, 'Referente: todos')+'</select>'+
+    '<label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--txt)"><input type="checkbox" style="width:auto;margin:0"'+(S.mresF.semRef?' checked':'')+' onchange="S.mresF.semRef=this.checked;render()"> Só sem referência</label>'+
+    '<button type="button" class="bt g" style="margin-left:auto" onclick="mresfExportar(\''+mid+'\')">⬇ Exportar</button>'+
+    '<button type="button" class="bt g" onclick="mresfCarregar(\''+mid+'\')">↻</button></div>';
+  const kpis = '<div class="kpis"><div class="kpi"><small>Saiu no período</small><b>'+brl(tot)+'</b><span style="font-size:12px;color:var(--fraco)">'+mesTx(S.mresF.mes)+' · '+L.length+' lançamento'+(L.length===1?'':'s')+'</span></div>'+
+    '<div class="kpi"><small>De onde veio</small><b>'+porDe.length+' conta'+(porDe.length===1?'':'s')+'</b><span style="font-size:12px;color:var(--fraco)">'+esc(porDe.map(x=>x[0]||'?').slice(0,3).join(' · '))+'</span></div>'+
+    '<div class="kpi"><small>Para onde foi</small><b>'+new Set(L.map(x=>x.para_nome)).size+' destino'+(new Set(L.map(x=>x.para_nome)).size===1?'':'s')+'</b><span style="font-size:12px;color:var(--fraco)">'+porRef.filter(x=>x[0]).length+' referências</span></div>'+
+    '<div class="kpi"><small>Sem referência</small><b style="color:'+(semRef?'#b23a24':'inherit')+'">'+semRef+'</b><span style="font-size:12px;color:var(--fraco)">'+(semRef?'toque no chip para definir':'tudo discriminado')+'</span></div></div>';
+  const blocos = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px">'+
+    '<div class="card" style="margin:0"><b style="font-size:12px;color:var(--fraco);letter-spacing:.8px">DE ONDE VEIO</b>'+porDe.map(([k,o])=>'<div style="display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px"><span style="width:10px;height:10px;border-radius:50%;background:#13b981;flex:none"></span><span>'+esc(k||'?')+(contaDe(k)?' <small style="color:var(--fraco)">· '+esc(contaDe(k))+'</small>':'')+'</span>'+barra(o.v)+'<span style="color:var(--fraco);font-size:12px">'+o.n+'</span><b style="min-width:105px;text-align:right">'+brl(o.v)+'</b></div>').join('')+'</div>'+
+    '<div class="card" style="margin:0"><b style="font-size:12px;color:var(--fraco);letter-spacing:.8px">PARA ONDE FOI (REFERENTE A)</b>'+porRef.map(([k,o])=>'<div style="display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px;cursor:pointer" onclick="S.mresF.ref=\''+esc(k)+'\';S.mresF.semRef='+(!k)+';render()">'+mresfChip(k)+barra(o.v)+'<span style="color:var(--fraco);font-size:12px">'+o.n+'</span><b style="min-width:105px;text-align:right">'+brl(o.v)+'</b></div>').join('')+'</div></div>';
+  const linhas = L.map(x=>'<tr><td style="white-space:nowrap">'+dataBR(x.data).slice(0,5)+(x.hora?' <small style="color:var(--fraco)">'+esc(x.hora)+'</small>':'')+'</td>'+
+    '<td style="text-align:right;font-weight:700;white-space:nowrap">'+brl(x.valor)+'</td>'+
+    '<td><b>'+esc(x.de_nome||'—')+'</b><small style="display:block;color:var(--fraco)">'+esc(x.de_conta||'')+'</small></td>'+
+    '<td style="color:#00b8d9;font-weight:900;font-size:18px;text-align:center">→</td>'+
+    '<td><b>'+esc(x.para_nome||'—')+'</b><small style="display:block;color:var(--fraco)">'+esc(x.para_conta||(x.para_empresa_id?'empresa do grupo':''))+'</small></td>'+
+    '<td style="cursor:pointer" onclick="mresfRef(\''+mid+'\','+x.id+')" title="Trocar referência">'+mresfChip(x.referente)+'</td>'+
+    '<td style="color:#3d454d;font-style:italic;max-width:360px">'+(x.texto_grupo?'"'+esc(String(x.texto_grupo).replace(/\s+/g,' ').slice(0,140))+'"':'—')+'<small style="display:block;color:var(--fraco);font-style:normal">'+esc(x.autor_nome||'')+'</small></td>'+
+    '<td style="white-space:nowrap">'+(x.comprovante_path?'<button class="bt g mini" onclick="verAnexo(\''+esc(x.comprovante_path)+'\')">📎</button> ':'<span style="color:#b23a24;font-size:12px">sem comprovante</span> ')+
+      '<span style="color:#227a44;font-weight:700;font-size:12px">'+esc((x.natureza==='pagamento'||x.natureza==='recebimento')?(x.de_empresa_id?x.de_nome:x.para_nome)+' ✓':[x.de_nome,x.para_nome].filter(Boolean).join(' ✓ · ')+' ✓')+'</span></td></tr>').join('');
+  const tabela = L.length ? '<div style="overflow-x:auto;margin-top:4px"><table class="tab" style="width:100%;min-width:980px"><thead><tr><th>Data</th><th style="text-align:right">Valor</th><th>De onde veio</th><th></th><th>Para onde foi</th><th>Referente a</th><th>O que foi escrito no grupo</th><th>Comprovante</th></tr></thead><tbody>'+linhas+
+      '<tr style="background:#f7f9fb;font-weight:800"><td>Total</td><td style="text-align:right">'+brl(tot)+'</td><td colspan="6"></td></tr></tbody></table></div>'
+    : '<div class="card" style="text-align:center;padding:30px;color:var(--fraco)">Nenhum lançamento '+(todos.length?'com esses filtros':'ainda — a Vica grava aqui cada comprovante do grupo FINANCEIRO')+'.</div>';
+  return '<div style="color:var(--fraco);font-size:13.5px;margin:-4px 0 4px">Cada comprovante do grupo FINANCEIRO entra aqui, com de onde o dinheiro veio e para onde foi. Continua também no movimento do CNPJ que pagou.</div>'+
+    kpis+blocos+filtros+tabela+'<div style="font-size:12px;color:var(--fraco);margin-top:8px">"Referente a" é sugerido pela Vica a partir do texto; toque no chip para trocar.</div>'; }
 /* v96: o dono da área escolhe quem vê (e lança) nas despesas pessoais dele */
 async function pesQuemVe(){
   if(!S.pesUsu){ const r = await sb.rpc('cpe_lista_usuarios'); if(r.error) return aviso('Não carregou os logins: '+r.error.message,'erro'); S.pesUsu = r.data||[]; }
