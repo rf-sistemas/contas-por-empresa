@@ -1134,6 +1134,7 @@ async function registrarFluxo(f: any) {
   try {
     const mod = await moduloFluxo(); if (!mod) return;
     const reg = { modulo_id: mod, ...f };
+    if (f.mov_id) { const { data: jm } = await sb.from("mr_es_fluxo").select("id").eq("mov_id", f.mov_id).maybeSingle(); if (jm) { await sb.from("mr_es_fluxo").update(reg).eq("id", jm.id); return; } }
     if (f.pix_id) { const { data: ja } = await sb.from("mr_es_fluxo").select("id").eq("pix_id", f.pix_id).maybeSingle(); if (ja) { await sb.from("mr_es_fluxo").update(reg).eq("id", ja.id); return; } }
     else if (f.vini_item_id) { const { data: ja } = await sb.from("mr_es_fluxo").select("id").eq("vini_item_id", f.vini_item_id).eq("valor", f.valor).is("pix_id", null).maybeSingle(); if (ja) { await sb.from("mr_es_fluxo").update(reg).eq("id", ja.id); return; } }
     await sb.from("mr_es_fluxo").insert(reg);
@@ -1471,21 +1472,24 @@ Deno.serve(async (req) => {
         if (it.path && b.reler !== false) { const { data: f } = await sb.storage.from("notas").download(it.path);
           if (f) { const u8 = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
             const c2 = await lerComprovante(btoa(bin), it.mime || "image/jpeg"); if (c2?.eh_comprovante) { comp = { ...(comp || {}), ...c2 }; await sb.from("vini_fin_itens").update({ comp }).eq("id", it.id); } } }
-        const pix = comp?.pix_id ? String(comp.pix_id).replace(/\s/g, "") : null;
-        let movs: any[] = [];
-        if (pix) movs = (await sb.from("movimentos").select("id,tipo,empresa_id,valor,data_movimento,fornecedor,descricao,cnpj_fornecedor").ilike("observacao", `%${pix}%`)).data || [];
-        const ic = pix ? (await sb.from("fin_intercompany").select("*").eq("pix_id", pix).maybeSingle()).data : null;
+        let pix = comp?.pix_id ? String(comp.pix_id).replace(/\s/g, "") : null;
+        let movs: any[] = it.path ? (await sb.from("movimentos").select("id,tipo,empresa_id,valor,data_movimento,fornecedor,descricao,cnpj_fornecedor,observacao").eq("anexo_path", it.path)).data || [] : [];
+        if (!movs.length && pix) movs = (await sb.from("movimentos").select("id,tipo,empresa_id,valor,data_movimento,fornecedor,descricao,cnpj_fornecedor,observacao").ilike("observacao", `%${pix}%`)).data || [];
+        const ic = (it.path ? (await sb.from("fin_intercompany").select("*").eq("comprovante_path", it.path).limit(1).maybeSingle()).data : null)
+          || (pix ? (await sb.from("fin_intercompany").select("*").eq("pix_id", pix).limit(1).maybeSingle()).data : null);
         const ref = (t: string) => { const x = norm(t || ""); return /NAFS/.test(x) ? "NAFS" : /INSTITUTO/.test(x) ? "Instituto" : /DEBITO|DEBITOS/.test(x) ? "Débitos dos médicos" : /EMPREGADA|NEUZINHA|CASA/.test(x) ? "Casa" : /FESTA/.test(x) ? "Festa" : /OBRA/.test(x) ? "Obra do IDAD" : null; };
         const nomeE = (id: string) => { const e = emps.find((x: any) => x.id === id); return e ? (e.apelido || e.nome) : null; };
         const docE = (id: string) => so(emps.find((x: any) => x.id === id)?.cnpj || "") || null;
         const cPag = conta(comp?.banco_pagador, comp?.pagador_agencia, comp?.pagador_conta), cRec = conta(comp?.recebedor_banco, comp?.recebedor_agencia, comp?.recebedor_conta);
         if (ic) {
+          if (ic.pix_id) pix = ic.pix_id;
           await registrarFluxo({ data: ic.data, hora: comp?.hora || null, valor: +ic.valor, natureza: ic.natureza, de_empresa_id: ic.de_empresa_id, de_nome: nomeE(ic.de_empresa_id), de_doc: docE(ic.de_empresa_id), de_conta: cPag,
             para_empresa_id: ic.para_empresa_id, para_nome: nomeE(ic.para_empresa_id), para_doc: docE(ic.para_empresa_id), para_conta: cRec, referente: ref(it.legenda) || nomeE(ic.para_empresa_id),
             texto_grupo: it.legenda || ic.descricao || null, autor_nome: it.autor_nome, pix_id: pix, comprovante_path: it.path, mov_id: ic.mov_saida_id, mov2_id: ic.mov_entrada_id, vini_item_id: it.id });
           out.push({ item: it.id, ok: "intercompany" }); continue;
         }
-        const m = movs[0]; if (!m) { out.push({ item: it.id, ok: false, motivo: "movimento não achado" }); continue; }
+        const m = movs.find((x: any) => x.tipo === "saida") || movs[0]; if (!m) { out.push({ item: it.id, ok: false, motivo: "movimento não achado" }); continue; }
+        const pixMov = (String(m.observacao || "").match(/Pix (E[0-9A-Za-z]{20,})/) || [])[1]; if (pixMov) pix = pixMov;
         const saida = m.tipo !== "entrada";
         await registrarFluxo({ data: m.data_movimento, hora: comp?.hora || null, valor: +m.valor, natureza: saida ? "pagamento" : "recebimento",
           de_empresa_id: saida ? m.empresa_id : null, de_nome: saida ? nomeE(m.empresa_id) : (comp?.pagador_nome || m.fornecedor), de_doc: saida ? docE(m.empresa_id) : so(comp?.pagador_doc || "") || null, de_conta: cPag,
