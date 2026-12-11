@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v478">
+<meta name="rf-versao" content="v479">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v478',
+  versao : 'v479',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4289,7 +4289,7 @@ var _cpeMexeu = Date.now();
 ['keydown','mousedown','touchstart','input','wheel'].forEach(ev=>document.addEventListener(ev, ()=>{ _cpeMexeu = Date.now(); }, { capture:true, passive:true }));
 function cpeParado(ms){ return Date.now()-_cpeMexeu >= ms; }
 function cpeOcupadoBg(){ return !cpeParado(20000) || cpeOcupado(); }   // só para o que acontece sozinho (sincronização e versão nova)
-function cpeOcupado(){ const a = document.activeElement; return (typeof _fila!=='undefined' && !!(_fila.novo || _fila.exc || _fila.vai || _fila.mover)) || !!S.modal || exlSujo() || exaAndando() || !!_cap || _capEnv>0 || !!_exf || !!_nvf || (S.tela==='idadmed' && S.cm.modo==='pront' && !!S.cm.sel) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=='button'); }
+function cpeOcupado(){ const a = document.activeElement; return (typeof _fila!=='undefined' && !!(_fila.novo || _fila.exc || _fila.vai || _fila.mover || _fila.hora)) || !!S.modal || exlSujo() || exaAndando() || !!_cap || _capEnv>0 || !!_exf || !!_nvf || (S.tela==='idadmed' && S.cm.modo==='pront' && !!S.cm.sel) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=='button'); }
 function cpeRecarregar(v){
   try{ const u = new URL(location.href); u.searchParams.set('v', v || Date.now()); location.replace(u.toString()); }catch(e){ location.reload(); }
 }
@@ -6945,7 +6945,11 @@ function filaMedia(med){ const f = _fila.lista.filter(a=>a.profissional_id===med
 /* v245 (Sandra Perazzo/Smart: "colocar o paciente antes de..."): ordem da fila = fila_ordem (quando alguém foi posto na frente) ou a hora de chegada */
 /* v441 (Renato 09/12/2026: "a fila tem que respeitar o horário do agendamento"): quem tem horário marcado entra na fila pela HORA MARCADA, não pela hora em que
    a recepção colocou na fila; encaixe sem horário entra pela chegada. "Mudar posição" (fila_ordem) continua mandando. */
+/* v479 (Renato 11/12/2026: "consulta e exames têm regras diferentes para ir à fila: consulta respeita a hora agendada / agenda médica; exame é por ordem de chegada
+   no hospital, definida pela recepção — exame tem que ter um botão de alterar a ordem ou o horário"): procedimento/exame entra pela HORA DE CHEGADA (não pela hora marcada).
+   Na barra do paciente: Subir/Descer, Mudar posição e "🕒 Alterar horário" (a recepção acerta a hora de chegada; a ordem segue a hora). */
 function filaKey(a){ if(a.fila_ordem!=null) return +a.fila_ordem;
+  if(filaCat(a)==='proc') return a.chegou_em ? Date.parse(a.chegou_em) : 9e15;
   if(!a.encaixe && a.data && a.hora){ const t = Date.parse(a.data+'T'+String(a.hora).slice(0,5)+':00'); if(!isNaN(t)) return t; }
   return a.chegou_em ? Date.parse(a.chegou_em) : 9e15; }
 function filaCmp(x,y){ return filaKey(x)-filaKey(y); }
@@ -7111,7 +7115,9 @@ function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!
   const exc = B('filaExcAbrir()','Excluir da fila',1).replace('padding:12px 15px','padding:12px 15px;color:#dc2626;border-color:#dc2626');   // v467 (Renato 10/12/2026: "tenho que ter uma ferramenta para tirar da fila"): Excluir da fila em todo paciente que não entrou em atendimento
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'+filaReabrirBt(a)+(a.atend_inicio ? '' : exc)
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
-    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','Descer',1) : '')+B('filaTirar()','Tirar da fila',1)+exc
+    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+(filaCat(a)==='proc'?' · exame: ordem de chegada':' · consulta: hora marcada')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','▲ Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','▼ Descer',1) : '')+
+      (filaCat(a)==='proc' ? (_fila.hora===a.id ? '<span style="display:inline-flex;gap:6px;align-items:center;padding:6px 8px;border:2px solid #7c3aed;border-radius:10px;background:#fff"><b>Chegou às</b><input id="fila-hora" type="time" value="'+filaHM(a.chegou_em)+'" style="margin:0;width:120px"><button type="button" class="bt" onclick="filaHoraGravar()">Salvar</button><button type="button" class="bt g mini" onclick="_fila.hora=null;filaDesenhar()">Cancelar</button></span>' : B('_fila.hora=\''+a.id+'\';filaDesenhar()','🕒 Alterar horário',1)) : '')+
+      B('filaTirar()','Tirar da fila',1)+exc
     : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos')+exc;
   if(_fila.exc && _fila.exc.id===a.id && !emat && !a.atend_inicio) return filaExcHtml(a, cols);   // v467: também agendado e encerrado sem atendimento   // v420
   const tx = _fila.nota && _fila.nota.id===a.id ? _fila.nota.t : (a.fila_anot||''), chip = m => '<button type="button" class="bt g mini" onclick="filaSaiu('+m+')">'+(m<60?m+' min':'1 hora')+'</button>';
@@ -7125,6 +7131,9 @@ function filaNota(a){ const o = []; if(a.fila_volta && !a.atend_inicio && !a.ate
 function filaForaOk(a){ return !filaFora(a) || confirm((a.paciente_nome||'O paciente')+' saiu e avisou que volta às '+filaHM(a.fila_volta)+'. Chamar mesmo assim?'); }
 async function filaNotaGravar(){ const a = _fila.lista.find(x=>x.id===_fila.sel), e = document.getElementById('fila-nota'); if(!a || !e) return; if(await filaUpd(a, { fila_anot: e.value.trim()||null })){ _fila.nota = null; aviso(a.fila_anot ? '✔ Observação salva. O médico vê na fila dele.' : '✔ Observação apagada.','ok'); filaDesenhar(); } }
 async function filaSaiu(m){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(await filaUpd(a, { fila_volta: m ? new Date(Date.now()+m*60000).toISOString() : null })){ aviso(m ? '✔ '+(a.paciente_nome||'Paciente')+' volta às '+filaHM(a.fila_volta)+'. O médico vê na fila dele.' : '✔ '+(a.paciente_nome||'Paciente')+' voltou.','ok'); filaDesenhar(); } }
+async function filaHoraGravar(){ const a = _fila.lista.find(x=>x.id===_fila.hora), v = val('fila-hora'); if(!a) return; if(!/^\d{2}:\d{2}$/.test(v||'')) return aviso('Informe a hora de chegada.','erro');
+  const t = new Date((a.data||hojeISO())+'T'+v+':00'); if(isNaN(t) || t > new Date(Date.now()+60000)) return aviso('A hora de chegada não pode ser depois de agora.','erro');
+  if(await filaUpd(a, { chegou_em: t.toISOString(), fila_ordem: null })){ _fila.hora = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': chegada às '+v+'. A fila de exames foi reordenada.','ok'); filaDesenhar(); } }
 async function filaSobe(d){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; const L = filaEsperando(a.profissional_id, null), i = L.findIndex(x=>x.id===a.id), z = L[i+d]; if(i<0 || !z) return filaDesenhar(); const alvo = d<0 ? z : L[i+2]; await filaUpd(a, { fila_ordem: alvo ? filaOrdemAntes(a.profissional_id, alvo.id, a.id) : filaKey(z)+1000 }); filaDesenhar(); }
 /* v420 (Renato 09/12/2026: "as meninas erraram e o sistema criou outra; tem que ter um botão de excluir da fila, para auditar"):
    Excluir da fila = apaga o encaixe/linha da agenda com motivo e justificativa obrigatória (RPC fila_excluir). A linha inteira fica em
@@ -7160,7 +7169,7 @@ async function filaTirar(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(
 /* a fila se atualiza sozinha (recepção e médico) a cada 15 s, sem mexer em quem está digitando */
 var _fvCar = false;
 async function filaVivo(){ if(_fvCar || !S.user || document.visibilityState!=='visible') return; const at = document.activeElement, dig = at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName); _fvCar = true;
-  try{ if(_fila.aberta && !_fila.carregando && !dig && !_fila.novo && !_fila.mover && !_fila.nota){ const dia = _fila.dia||hojeISO(), r = await sb.from('agenda').select('*').eq('data', dia).neq('status','cancelado').order('hora');
+  try{ if(_fila.aberta && !_fila.carregando && !dig && !_fila.novo && !_fila.mover && !_fila.hora && !_fila.nota){ const dia = _fila.dia||hojeISO(), r = await sb.from('agenda').select('*').eq('data', dia).neq('status','cancelado').order('hora');
       if(!r.error && _fila.aberta && dia===(_fila.dia||hojeISO()) && !_fila.novo && !_fila.nota && !_fila.vai && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'') && JSON.stringify(r.data)!==JSON.stringify(_fila.lista)){ const f = [...new Set(r.data.map(x=>x.paciente_id).filter(i=>i && !_fila.pac[i]))]; if(f.length){ const q = await sb.from('idad_pacientes').select('*').in('id', f.slice(0,100)); (q.data||[]).forEach(p=>_fila.pac[p.id]=p); } _fila.lista = r.data; filaDesenhar(); filaItens(); } }
     else if(!_fila.aberta && S.tela==='idadmed' && S.cm.carregado && S.cm.prof && S.cm.modo!=='pront' && S.cm.modo!=='rec' && !S.cm.recAberto && !S.modal && !dig && !_nvf && !document.getElementById('cm-prt-wrap')){ const C = S.cm, k = C.data+C.prof, r = await sb.from('agenda').select('*').eq('data', C.data).eq('profissional_id', C.prof).order('hora');
       if(!r.error && k===C.data+C.prof && C.modo!=='pront' && S.tela==='idadmed' && !S.modal){ const n = r.data.filter(x=>x.status!=='cancelado'); if(JSON.stringify(n)!==JSON.stringify(C.lista)){ C.lista = n; C.cancel = r.data.filter(x=>x.status==='cancelado'); render(); } } }
