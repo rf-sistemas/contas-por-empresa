@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v486">
+<meta name="rf-versao" content="v487">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v486',
+  versao : 'v487',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7088,6 +7088,7 @@ function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter
     (n.pac && (!(n.ags||[]).length || n.extra) ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
       '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Médico:</b><select id="fn-med" onchange="_fila.novo.med=this.value;filaDesenhar()" style="margin:0"><option value="">— escolha —</option>'+profs.map(x=>'<option value="'+x.id+'"'+(n.med===x.id?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select></label>'+
       '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Tipo:</b><select onchange="_fila.novo.tipo=this.value" style="margin:0">'+[['adm','Outro motivo (sem cobrança)'],['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']].map(([k,r])=>'<option value="'+k+'"'+(n.tipo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label>'+
+      (hxPode() ? '<button type="button" class="bt" style="padding:8px 14px;background:#fff;color:#0a5bb5;border:2px solid #0a6cf0;font-weight:800" title="Histórico do paciente (F9)" onclick="hxAbrir(\''+n.pac.id+'\')">🕘 Histórico do paciente</button>' : '')+   /* v487 (Renato 11/12/2026: "colocar o botão de histórico do paciente do lado de Consulta") */
       '<label style="margin:0;flex:1 0 100%;display:flex;align-items:center;gap:8px"><b style="font-size:13px;white-space:nowrap">O que vai fazer:</b><input id="fn-obs" maxlength="160" autocomplete="off" placeholder="Escreva livre: revalidar guia, verificar prontuário, atestado de comparecimento…" value="'+esc(n.obs)+'" oninput="_fila.novo.obs=this.value" style="margin:0;flex:1;font-size:15px;padding:10px 12px"></label>'+
       (filaMexe() ? '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Posição:</b>'+(n.med?filaPosSel(n.med, null, 'fn-pos'):'<small style="color:var(--fraco)">escolha o médico</small>')+'</label>' : '')+
       '<button class="bt" onclick="filaNovoGravar()">Colocar na fila</button></div>' : '')+'</div>'; }
