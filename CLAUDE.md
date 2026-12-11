@@ -1,5 +1,6 @@
 # Instruções para IA neste repositório (CPE – Sistema MR)
 
+- Este repositório publica DOIS sistemas: CPE (index.html) e NAFS (nafs/index.html), com séries de versão próprias. Mexa só no do seu projeto.
 - Antes de qualquer publicação, leia e siga **PUBLICACAO.md**. É obrigatório: o `main` é o site no ar de um hospital.
 - Em resumo:
   - parta sempre de `origin/main` atualizado;

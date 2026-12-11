@@ -1,6 +1,11 @@
 # Guarda de publicação (Fase 0 da Diretriz Geral do ecossistema MR, aprovada pelo Renato em 11/12/2026).
-# A cada push no main: confere se a versão publicada sobe +1 e se partiu da versão que estava no ar (rf-base).
-# Em violação, volta o index.html para o último publicado válido e abre um aviso (issue). Regras: PUBLICACAO.md
+# Cobre os dois sistemas deste repositório, cada um com série própria: CPE (index.html) e NAF (nafs/index.html).
+# A cada push no main: versão +1, rf-base = versão no ar, sem push forçado. Regras: PUBLICACAO.md
+#
+# PUBLICAÇÃO SÓ DEPOIS DA GUARDA: quando o GitHub Pages estiver em "Source: GitHub Actions"
+# (Settings > Pages), o job "publicar" passa a ser o ÚNICO caminho para o site — e só roda se a guarda aprovar.
+# Enquanto o Pages estiver em "Deploy from a branch", o job "publicar" se desliga sozinho (build_type legacy)
+# e a guarda age DEPOIS (volta o arquivo do sistema barrado).
 name: guarda-publicacao
 on:
   push:
@@ -9,18 +14,22 @@ on:
 permissions:
   contents: write
   issues: write
+  pages: write
+  id-token: write
 concurrency: { group: guarda-publicacao, cancel-in-progress: false }
 jobs:
   testes:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Testes da guarda (11 cenários)
+      - name: Testes da guarda
         run: python3 .github/guarda/test_guarda.py
   guarda:
     if: github.event_name == 'push'
     needs: testes
     runs-on: ubuntu-24.04
+    outputs:
+      aprovado: ${{ steps.conf.outputs.rc == '0' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -34,21 +43,47 @@ jobs:
           set +e
           python3 .github/guarda/guarda.py verificar "$ANTES" "$DEPOIS" "$FORCADO" | tee saida.txt
           echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
-          echo "bom=$(grep '^BOM=' saida.txt | cut -d= -f2)" >> "$GITHUB_OUTPUT"
-      - name: Barrar (voltar o index.html para o último válido)
+          cp voltar.json "$RUNNER_TEMP/voltar.json"
+      - name: Barrar (voltar só o sistema afetado para o último válido)
         if: steps.conf.outputs.rc == '2'
         env:
-          BOM: ${{ steps.conf.outputs.bom }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "guarda-publicacao"
           git config user.email "guarda@rf-sistemas.invalid"
           git fetch -q origin main && git checkout -q main && git reset -q --hard origin/main
-          git checkout "$BOM" -- index.html
-          V=$(grep -o 'name="rf-versao" content="v[0-9]*' index.html | grep -o 'v[0-9]*')
-          git commit -q -m "[guarda] publicação barrada: index.html volta para $V (ver aviso)" || exit 0
+          RESUMO=""
+          for par in $(python3 -c 'import json,sys;[print(f"{a}={s}") for a,s in json.load(open(sys.argv[1])).items()]' "$RUNNER_TEMP/voltar.json"); do
+            ARQ="${par%%=*}"; SHA="${par#*=}"
+            git checkout "$SHA" -- "$ARQ"
+            V=$(grep -o 'name="rf-versao" content="v[0-9]*' "$ARQ" | grep -o 'v[0-9]*')
+            RESUMO="$RESUMO $ARQ→$V"
+          done
+          git commit -q -m "[guarda] publicação barrada: volta$RESUMO (ver aviso)" || exit 0
           git push -q origin main
-          gh issue create --title "Publicação barrada pela guarda — site voltou para $V" \
-            --body "$(printf 'A guarda de publicação barrou um push no main e voltou o site para %s.\n\n```\n%s\n```\n\nRefaça a mudança por cima da versão no ar, com o número seguinte e a meta rf-base. Regras em PUBLICACAO.md.' "$V" "$(cat saida.txt)")" || true
-          echo "::error::Publicação barrada — site voltou para $V"
+          gh issue create --title "Publicação barrada pela guarda —$RESUMO" \
+            --body "$(printf 'A guarda de publicação barrou um push no main e voltou:%s\n\n```\n%s\n```\n\nRefaça a mudança por cima da versão no ar, com o número seguinte e a meta rf-base. Regras em PUBLICACAO.md.' "$RESUMO" "$(cat saida.txt)")" || true
+          echo "::error::Publicação barrada —$RESUMO"
           exit 1
+  publicar:
+    needs: guarda
+    if: needs.guarda.outputs.aprovado == 'true'
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: '${{ steps.dep.outputs.page_url }}' }
+    steps:
+      - name: Pages está em "GitHub Actions"?
+        id: modo
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          T=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type 2>/dev/null || echo desconhecido)
+          echo "Pages build_type: $T"; echo "tipo=$T" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.modo.outputs.tipo == 'workflow'
+      - uses: actions/configure-pages@v5
+        if: steps.modo.outputs.tipo == 'workflow'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.modo.outputs.tipo == 'workflow'
+        with: { path: '.' }
+      - id: dep
+        uses: actions/deploy-pages@v4
+        if: steps.modo.outputs.tipo == 'workflow'

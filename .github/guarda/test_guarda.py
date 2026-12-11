@@ -40,13 +40,15 @@ class Historico(unittest.TestCase):
         self.d = tempfile.mkdtemp()
         self.g("init", "-q", "-b", "main")
         self.g("config", "user.email", "t@t"); self.g("config", "user.name", "t")
+        self.commit(html(8), "NAF v8", arq="nafs/index.html")
         self.base = self.commit(html(494), "CPE v494")
 
     def g(self, *a):
         return subprocess.run(["git", *a], cwd=self.d, capture_output=True, text=True, check=True).stdout.strip()
 
     def commit(self, conteudo, msg, arq="index.html"):
-        open(os.path.join(self.d, arq), "w").write(conteudo)
+        os.makedirs(os.path.dirname(os.path.join(self.d, arq)), exist_ok=True)
+        with open(os.path.join(self.d, arq), "w") as f: f.write(conteudo)
         self.g("add", arq); self.g("commit", "-q", "-m", msg)
         return self.g("rev-parse", "HEAD")
 
@@ -59,14 +61,14 @@ class Historico(unittest.TestCase):
 
     def test_7_push_bom(self):
         a = self.commit(html(495, 494), "CPE v495")
-        p, bom = self.verificar(self.base, a)
-        self.assertEqual(p, []); self.assertEqual(bom, a)
+        p, voltar = self.verificar(self.base, a)
+        self.assertEqual(p, []); self.assertEqual(voltar, {})
 
     def test_8_sobrescrita_por_conversa_paralela(self):
         a = self.commit(html(495, 494), "CPE v495 (conversa A)")
         b = self.commit(html(496, 494), "CPE v496 (conversa B, feita sobre a v494)")
-        p, bom = self.verificar(a, b)
-        self.assertTrue(p); self.assertEqual(bom, a)
+        p, voltar = self.verificar(a, b)
+        self.assertTrue(p); self.assertEqual(voltar, {"index.html": a})
 
     def test_9_so_outros_arquivos(self):
         a = self.commit("documentação", "doc", arq="PUBLICACAO.md")
@@ -74,16 +76,36 @@ class Historico(unittest.TestCase):
         self.assertEqual(p, [])
 
     def test_10_push_forcado(self):
-        p, bom = self.verificar(self.base, self.base, forcado=True)
-        self.assertTrue(p); self.assertEqual(bom, self.base)
+        p, voltar = self.verificar(self.base, self.base, forcado=True)
+        self.assertTrue(p); self.assertEqual(voltar["index.html"], self.base)
 
     def test_11_commit_de_correcao_da_guarda_passa(self):
         ruim = self.commit(html(499, 410), "publicação errada")
-        p1, bom = self.verificar(self.base, ruim)
-        self.assertTrue(p1); self.assertEqual(bom, self.base)
+        p1, voltar = self.verificar(self.base, ruim)
+        self.assertTrue(p1); self.assertEqual(voltar, {"index.html": self.base})
         volta = self.commit(html(494), "[guarda] volta o index.html para a v494")
         p2, _ = self.verificar(ruim, volta)
         self.assertEqual(p2, [])
+
+
+    def test_12_nafs_publica_sem_mexer_no_mr(self):
+        a = self.commit(html(9, 8), "NAF v9", arq="nafs/index.html")
+        p, voltar = self.verificar(self.base, a)
+        self.assertEqual(p, []); self.assertEqual(voltar, {})
+
+    def test_13_nafs_copia_velha_so_volta_a_nafs(self):
+        a = self.commit(html(9, 8), "NAF v9", arq="nafs/index.html")
+        b = self.commit(html(495, 494), "CPE v495")
+        c = self.commit(html(10, 8), "NAF v10 feita sobre a v8", arq="nafs/index.html")
+        p, voltar = self.verificar(self.base, c)
+        self.assertTrue(any("NAF" in x for x in p), p)
+        self.assertEqual(voltar, {"nafs/index.html": b})   # o MR (CPE v495) não é tocado
+
+    def test_14_mr_errado_nao_derruba_a_nafs(self):
+        a = self.commit(html(497, 494), "CPE errada")
+        b = self.commit(html(9, 8), "NAF v9", arq="nafs/index.html")
+        p, voltar = self.verificar(self.base, b)
+        self.assertEqual(list(voltar), ["index.html"])
 
 
 if __name__ == "__main__":

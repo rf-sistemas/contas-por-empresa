@@ -4,6 +4,15 @@ Vale para **qualquer programador ou IA** que publique neste repositório. Aprova
 
 O ramo `main` **é o site no ar** (GitHub Pages), usado pelo Hospital IDAD, pela NAFS e pelos CNPJs do Vinicius. Publicar errado afeta o atendimento.
 
+Este repositório publica **dois sistemas**, cada um com a sua série de versão:
+
+| Arquivo | Sistema | Série | Regra `rf-base` a partir de |
+|---|---|---|---|
+| `index.html` | CPE – Sistema MR | CPE vNNN | CPE v495 |
+| `nafs/index.html` | NAF – Sistema NAFS | NAF vN | NAF v9 |
+
+**Isolamento:** quem publica o MR não mexe em `nafs/`, e quem publica a NAFS não mexe no `index.html` da raiz, a não ser que as duas equipes tenham combinado antes. Se uma publicação de um sistema for barrada, a guarda volta **só aquele sistema**; o outro continua no ar como estava.
+
 ## Antes de mexer
 1. **Um sistema, uma frente de trabalho por vez.** Não publique se outra conversa ou outro programador estiver com uma versão do CPE em andamento.
 2. Comece sempre da versão que está no ar: `git fetch origin main && git reset --hard origin/main`. Nunca copie um `index.html` guardado de antes.
@@ -13,8 +22,9 @@ O ramo `main` **é o site no ar** (GitHub Pages), usado pelo Hospital IDAD, pela
 4. Declare de qual versão você partiu, no `<head>`:
    `<meta name="rf-base" content="v494">` (a versão que estava no ar quando você começou).
 5. Antes de publicar, confira:
-   `python3 .github/guarda/guarda.py checar-arquivo index.html v494`
-   (troque v494 pela versão no ar). Ele tem que responder **OK: pode publicar**.
+   `python3 .github/guarda/guarda.py checar-arquivo index.html v494` (MR) ou
+   `python3 .github/guarda/guarda.py checar-arquivo nafs/index.html v8` (NAFS)
+   (troque pela versão que está no ar). Ele tem que responder **OK: pode publicar**.
 6. Prévia em imagem aprovada pelo Renato antes de publicar (regra do projeto).
 
 ## Ao publicar
@@ -26,4 +36,6 @@ A cada push no `main`, o GitHub Actions (`guarda-publicacao`) confere as regras 
 - **Dentro da regra:** nada acontece.
 - **Fora da regra:** o `index.html` volta automaticamente para o último publicado válido (commit marcado `[guarda]`) e abre um aviso (issue) explicando o motivo. O commit barrado continua no histórico para ser refeito.
 
-A regra do `rf-base` passa a valer a partir da **v495**.
+A regra do `rf-base` passa a valer a partir da **CPE v495** e da **NAF v9**.
+
+**Publicar só depois da guarda:** quando o Pages estiver configurado em *Settings > Pages > Source: GitHub Actions*, o site passa a ser publicado **somente** pelo job `publicar`, e só se a guarda aprovar. Assim, uma publicação errada nunca chega ao ar. Enquanto estiver em *Deploy from a branch*, a guarda age logo depois da publicação.
