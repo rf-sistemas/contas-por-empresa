@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v490">
+<meta name="rf-versao" content="v491">
 <meta name="rf-afeta" content="todos">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v490',
+  versao : 'v491',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -441,14 +441,53 @@ function salvarChave(){
   location.reload();
 }
 
+/* ===== v491 (Renato 11/12/2026: "proteger contra robô — para nós, que temos dados sensíveis, a proteção tem que ser bem maior"):
+   C) LOGIN PELO SERVIDOR (função mr-login): na 5ª senha errada o login é BLOQUEADO na hora (também no Auth — nem por fora entra) até o mestre liberar.
+   D) ALARME DE RASPAGEM: quem abrir mais de SEG_RASP fichas de pacientes diferentes em 10 minutos tem o login bloqueado e o mestre é avisado (mestre fica de fora).
+   E) INATIVIDADE: 30 minutos sem mexer → a tela trava e pede a senha de novo; o que estava aberto continua lá depois da senha.
+   O mestre vê os bloqueios e alertas em Usuários → 🔐 Segurança. ===== */
+const SEG_RASP = 50, SEG_INATIVO = 30*60000;
+async function segLogin(email, senha){ try{ const r = await fetch(CFG.url+'/functions/v1/mr-login', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:CFG.anon }, body:JSON.stringify({ email, senha }) });
+    const d = await r.json().catch(()=>({})); if(!d.ok || !d.session) return { ok:false, msg: d.msg || 'Não entrou.' };
+    const st = await sb.auth.setSession({ access_token:d.session.access_token, refresh_token:d.session.refresh_token }); if(st.error) return { ok:false, msg:'Não entrou: '+st.error.message };
+    return { ok:true, user: st.data.user || d.session.user }; }
+  catch(e){ const { data, error } = await sb.auth.signInWithPassword({ email, password:senha }); return error ? { ok:false, msg:'Não entrou: '+error.message } : { ok:true, user:data.user }; } }   // sem a função (rede), o login normal segue funcionando
+var _segF = [], _segAt = Date.now(), _segTrava = false;
+function segFicha(id){ if(!id || !S.user || papel()==='mestre') return; const t = Date.now(); _segF = _segF.filter(x=>t-x.t < 10*60000); if(!_segF.some(x=>x.id===id)) _segF.push({ id, t });
+  if(_segF.length > SEG_RASP) segRaspagem(); }
+async function segRaspagem(){ const n = _segF.length; _segF = []; try{ const { data:ss } = await sb.auth.getSession(); await fetch(CFG.url+'/functions/v1/mr-login', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:CFG.anon, Authorization:'Bearer '+((ss&&ss.session)||{}).access_token }, body:JSON.stringify({ acao:'raspagem', detalhe: n+' fichas de pacientes em 10 minutos' }) }); }catch(e){}
+  try{ await sb.auth.signOut(); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); aviso('Acesso bloqueado por segurança: muitas fichas de pacientes abertas em pouco tempo. Fale com o administrador.','erro'); }
+function segAtivo(){ _segAt = Date.now(); }
+['mousedown','keydown','touchstart','wheel'].forEach(ev=>document.addEventListener(ev, ()=>{ if(!_segTrava) _segAt = Date.now(); }, { capture:true, passive:true }));
+setInterval(()=>{ if(!S.user || _segTrava || S.anesTok || S.tela==='idadpainel' || (typeof _cap!=='undefined' && _cap)) return;   /* captura do exame aberta não trava */ if(Date.now()-_segAt > SEG_INATIVO) segTravar(); }, 30000);   // o painel da TV não trava
+function segTravar(){ _segTrava = true; let w = document.getElementById('seg-trava'); if(!w){ w = document.createElement('div'); w.id = 'seg-trava'; document.body.appendChild(w); }
+  const em = (S.user||{}).email||'';
+  w.innerHTML = '<div style="position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center"><form onsubmit="event.preventDefault();segDestravar()" autocomplete="off" style="background:#fff;color:#0f172a;border-radius:16px;padding:22px 24px;width:min(400px,92vw);text-align:center">'+
+    '<div style="font-size:40px">🔒</div><b style="font-size:19px">Tela travada por inatividade</b><div style="font-size:14px;color:#475569;margin:6px 0 12px">Por segurança, depois de 30 minutos parado o sistema pede a senha de novo. O que estava aberto continua aqui.</div>'+
+    '<div style="font-size:14px;font-weight:700;margin-bottom:6px">'+esc(em)+'</div><input id="seg-se" type="password" autocomplete="current-password" placeholder="sua senha" style="width:100%;font-size:16px;margin:0 0 8px">'+
+    '<div id="seg-er" style="color:#b91c1c;font-weight:700;font-size:13.5px;min-height:18px"></div><div style="display:flex;gap:8px;justify-content:center"><button type="button" class="bt g" onclick="segSairTrava()">Sair</button><button class="bt" id="seg-ok">Continuar</button></div></form></div>';
+  setTimeout(()=>{ const i = document.getElementById('seg-se'); if(i) i.focus(); }, 50); }
+async function segDestravar(){ const se = (document.getElementById('seg-se')||{}).value||'', b = document.getElementById('seg-ok'), er = t => { const e = document.getElementById('seg-er'); if(e) e.textContent = t; if(b) b.disabled = false; }; if(!se) return er('Digite a senha.'); if(b) b.disabled = true;
+  const lg = await segLogin((S.user||{}).email||'', se); if(!lg.ok) return er(lg.msg); _segTrava = false; _segAt = Date.now(); const w = document.getElementById('seg-trava'); if(w) w.remove(); }
+async function segSairTrava(){ _segTrava = false; const w = document.getElementById('seg-trava'); if(w) w.remove(); try{ await sb.auth.signOut(); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); }
+var _seg = null;
+async function segPainel(){ if(papel()!=='mestre') return; const [b, a] = await Promise.all([sb.from('cpe_login_falhas').select('*').order('ultima',{ascending:false, nullsFirst:false}).limit(200), sb.from('cpe_seg_alertas').select('*').order('em',{ascending:false}).limit(100)]);
+  if(b.error) return aviso('Não abriu: '+b.error.message,'erro'); _seg = { B:b.data||[], A:a.data||[] }; segDesenhar(); }
+function segDesenhar(){ const G = _seg; if(!G) return; const dh = t => t ? new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—', bl = G.B.filter(x=>x.bloqueado), tent = G.B.filter(x=>!x.bloqueado && x.falhas>0), TIP = { senha:'🔑 5 senhas erradas', raspagem:'🚨 Muitas fichas abertas', desbloqueio:'✅ Liberado' };
+  abrirModal('<style>.modal{max-width:900px}</style><h2>🔐 Segurança do login</h2><div class="aviso" style="margin-bottom:10px">Bloqueio na <b>5ª senha errada</b> · alarme ao abrir mais de <b>'+SEG_RASP+' fichas</b> em 10 minutos · tela trava após <b>30 min</b> parada. Login bloqueado só entra depois que você liberar.</div>'+
+    '<h3 style="margin:8px 0">Logins bloqueados ('+bl.length+')</h3>'+(bl.length ? '<table class="tb"><thead><tr><th>Login</th><th>Motivo</th><th>Quando</th><th>IP</th><th></th></tr></thead><tbody>'+bl.map(x=>'<tr><td><b>'+esc(x.email)+'</b></td><td>'+esc(x.motivo||'')+'</td><td>'+dh(x.bloqueado_em)+'</td><td>'+esc(x.ultimo_ip||'')+'</td><td><button class="bt mini" onclick="segLiberar(\''+esc(x.email)+'\')">Liberar</button></td></tr>').join('')+'</tbody></table>' : '<div style="color:var(--fraco)">Nenhum login bloqueado.</div>')+
+    (tent.length ? '<h3 style="margin:12px 0 6px">Senhas erradas recentes</h3><table class="tb"><thead><tr><th>Login</th><th>Erros seguidos</th><th>Último</th><th>IP</th></tr></thead><tbody>'+tent.map(x=>'<tr><td>'+esc(x.email)+'</td><td>'+x.falhas+' de 5</td><td>'+dh(x.ultima)+'</td><td>'+esc(x.ultimo_ip||'')+'</td></tr>').join('')+'</tbody></table>' : '')+
+    '<h3 style="margin:12px 0 6px">Alertas</h3>'+(G.A.length ? '<table class="tb"><thead><tr><th>Quando</th><th>O quê</th><th>Login</th><th>Detalhe</th></tr></thead><tbody>'+G.A.map(x=>'<tr><td>'+dh(x.em)+'</td><td>'+(TIP[x.tipo]||esc(x.tipo))+'</td><td>'+esc(x.email||'')+'</td><td>'+esc(x.detalhe||'')+'</td></tr>').join('')+'</tbody></table>' : '<div style="color:var(--fraco)">Nenhum alerta.</div>')+
+    '<div style="text-align:right;margin-top:10px"><button class="bt g" onclick="segPainel()">↻ Atualizar</button> <button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+async function segLiberar(email){ if(!confirm('Liberar o login '+email+'?')) return; const { data:ss } = await sb.auth.getSession(); try{ const r = await fetch(CFG.url+'/functions/v1/mr-login', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:CFG.anon, Authorization:'Bearer '+((ss&&ss.session)||{}).access_token }, body:JSON.stringify({ acao:'desbloquear', email }) }); const d = await r.json().catch(()=>({})); if(!d.ok) return aviso('Não liberou: '+(d.erro||r.status),'erro'); aviso('✔ '+email+' liberado.'); segPainel(); }catch(e){ aviso('Não liberou: '+e.message,'erro'); } }
 async function entrar(){
   const email = val('lg-email').trim(), senha = val('lg-senha');
   if(!email || !senha) return aviso('Informe e-mail e senha.','erro');
   S.carregando = true; render();
-  const { data, error } = await sb.auth.signInWithPassword({ email, password:senha });
+  const lg = await segLogin(email, senha);   // v491: login pelo servidor (bloqueio na 5ª senha errada)
   S.carregando = false;
-  if(error) return aviso('Não entrou: '+error.message,'erro');
-  S.user = data.user;
+  if(!lg.ok){ render(); return aviso(lg.msg,'erro'); }
+  S.user = lg.user; segAtivo();
   if(!(await mfaChecar())){ render(); return; }   // v177 (P0): verificação em duas etapas para mestre e dono
   await carregarTudo();
   render();
@@ -1586,7 +1625,7 @@ function telaUsuarios(){
     '<div class="aviso">Papéis: <b>dono</b> vê tudo e cria usuários · <b>operador</b> lança e edita · '+
     '<b>leitura</b> só consulta · <b>anestesista</b> só olha a escala, vê só os valores dele e confirma os próprios plantões.<br>'+
     'Toque em <b>🔒 permissões</b> para escolher, login por login, <b>quais abas</b>, <b>quais hospitais</b> e <b>quais CNPJs</b> ele enxerga.</div>'+
-    '<button class="bt" onclick="abrirUsuario()">+ Novo usuário</button>'+(papel()==='mestre'?' <button class="bt g" onclick="mlAbrir()">👨‍⚕️ Logins dos médicos do IDAD</button> <button class="bt g" onclick="dispPainel()">🖥️ Computadores autorizados</button>':'')+
+    '<button class="bt" onclick="abrirUsuario()">+ Novo usuário</button>'+(papel()==='mestre'?' <button class="bt g" onclick="mlAbrir()">👨‍⚕️ Logins dos médicos do IDAD</button> <button class="bt g" onclick="dispPainel()">🖥️ Computadores autorizados</button> <button class="bt g" onclick="segPainel()">🔐 Segurança</button>':'')+
     '<div style="margin-top:12px">'+
     visiveis.map(p=>'<div class="ucard">'+
       '<div class="uc1"><div><b>'+esc(p.nome||'—')+'</b><div class="ucm">'+esc(p.email||'')+'</div></div>'+
@@ -5825,7 +5864,7 @@ function pacCampo(c, p, ro){
   return '<span class="pxf">'+lb+inp+'</span>';
 }
 var _pacAba = null, _pacReg = null;
-function idadPacAbrir(id){
+function idadPacAbrir(id){ segFicha(id);   /* v491: alarme de raspagem */
   const p = id ? Object.assign({}, S.idad.pac.find(x=>x.id===id)) : { data_registro: hojeISO(), pais:'Brasil', cidade:'Feira de Santana', uf:'BA', rg_uf:'BA', rg_orgao:'SSP', zona:'Urbana' };
   _pacReg = p; _pacAba = null; _pacTela = 'ficha'; _pacAcomp = { pid:null, lista:[], carregando:false, erro:null };   // v224
   _osEd = null; _osMenu = 'itens'; if(_pacOS.pid!==id) _pacOS = { pid:null, lista:[], sel:null }; pacDesenhar(id);
@@ -7847,7 +7886,7 @@ function hxAbrir(pacId){
 }
 function hxFechar(){ _hx.aberta = false; const w = document.getElementById('hx-win'); if(w) w.remove(); }
 async function hxPacienteId(id){ const r = await sb.from('idad_pacientes').select('*').eq('id', id).maybeSingle(); if(r.data){ pacGuardar([r.data]); hxPaciente(r.data); } else { _hx.pac = null; hxDesenhar(); } }
-async function hxPaciente(p, todos){ _hx.pac = p; _hx.H = null; hxDesenhar(); const H = await histBuscar(p.id, p, todos); if(_hx.pac && _hx.pac.id===p.id){ _hx.H = H; hxDesenhar(); } }
+async function hxPaciente(p, todos){ segFicha(p && p.id);   /* v491 */ _hx.pac = p; _hx.H = null; hxDesenhar(); const H = await histBuscar(p.id, p, todos); if(_hx.pac && _hx.pac.id===p.id){ _hx.H = H; hxDesenhar(); } }
 let _hxT = null;
 function hxBuscar(v){ _hx.busca = v; clearTimeout(_hxT); if(String(v).trim().length<3){ _hx.res = []; return hxDesenharLista(); }
   _hxT = setTimeout(async ()=>{ _hx.buscando = true; hxDesenharLista(); const l = await pacBuscarDB(v, 30); pacGuardar(l); _hx.res = l; _hx.buscando = false; hxDesenharLista(); }, 300); }
