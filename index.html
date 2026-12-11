@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v491">
-<meta name="rf-afeta" content="todos">
+<meta name="rf-versao" content="v492">
+<meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v491',
+  versao : 'v492',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -13542,7 +13542,7 @@ function exLinha(a, extra){ const s = AG_ST[a.status]||AG_ST.agendado, it = a.it
     '<td style="text-align:center" onclick="event.stopPropagation()"><input type="checkbox" style="width:auto;transform:scale(1.3)" '+(pres?'checked':'')+(a.status==='atendido'?' disabled':'')+' onchange="agStatus(\''+a.id+'\', this.checked?\'chegou\':\'confirmado\')" title="Chegou — vai para a fila de espera"></td>'+
     '<td style="white-space:nowrap">'+exChips(a)+'</td><td><small style="color:'+s[1]+';font-weight:800">'+s[0]+'</small></td></tr>'+
     (a.obs?'<tr onclick="exPendAbrir(\''+a.id+'\')" style="cursor:pointer"><td></td><td colspan="7" style="font-size:12px;color:var(--fraco);padding-top:0"><b>Obs:</b> '+esc(a.obs)+'</td></tr>':'') }; }
-function exNovo(pid, hora, encaixe){ agNovo(pid, hora, encaixe); if(_agEd){ if(_agEd.tipo!=='exame') _agEd.item_id = ''; _agEd.tipo = 'exame'; agModal(); } }
+function exNovo(pid, hora, encaixe){ agNovo(pid, hora, encaixe); if(_agEd){ if(_agEd.tipo!=='exame') _agEd.item_id = ''; _agEd.tipo = 'exame'; _agEd.origem = 'whatsapp'; agModal(); } }   // v492: exame quase sempre vem pelo WhatsApp/site
 /* ---- pendências de uma marcação ---- */
 var _exp = null;
 function exPendAbrir(id){ const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
@@ -13672,7 +13672,13 @@ function agPode(){ const p = S.perfil||{}; if(ehMedicoRestrito()) return false; 
 const AG_ST = { agendado:['Agendado','#0a6cf0','#e8f1ff'], confirmado:['Confirmado','#0e9f6e','#e6f8f1'], chegou:['Chegou','#7c3aed','#f1eafe'],
   atendido:['Atendido','#047857','#d9f7ea'], faltou:['Faltou','#dc2626','#fdecea'], cancelado:['Cancelado','#6b7280','#f1f2f4'] };
 const AG_TIPO = { consulta:'Consulta', exame:'Exame', cirurgia:'Cirurgia' };
-const AG_ORIG = { recepcao:'Recepção', telefone:'Telefone', whatsapp:'WhatsApp', retorno:'Retorno' };
+const AG_ORIG = { recepcao:'Recepção', whatsapp:'WhatsApp', site:'Site', telefone:'Telefone', email:'E-mail', retorno:'Retorno' };
+/* v492 (Sandra Perazzo 11/12/2026): quase todo exame é marcado pelo WhatsApp ou pelo site — o canal virou botões bem à vista, com Site e E-mail.
+   Só "Recepção" (paciente presente) cobra o particular na hora; os outros canais deixam a receber na chegada. */
+const AG_ORIG_IC = { recepcao:'🧑‍💼', whatsapp:'💬', site:'🌐', telefone:'📞', email:'✉️', retorno:'🔁' };
+function agOrigBts(a, ro){ const cur = a.origem||'recepcao';
+  return '<div style="flex:2;min-width:260px"><div style="font-size:12px;font-weight:700;color:var(--fraco);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Marcado por (canal)</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+
+    Object.keys(AG_ORIG).map(k=>'<button type="button"'+(ro?' disabled':'')+' onclick="_agEd.origem=\''+k+'\';agModal()" style="border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;border:2px solid '+(k===cur?'#0d9488;background:#0d9488;color:#fff':'var(--linha);background:#fff;color:#334155')+'">'+AG_ORIG_IC[k]+' '+AG_ORIG[k]+'</button>').join('')+'</div></div>'; }
 function icoCallCenter(){ // v147: headset no degradê da logo MR
   return '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gCall" x1="0" y1="1" x2="1" y2="0">'+
     '<stop offset="0" stop-color="#13b981"/><stop offset=".5" stop-color="#00b8d9"/><stop offset="1" stop-color="#0a6cf0"/></linearGradient></defs>'+
@@ -14135,7 +14141,7 @@ function agModal(){
     h += '<div id="ag-cu">'+rv()+'</div>'; }
   if(a.pagamento && a.pagamento!=='convenio') h += lin('<label style="flex:1;min-width:140px">'+(a.pagamento==='prepago'?'Valor pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' (R$)':'Valor particular (R$)')+'<input type="number" step="0.01" value="'+(a.valor==null?'':a.valor)+'" onchange="_agEd.valor=this.value===\'\'?null:Number(this.value)"'+(ro?' disabled':'')+'></label>',
     '<div style="flex:2;min-width:220px;font-size:12.5px;color:var(--fraco);margin-top:20px">'+(a.pagamento==='prepago'?'Pré-pago: o paciente já vem autorizado com a guia do pré-pago. Nada é cobrado na recepção — o atendimento entra no Fechamento pré-pago do mês. ':(ehHon(tissIt(a.item_id)) ? '<b style="color:#b45309;font-size:14px">Valor do médico é negociado: digite o TOTAL combinado (médico + hospital).</b> ' : '')+'Particular não gera guia de convênio. O pagamento entra no Financeiro do IDAD e é acompanhado em Dinheiro a caminho.')+'</div>');
-  h += lin(Sel('origem','Marcado por', Object.entries(AG_ORIG)), '<label style="flex:1;min-width:140px;display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"'+(a.encaixe?' checked':'')+' onchange="_agEd.encaixe=this.checked" style="width:auto;margin:0"'+(ro?' disabled':'')+'> Encaixe</label>', I('obs','Observação'));
+  h += lin(agOrigBts(a, ro), '<label style="flex:1;min-width:140px;display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"'+(a.encaixe?' checked':'')+' onchange="_agEd.encaixe=this.checked" style="width:auto;margin:0"'+(ro?' disabled':'')+'> Encaixe</label>', I('obs','Observação'));
   if(agFree(a)) h += '<div class="rc-prev">✔ <b>Sem cobrança:</b> revisão, receita e relatório não geram pagamento nem guia.</div>';
   else if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago) h += agPagaNaHora(a)
     ? '<div class="rc-prev">💰 <b>Paciente na recepção:</b> o pagamento é registrado agora, junto com o agendamento.</div>'
