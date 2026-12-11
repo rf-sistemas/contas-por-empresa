@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste do computador – CPE v495</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f1f4f8;color:#1d2329;margin:0;padding:24px}
+.c{max-width:760px;margin:0 auto;background:#fff;border-radius:12px;padding:22px;box-shadow:0 2px 10px #0001}
+h1{font-size:20px;margin:0 0 4px;color:#0b3b5c}.s{color:#55606a;font-size:13px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 8px;border-bottom:1px solid #e3e8ec}
+.ok{color:#15803d;font-weight:bold}.er{color:#b91c1c;font-weight:bold}
+#veredito{margin-top:16px;padding:14px;border-radius:10px;font-size:18px;font-weight:bold;text-align:center}
+.v-ok{background:#dcfce7;color:#14532d}.v-er{background:#fee2e2;color:#7f1d1d}
+#id{font:12px Consolas,monospace;color:#55606a;margin-top:10px;word-break:break-all}
+</style></head><body><div class="c">
+<h1>Teste deste computador para a CPE v495</h1>
+<div class="s">Abra esta página no computador do hospital, espere o resultado e <b>tire uma foto da tela</b> para o Renato. Nada é gravado e nenhum dado de paciente é usado.</div>
+<table id="t"></table>
+<div id="veredito">Testando…</div>
+<div id="id"></div>
+</div>
+<script>
+var linhas=[], falhou=0;
+function linha(nome, ok, det){ falhou += ok?0:1; var tr=document.createElement('tr'); tr.innerHTML='<td>'+nome+'</td><td class="'+(ok?'ok':'er')+'">'+(ok?'OK':'FALHOU')+'</td><td style="color:#55606a;font-size:12px">'+(det||'')+'</td>'; document.getElementById('t').appendChild(tr); }
+function carregar(src){ return new Promise(function(ok,nok){ var s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=function(){nok(new Error('não carregou '+src))}; document.head.appendChild(s); }); }
+async function passo(nome, fn){ try{ var d = await fn(); linha(nome, true, d); }catch(e){ linha(nome, false, String(e && e.message || e).slice(0,140)); } }
+(async function(){
+  var ua = navigator.userAgent, m = ua.match(/Chrome\/(\d+)/), chrome = m ? +m[1] : 0;
+  var so = /Windows NT 6\.1/.test(ua) ? 'Windows 7' : /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Android/.test(ua) ? 'Android' : /Mac OS/.test(ua) ? 'Mac' : 'outro';
+  linha('Navegador', chrome >= 100 || !m, (m ? 'Chrome '+chrome : 'não é Chrome')+' · '+so+(chrome && chrome < 109 ? ' — ATUALIZE o Chrome' : ''));
+  await passo('Biblioteca do banco (Supabase 2.120.0)', async function(){ await carregar('../lib/supabase-js@2.120.0/supabase.js'); var c = window.supabase.createClient('https://exemplo.supabase.co','x',{auth:{persistSession:false}}); if(!c || !c.from) throw new Error('cliente não criado'); return 'cliente criado'; });
+  await passo('Gerar PDF (jsPDF 2.5.1 + tabela)', async function(){ await carregar('../lib/jspdf@2.5.1/jspdf.umd.min.js'); await carregar('../lib/jspdf-autotable@3.8.2/jspdf.plugin.autotable.min.js'); var p = new window.jspdf.jsPDF(); p.text('Teste CPE v495',10,10); p.autoTable({head:[['Coluna']],body:[['linha 1'],['linha 2']]}); window._pdf = p.output('arraybuffer'); return window._pdf.byteLength+' bytes'; });
+  await passo('Ler PDF (pdf.js 3.11.174)', async function(){ await carregar('../lib/pdfjs@3.11.174/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc='../lib/pdfjs@3.11.174/pdf.worker.min.js'; var d = await pdfjsLib.getDocument({data:new Uint8Array(window._pdf)}).promise; var pg = await d.getPage(1); var tx = await pg.getTextContent(); if(!tx.items.length) throw new Error('sem texto'); return d.numPages+' página(s) lida(s)'; });
+  await passo('Planilha Excel (SheetJS 0.18.5)', async function(){ await carregar('../lib/xlsx@0.18.5/xlsx.full.min.js'); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['a','b'],[1,2]]), 'T'); var out = XLSX.write(wb,{type:'array',bookType:'xlsx'}); return out.byteLength+' bytes'; });
+  await passo('Compactação (fflate 0.8.2)', async function(){ await carregar('../lib/fflate@0.8.2/index.js'); var z = fflate.zipSync({'a.txt': fflate.strToU8('teste')}); var u = fflate.unzipSync(z); return 'zip '+z.length+' bytes, aberto ok'; });
+  await passo('Recursos do navegador usados pelo sistema', async function(){ var falta=[]; if(!window.fetch) falta.push('fetch'); if(!window.Promise) falta.push('Promise'); if(!window.crypto||!crypto.subtle) falta.push('crypto'); if(!window.localStorage) falta.push('localStorage'); if(!window.sessionStorage) falta.push('sessionStorage'); if(!window.IntersectionObserver) falta.push('IntersectionObserver'); if(![].at) falta.push('Array.at'); if(!Object.fromEntries) falta.push('Object.fromEntries'); if(!String.prototype.replaceAll) falta.push('replaceAll'); try{ new Function('var o={};o.a??=1;return o?.a')(); }catch(e){ falta.push('sintaxe moderna'); } if(falta.length) throw new Error('faltando: '+falta.join(', ')); return 'todos presentes'; });
+  var v = document.getElementById('veredito');
+  v.className = falhou ? 'v-er' : 'v-ok';
+  v.textContent = falhou ? 'ESTE COMPUTADOR TEVE '+falhou+' FALHA(S) — mande a foto ao Renato' : 'ESTE COMPUTADOR ESTÁ PRONTO PARA A CPE v495';
+  document.getElementById('id').textContent = new Date().toLocaleString('pt-BR')+' · '+ua;
+})();
+</script></body></html>
