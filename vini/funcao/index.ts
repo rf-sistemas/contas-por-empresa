@@ -7,7 +7,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 
-const VERSAO = "vini-ponte v29 (10/12/2026)";
+const VERSAO = "vini-ponte v30 (11/12/2026)";
+// v30 (11/12/2026): grupo FINANCEIRO — (1) data do comprovante conferida pelo ID do Pix (o Pix de 11/12 foi gravado como 11/11);
+// (2) Pix diferentes nunca se juntam (Reinildo/NAFS foi juntado ao "Festa" por ter o mesmo valor); só liga ao extrato com nome parecido;
+// (3) resumo de dívida no texto ("Limite", "Cartão", "Total"...) não vira lançamento — com comprovante, só lança o comprovante.
 // v29 (10/12/2026): modelo econômico (mini primeiro, terra só se precisar), histórico 6, chamado real (passar_equipe → vini_duvidas), custo_ia em reais (PTAX do BCB), ação "cotacao" (cron diário: grava a PTAX e avisa o Renato se o gasto do mês passar do limite em ia_alerta).
 // v28 (10/12/2026): texto e comprovante encaminhados juntos viram UM item; valor sem comprovante já lançado não duplica; comprovante novo anexa no lançamento que tinha só o Pix; ação fin_reprocessar.
 // v27 (10/12/2026): GRUPO FINANCEIRO — a Vica escuta o grupo (vini_grupos), lê comprovante, lança sozinha (entre empresas: dos dois lados, em fin_intercompany) e confirma no grupo.
@@ -1085,12 +1088,23 @@ const PROMPT_COMP = `Voce le um COMPROVANTE bancario (Pix, TED, DOC, boleto pago
 Responda SOMENTE JSON:
 {"eh_comprovante":true,"tipo":"pix|ted|doc|boleto|deposito|outro","valor":0,"data":"AAAA-MM-DD ou null","hora":"HH:MM ou vazio",
  "pagador_nome":"","pagador_doc":"so numeros (CNPJ/CPF, pode vir mascarado)","recebedor_nome":"","recebedor_doc":"so numeros","pix_id":"ID/E2E da transacao ou vazio","banco_pagador":"","resumo":"1 frase"}
+DATAS: os comprovantes sao brasileiros, no formato DIA/MES/ANO. "11/12/2026" = 11 de dezembro = "2026-12-11" (NUNCA 2026-11-12 nem 2026-11-11). Use a data da transacao.
 Se a imagem NAO for comprovante de pagamento/transferencia, responda {"eh_comprovante":false,"resumo":"o que e"}.`;
 async function lerComprovante(b64: string, mime: string) {
   const anexo = /pdf/i.test(mime) ? { type: "file", file: { filename: "comprovante.pdf", file_data: `data:application/pdf;base64,${b64}` } }
     : { type: "image_url", image_url: { url: `data:${mime};base64,${b64}`, detail: "high" } };
   const msg = await ia([{ role: "user", content: [{ type: "text", text: PROMPT_COMP }, anexo] }], undefined, true, MODELO_LEITURA, { ferramenta: "comprovante" });
-  try { return JSON.parse(String(msg?.content || "").replace(/^```json|```$/g, "")); } catch { return { eh_comprovante: false, resumo: "não consegui ler" }; }
+  let c: any; try { c = JSON.parse(String(msg?.content || "").replace(/^```json|```$/g, "")); } catch { return { eh_comprovante: false, resumo: "não consegui ler" }; }
+  // v30: o ID do Pix (E2E) traz a data da transação (E + ISPB + AAAAMMDD...). Se a IA leu outra data, vale a do Pix.
+  const dp = dataDoPix(c?.pix_id);
+  if (dp && c.data !== dp) { c.data_lida = c.data || null; c.data = dp; }
+  return c;
+}
+function dataDoPix(pix: any): string | null {
+  const m = String(pix || "").replace(/\s/g, "").match(/^E\d{7,9}(20[2-3]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/i);
+  if (!m) return null;
+  const d = `${m[1]}-${m[2]}-${m[3]}`, t = Date.parse(d);
+  return t && Math.abs(t - Date.now()) < 400 * 864e5 ? d : null;
 }
 const PROMPT_FIN = (emp: string, rg: string) => `Voce e a Vica, do financeiro do Sistema MR. Voce le o que foi mandado no grupo FINANCEIRO (comprovante lido + texto da pessoa + conversa recente) e decide o que LANCAR.
 EMPRESAS DO GRUPO (CNPJs da casa): ${emp}
@@ -1098,7 +1112,9 @@ Responda SOMENTE JSON: {"ignorar":false,"duvida":"pergunta curta ou vazio","lanc
 REGRAS:
 - Comprovante entre duas empresas do grupo = um lancamento com "de" e "para". A natureza vem do texto (emprestimo, devolucao, aporte); sem pista use "transferencia".
 - Pagamento de uma empresa do grupo para fora = "pagamento" (de = empresa, contraparte = quem recebeu). Recebimento de fora = "recebimento".
-- Valores citados no texto SEM comprovante (ex.: "Anteriores 5.000 / 20.000") sao lancamentos separados com do_comprovante=false e data null, com o mesmo de/para do assunto.
+- Valores citados no texto SEM comprovante so viram lancamento separado quando o texto diz que sao OUTROS pagamentos ja feitos (ex.: "Anteriores 5.000 / 20.000", "ja tinha mandado 3.000"): do_comprovante=false, data null, mesmo de/para.
+- Texto que DESCREVE a divida ou o destino do pagamento NAO e lancamento: "Debito Dra. X: Limite R$ ..., Cartao R$ ..., Emprestimo R$ ..., Cheque especial R$ ..., Total ..., ficou faltando ...". Isso e so explicacao: lance APENAS o valor do comprovante e use o texto na descricao (curta).
+- Na duvida, com comprovante presente, lance so o comprovante.
 - "Total", "total investido", "soma", "saldo" e afins sao so_total=true (NAO lancar, so conferir).
 - Valores em formato brasileiro: 40.000 = 40000; 1.234,56 = 1234.56.
 - Conversa que nao manda lancar nada (pergunta, comentario, cobranca, "ok") => {"ignorar":true}.
@@ -1113,11 +1129,18 @@ function acharEmpresa(lista: any[], nome: string, doc = "") {
     || lista.find((e) => norm(e.apelido).length >= 3 && (` ${n} `.includes(` ${norm(e.apelido)} `) || n.startsWith(norm(e.apelido))))
     || lista.find((e) => nomeParecido(e.nome, nome) && norm(e.nome).split(" ")[0] === n.split(" ")[0]) || null;
 }
-async function acharMov(tipo: string, empresa_id: string, valor: number, data: string | null) {
+async function acharMov(tipo: string, empresa_id: string, valor: number, data: string | null, pix: string | null = null, nome = "") {
   if (!data) return null;
   const d0 = new Date(Date.parse(data) - 2 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(data) + 2 * 864e5).toISOString().slice(0, 10);
-  const { data: ms } = await sb.from("movimentos").select("id,empresa_id,categoria,observacao").eq("tipo", tipo).eq("valor", valor).eq("pessoal", false).gte("data_movimento", d0).lte("data_movimento", d1).or(`empresa_id.eq.${empresa_id},empresa_id.is.null`).limit(5);
+  const { data: ms } = await sb.from("movimentos").select("id,empresa_id,categoria,observacao,descricao,fornecedor").eq("tipo", tipo).eq("valor", valor).eq("pessoal", false).gte("data_movimento", d0).lte("data_movimento", d1).or(`empresa_id.eq.${empresa_id},empresa_id.is.null`).limit(5);
   for (const m of ms || []) {
+    const obsM = String(m.observacao || ""), pixM = (obsM.match(/Pix (E[0-9A-Za-z]{20,})/) || [])[1] || null;
+    if (pix && pixM) { if (pixM === pix) return m; continue; }          // v30: Pix diferentes = pagamentos diferentes
+    if (/lançado pela Vica/.test(obsM)) continue;                          // já é outro comprovante lançado pela Vica
+    if (nome && m.descricao !== undefined) {                               // extrato: só liga se o nome bater
+      const alvo = norm(`${m.fornecedor || ""} ${m.descricao || ""}`), p1 = norm(nome).split(" ")[0];
+      if (p1 && p1.length >= 3 && !alvo.includes(p1)) continue;
+    }
     const { count } = await sb.from("fin_intercompany").select("id", { count: "exact", head: true }).or(`mov_saida_id.eq.${m.id},mov_entrada_id.eq.${m.id}`);
     if (!count) return m;
   }
@@ -1125,7 +1148,9 @@ async function acharMov(tipo: string, empresa_id: string, valor: number, data: s
 }
 async function gravarMov(tipo: string, emp: any, outro: { nome: string; cnpj?: string }, valor: number, data: string | null, cat: string, desc: string, obs: string, anexo: string | null, pendente: boolean) {
   const dia = data || hojeBahia();
-  const achado = await acharMov(tipo, emp.id, valor, data);   // extrato já importado: liga em vez de duplicar
+  const pixObs = (obs.match(/Pix (E[0-9A-Za-z]{20,})/) || [])[1] || null;
+  const achado = await acharMov(tipo, emp.id, valor, data, pixObs, outro.nome);   // extrato já importado: liga em vez de duplicar
+  if (achado && pixObs && String(achado.observacao || "").includes(pixObs)) return achado.id;   // mesmo Pix já lançado
   if (achado) {
     await sb.from("movimentos").update({ empresa_id: emp.id, categoria: cat, observacao: ((achado.observacao ? achado.observacao + " | " : "") + obs).slice(0, 1000), ...(anexo ? { anexo_path: anexo, anexo_nome: "comprovante (grupo FINANCEIRO)" } : {}), atualizado_em: new Date().toISOString() }).eq("id", achado.id);
     return achado.id;
@@ -1149,6 +1174,9 @@ async function lancarFin(item: any, contato: any): Promise<string> {
   }
   const linhas: string[] = [], pares = new Set<string>(); let falta = false, totalInf = 0;
   const comp = item.comp || {};
+  // v30: com comprovante, valores extras do texto só entram se o texto disser que são OUTROS pagamentos já feitos
+  if (item.comp && (r.lancamentos || []).some((l: any) => l.do_comprovante) && !/(anterior|antes|tamb[eé]m (paguei|mandei|transferi|pix)|j[aá] (paguei|mandei|transferi|tinha)|outr[oa]s? (pix|transfer|pagamento))/i.test(item.legenda || ""))
+    r.lancamentos = (r.lancamentos || []).filter((l: any) => l.do_comprovante || l.so_total);
   for (const l of r.lancamentos) {
     const valor = Math.round((+l.valor || 0) * 100) / 100; if (!valor) continue;
     if (l.so_total) { totalInf = valor; continue; }
