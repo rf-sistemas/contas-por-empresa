@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v472">
+<meta name="rf-versao" content="v473">
 <meta name="rf-afeta" content="nafs">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v472',
+  versao : 'v473',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -715,6 +715,8 @@ function renderBase(){
   if(S.anesTok){ app.innerHTML = telaAnesValidar(); return; }
   if(!S.user){ app.innerHTML = telaLogin(); return; }
   if(S.mfa){ app.innerHTML = telaMfa(); return; }   // v177
+  /* v473 (Renato 11/12/2026: "o contratante só vê o NAFS e nada do MR"): login que só tem a NAFS liberada vai direto para o Sistema NAFS */
+  if(S.perfil && ['mestre','dono'].indexOf(S.perfil.papel)<0 && Array.isArray(S.perfil.abas) && S.perfil.abas.length && S.perfil.abas.every(k=>k==='nafs' || String(k).indexOf('nafs:')===0)){ app.innerHTML = '<div class="vazio">Abrindo o Sistema NAFS…</div>'; location.replace('nafs/'); return; }
 
   let corpo = '';
   if(ehAnes() && ['meus','escala'].indexOf(S.tela)<0) S.tela = 'escala';
