@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v476">
+<meta name="rf-versao" content="v477">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v476',
+  versao : 'v477',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16886,9 +16886,40 @@ const RCB_CSS = '@page{size:A4;margin:7mm 10mm}.rv{padding-right:3px;font-family
   '.rv .l{display:flex;gap:6px;margin-bottom:7px}.rv .c{position:relative;border:1px solid #666;min-height:15px;padding:7px 6px 2px;min-width:0}.rv .c>i{position:absolute;top:-6px;left:7px;background:#fff;padding:0 3px;font-style:normal;font-size:9px;font-weight:700;white-space:nowrap}.rv .c>span{display:block;white-space:nowrap;overflow:hidden}.rv .c u{display:inline-block;text-decoration:none;border-right:1px solid #666;padding-right:10px;margin-right:10px}.rv .d{display:block;text-align:right;white-space:nowrap}'+
   '.rv table{width:100%;border-collapse:collapse;margin-bottom:9px;font-size:11px;table-layout:fixed}.rv th,.rv td{border:0;border-top:1px solid #666;border-bottom:1px solid #666;padding:1px 5px;text-align:left;color:#000;background:none;text-transform:none;letter-spacing:0;font-size:11px}.rv th:first-child,.rv td:first-child{border-left:1px solid #666}.rv th:last-child,.rv td:last-child{border-right:1px solid #666}.rv .r{text-align:right}.rv .fp{margin-right:9px;white-space:nowrap}.rv .q{display:inline-block;border:1px solid #666;width:20px;text-align:center;margin-right:6px}.rv .at{text-align:center;font-size:14px;font-weight:700;margin-top:4px}.ct{border-top:1px dashed #555;margin:7px 0 6px}@media print{.rv{zoom:.97}}';
 function rcbModal(){ const R = _rcb; abrirModal('<style>.modal{max-width:820px}'+RCB_CSS.replace(/@page\{[^}]*\}/,'')+'</style><h2>Recibo de pagamento</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:220px">Responsável Pag. (se não for o paciente)<input value="'+esc(R.resp)+'" oninput="_rcb.resp=this.value.toUpperCase();rcbVer()"></label><label style="flex:1;min-width:220px">Observação (guias do médico e da unidade)<input value="'+esc(R.obs)+'" oninput="_rcb.obs=this.value;rcbVer()"></label></div>'+
+    rcbFormasHtml()+
     '<div id="rcb-v" style="border:1px solid var(--linha);border-radius:10px;background:#fff;padding:14px;margin:10px 0;max-height:52vh;overflow:auto"><div style="min-width:660px">'+rcbCorpo()+'</div></div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt" onclick="rcbImprimir()">🖨 Imprimir recibo</button></div>'); }
 function rcbVer(){ const e = document.getElementById('rcb-v'); if(e) e.firstChild.innerHTML = rcbCorpo(); }
+/* v477 (Renato 11/12/2026: "às vezes o cliente fala uma forma de pagamento e depois muda; temos que seguir ele"): ALTERAR A FORMA DE PAGAMENTO no próprio recibo.
+   Cada pagamento (grupo do mesmo recibo, parte e forma) tem "Alterar": escolhe a nova forma (bandeira e parcelas no cartão), o valor fica o mesmo.
+   O banco (idad_receb_trocar_forma) refaz as linhas do pagamento e o lançamento no Financeiro do IDAD com a taxa da nova forma, e o recibo sai de novo já certo.
+   Trava: pagamento de caixa fechado, depositado, conciliado ou com lançamento conferido não troca aqui (o financeiro reabre antes). */
+function rcbGrupos(){ const G = {}, ord = []; (_rcb.L||[]).forEach(x=>{ const k = [x.recibo, x.parte||'', x.forma, x.bandeira||''].join('|'); if(!G[k]){ G[k] = { k, forma:x.forma, bandeira:x.bandeira||'', parcelas:x.parcelas||1, parte:x.parte||'', ids:[], tot:0, trava: false }; ord.push(k); }
+  const g = G[k]; g.ids.push(x.id); g.tot = rc2(g.tot + +x.bruto); if(x.fechamento_id || x.conciliado_em || x.depositado_em) g.trava = true; }); return ord.map(k=>G[k]); }
+function rcbFormasHtml(){ const R = _rcb, gs = rcbGrupos(), ed = R.ed;
+  return '<div id="rcb-fp" style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin-top:10px"><b style="font-size:13px">Forma de pagamento</b>'+gs.map(g=>{
+    const tit = (RC_IC[g.forma]||'•')+' '+esc(g.forma)+(g.bandeira?' '+esc(g.bandeira):'')+(g.forma==='Cartão de crédito'?' '+g.parcelas+'x':'')+(g.parte?' <small style="color:var(--fraco)">('+esc(DIV_N[g.parte]||g.parte)+')</small>':'')+' · <b>'+brl(g.tot)+'</b>';
+    if(ed && ed.k===g.k){ const bands = RC_BAND[ed.forma];
+      return '<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--linha)"><span style="flex:1 1 100%;font-size:13px">De: '+tit+'</span>'+
+        '<label>Nova forma<select style="margin:0" onchange="_rcb.ed.forma=this.value;_rcb.ed.bandeira=(RC_BAND[this.value]||[])[0]||\'\';_rcb.ed.parcelas=1;rcbFpVer()">'+RC_FORMAS.map(f=>'<option'+(f===ed.forma?' selected':'')+'>'+f+'</option>').join('')+'</select></label>'+
+        (bands ? '<label>Bandeira<select style="margin:0" onchange="_rcb.ed.bandeira=this.value">'+bands.map(b=>'<option'+(b===ed.bandeira?' selected':'')+'>'+esc(b)+'</option>').join('')+'</select></label>' : '')+
+        (ed.forma==='Cartão de crédito' ? '<label>Parcelas<select style="margin:0" onchange="_rcb.ed.parcelas=+this.value">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>'<option value="'+n+'"'+(n===ed.parcelas?' selected':'')+'>'+n+'x</option>').join('')+'</select></label>' : '')+
+        '<span style="flex:1"></span><button class="bt g" onclick="_rcb.ed=null;rcbFpVer()">Cancelar</button><button class="bt" '+(ed.salvando?'disabled':'')+' onclick="rcbTrocar()">'+(ed.salvando?'Salvando…':'Salvar nova forma')+'</button></div>'; }
+    return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--linha);font-size:13.5px"><span style="flex:1">'+tit+'</span>'+
+      (g.trava ? '<small style="color:#b45309">caixa já fechado/depositado — o financeiro reabre para trocar</small>' : '<button class="bt g mini" onclick="_rcb.ed={k:\''+esc(g.k).replace(/'/g,"\\'")+'\',forma:\''+esc(g.forma)+'\',bandeira:\''+esc(g.bandeira)+'\',parcelas:'+(+g.parcelas||1)+'};rcbFpVer()">✏️ Alterar</button>')+'</div>'; }).join('')+'</div>'; }
+function rcbFpVer(){ const e = document.getElementById('rcb-fp'); if(e) e.outerHTML = rcbFormasHtml(); }
+async function rcbTrocar(){ const R = _rcb, ed = R.ed, g = rcbGrupos().find(x=>x.k===ed.k); if(!g || ed.salvando) return;
+  if(ed.forma===g.forma && (ed.bandeira||'')===(g.bandeira||'') && (ed.forma!=='Cartão de crédito' || +ed.parcelas===+g.parcelas)){ R.ed = null; return rcbFpVer(); }
+  ed.salvando = true; rcbFpVer();
+  try{ await rcCfgCarregar(); const pl = rcPlano(ed.forma, g.tot, ed.parcelas, hojeISO()), band = RC_BAND[ed.forma] ? ed.bandeira : null;
+    const obs = '[Agenda MR · '+agNome(R.a.profissional_id)+' · '+ed.forma+(band?' '+band:'')+(ed.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(g.tot)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+' · forma alterada de '+g.forma+' por '+rcQuem()+']';
+    const q = await sb.rpc('idad_receb_trocar_forma', { p_ids:g.ids, p_forma:ed.forma, p_bandeira:band, p_parcelas: ed.forma==='Cartão de crédito' ? +ed.parcelas : 1, p_linhas:pl, p_obs:obs });
+    if(q.error) throw q.error;
+    R.L = q.data.receb||[]; R.ed = null; const ag = q.data.agenda;
+    if(ag){ R.a = ag; const i = (S.ag.lista||[]).findIndex(x=>x.id===ag.id); if(i>=0) S.ag.lista[i] = ag; }
+    if(S.rc.carregado){ S.rc.lista = (S.rc.lista||[]).filter(x=>g.ids.indexOf(x.id)<0).concat(R.L.filter(x=>!(S.rc.lista||[]).some(y=>y.id===x.id))); }
+    rcbFpVer(); rcbVer(); aviso('✔ Forma de pagamento alterada para '+ed.forma+(ed.forma==='Cartão de crédito'?' '+ed.parcelas+'x':'')+'. O recibo já está atualizado — imprima de novo.');
+  }catch(e){ ed.salvando = false; rcbFpVer(); aviso('Não alterou: '+(e.message||e),'erro'); } }
 function rcbImprimir(){ osPrintHtml('Recibo OS '+(_rcb.a.os_numero||''), 'body{margin:0}'+RCB_CSS, rcbCorpo()); }
 
 /* ---------- v145 (Renato, 23/11/2026): particular marcado na recepção paga na hora; o que ficar sem pagar fica em vermelho ---------- */
