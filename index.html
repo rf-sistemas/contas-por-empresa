@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v483">
+<meta name="rf-versao" content="v484">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v483',
+  versao : 'v484',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16020,12 +16020,12 @@ function exNome(k){ return (EXG.find(x=>x[0]===k)||[])[1]||''; }
    separadas pelo exame — o laudo de cada um imprime só as fotos dele. */
 /* v483 (Renato: "o Dr. não vai querer escolher; o sistema errou, ele deve separar"): a foto vai SOZINHA para o exame certo.
    Exame em andamento (iniciado e não concluído) recebe a foto; se nenhum foi iniciado, o que ainda não foi concluído; com os dois abertos, a endoscopia primeiro
-   (na mesma sessão a endoscopia é feita antes da colonoscopia). Concluiu a endoscopia → as próximas fotos vão para a colonoscopia. */
+   (v484: tirada a regra 'endoscopia primeiro' — fica no exame aberto pela técnica). Concluiu a endoscopia → as próximas fotos vão para a colonoscopia. */
 function exDoAg(b){ return exDe(String(b.fila_vai||'')) || exDe(String(capItens(b)||'')) || exDe(String(capProc(b)||'')); }
 function exAlvo(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return a; const aberto = b => !b.atend_fim && b.status!=='atendido';
   const and = T.filter(b=>aberto(b) && b.atend_inicio); if(and.length) return and.find(b=>b.id===a.id) || and[0];
   const ab = T.filter(aberto); if(ab.length===1) return ab[0]; if(!ab.length) return a;
-  return ab.find(b=>exDoAg(b)==='eda') || (ab.find(b=>b.id===a.id) || ab[0]); }
+  return ab.find(b=>b.id===a.id) || ab[0]; }   /* v484: sem chute de ordem (no Rogério a colonoscopia foi antes) — fica no exame que a técnica abriu */
 function exIrmaos(a){ if(!a || !a.paciente_id || a.virt) return []; return ((S.cm||{}).lista||[]).filter(x=>x.id!==a.id && x.paciente_id===a.paciente_id && x.data===a.data && x.tipo==='exame' && x.status!=='cancelado' && x.status!=='faltou'); }
 function exGrupos(a, f){ if(!a || !a.id || a.virt) return []; const ks = [], poe = k => { if(k && ks.indexOf(k)<0) ks.push(k); };
   String(capItens(a)||'').split(' + ').concat(a.tipo==='exame' ? String(a.fila_vai||'').split(/\s*\+\s*/) : []).forEach(t=>poe(exDe(t)));
