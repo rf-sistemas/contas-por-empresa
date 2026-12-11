@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema NAFS</title>
+<meta name="rf-sistema" content="NAF">
+<meta name="rf-nome" content="Sistema NAFS">
+<meta name="rf-versao" content="v2">
+<meta name="rf-data" content="2026-12-11">
+<meta name="rf-casa" content="RF Sistemas">
+<meta name="rf-ecossistema" content="Sistema MR (CPE) — entrada pelo login do MR, banco próprio nafs-sistema">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --ouro:#0A6CF0; --ouro-claro:#0B58C4; --mr-verde:#13B981; --mr-turq:#00B8D9; --mr-azul:#0A6CF0; --preto:#f2f4f7; --carvao:#ffffff;
+    --carta:#ffffff; --linha:#dbe0e6; --linha2:#eceff3; --fundo2:#f6f8fa;
+    --campo:#ffffff; --btg:#eef1f4; --hover:#b9c1cb; --veu:rgba(20,24,28,.55);
+    --texto:#171a1d; --fraco:#61686f;
+    --av-bg:#e9f6fd; --av-bd:#b5dcf0; --av-tx:#0b4a6e;
+    --er-bg:#fdeeea; --er-bd:#f0c3b8; --er-tx:#8f2d1b;
+    --ok-bg:#eaf7ee; --ok-bd:#bfe2c9; --ok-tx:#1c6136;
+  }
+  body[data-tema="escuro"]{
+    --ouro:#2E8BFF; --ouro-claro:#5FD0E6; --mr-verde:#2FD69B; --mr-turq:#22D3EE; --mr-azul:#2E8BFF; --preto:#0b0b0b; --carvao:#121212;
+    --carta:#171717; --linha:#262626; --linha2:#1e1e1e; --fundo2:#0d0d0d;
+    --campo:#0e0e0e; --btg:#1f1f1f; --hover:#3a3a3a; --veu:rgba(0,0,0,.78);
+    --texto:#ededed; --fraco:#9a9a9a;
+    --av-bg:#08161d; --av-bd:#164a5e; --av-tx:#bde6f5;
+    --er-bg:#1d0d0a; --er-bd:#55201a; --er-tx:#f0b6a8;
+    --ok-bg:#0d1a0f; --ok-bd:#24461f; --ok-tx:#bfe6bf;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--preto);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
+  a{color:var(--ouro-claro)}
+  .wrap{max-width:1600px;margin:0 auto;padding:0 14px 60px}
+  header.top{background:var(--carvao);border-bottom:1px solid var(--linha);position:sticky;top:0;z-index:40}
+  .topin{max-width:1600px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .marca{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--texto)}
+  .marca span{font-size:12px;color:var(--fraco)}
+  .quem{text-align:right;font-size:12px;color:var(--fraco)}.quem b{display:block;color:var(--texto);font-size:13px}
+  button.bt{background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));border:none;color:#fff;font-weight:700;padding:8px 14px;border-radius:9px;cursor:pointer}
+  button.bt.g{background:var(--btg);color:var(--texto);border:1px solid var(--linha)}button.bt.mini{padding:4px 9px;font-size:12px}
+  label{display:block;font-size:11px;color:var(--fraco);text-transform:uppercase;letter-spacing:.5px;margin:9px 0 4px}
+  input,select,textarea{width:100%;background:var(--campo);border:1px solid var(--linha);color:var(--texto);padding:9px;border-radius:8px;font-size:14px;font-family:inherit}
+  input[type=checkbox]{width:auto}
+  .modalbg{position:fixed;inset:0;background:var(--veu);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
+  .modal{background:var(--carta);border:1px solid var(--linha);border-radius:14px;padding:18px;width:100%;max-width:760px}
+  .modal h2{margin:0 0 4px;font-size:17px;color:var(--ouro-claro)}
+  .erro{background:var(--er-bg);border:1px solid var(--er-bd);color:var(--er-tx);padding:9px 11px;border-radius:9px;font-size:12.5px;margin:10px 0}
+  .ok{background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok-tx);padding:9px 11px;border-radius:9px;font-size:12.5px;margin:10px 0}
+  .cpe-toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:95;max-width:min(680px,92vw);font-size:15px;font-weight:700;padding:12px 16px;box-shadow:0 8px 28px rgba(0,0,0,.28);cursor:pointer}
+  .novaver{background:linear-gradient(90deg,var(--mr-verde),var(--mr-turq),var(--mr-azul));color:#fff;font-weight:700;text-align:center;padding:10px;cursor:pointer}
+  .rodape{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:12px;color:var(--fraco);background:var(--carvao);border-top:1px solid var(--linha);padding:5px}
+  .rodape b{color:var(--mr-azul)}
+  /* ===== v470: Sistema NAFS (NAF) dentro do MR — menu lateral e telas no padrão do SiGA, cores do MR ===== */
+  
+  .nf{display:grid;grid-template-columns:230px 1fr;gap:0;background:var(--carta);border:1px solid var(--linha);border-radius:14px;overflow:hidden;min-height:70vh;margin-top:6px}
+  .nf-lado{background:var(--fundo2);border-right:1px solid var(--linha);padding:14px 10px;display:flex;flex-direction:column;gap:8px}
+  .nf-logo{display:flex;flex-direction:column;font-size:20px;padding:2px 6px 8px}.nf-logo b{background:linear-gradient(120deg,var(--mr-verde),var(--mr-azul));-webkit-background-clip:text;color:transparent}
+  .nf-logo small{font-size:11px;color:var(--fraco);line-height:1.25}
+  .nf-busca{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--linha);border-radius:8px;background:var(--campo);color:var(--texto);font-size:13px}
+  .nf-lado nav{flex:1}
+  .nf-mg{margin:1px 0}.nf-mgt{padding:7px 8px;font-size:14px;cursor:pointer;border-left:3px solid transparent;border-radius:4px}
+  .nf-mg.on .nf-mgt{color:var(--mr-azul);border-left-color:var(--mr-turq);font-weight:600}
+  .nf-mg a{display:block;padding:5px 8px 5px 20px;font-size:13px;color:var(--texto);text-decoration:none;border-radius:6px}
+  .nf-mg a:hover{background:var(--btg)}.nf-mg a.on{background:linear-gradient(120deg,rgba(19,185,129,.14),rgba(10,108,240,.14));color:var(--mr-azul);font-weight:600}
+  .nf-mg a.fx{color:var(--fraco)}.nf-mg a small{font-size:10px;border:1px solid var(--linha);border-radius:8px;padding:0 5px;margin-left:4px}
+  .nf-selo{font-size:11px;color:var(--fraco);border-top:1px solid var(--linha);padding:8px 6px 0;line-height:1.5}
+  .nf-cont{padding:14px 22px 40px;min-width:0}
+  .nf-trilha{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fraco)}
+  .nf-h1{font-size:22px;margin:4px 0 12px}
+  .nf-bt{background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));color:#fff;border:none;border-radius:6px;padding:8px 13px;font-weight:700;font-size:12px;letter-spacing:.3px;cursor:pointer}
+  .nf-bt.g{background:var(--btg);color:var(--texto);border:1px solid var(--linha)}.nf-bt.c{background:var(--carta);color:var(--mr-azul);border:1px solid var(--mr-azul)}
+  .nf-bt[disabled]{opacity:.45;cursor:default}.nf-bt.mini{padding:4px 8px;font-size:11px;margin:1px}
+  .nf-vazio{padding:60px 20px;text-align:center;color:var(--fraco);line-height:1.6}
+  .nf-p{color:var(--fraco);font-size:13px;margin:2px 0 12px;line-height:1.5}.nf-mini{font-size:11px;color:var(--fraco)}
+  .nf-er{color:#dc3545}.nf-ok{color:#16a34a}
+  .nf-filtro{margin-bottom:10px}.nf-ff{display:inline-block;background:rgba(0,184,217,.12);color:var(--mr-azul);font-size:12px;font-weight:700;padding:7px 10px;border-radius:4px;text-decoration:none;margin-bottom:10px}
+  .nf-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 16px}
+  .nf-c{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--fraco)}
+  .nf-c input,.nf-c select,.modal textarea{padding:7px 8px;border:1px solid var(--linha);border-radius:4px;background:var(--campo);color:var(--texto);font-size:13px}
+  .nf-fb{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+  .nf-tt{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px;border-bottom:1px solid var(--linha);padding-bottom:6px}
+  .nf-tt h2{font-size:15px;color:var(--mr-azul);margin:0;letter-spacing:.4px}.nf-tb{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .nf-tw{overflow:auto;border:1px solid var(--linha);border-radius:6px;max-height:70vh}
+  .nf-t{border-collapse:collapse;width:100%;font-size:12.5px}
+  .nf-t th{position:sticky;top:0;background:var(--fundo2);font-size:11px;color:var(--fraco);text-align:left;padding:8px 7px;border-bottom:1px solid var(--linha);white-space:nowrap}
+  .nf-t td{padding:7px;border-bottom:1px solid var(--linha2);vertical-align:top}.nf-t tr:hover td{background:var(--fundo2)}
+  .nf-t .n{text-align:right;white-space:nowrap}.nf-t small{color:var(--fraco)}.nf-ac{white-space:nowrap}
+  .nf-t tr.nf-lv td{background:rgba(220,53,69,.06)}.nf-t tr.nf-in td{opacity:.5}.nf-t tr.nf-la td:first-child{border-left:3px solid #f59e0b}
+  .nf-nada{text-align:center;color:#dc3545;padding:18px!important;font-size:12px}
+  .nf-bd{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+  .nf-bd.ok{background:#dcfce7;color:#166534}.nf-bd.er{background:#fee2e2;color:#991b1b}.nf-bd.am{background:#fef3c7;color:#92400e}.nf-bd.az{background:#dbeafe;color:#1e40af}.nf-bd.av{background:#ede9fe;color:#5b21b6}.nf-bd.cz{background:var(--btg);color:var(--fraco)}
+  .nf-tot{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:8px 0;padding:8px 10px;background:var(--fundo2);border-radius:6px}
+  .nf-per{display:flex;align-items:center;justify-content:center;gap:18px;background:linear-gradient(120deg,var(--mr-verde),var(--mr-turq) 45%,var(--mr-azul));color:#fff;border-radius:6px 6px 0 0;padding:8px;font-size:18px}
+  .nf-per button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:50%;width:26px;height:26px;cursor:pointer;font-size:16px}
+  .nf-meses{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin:3px 0 8px}
+  .nf-meses button{background:#0B58C4;color:#fff;border:none;font-size:10px;font-weight:700;padding:5px 2px;border-radius:2px;cursor:pointer}.nf-meses button.on{background:var(--mr-verde)}
+  .nf-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .nf-card{position:relative;color:#fff;padding:10px 12px;border-radius:4px;display:flex;flex-direction:column;overflow:hidden;min-height:84px}
+  .nf-card small{font-size:11px;font-weight:700;letter-spacing:.4px}.nf-card b{font-size:21px;margin:4px 0}.nf-card span{font-size:10.5px;opacity:.9}
+  .nf-card i{position:absolute;right:12px;top:16px;font-size:42px;font-style:normal;opacity:.35;font-weight:900}
+  .nf-card.az{background:#0A6CF0}.nf-card.vd{background:#16a34a}.nf-card.am{background:#f5b301}.nf-card.vm{background:#dc3545}
+  .nf-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .nf-pn{border:1px solid var(--linha);border-radius:4px;padding:0 10px 10px}
+  .nf-pnt{margin:0 -10px 10px;background:#0B58C4;color:#fff;font-size:12px;font-weight:700;letter-spacing:.5px;padding:7px 10px}.nf-pnt small{font-weight:400;opacity:.85}
+  .nf-svg{width:100%;height:auto}.nf-svg text{font-size:10px;fill:var(--fraco)}
+  .nf-leg{font-size:11px;color:var(--fraco);text-align:center}.nf-leg i{display:inline-block;width:12px;height:8px;margin:0 4px 0 10px}
+  .nf-hb{display:grid;grid-template-columns:150px 1fr 70px 60px;align-items:center;gap:8px;font-size:12px;padding:3px 0;cursor:pointer}
+  .nf-hb>div{background:var(--btg);height:12px;border-radius:3px;position:relative;overflow:hidden}
+  .nf-hb>div i{position:absolute;left:0;top:0;bottom:0;background:#0A6CF0;border-radius:3px}.nf-hb>div i.v{background:#dc3545}
+  .nf-hb b{text-align:right}.nf-hb small{color:var(--fraco)}.nf-hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nf-cols{display:flex;gap:10px;align-items:flex-end;height:190px;padding-top:6px}
+  .nf-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;cursor:pointer;font-size:11px}
+  .nf-col>div{flex:1;width:70%;display:flex;align-items:flex-end}.nf-col i{display:block;width:100%;background:#0A6CF0;border-radius:3px 3px 0 0}.nf-col i.v{background:#dc3545}
+  .nf-col span{color:var(--fraco);margin-top:4px}
+  .nf-robo{border:1px solid var(--av-bd);background:var(--av-bg);border-radius:8px;padding:8px 10px;margin:8px 0 10px;font-size:13px}
+  .nf-robo.ok{border-color:var(--ok-bd);background:var(--ok-bg)}
+  .nf-robo-t{display:flex;gap:6px;margin-bottom:4px}.nf-robo-t a{margin-left:auto;font-size:12px}
+  .nf-av{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;margin:3px 0;cursor:pointer;background:var(--carta);border-left:4px solid #0A6CF0}
+  .nf-av.er{border-left-color:#dc3545}.nf-av.am{border-left-color:#f59e0b}.nf-av span{color:var(--fraco)}.nf-av.big{padding:12px;font-size:14px;border:1px solid var(--linha);border-left-width:5px}
+  .nf-ul{font-size:13px;line-height:1.7;margin:0;padding-left:18px}
+  @media (max-width:900px){ .nf{grid-template-columns:1fr} .nf-lado nav{display:flex;flex-wrap:wrap;gap:2px} .nf-mg:not(.on) {display:inline-block} .nf-cards,.nf-g2{grid-template-columns:1fr 1fr} .nf-meses{grid-template-columns:repeat(7,1fr)} .nf-cont{padding:12px} }
+  @media (max-width:560px){ .nf-cards,.nf-g2{grid-template-columns:1fr} }
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="rodape" id="rodape"></div>
+<script>
+/* ==========================================================================
+   NAF — SISTEMA NAFS (arquivo próprio dentro do ecossistema do Sistema MR)
+   Endereço: rf-sistemas.github.io/contas-por-empresa/nafs/ · banco próprio nafs-sistema.
+   Versão própria: subir rf-versao + SISTEMA.versao + NAF.versao a cada entrega. O MR (../index.html) NÃO muda quando a NAFS muda.
+   ========================================================================== */
+const SISTEMA = { codigo:'NAF', nome:'Sistema NAFS', versao:'v2', data:'11/12/2026', cliente:'Vinicius', casa:'RF Sistemas' };
+const CFG_MR = { url:'https://btbxqbozmrbbhjjpajbv.supabase.co', anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0YnhxYm96bXJiYmhqanBhamJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5NjA5NDksImV4cCI6MjEwNDUzNjk0OX0.SGX5jvB_xoxbv2nqRaEhbk1QDHsnEIVqTau5xyekVVo' };   // só para ler a sessão do login do MR (mesmo endereço)
+const MR_LOGO = 'data:image/webp;base64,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';
+let sb = null;
+const S = { user:null, perfilMr:null, modal:null, msg:null, msgTipo:'ok', tela:'naf', novaVersao:null };
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function val(id){ const e = document.getElementById(id); return e ? e.value : ''; }
+function hojeISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function aviso(txt,tipo){ S.msg=txt; S.msgTipo=tipo||'ok'; render(); if(txt) setTimeout(()=>{ if(S.msg===txt){ S.msg=null; render(); } },6000); }
+function temaAtual(){ try{ return localStorage.getItem('cpe_tema')||'claro'; }catch(e){ return 'claro'; } }
+function trocarTema(){ const n = temaAtual()==='escuro'?'claro':'escuro'; try{ localStorage.setItem('cpe_tema',n); }catch(e){} document.body.setAttribute('data-tema', n); render(); }
+function fichXlsxLib(){ if(window.XLSX) return Promise.resolve();
+  return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = ()=>ok(); s.onerror = ()=>nok(new Error('não carregou o leitor de Excel — verifique a internet')); document.head.appendChild(s); }); }
+function render(){
+  const app = document.getElementById('app');
+  const foco = document.activeElement && document.activeElement.id, vals = Array.from(document.querySelectorAll('.modal input[id],.modal select[id],.modal textarea[id]')).map(e=>[e.id,e.value]);
+  let corpo;
+  if(!S.user) corpo = '<div class="nf-vazio" style="margin-top:40px"><b>Entre pelo Sistema MR.</b><br>O Sistema NAFS usa o mesmo login do MR.<br><br><button class="bt" onclick="location.href=\'../\'">Ir para o Sistema MR</button></div>';
+  else corpo = telaNaf();
+  app.innerHTML = '<header class="top"><div class="topin"><a class="marca" href="../" title="Voltar ao Sistema MR"><img src="'+MR_LOGO+'" width="40" height="40" alt="MR"><span>‹ Sistema MR</span></a>'+
+      '<button class="bt g mini" style="margin-left:auto" onclick="trocarTema()">'+(temaAtual()==='escuro'?'☀ claro':'🌙 escuro')+'</button>'+
+      (S.user ? '<div class="quem"><b>'+esc((S.perfilMr&&S.perfilMr.nome)||S.user.email)+'</b>'+esc(NF.nivel||'')+' · <a href="../">voltar ao MR</a></div>' : '')+'</div></header>'+
+    (S.novaVersao ? '<div class="novaver" onclick="location.replace(\'./?v='+esc(S.novaVersao)+'\')">⬆ Nova versão do Sistema NAFS ('+esc(S.novaVersao)+') — toque aqui para atualizar</div>' : '')+
+    '<div class="wrap">'+(S.msg ? '<div class="'+S.msgTipo+' cpe-toast" onclick="S.msg=null;render()">'+esc(S.msg)+'</div>' : '')+corpo+'</div>'+(S.modal||'');
+  vals.forEach(([id,v])=>{ const e = document.getElementById(id); if(e && e.closest('.modal')) e.value = v; });
+  if(foco){ const e = document.getElementById(foco); if(e && e.focus) e.focus(); }
+  document.getElementById('rodape').innerHTML = '<b>'+SISTEMA.codigo+'</b> '+SISTEMA.versao+' · '+SISTEMA.nome+' · ecossistema Sistema MR · '+SISTEMA.casa+' · '+SISTEMA.data;
+}
+/* checagem de versão SÓ deste arquivo (nafs/index.html): nunca recarrega sozinho, só mostra a faixa */
+async function checarVersao(){ try{ const r = await fetch('index.html?_='+Date.now(), { cache:'no-store' }); if(!r.ok) return;
+  const m = (await r.text()).match(/name="rf-versao" content="(v\d+)"/); if(m && m[1]!==SISTEMA.versao && S.novaVersao!==m[1]){ S.novaVersao = m[1]; if(!S.modal) render(); } }catch(e){} }
+async function iniciar(){
+  document.body.setAttribute('data-tema', temaAtual());
+  console.log('%c'+SISTEMA.codigo+' '+SISTEMA.versao+'%c '+SISTEMA.nome+' · '+SISTEMA.casa, 'color:#0A6CF0;font-weight:700', 'color:inherit');
+  sb = window.supabase.createClient(CFG_MR.url, CFG_MR.anon, { auth:{ persistSession:true, autoRefreshToken:true } });   // mesma chave de sessão do MR (mesmo endereço)
+  const { data } = await sb.auth.getSession();
+  if(data && data.session){ S.user = data.session.user;
+    try{ const p = await sb.from('perfis').select('nome,papel').eq('id', S.user.id).maybeSingle(); S.perfilMr = p.data || null; }catch(e){} }
+  render();
+  setInterval(checarVersao, 120000);
+}
+/* ==========================================================================
+   NAF — SISTEMA NAFS (Núcleo de Anestesiologia de Feira de Santana) dentro do Sistema MR
+   v470 do CPE (Renato 11/12/2026: "o nafs que está dentro do MR pode zerar e iniciar o desenvolvimento" ·
+   "banco tem que ser próprio, só tem que fazer parte do ecossistema do MR").
+   - O card NAFS do MR abre este módulo. Mesmo login do MR (entrada única pela função entrar-pelo-mr do banco da NAFS).
+   - TODOS os dados ficam no banco próprio nafs-sistema (Supabase nxyrdhgaaivcbgqinuoh). Nada da NAFS vai para o banco do MR.
+   - Organização de menus e fluxo de trabalho parecidos com o SiGA (para a equipe não sentir diferença), com o Robô NAFS
+     apontando o que precisa de atenção em cada tela.
+   - Fase 1 = dinheiro parado: dashboard, análise de faturamento (recebíveis guia a guia), guias, lotes, importação de
+     pagamentos com conciliação automática, glosas com prazo de recurso, previsão de caixa e cadastros com prazo.
+   - Paciente só por código (sem nome/CPF) — regra LGPD de 27/11.
+   v2 (Renato 11/12/2026: "as atualizações de cada sistema do ecossistema não afetam o outro... o ideal era o NAFS ter a sua própria versão"):
+   a NAFS saiu do index.html do MR e virou o próprio arquivo nafs/index.html, com versão própria (NAF). O card do MR só aponta para cá;
+   o login é o mesmo (mesmo endereço, a sessão do MR vale aqui). Atualizar a NAFS não mexe no arquivo do MR nem no IDAD.
+   ========================================================================== */
+const NAF = { codigo:'NAF', nome:'Sistema NAFS', versao:'v2', data:'11/12/2026',
+  url:'https://nxyrdhgaaivcbgqinuoh.supabase.co', anon:'sb_publishable_iqsjzkKV09IJffNCDnnU-w_QlCFe31t' };
+const NF = { sb:null, st:'off', erro:'', nivel:null, nome:'', sub:'dash', demo:false, carregado:false, carregando:false,
+  d:{ conv:[], hosp:[], anes:[], lotes:[], guias:[], pag:[], pg:[], glosas:[], rec:[], perfis:[] },
+  f:{ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, filtros:true, sel:{}, menu:'', ano:new Date().getFullYear(), mesSel:0 };
+
+/* ---------- menu (mesma organização do SiGA; o que não é da fase 1 aparece com a fase) ---------- */
+const NF_MENU = [
+  ['Dashboard', [['dash','Faturamento',1],['robo','Robô NAFS · avisos',1]]],
+  ['Operacional', [['guias','Procedimentos (guias)',1],['agenda','Agenda',2],['mapa','Mapa cirúrgico',2],['orc','Orçamento',2]]],
+  ['Financeiro', [['receb','Análise faturamento',1],['lotes','Lotes',1],['pagto','Importação de pagamentos',1],['glosa','Prazos de recurso de glosa',1],
+    ['recurso','Glosas e recursos',1],['prev','Previsão de caixa',1],['entsai','Entradas, saídas e caixa',3],['vale','Vale',3]]],
+  ['Clínico', [['pac','Pacientes',4],['ficha','Fichas anestésicas',4],['aval','Avaliação pré-anestésica',4]]],
+  ['Cooperativa', [['coop','Produção e boletins',3],['coopext','Extrato da cooperativa',3]]],
+  ['Relatórios', [['rel','Central de relatórios',4]]],
+  ['Cadastros', [['conv','Convênios',1],['hosp','Hospitais e clínicas',1],['anes','Anestesistas',1],['usu','Usuários da NAFS',1],['cir','Cirurgiões',2]]]
+];
+function nfItem(k){ for(const g of NF_MENU) for(const i of g[1]) if(i[0]===k) return i.concat([g[0]]); return null; }
+
+/* ---------- utilidades ---------- */
+function nfHoje(){ return hojeISO(); }
+function nfDias(a, b){ if(!a||!b) return null; return Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5); }
+function nfSomaDias(d, n){ if(!d || n==null) return null; const x = new Date(d+'T12:00:00'); x.setDate(x.getDate()+Number(n)); return x.toISOString().slice(0,10); }
+function nfDt(d){ return d ? String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4) : '—'; }
+function nfR(v){ return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function nfK(v){ v = Number(v)||0; return Math.abs(v)>=1e6 ? (v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi' : Math.abs(v)>=1e3 ? (v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil' : nfR(v); }
+function nfPorId(lista, id){ return lista.find(x=>x.id===id) || null; }
+function nfNome(lista, id){ const x = nfPorId(lista, id); return x ? x.nome : '—'; }
+function nfEdita(){ return NF.demo || ['mestre','adm','financeiro','operador'].indexOf(NF.nivel)>=0; }
+function nfMestre(){ return NF.demo || NF.nivel==='mestre'; }
+function nfIr(k){ const it = nfItem(k); if(!it) return; NF.sub = k; NF.sel = {}; render(); window.scrollTo(0,0); }
+
+/* ---------- cálculo do recebível de cada guia ---------- */
+function nfCalc(g){
+  const c = nfPorId(NF.d.conv, g.convenio_id) || {}, l = g.lote_id ? nfPorId(NF.d.lotes, g.lote_id) : null;
+  const saldo = Math.max(0, (Number(g.valor_faturado)||0) - (Number(g.valor_pago)||0) - (Number(g.valor_glosado)||0));
+  const base = (l && l.enviado_em) || g.data_atendimento;
+  const prev = g.previsto_pagamento || (l && l.previsto_pagamento) || (c.prazo_pagamento_dias!=null ? nfSomaDias(base, c.prazo_pagamento_dias) : null);
+  const idade = nfDias(g.data_atendimento, nfHoje());
+  let sit;
+  if(g.status==='cancelada') sit = 'cancelada';
+  else if(saldo<=0.004) sit = (Number(g.valor_glosado)||0)>0 ? 'glosada' : 'paga';
+  else if(g.status==='em_recurso') sit = 'recurso';
+  else if(!prev) sit = 'semprazo';
+  else if(prev < nfHoje()) sit = 'vencida';
+  else sit = 'avencer';
+  return { saldo, prev, idade, sit, atraso: prev ? nfDias(prev, nfHoje()) : null, conv:c, lote:l };
+}
+const NF_SIT = { paga:['Paga','ok'], glosada:['Glosada','er'], recurso:['Em recurso','av'], semprazo:['Sem prazo','am'], vencida:['Vencida','er'], avencer:['A vencer','az'], cancelada:['Cancelada','cz'] };
+function nfFaixa(d){ return d==null ? '' : d<=30 ? '0-30' : d<=60 ? '31-60' : d<=90 ? '61-90' : d<=180 ? '91-180' : '180+'; }
+function nfGlosaCalc(gl){ const dias = gl.prazo_recurso ? nfDias(nfHoje(), gl.prazo_recurso) : null;
+  return { dias, sit: gl.status!=='aberta' ? gl.status : dias==null ? 'semprazo' : dias<0 ? 'vencido' : 'avencer' }; }
+
+/* ---------- Robô NAFS: o que precisa de atenção (regras, sem IA externa e sem dado de paciente) ---------- */
+function nfAvisos(){
+  const av = [], gs = NF.d.guias.map(g=>[g, nfCalc(g)]);
+  const venc = gs.filter(x=>x[1].sit==='vencida'), v90 = venc.filter(x=>x[1].atraso>90);
+  if(venc.length) av.push(['er', venc.length+' guia'+(venc.length>1?'s':'')+' passaram do prazo de pagamento sem baixa — R$ '+nfR(venc.reduce((s,x)=>s+x[1].saldo,0))+(v90.length?' ('+v90.length+' com mais de 90 dias)':''), 'receb', {sit:'vencida'}]);
+  const gl = NF.d.glosas.map(x=>[x, nfGlosaCalc(x)]), gl7 = gl.filter(x=>x[1].sit==='avencer' && x[1].dias<=7), glv = gl.filter(x=>x[1].sit==='vencido');
+  if(gl7.length) av.push(['am', gl7.length+' glosa'+(gl7.length>1?'s':'')+' com prazo de recurso nos próximos 7 dias — R$ '+nfR(gl7.reduce((s,x)=>s+Number(x[0].valor||0),0)), 'glosa', null]);
+  if(glv.length) av.push(['er', glv.length+' glosa'+(glv.length>1?'s':'')+' com prazo de recurso vencido e sem recurso', 'glosa', null]);
+  const semPrazo = NF.d.conv.filter(c=>c.ativo!==false && (c.prazo_pagamento_dias==null || c.prazo_recurso_glosa_dias==null));
+  if(semPrazo.length) av.push(['am', semPrazo.length+' convênio'+(semPrazo.length>1?'s':'')+' sem prazo de pagamento ou de recurso cadastrado — sem prazo o robô não consegue avisar', 'conv', null]);
+  const semLote = gs.filter(x=>!x[0].lote_id && x[1].saldo>0 && x[1].idade>15 && x[0].status==='pendente');
+  if(semLote.length) av.push(['am', semLote.length+' guia'+(semLote.length>1?'s':'')+' com mais de 15 dias e fora de lote (não foram cobradas?)', 'receb', {lote:'sem'}]);
+  const pagN = NF.d.pag.filter(p=>!p.conciliado);
+  if(pagN.length) av.push(['az', pagN.length+' pagamento'+(pagN.length>1?'s':'')+' recebido'+(pagN.length>1?'s':'')+' ainda não casado'+(pagN.length>1?'s':'')+' com as guias — R$ '+nfR(pagN.reduce((s,p)=>s+Number(p.valor||0),0)), 'pagto', null]);
+  return av;
+}
+function nfRoboFaixa(){ const av = nfAvisos(); if(!av.length) return '<div class="nf-robo ok">🤖 <b>Robô NAFS:</b> nada pendente de atenção agora.</div>';
+  return '<div class="nf-robo"><div class="nf-robo-t">🤖 <b>Robô NAFS</b> · '+av.length+' aviso'+(av.length>1?'s':'')+'<a href="#" onclick="nfIr(\'robo\');return false">ver todos</a></div>'+
+    av.slice(0,3).map(a=>'<div class="nf-av '+a[0]+'" onclick="nfAvIr(\''+a[2]+'\','+esc(JSON.stringify(a[3]||{}))+')">'+esc(a[1])+' <span>›</span></div>').join('')+'</div>'; }
+function nfAvIr(k, f){ NF.f = Object.assign({ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, f||{}); nfIr(k); }
+
+/* ---------- entrada única pelo MR ---------- */
+async function nfEntrar(){
+  if(NF.st==='entrando') return;
+  if(new URLSearchParams(location.search).get('nafdemo')==='1'){ NF.demo = true; NF.st = 'ok'; NF.nivel = 'mestre'; nfDemo(); render(); return; }
+  NF.st = 'entrando'; NF.erro = ''; render();
+  try{
+    if(!NF.sb) NF.sb = window.supabase.createClient(NAF.url, NAF.anon, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:'naf-sessao' } });
+    let s = (await NF.sb.auth.getSession()).data.session;
+    const meuEmail = String((S.user && S.user.email) || '').toLowerCase();
+    if(!s || String(s.user.email||'').toLowerCase()!==meuEmail){
+      if(s) await NF.sb.auth.signOut({ scope:'local' });
+      const mr = (await sb.auth.getSession()).data.session;
+      if(!mr) throw new Error('Sessão do Sistema MR vencida. Saia e entre de novo.');
+      const r = await fetch(NAF.url+'/functions/v1/entrar-pelo-mr', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:NAF.anon }, body: JSON.stringify({ mr_token: mr.access_token }) });
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.access_token) throw new Error(j.erro || ('Não consegui entrar no banco da NAFS ('+r.status+').'));
+      const st = await NF.sb.auth.setSession({ access_token:j.access_token, refresh_token:j.refresh_token });
+      if(st.error) throw st.error;
+      s = st.data.session;
+    }
+    const p = await NF.sb.from('perfis').select('*').eq('user_id', s.user.id).maybeSingle();
+    if(p.error) throw p.error;
+    if(!p.data || p.data.ativo===false) throw new Error('Seu login ainda não tem acesso ao Sistema NAFS. Peça ao mestre para liberar.');
+    NF.nivel = p.data.nivel; NF.nome = p.data.nome; NF.st = 'ok';
+    await nfCarregar();
+  }catch(e){ NF.st = 'erro'; NF.erro = (e && e.message) || String(e); render(); }
+}
+async function nfSair(){ try{ if(NF.sb) await NF.sb.auth.signOut({ scope:'local' }); }catch(e){} NF.st = 'off'; NF.carregado = false; NF.nivel = null; }
+async function nfLerTudo(t, ordem){ let todos = [], de = 0;
+  for(;;){ const r = await NF.sb.from(t).select('*').order(ordem||'criado_em').range(de, de+999); if(r.error) throw r.error;
+    todos = todos.concat(r.data||[]); if(!r.data || r.data.length<1000) break; de += 1000; }
+  return todos; }
+async function nfCarregar(){
+  if(NF.demo){ render(); return; }
+  NF.carregando = true; render();
+  try{
+    const [conv, hosp, anes, lotes, guias, pag, pg, glosas, rec] = await Promise.all([
+      nfLerTudo('convenios','nome'), nfLerTudo('hospitais','nome'), nfLerTudo('anestesistas','nome'), nfLerTudo('lotes'), nfLerTudo('guias','data_atendimento'),
+      nfLerTudo('pagamentos','data_pagamento'), nfLerTudo('pagamento_guias'), nfLerTudo('glosas','data_glosa'), nfLerTudo('recursos_glosa')]);
+    NF.d = { conv, hosp, anes, lotes, guias, pag, pg, glosas, rec, perfis: NF.d.perfis||[] };
+    if(nfMestre()){ const p = await NF.sb.from('perfis').select('*').order('nome'); if(!p.error) NF.d.perfis = p.data||[]; }
+    NF.carregado = true;
+  }catch(e){ aviso('NAFS: '+((e && e.message)||e),'erro'); }
+  NF.carregando = false; render();
+}
+/* gravação: no modo exemplo grava só na tela */
+async function nfGrava(t, op, dados, id){
+  if(NF.demo){ const m = { convenios:'conv', hospitais:'hosp', anestesistas:'anes', lotes:'lotes', guias:'guias', pagamentos:'pag', pagamento_guias:'pg', glosas:'glosas', recursos_glosa:'rec', perfis:'perfis' }[t], L = NF.d[m];
+    if(op==='insert'){ const n = Object.assign({ id: 'demo-'+Math.random().toString(36).slice(2), criado_em:new Date().toISOString() }, dados);
+      if(t==='glosas' && !n.prazo_recurso){ const g = nfPorId(NF.d.guias, n.guia_id), c = g && nfPorId(NF.d.conv, g.convenio_id); if(c && c.prazo_recurso_glosa_dias!=null) n.prazo_recurso = nfSomaDias(n.data_glosa, c.prazo_recurso_glosa_dias); }
+      L.push(n); return n; }
+    const x = L.find(y=>y.id===id); if(op==='update' && x) Object.assign(x, dados); if(op==='delete') NF.d[m] = L.filter(y=>y.id!==id); return x; }
+  let q = NF.sb.from(t);
+  q = op==='insert' ? q.insert(dados).select().single() : op==='update' ? q.update(dados).eq(t==='perfis'?'user_id':'id', id).select().single() : q.delete().eq('id', id);
+  const r = await q; if(r.error) throw r.error; return r.data;
+}
+
+/* ---------- tela principal do módulo ---------- */
+function telaNaf(){
+  if(NF.st==='off'){ setTimeout(nfEntrar, 0); }
+  if(NF.st!=='ok') return nfCasca('<div class="nf-vazio">'+(NF.st==='erro' ? '<b>Não entrou no Sistema NAFS.</b><br>'+esc(NF.erro)+'<br><br><button class="bt" onclick="NF.st=\'off\';nfEntrar()">Tentar de novo</button>' : 'Entrando no Sistema NAFS com o seu login do MR…')+'</div>');
+  if(NF.carregando && !NF.carregado) return nfCasca('<div class="nf-vazio">Carregando dados da NAFS…</div>');
+  const it = nfItem(NF.sub) || nfItem('dash'), fase = it[2];
+  let corpo;
+  if(fase>1) corpo = nfEmBreve(it);
+  else corpo = ({ dash:nfTelaDash, robo:nfTelaRobo, guias:nfTelaGuias, receb:nfTelaReceb, lotes:nfTelaLotes, pagto:nfTelaPagto, glosa:nfTelaGlosa,
+    recurso:nfTelaRecursos, prev:nfTelaPrev, conv:nfTelaConv, hosp:nfTelaHosp, anes:nfTelaAnes, usu:nfTelaUsu }[it[0]] || nfTelaDash)();
+  return nfCasca(corpo, it);
+}
+function nfCasca(corpo, it){
+  const busca = (NF.menu||'').toLowerCase();
+  const menu = NF_MENU.map(g=>{ const its = g[1].filter(i=>!busca || i[1].toLowerCase().indexOf(busca)>=0 || g[0].toLowerCase().indexOf(busca)>=0);
+    if(!its.length) return ''; const aberto = busca || (it && it[3]===g[0]);
+    return '<div class="nf-mg'+(aberto?' on':'')+'"><div class="nf-mgt" onclick="nfIr(\''+its[0][0]+'\')">'+esc(g[0])+'</div>'+(aberto ? its.map(i=>'<a href="#" class="'+(NF.sub===i[0]?'on':'')+(i[2]>1?' fx':'')+'" onclick="nfIr(\''+i[0]+'\');return false">'+esc(i[1])+(i[2]>1?' <small>fase '+i[2]+'</small>':'')+'</a>').join('') : '')+'</div>'; }).join('');
+  return '<div class="nf">'+
+    '<aside class="nf-lado"><div class="nf-logo">🩺 <b>NAFS</b><small>Núcleo de Anestesiologia<br>de Feira de Santana</small></div>'+
+      '<input class="nf-busca" placeholder="🔎 Buscar menu…" value="'+esc(NF.menu||'')+'" oninput="NF.menu=this.value;render();setTimeout(()=>{const e=document.querySelector(\'.nf-busca\');if(e){e.focus();e.setSelectionRange(99,99);}},0)">'+
+      '<nav>'+menu+'</nav>'+
+      '<div class="nf-selo">'+NAF.codigo+' '+NAF.versao+' · banco próprio da NAFS'+(NF.demo?'<br><b style="color:#d97706">MODO EXEMPLO — dados fictícios</b>':'')+(NF.nivel?'<br>nível: '+esc(NF.nivel):'')+'</div></aside>'+
+    '<section class="nf-cont">'+(it ? '<div class="nf-trilha">'+esc(it[3])+' › <b>'+esc(it[1])+'</b>'+(NF.carregando?' <span class="nf-mini">atualizando…</span>':'')+'<button class="nf-bt g" style="margin-left:auto" onclick="nfCarregar()">⟳ Atualizar</button></div><h1 class="nf-h1">'+esc(it[1])+'</h1>' : '')+corpo+'</section></div>';
+}
+function nfEmBreve(it){ return '<div class="nf-vazio"><b>'+esc(it[1])+'</b> entra na <b>fase '+it[2]+'</b> do Sistema NAFS.<br>Por enquanto continua no SiGA. A fase 1 é o dinheiro parado (Financeiro e Dashboard).</div>'; }
+
+/* ---------- componentes no estilo das telas do SiGA ---------- */
+function nfFiltros(campos, botoes){ return '<div class="nf-filtro"><a href="#" class="nf-ff" onclick="NF.filtros=!NF.filtros;render();return false">'+(NF.filtros?'⌃ ESCONDER FILTROS':'⌄ MOSTRAR FILTROS')+'</a>'+
+  (NF.filtros ? '<div class="nf-fg">'+campos.join('')+'</div><div class="nf-fb"><button class="nf-bt g" onclick="nfLimpar()">LIMPAR</button><button class="nf-bt c" onclick="render()">FILTRAR</button></div>' : '')+'</div>'+(botoes||''); }
+function nfLimpar(){ NF.f = { de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }; render(); }
+function nfCampo(rot, html){ return '<label class="nf-c"><span>'+rot+'</span>'+html+'</label>'; }
+function nfIn(k, tipo, ph){ return '<input type="'+(tipo||'text')+'" value="'+esc(NF.f[k]||'')+'" placeholder="'+esc(ph||'')+'" onchange="NF.f.'+k+'=this.value">'; }
+function nfSel(k, lista, vazio){ return '<select onchange="NF.f.'+k+'=this.value;render()"><option value="">'+(vazio||'Selecione')+'</option>'+lista.map(o=>'<option value="'+esc(o[0])+'"'+(String(NF.f[k])===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>'; }
+function nfOpts(lista){ return lista.filter(x=>x.ativo!==false).map(x=>[x.id, x.nome]); }
+function nfTitulo(t, botoes){ return '<div class="nf-tt"><h2>'+t+'</h2><div class="nf-tb">'+(botoes||'')+'</div></div>'; }
+function nfTabela(cab, linhas, rodape){ return '<div class="nf-tw"><table class="nf-t"><thead><tr>'+cab.map(c=>'<th'+(c[1]?' class="'+c[1]+'"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+
+  (linhas.length ? linhas.join('') : '<tr><td colspan="'+cab.length+'" class="nf-nada">Nenhum registro encontrado para os filtros informados.</td></tr>')+'</tbody>'+(rodape?'<tfoot>'+rodape+'</tfoot>':'')+'</table></div>'; }
+function nfBadge(sit){ const s = NF_SIT[sit] || [sit,'cz']; return '<span class="nf-bd '+s[1]+'">'+s[0]+'</span>'; }
+function nfCsv(nome, cab, linhas){ const csv = [cab].concat(linhas).map(l=>l.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv], { type:'text/csv' })); a.download = nome+'.csv'; a.click(); }
+
+/* ---------- DASHBOARD › FATURAMENTO ---------- */
+function nfTelaDash(){
+  const ano = NF.ano, m = NF.mesSel, ini = ano+'-'+(m?String(m).padStart(2,'0'):'01')+'-01', fim = m ? nfSomaDias(nfSomaDias(ini, 32).slice(0,8)+'01', -1) : ano+'-12-31';
+  const gs = NF.d.guias.filter(g=>g.status!=='cancelada' && g.data_atendimento>=ini && g.data_atendimento<=fim);
+  const part = NF.d.conv.filter(c=>/particular/i.test(c.nome)).map(c=>c.id);
+  const tot = (l)=>{ const fat = l.reduce((s,g)=>s+Number(g.valor_faturado||0),0), rec = l.reduce((s,g)=>s+Number(g.valor_pago||0),0), gl = l.reduce((s,g)=>s+Number(g.valor_glosado||0),0); return { fat, rec, gl, pen: Math.max(0, fat-rec-gl) }; };
+  const T = tot(gs), P = tot(gs.filter(g=>part.indexOf(g.convenio_id)>=0)), C = tot(gs.filter(g=>part.indexOf(g.convenio_id)<0));
+  const glA = NF.d.glosas.filter(x=>x.data_glosa>=ini && x.data_glosa<=fim), recG = glA.reduce((s,x)=>s+Number(x.valor||0),0);
+  const recup = NF.d.rec.reduce((s,r)=>s+Number(r.valor_recuperado||0),0);
+  const meses = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+  const barra = '<div class="nf-per"><button onclick="NF.ano--;NF.mesSel=0;render()">‹</button><b>'+nfDt(ini)+' - '+nfDt(fim)+'</b><button onclick="NF.ano++;NF.mesSel=0;render()">›</button></div>'+
+    '<div class="nf-meses"><button class="'+(!m?'on':'')+'" onclick="NF.mesSel=0;render()">ANO '+ano+'</button>'+meses.map((x,i)=>'<button class="'+(m===i+1?'on':'')+'" onclick="NF.mesSel='+(i+1)+';render()">'+x+'</button>').join('')+'</div>';
+  const card = (cor, tit, v, l1, l2, ic)=>'<div class="nf-card '+cor+'"><small>'+tit+'</small><b>'+nfR(v)+'</b><span>'+l1+'</span><span>'+l2+'</span><i>'+ic+'</i></div>';
+  const cards = '<div class="nf-cards">'+card('az','FATURAMENTO GERAL', T.fat, 'REC: '+nfR(T.rec), 'PEN: '+nfR(T.pen), '$')+card('vd','FATURAMENTO PARTICULAR', P.fat, 'REC: '+nfR(P.rec), 'PEN: '+nfR(P.pen), '▭')+
+    card('am','FATURAMENTO CONVÊNIOS', C.fat, 'REC: '+nfR(C.rec), 'PEN: '+nfR(C.pen), '▤')+card('vm','GLOSAS NO PERÍODO', recG, 'RECUPERADO: '+nfR(recup), 'EM ABERTO: '+nfR(NF.d.glosas.filter(x=>x.status==='aberta').reduce((s,x)=>s+Number(x.valor||0),0)), '↺')+'</div>';
+  // por mês (do ano)
+  const pm = meses.map((x,i)=>{ const mi = ano+'-'+String(i+1).padStart(2,'0'); return tot(NF.d.guias.filter(g=>g.status!=='cancelada' && String(g.data_atendimento).slice(0,7)===mi)); });
+  const graf = nfGrafLinhas(pm.map(x=>x.fat), pm.map(x=>x.rec), pm.map(x=>x.pen));
+  // pendente por convênio
+  const pc = {}; NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo<=0 || g.status==='cancelada') return; const k = g.convenio_id; pc[k] = pc[k] || { v:0, venc:0, n:0 }; pc[k].v += c.saldo; pc[k].n++; if(c.sit==='vencida') pc[k].venc += c.saldo; });
+  const lpc = Object.keys(pc).map(k=>[k, pc[k]]).sort((a,b)=>b[1].v-a[1].v).slice(0,10), mx = lpc.length ? lpc[0][1].v : 1;
+  const tabConv = lpc.map(([k,x])=>'<div class="nf-hb" onclick="nfAvIr(\'receb\',{conv:\''+k+'\'})"><span>'+esc(nfNome(NF.d.conv,k))+'</span><div><i style="width:'+(x.v/mx*100).toFixed(1)+'%"></i><i class="v" style="width:'+(x.venc/mx*100).toFixed(1)+'%"></i></div><b>'+nfK(x.v)+'</b><small>'+x.n+' guias</small></div>').join('') || '<div class="nf-nada">Sem valores pendentes.</div>';
+  // idade do pendente
+  const fx = { '0-30':0, '31-60':0, '61-90':0, '91-180':0, '180+':0 }; NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo>0 && g.status!=='cancelada') fx[nfFaixa(c.idade)] += c.saldo; });
+  const fxm = Math.max.apply(null, Object.values(fx).concat([1]));
+  const idade = Object.keys(fx).map(k=>'<div class="nf-col" onclick="nfAvIr(\'receb\',{faixa:\''+k+'\'})"><b>'+nfK(fx[k])+'</b><div><i style="height:'+(fx[k]/fxm*100).toFixed(1)+'%" class="'+(k==='91-180'||k==='180+'?'v':'')+'"></i></div><span>'+k+' dias</span></div>').join('');
+  return barra+cards+nfRoboFaixa()+
+    '<div class="nf-g2"><div class="nf-pn"><div class="nf-pnt">FATURAMENTO POR MÊS · '+ano+'</div>'+graf+'</div>'+
+    '<div class="nf-pn"><div class="nf-pnt">PENDENTE POR CONVÊNIO <small>(vermelho = vencido)</small></div>'+tabConv+'</div></div>'+
+    '<div class="nf-g2"><div class="nf-pn"><div class="nf-pnt">IDADE DO DINHEIRO PENDENTE</div><div class="nf-cols">'+idade+'</div></div>'+
+    '<div class="nf-pn"><div class="nf-pnt">PREVISÃO DE ENTRADA · PRÓXIMOS 90 DIAS</div>'+nfPrevResumo()+'</div></div>';
+}
+function nfGrafLinhas(a, b, c){
+  const W = 560, H = 210, P = 52, mx = Math.max.apply(null, a.concat(b, c, [1])), x = i=>P+i*(W-P-10)/11, y = v=>H-22-(v/mx)*(H-40);
+  const ln = (s, cor)=>'<polyline fill="none" stroke="'+cor+'" stroke-width="2.4" points="'+s.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')+'"/>'+s.map((v,i)=>'<circle cx="'+x(i).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="2.6" fill="'+cor+'"><title>'+nfR(v)+'</title></circle>').join('');
+  let g = ''; for(let k=0;k<=4;k++){ const v = mx*k/4; g += '<line x1="'+P+'" x2="'+(W-6)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--linha)"/><text x="'+(P-4)+'" y="'+(y(v)+3)+'" text-anchor="end">'+nfK(v)+'</text>'; }
+  for(let i=0;i<12;i++) g += '<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle">'+(i+1)+'</text>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="nf-svg">'+g+ln(a,'#0A6CF0')+ln(b,'#13B981')+ln(c,'#dc3545')+'</svg><div class="nf-leg"><i style="background:#0A6CF0"></i>COBRADO <i style="background:#13B981"></i>PAGO <i style="background:#dc3545"></i>PENDENTE</div>';
+}
+
+/* ---------- ROBÔ NAFS ---------- */
+function nfTelaRobo(){ const av = nfAvisos();
+  return '<p class="nf-p">O Robô NAFS confere os dados toda vez que a tela abre e aponta o que precisa de ação. Ele usa só números, datas e códigos — nenhum nome de paciente.</p>'+
+    (av.length ? av.map(a=>'<div class="nf-av big '+a[0]+'" onclick="nfAvIr(\''+a[2]+'\','+esc(JSON.stringify(a[3]||{}))+')">'+esc(a[1])+' <span>abrir ›</span></div>').join('') : '<div class="nf-robo ok">Nada pendente de atenção agora.</div>')+
+    '<div class="nf-pn" style="margin-top:16px"><div class="nf-pnt">O QUE O ROBÔ VAI FAZER NAS PRÓXIMAS ETAPAS</div><ul class="nf-ul">'+
+    '<li>Ler o demonstrativo de pagamento do convênio ou o extrato da cooperativa e dar baixa sozinho nas guias (já funciona com XML TISS e planilha).</li>'+
+    '<li>Avisar no WhatsApp da NAFS, todo dia de manhã, as glosas que vencem e as guias atrasadas (depende do número do robô).</li>'+
+    '<li>Montar o rascunho do recurso de glosa com o código do motivo e o procedimento (sem dado de paciente).</li>'+
+    '<li>Prever o caixa da semana e do mês por convênio.</li></ul></div>'; }
+
+/* ---------- FINANCEIRO › ANÁLISE FATURAMENTO (recebíveis guia a guia) ---------- */
+function nfFiltrarGuias(){ const f = NF.f, b = (f.busca||'').toLowerCase();
+  return NF.d.guias.map(g=>[g, nfCalc(g)]).filter(([g,c])=>
+    (!f.de || g.data_atendimento>=f.de) && (!f.ate || g.data_atendimento<=f.ate) && (!f.conv || g.convenio_id===f.conv) && (!f.hosp || g.hospital_id===f.hosp) &&
+    (!f.anes || g.anestesista_id===f.anes) && (!f.sit || (f.sit==='aberto' ? c.saldo>0 && g.status!=='cancelada' : c.sit===f.sit)) && (!f.faixa || (c.saldo>0 && nfFaixa(c.idade)===f.faixa)) &&
+    (!f.lote || (f.lote==='sem' ? !g.lote_id : g.lote_id===f.lote)) && (!b || String(g.numero_guia).toLowerCase().indexOf(b)>=0 || String(g.paciente_codigo||'').toLowerCase().indexOf(b)>=0)); }
+function nfCamposGuia(){ return [nfCampo('Período de', nfIn('de','date')), nfCampo('Até', nfIn('ate','date')), nfCampo('Convênio', nfSel('conv', nfOpts(NF.d.conv))),
+  nfCampo('Anestesista', nfSel('anes', nfOpts(NF.d.anes))), nfCampo('Clínica / hospital', nfSel('hosp', nfOpts(NF.d.hosp))),
+  nfCampo('Situação', nfSel('sit', [['aberto','Com saldo em aberto']].concat(Object.keys(NF_SIT).map(k=>[k, NF_SIT[k][0]])), 'Todas')),
+  nfCampo('Idade do pendente', nfSel('faixa', ['0-30','31-60','61-90','91-180','180+'].map(x=>[x, x+' dias']), 'Todas')),
+  nfCampo('Lote', nfSel('lote', [['sem','Fora de lote']].concat(NF.d.lotes.map(l=>[l.id, l.numero+' · '+nfNome(NF.d.conv,l.convenio_id)])), 'Todos')),
+  nfCampo('Guia / cód. paciente', nfIn('busca','text','nº da guia ou código'))]; }
+function nfTelaReceb(){
+  const ord = { vencida:0, semprazo:1, recurso:2, avencer:3, glosada:4, paga:5, cancelada:6 };
+  const L = nfFiltrarGuias().sort((a,b)=>(ord[a[1].sit]-ord[b[1].sit]) || ((b[1].atraso||0)-(a[1].atraso||0)) || String(a[0].data_atendimento).localeCompare(String(b[0].data_atendimento))), soma = k=>L.reduce((s,x)=>s+(k==='saldo'?x[1].saldo:Number(x[0][k]||0)),0), nsel = Object.keys(NF.sel).filter(k=>NF.sel[k]).length;
+  const linhas = L.slice(0,500).map(([g,c])=>'<tr class="'+(c.sit==='vencida'?'nf-lv':'')+'"><td><input type="checkbox" '+(NF.sel[g.id]?'checked':'')+' onchange="NF.sel[\''+g.id+'\']=this.checked;render()"></td>'+
+    '<td>'+nfDt(g.data_atendimento)+'</td><td><b>'+esc(g.numero_guia)+'</b><br><small>'+esc(g.paciente_codigo||'')+'</small></td><td>'+esc(nfNome(NF.d.hosp,g.hospital_id))+'</td><td>'+esc(c.conv.nome||'—')+'</td>'+
+    '<td>'+esc(nfNome(NF.d.anes,g.anestesista_id))+'</td><td>'+(c.lote?esc(c.lote.numero):'<span class="nf-mini">fora de lote</span>')+'</td>'+
+    '<td class="n">'+nfR(g.valor_faturado)+'</td><td class="n">'+nfR(g.valor_pago)+'</td><td class="n">'+nfR(g.valor_glosado)+'</td><td class="n"><b>'+nfR(c.saldo)+'</b></td>'+
+    '<td class="n">'+(c.idade==null?'—':c.idade+' d')+'</td><td>'+nfDt(c.prev)+(c.sit==='vencida'?'<br><small class="nf-er">'+c.atraso+' d de atraso</small>':'')+'</td><td>'+nfBadge(c.sit)+'</td>'+
+    '<td class="nf-ac">'+(nfEdita()&&c.saldo>0?'<button class="nf-bt mini" onclick="nfBaixa(\''+g.id+'\')" title="Baixa manual">💲</button><button class="nf-bt mini" onclick="nfGlosaNova(\''+g.id+'\')" title="Lançar glosa">↺</button>':'')+'</td></tr>');
+  const botoes = nfTitulo('ANÁLISE FATURAMENTO', '<button class="nf-bt g" onclick="nfCsvReceb()">GERAR XLS</button>'+(nfEdita()?'<button class="nf-bt g" '+(nsel?'':'disabled')+' onclick="nfIncluirLote()">INCLUIR '+(nsel||'')+' NO LOTE</button><button class="nf-bt" onclick="nfIr(\'pagto\')">IMPORTAR PAGAMENTO</button>':''));
+  return nfRoboFaixa()+nfFiltros(nfCamposGuia(), botoes)+
+    '<div class="nf-tot"><span>'+L.length+' guias</span><span>Faturado <b>'+nfR(soma('valor_faturado'))+'</b></span><span>Pago <b>'+nfR(soma('valor_pago'))+'</b></span><span>Glosado <b>'+nfR(soma('valor_glosado'))+'</b></span><span class="nf-er">Em aberto <b>'+nfR(soma('saldo'))+'</b></span></div>'+
+    nfTabela([['<input type="checkbox" onchange="nfSelTodos(this.checked)">'],['DATA'],['GUIA'],['CLÍNICA'],['CONVÊNIO'],['ANESTESISTA'],['LOTE'],['FATURADO','n'],['PAGO','n'],['GLOSADO','n'],['EM ABERTO','n'],['IDADE','n'],['PREVISTO'],['STATUS'],['AÇÕES']], linhas)+
+    (L.length>500?'<p class="nf-mini">Mostrando 500 de '+L.length+'. Use os filtros ou o GERAR XLS para ver tudo.</p>':'');
+}
+function nfSelTodos(v){ NF.sel = {}; if(v) nfFiltrarGuias().forEach(x=>{ if(x[1].saldo>0) NF.sel[x[0].id] = true; }); render(); }
+function nfCsvReceb(){ nfCsv('nafs-analise-faturamento-'+nfHoje(), ['Data','Guia','Cód. paciente','Clínica','Convênio','Anestesista','Lote','Faturado','Pago','Glosado','Em aberto','Idade (dias)','Previsto','Situação'],
+  nfFiltrarGuias().map(([g,c])=>[nfDt(g.data_atendimento), g.numero_guia, g.paciente_codigo||'', nfNome(NF.d.hosp,g.hospital_id), c.conv.nome||'', nfNome(NF.d.anes,g.anestesista_id), c.lote?c.lote.numero:'', nfR(g.valor_faturado), nfR(g.valor_pago), nfR(g.valor_glosado), nfR(c.saldo), c.idade, nfDt(c.prev), (NF_SIT[c.sit]||[c.sit])[0]])); }
+
+/* baixa manual de uma guia */
+function nfBaixa(id){ const g = nfPorId(NF.d.guias, id), c = nfCalc(g);
+  S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>💲 Baixa manual · guia '+esc(g.numero_guia)+'</h2>'+
+    '<p class="nf-p">'+esc(c.conv.nome||'')+' · atendimento '+nfDt(g.data_atendimento)+' · em aberto <b>'+nfR(c.saldo)+'</b></p>'+
+    '<div class="nf-fg">'+nfCampo('Data do pagamento','<input type="date" id="nf-bx-d" value="'+nfHoje()+'">')+nfCampo('Valor pago','<input id="nf-bx-v" inputmode="decimal" value="'+nfR(c.saldo)+'">')+
+    nfCampo('Valor glosado','<input id="nf-bx-g" inputmode="decimal" value="0,00">')+nfCampo('Motivo da glosa (se houver)','<input id="nf-bx-m" placeholder="código e motivo do demonstrativo">')+nfCampo('Documento','<input id="nf-bx-doc" placeholder="nº do demonstrativo / extrato">')+'</div>'+
+    '<div class="nf-fb"><button class="nf-bt g" onclick="S.modal=null;render()">Cancelar</button><button class="nf-bt" onclick="nfBaixaSalvar(\''+id+'\')">Dar baixa</button></div></div></div>'; render(); }
+function nfNum(t){ t = String(t||'').trim(); if(!t) return 0; if(t.indexOf(',')>=0) t = t.replace(/\./g,'').replace(',','.'); return Number(t)||0; }
+async function nfBaixaSalvar(id){
+  const g = nfPorId(NF.d.guias, id), v = nfNum(val('nf-bx-v')), gl = nfNum(val('nf-bx-g')), d = val('nf-bx-d'), mot = val('nf-bx-m'), doc = val('nf-bx-doc');
+  if(!d || (v<=0 && gl<=0)) return aviso('Informe a data e o valor pago ou glosado.','erro');
+  try{
+    const p = await nfGrava('pagamentos','insert',{ convenio_id:g.convenio_id, data_pagamento:d, valor:v, documento:doc||null, origem:'manual', conciliado:true });
+    await nfGravaBaixa(g, p, v, gl, d, mot, 'manual');
+    S.modal = null; aviso('Baixa feita na guia '+g.numero_guia+'.'); if(!NF.demo) nfCarregar(); else render();
+  }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); }
+}
+async function nfGravaBaixa(g, p, v, gl, d, mot, como){
+  await nfGrava('pagamento_guias','insert',{ pagamento_id:p.id, guia_id:g.id, valor_pago:v, valor_glosado:gl, como });
+  const pago = Number(g.valor_pago||0)+v, glos = Number(g.valor_glosado||0)+gl, sobra = Number(g.valor_faturado||0)-pago-glos;
+  const status = sobra>0.004 ? (gl>0 ? 'glosada' : 'paga_parcial') : (glos>0 ? 'glosada' : 'paga');
+  await nfGrava('guias','update',{ valor_pago:pago, valor_glosado:glos, status, atualizado_em:new Date().toISOString() }, g.id);
+  if(gl>0) await nfGrava('glosas','insert',{ guia_id:g.id, pagamento_id:p.id, codigo_motivo:(String(mot||'').match(/^\s*(\d{3,4})/)||[])[1]||null, motivo:mot||null, valor:gl, data_glosa:d });
+}
+
+/* incluir as guias marcadas num lote */
+function nfIncluirLote(){ const ids = Object.keys(NF.sel).filter(k=>NF.sel[k]); if(!ids.length) return;
+  const convs = Array.from(new Set(ids.map(i=>nfPorId(NF.d.guias,i).convenio_id))); if(convs.length>1) return aviso('Marque guias de um convênio só para montar o lote.','erro');
+  const ls = NF.d.lotes.filter(l=>l.convenio_id===convs[0] && l.status==='aberto');
+  S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>Incluir '+ids.length+' guia(s) no lote</h2><p class="nf-p">'+esc(nfNome(NF.d.conv,convs[0]))+'</p>'+
+    '<div class="nf-fg">'+nfCampo('Lote','<select id="nf-il"><option value="novo">➕ Lote novo</option>'+ls.map(l=>'<option value="'+l.id+'">'+esc(l.numero)+'</option>').join('')+'</select>')+nfCampo('Nº do lote novo','<input id="nf-il-n" placeholder="nº do lote">')+'</div>'+
+    '<div class="nf-fb"><button class="nf-bt g" onclick="S.modal=null;render()">Cancelar</button><button class="nf-bt" onclick="nfIncluirLoteOk(\''+convs[0]+'\')">Incluir</button></div></div></div>'; render(); }
+async function nfIncluirLoteOk(conv){ const ids = Object.keys(NF.sel).filter(k=>NF.sel[k]); let lid = val('nf-il');
+  try{ if(lid==='novo'){ const n = val('nf-il-n').trim(); if(!n) return aviso('Informe o número do lote.','erro'); lid = (await nfGrava('lotes','insert',{ convenio_id:conv, numero:n, competencia:nfHoje().slice(0,8)+'01', status:'aberto' })).id; }
+    for(const i of ids) await nfGrava('guias','update',{ lote_id:lid }, i);
+    await nfLoteTotal(lid); NF.sel = {}; S.modal = null; aviso(ids.length+' guia(s) no lote.'); if(!NF.demo) nfCarregar(); else render();
+  }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+async function nfLoteTotal(lid){ const t = NF.d.guias.filter(g=>g.lote_id===lid).reduce((s,g)=>s+Number(g.valor_faturado||0),0); await nfGrava('lotes','update',{ valor_total:t }, lid); }
+
+/* ---------- OPERACIONAL › PROCEDIMENTOS (guias) ---------- */
+function nfTelaGuias(){
+  const L = nfFiltrarGuias();
+  const linhas = L.slice(0,500).map(([g,c])=>'<tr><td>'+nfDt(g.data_atendimento)+'</td><td><b>'+esc(g.numero_guia)+'</b></td><td>'+esc(g.tipo)+'</td><td>'+esc(g.paciente_codigo||'—')+'</td><td>'+esc(nfNome(NF.d.hosp,g.hospital_id))+'</td><td>'+esc(c.conv.nome||'—')+'</td><td>'+esc(nfNome(NF.d.anes,g.anestesista_id))+'</td>'+
+    '<td>'+esc(g.motivo_pendencia||'')+'</td><td class="n">'+nfR(g.valor_faturado)+'</td><td>'+nfBadge(c.sit)+'</td><td class="nf-ac">'+(nfEdita()?'<button class="nf-bt mini" onclick="nfGuiaForm(\''+g.id+'\')">✎</button>':'')+'</td></tr>');
+  return nfFiltros(nfCamposGuia(), nfTitulo('PROCEDIMENTOS', '<button class="nf-bt g" onclick="nfCsvReceb()">GERAR XLS</button>'+(nfEdita()?'<button class="nf-bt" onclick="nfGuiaForm()">NOVO PROCEDIMENTO</button>':'')))+
+    nfTabela([['DATA'],['Nº GUIA'],['TIPO'],['CÓD. PACIENTE'],['CLÍNICA'],['CONVÊNIO'],['ANESTESISTA'],['PENDÊNCIA'],['VALOR TOTAL','n'],['STATUS'],['AÇÕES']], linhas);
+}
+function nfGuiaForm(id){ const g = id ? nfPorId(NF.d.guias, id) : { tipo:'procedimento', data_atendimento:nfHoje() };
+  const sel = (nm, lista, v)=>'<select id="nf-g-'+nm+'"><option value="">Selecione</option>'+lista.map(o=>'<option value="'+o[0]+'"'+(v===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
+  S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>'+(id?'Procedimento · guia '+esc(g.numero_guia):'Novo procedimento')+'</h2>'+
+    '<p class="nf-p">Paciente só pelo código (prontuário). Nome e CPF não entram neste sistema.</p><div class="nf-fg">'+
+    nfCampo('Nº da guia','<input id="nf-g-num" value="'+esc(g.numero_guia||'')+'">')+nfCampo('Tipo', sel('tipo', [['procedimento','Procedimento'],['honorario','Honorário'],['sp_sadt','SP/SADT'],['consulta','Consulta']], g.tipo))+
+    nfCampo('Data do procedimento','<input type="date" id="nf-g-data" value="'+esc(g.data_atendimento||'')+'">')+nfCampo('Cód. paciente','<input id="nf-g-pac" value="'+esc(g.paciente_codigo||'')+'">')+
+    nfCampo('Convênio', sel('conv', nfOpts(NF.d.conv), g.convenio_id))+nfCampo('Clínica / hospital', sel('hosp', nfOpts(NF.d.hosp), g.hospital_id))+
+    nfCampo('Anestesista', sel('anes', nfOpts(NF.d.anes), g.anestesista_id))+nfCampo('Valor total','<input id="nf-g-val" inputmode="decimal" value="'+(g.valor_faturado!=null?nfR(g.valor_faturado):'')+'">')+
+    nfCampo('Previsto para (opcional)','<input type="date" id="nf-g-prev" value="'+esc(g.previsto_pagamento||'')+'">')+nfCampo('Pendência / observação','<input id="nf-g-mot" value="'+esc(g.motivo_pendencia||'')+'">')+'</div>'+
+    '<div class="nf-fb">'+(id&&nfMestre()?'<button class="nf-bt g" style="margin-right:auto" onclick="nfGuiaCancelar(\''+id+'\')">Cancelar guia</button>':'')+'<button class="nf-bt g" onclick="S.modal=null;render()">Fechar</button><button class="nf-bt" onclick="nfGuiaSalvar('+(id?'\''+id+'\'':'')+')">Salvar</button></div></div></div>'; render(); }
+async function nfGuiaSalvar(id){ const d = { numero_guia:val('nf-g-num').trim(), tipo:val('nf-g-tipo')||'procedimento', data_atendimento:val('nf-g-data'), paciente_codigo:val('nf-g-pac').trim()||null,
+  convenio_id:val('nf-g-conv')||null, hospital_id:val('nf-g-hosp')||null, anestesista_id:val('nf-g-anes')||null, valor_faturado:nfNum(val('nf-g-val')), previsto_pagamento:val('nf-g-prev')||null, motivo_pendencia:val('nf-g-mot').trim()||null };
+  if(!d.numero_guia || !d.data_atendimento || !d.convenio_id) return aviso('Preencha nº da guia, data e convênio.','erro');
+  if(/[a-zà-ú]{3,}\s+[a-zà-ú]{3,}/i.test(d.paciente_codigo||'')) return aviso('No código do paciente use só o número do prontuário, sem nome.','erro');
+  try{ if(id) await nfGrava('guias','update', Object.assign(d,{ atualizado_em:new Date().toISOString() }), id); else await nfGrava('guias','insert', d);
+    S.modal = null; aviso('Procedimento salvo.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+async function nfGuiaCancelar(id){ try{ await nfGrava('guias','update',{ status:'cancelada' }, id); S.modal = null; aviso('Guia cancelada.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- FINANCEIRO › LOTES ---------- */
+function nfTelaLotes(){
+  const L = NF.d.lotes.filter(l=>!NF.f.conv || l.convenio_id===NF.f.conv).slice().sort((a,b)=>String(b.competencia||'').localeCompare(String(a.competencia||'')));
+  const linhas = L.map(l=>{ const gs = NF.d.guias.filter(g=>g.lote_id===l.id), ab = gs.reduce((s,g)=>s+nfCalc(g).saldo,0), prev = l.previsto_pagamento || (l.enviado_em && nfPorId(NF.d.conv,l.convenio_id) ? nfSomaDias(l.enviado_em, nfPorId(NF.d.conv,l.convenio_id).prazo_pagamento_dias) : null);
+    return '<tr class="'+(prev && prev<nfHoje() && ab>0?'nf-lv':'')+'"><td><b>'+esc(l.numero)+'</b></td><td>'+esc(nfNome(NF.d.conv,l.convenio_id))+'</td><td>'+(l.competencia?String(l.competencia).slice(5,7)+'/'+String(l.competencia).slice(0,4):'—')+'</td><td>'+nfDt(l.enviado_em)+'</td><td class="n">'+gs.length+'</td><td class="n">'+nfR(l.valor_total)+'</td><td class="n"><b>'+nfR(ab)+'</b></td><td>'+nfDt(prev)+'</td><td>'+esc(l.status)+'</td>'+
+    '<td class="nf-ac"><button class="nf-bt mini" onclick="nfAvIr(\'receb\',{lote:\''+l.id+'\'})">guias</button>'+(nfEdita()&&!l.enviado_em?'<button class="nf-bt mini" onclick="nfLoteEnviar(\''+l.id+'\')">enviado hoje</button>':'')+'</td></tr>'; });
+  return nfFiltros([nfCampo('Convênio', nfSel('conv', nfOpts(NF.d.conv)))], nfTitulo('LOTES', ''))+
+    nfTabela([['Nº LOTE'],['CONVÊNIO'],['COMPETÊNCIA'],['ENVIADO EM'],['GUIAS','n'],['VALOR','n'],['EM ABERTO','n'],['PREVISTO'],['STATUS'],['AÇÕES']], linhas)+
+    '<p class="nf-mini">Para montar um lote: Financeiro › Análise faturamento, marque as guias e use INCLUIR NO LOTE.</p>'; }
+async function nfLoteEnviar(id){ const l = nfPorId(NF.d.lotes,id), c = nfPorId(NF.d.conv,l.convenio_id)||{};
+  try{ await nfGrava('lotes','update',{ enviado_em:nfHoje(), status:'enviado', previsto_pagamento: c.prazo_pagamento_dias!=null ? nfSomaDias(nfHoje(), c.prazo_pagamento_dias) : null }, id);
+    for(const g of NF.d.guias.filter(g=>g.lote_id===id && g.status==='pendente')) await nfGrava('guias','update',{ status:'enviada' }, g.id);
+    aviso('Lote marcado como enviado.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- FINANCEIRO › IMPORTAÇÃO DE PAGAMENTOS + CONCILIAÇÃO AUTOMÁTICA ---------- */
+function nfTelaPagto(){
+  const imp = NF.imp;
+  const linhas = NF.d.pag.slice().sort((a,b)=>String(b.data_pagamento).localeCompare(String(a.data_pagamento))).slice(0,300).map(p=>{ const n = NF.d.pg.filter(x=>x.pagamento_id===p.id).length;
+    return '<tr><td>'+nfDt(p.data_pagamento)+'</td><td>'+esc(nfNome(NF.d.conv,p.convenio_id))+'</td><td>'+esc(p.documento||'—')+'</td><td>'+esc(p.origem)+'</td><td class="n">'+nfR(p.valor)+'</td><td class="n">'+n+'</td><td>'+(p.conciliado?'<span class="nf-bd ok">Conciliado</span>':'<span class="nf-bd am">A conciliar</span>')+'</td></tr>'; });
+  return '<div class="nf-pn"><div class="nf-pnt">IMPORTAR DEMONSTRATIVO DE PAGAMENTO</div>'+
+    '<p class="nf-p">Envie o <b>XML TISS do demonstrativo</b> do convênio, ou uma <b>planilha (XLS/CSV)</b> com as colunas <i>guia</i>, <i>valor pago</i> e <i>valor glosado</i> (ex.: extrato da cooperativa ou "Gerar XLS" do SiGA). O robô casa cada linha com a guia pelo número, dá baixa e lança as glosas com o prazo de recurso do convênio.</p>'+
+    '<div class="nf-fg">'+nfCampo('Convênio','<select id="nf-imp-c"><option value="">Selecione</option>'+nfOpts(NF.d.conv).map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('')+'</select>')+
+    nfCampo('Data do pagamento','<input type="date" id="nf-imp-d" value="'+nfHoje()+'">')+nfCampo('Arquivo','<input type="file" id="nf-imp-f" accept=".xml,.xls,.xlsx,.csv,.txt" onchange="nfImpLer(this.files[0])">')+'</div>'+
+    (imp ? nfImpPrevia(imp) : '')+'</div>'+
+    nfTitulo('PAGAMENTOS RECEBIDOS', '')+nfTabela([['DATA'],['CONVÊNIO'],['DOCUMENTO'],['ORIGEM'],['VALOR','n'],['GUIAS','n'],['SITUAÇÃO']], linhas); }
+async function nfImpLer(f){ if(!f) return; const nome = f.name.toLowerCase(); let linhas = [];
+  try{
+    if(/\.xml$/.test(nome)){ const x = new DOMParser().parseFromString(await f.text(), 'text/xml'), todos = Array.from(x.getElementsByTagName('*'));
+      const blocos = todos.filter(e=>/(^|:)(dadosGuia|relacaoGuias|guiaDemonstrativo|detalheGuia)$/i.test(e.nodeName));
+      const pega = (e, re)=>{ const y = Array.from(e.getElementsByTagName('*')).find(z=>re.test(z.nodeName.replace(/^.*:/,''))); return y ? y.textContent.trim() : ''; };
+      (blocos.length?blocos:[x.documentElement]).forEach(b=>{ const guia = pega(b,/^numeroGuiaPrestador$/i) || pega(b,/^numeroGuiaOperadora$/i); if(!guia) return;
+        linhas.push({ guia, pago: Number(pega(b,/^valorLiberado(Guia)?$/i)||pega(b,/^valorPago$/i)||0), glosa: Number(pega(b,/^valorGlosa(Guia)?$/i)||0), motivo: pega(b,/^(codigoGlosa|tipoGlosa)$/i) }); });
+    } else { let rows;
+      if(/\.(xls|xlsx)$/.test(nome)){ await fichXlsxLib(); const wb = XLSX.read(await f.arrayBuffer(), { type:'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:false, defval:'' }); }
+      else { const t = await f.text(), sep = (t.split('\n')[0].match(/;/g)||[]).length >= (t.split('\n')[0].match(/,/g)||[]).length ? ';' : ','; rows = t.split(/\r?\n/).map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,''))); }
+      const h = rows.findIndex(r=>r.some(c=>/guia/i.test(c))); if(h<0) throw new Error('Não achei a coluna "guia" na planilha.');
+      const cab = rows[h].map(c=>String(c).toLowerCase()), ci = re=>cab.findIndex(c=>re.test(c));
+      const iG = ci(/guia/), iP = ci(/(valor )?(pago|liberado|recebido)/), iL = ci(/glos/), iM = ci(/motivo|c[oó]d.*glosa/);
+      rows.slice(h+1).forEach(r=>{ const guia = String(r[iG]||'').trim(); if(!guia) return; linhas.push({ guia, pago: nfNum(r[iP]), glosa: iL>=0 ? nfNum(r[iL]) : 0, motivo: iM>=0 ? String(r[iM]||'') : '' }); });
+    }
+    const num = s=>String(s).replace(/\D/g,'').replace(/^0+/,'');
+    linhas.forEach(l=>{ const g = NF.d.guias.find(x=>num(x.numero_guia)===num(l.guia) && x.status!=='cancelada'); l.guia_id = g ? g.id : null; if(g && !l.conv) l.conv = g.convenio_id; });
+    NF.imp = { arquivo:f.name, linhas, origem: /\.xml$/.test(nome) ? 'tiss_xml' : 'xls' }; render();
+  }catch(e){ aviso('Não consegui ler o arquivo: '+(e.message||e),'erro'); } }
+function nfImpPrevia(imp){ const ok = imp.linhas.filter(l=>l.guia_id), nao = imp.linhas.filter(l=>!l.guia_id), tp = imp.linhas.reduce((s,l)=>s+l.pago,0), tg = imp.linhas.reduce((s,l)=>s+l.glosa,0);
+  return '<div class="nf-tot"><span>'+esc(imp.arquivo)+'</span><span>'+imp.linhas.length+' linhas</span><span class="nf-ok">'+ok.length+' casaram com guias</span><span class="nf-er">'+nao.length+' sem guia</span><span>Pago <b>'+nfR(tp)+'</b></span><span>Glosa <b>'+nfR(tg)+'</b></span></div>'+
+    nfTabela([['GUIA'],['ENCONTRADA'],['PAGO','n'],['GLOSA','n'],['MOTIVO']], imp.linhas.slice(0,200).map(l=>'<tr class="'+(l.guia_id?'':'nf-lv')+'"><td>'+esc(l.guia)+'</td><td>'+(l.guia_id?'✔ '+esc(nfNome(NF.d.conv,(nfPorId(NF.d.guias,l.guia_id)||{}).convenio_id)):'não achei a guia')+'</td><td class="n">'+nfR(l.pago)+'</td><td class="n">'+nfR(l.glosa)+'</td><td>'+esc(l.motivo||'')+'</td></tr>'))+
+    (nfEdita()?'<div class="nf-fb"><button class="nf-bt g" onclick="NF.imp=null;render()">Descartar</button><button class="nf-bt" onclick="nfImpGravar()">Dar baixa em '+ok.length+' guia(s)</button></div>':''); }
+async function nfImpGravar(){ const imp = NF.imp, c = val('nf-imp-c') || (imp.linhas.find(l=>l.conv)||{}).conv, d = val('nf-imp-d'); if(!d) return aviso('Informe a data do pagamento.','erro');
+  const ok = imp.linhas.filter(l=>l.guia_id); if(!ok.length) return aviso('Nenhuma linha casou com guia.','erro');
+  try{ let reg = null; if(!NF.demo){ const r = await NF.sb.from('importacoes').insert({ origem:imp.origem, arquivo:imp.arquivo, linhas:imp.linhas.length }).select().single(); if(!r.error) reg = r.data; }
+    const p = await nfGrava('pagamentos','insert',{ convenio_id:c||null, data_pagamento:d, valor:ok.reduce((s,l)=>s+l.pago,0), documento:imp.arquivo, origem:imp.origem, importacao_id: reg?reg.id:null, conciliado: ok.length===imp.linhas.length });
+    for(const l of ok) await nfGravaBaixa(nfPorId(NF.d.guias,l.guia_id), p, l.pago, l.glosa, d, l.motivo, 'automatico');
+    NF.imp = null; aviso('Baixa automática em '+ok.length+' guia(s).'); if(!NF.demo) nfCarregar(); else render();
+  }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- FINANCEIRO › PRAZOS DE RECURSO DE GLOSA ---------- */
+function nfTelaGlosa(){
+  const L = NF.d.glosas.filter(x=>x.status==='aberta').map(x=>[x, nfGlosaCalc(x), nfPorId(NF.d.guias,x.guia_id)||{}]).filter(x=>!NF.f.conv || x[2].convenio_id===NF.f.conv).sort((a,b)=>(a[1].dias==null?9e9:a[1].dias)-(b[1].dias==null?9e9:b[1].dias));
+  const venc = L.filter(x=>x[1].sit==='vencido').length, av = L.filter(x=>x[1].sit==='avencer').length, sp = L.filter(x=>x[1].sit==='semprazo').length;
+  const linhas = L.map(([gl,c,g])=>'<tr class="'+(c.sit==='vencido'?'nf-lv':'')+'"><td>'+(c.sit==='vencido'?'<span class="nf-bd er">Vencido</span>':c.sit==='semprazo'?'<span class="nf-bd am">Sem prazo</span>':'<span class="nf-bd '+(c.dias<=7?'am':'az')+'">A vencer</span>')+'</td><td>'+nfDt(gl.prazo_recurso)+'</td><td class="n">'+(c.dias==null?'—':c.dias)+'</td><td>'+esc(nfNome(NF.d.conv,g.convenio_id))+'</td><td><b>'+esc(g.numero_guia||'')+'</b></td><td>'+nfDt(g.data_atendimento)+'</td><td>'+esc([gl.codigo_motivo,gl.motivo].filter(Boolean).join(' · ')||'—')+'</td><td class="n">'+nfR(gl.valor)+'</td><td>'+nfDt(gl.data_glosa)+'</td>'+
+    '<td class="nf-ac">'+(nfEdita()?'<button class="nf-bt mini" onclick="nfRecursoForm(\''+gl.id+'\')">recorrer</button><button class="nf-bt mini g" onclick="nfGlosaAceitar(\''+gl.id+'\')">aceitar</button>':'')+'</td></tr>');
+  return '<p class="nf-p">Glosas ainda sem recurso, do vencimento mais próximo para o mais distante. O prazo vem do cadastro do convênio (dias para recurso contados da data da glosa).</p>'+
+    nfFiltros([nfCampo('Convênio', nfSel('conv', nfOpts(NF.d.conv)))], '')+
+    '<div class="nf-tot"><span class="nf-er">Vencido: <b>'+venc+'</b></span><span style="color:#d97706">A vencer: <b>'+av+'</b></span><span>Sem prazo cadastrado: <b>'+sp+'</b></span><span>Total glosado (R$): <b>'+nfR(L.reduce((s,x)=>s+Number(x[0].valor||0),0))+'</b></span></div>'+
+    nfTabela([['SITUAÇÃO'],['VENCIMENTO'],['DIAS RESTANTES','n'],['CONVÊNIO'],['GUIA'],['DATA DA GUIA'],['MOTIVO'],['VALOR GLOSADO (R$)','n'],['DATA BASE'],['AÇÕES']], linhas); }
+function nfGlosaNova(gid){ const g = nfPorId(NF.d.guias,gid);
+  S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>↺ Lançar glosa · guia '+esc(g.numero_guia)+'</h2><div class="nf-fg">'+
+    nfCampo('Data da glosa','<input type="date" id="nf-gl-d" value="'+nfHoje()+'">')+nfCampo('Valor glosado','<input id="nf-gl-v" inputmode="decimal">')+nfCampo('Código do motivo','<input id="nf-gl-c" placeholder="ex.: 1801">')+nfCampo('Motivo','<input id="nf-gl-m">')+'</div>'+
+    '<div class="nf-fb"><button class="nf-bt g" onclick="S.modal=null;render()">Cancelar</button><button class="nf-bt" onclick="nfGlosaSalvar(\''+gid+'\')">Lançar</button></div></div></div>'; render(); }
+async function nfGlosaSalvar(gid){ const g = nfPorId(NF.d.guias,gid), v = nfNum(val('nf-gl-v')), d = val('nf-gl-d'); if(!v || !d) return aviso('Informe data e valor.','erro');
+  try{ await nfGrava('glosas','insert',{ guia_id:gid, valor:v, data_glosa:d, codigo_motivo:val('nf-gl-c')||null, motivo:val('nf-gl-m')||null });
+    await nfGrava('guias','update',{ valor_glosado:Number(g.valor_glosado||0)+v, status:'glosada' }, gid); S.modal = null; aviso('Glosa lançada.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+async function nfGlosaAceitar(id){ try{ await nfGrava('glosas','update',{ status:'aceita' }, id); aviso('Glosa aceita (sai da lista).'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+function nfRascunho(gl, g){ const c = nfPorId(NF.d.conv,g.convenio_id)||{};
+  return 'À '+(c.nome||'operadora')+'\nRef.: Recurso de glosa — guia nº '+(g.numero_guia||'')+', atendimento em '+nfDt(g.data_atendimento)+'.\n\n'+
+    'Prezados, o NAFS — Núcleo de Anestesiologia de Feira de Santana solicita a revisão da glosa de R$ '+nfR(gl.valor)+' aplicada em '+nfDt(gl.data_glosa)+
+    (gl.codigo_motivo||gl.motivo ? ' (motivo informado: '+[gl.codigo_motivo,gl.motivo].filter(Boolean).join(' — ')+')' : '')+'.\n\n'+
+    'O ato anestésico foi realizado e registrado conforme a ficha anestésica e a descrição cirúrgica, com os códigos da tabela pactuada para o porte do procedimento. '+
+    'Encaminhamos em anexo a documentação comprobatória e pedimos o pagamento integral do valor glosado.\n\nAtenciosamente,\nNAFS — Faturamento';
+}
+function nfRecursoForm(glid){ const gl = nfPorId(NF.d.glosas,glid), g = nfPorId(NF.d.guias,gl.guia_id)||{};
+  S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>Recurso de glosa · guia '+esc(g.numero_guia||'')+'</h2>'+
+    '<p class="nf-p">🤖 O robô escreveu um rascunho com o motivo e os dados da guia (sem dado de paciente). Revise antes de enviar.</p>'+
+    '<textarea id="nf-rc-t" rows="11" style="width:100%">'+esc(nfRascunho(gl,g))+'</textarea><div class="nf-fg">'+nfCampo('Enviado em','<input type="date" id="nf-rc-d" value="'+nfHoje()+'">')+nfCampo('Valor recursado','<input id="nf-rc-v" value="'+nfR(gl.valor)+'">')+'</div>'+
+    '<div class="nf-fb"><button class="nf-bt g" onclick="navigator.clipboard&&navigator.clipboard.writeText(val(\'nf-rc-t\'));aviso(\'Texto copiado.\')">Copiar texto</button><button class="nf-bt g" onclick="S.modal=null;render()">Fechar</button><button class="nf-bt" onclick="nfRecursoSalvar(\''+glid+'\')">Registrar recurso enviado</button></div></div></div>'; render(); }
+async function nfRecursoSalvar(glid){ const gl = nfPorId(NF.d.glosas,glid);
+  try{ await nfGrava('recursos_glosa','insert',{ glosa_id:glid, enviado_em:val('nf-rc-d')||nfHoje(), justificativa:val('nf-rc-t'), sugerido_por_ia:true, valor_recursado:nfNum(val('nf-rc-v')), status:'enviado' });
+    await nfGrava('glosas','update',{ status:'em_recurso' }, glid); await nfGrava('guias','update',{ status:'em_recurso' }, gl.guia_id);
+    S.modal = null; aviso('Recurso registrado.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- FINANCEIRO › GLOSAS E RECURSOS (acompanhamento) ---------- */
+function nfTelaRecursos(){
+  const linhas = NF.d.rec.slice().sort((a,b)=>String(b.enviado_em).localeCompare(String(a.enviado_em))).map(r=>{ const gl = nfPorId(NF.d.glosas,r.glosa_id)||{}, g = nfPorId(NF.d.guias,gl.guia_id)||{}, dias = r.enviado_em ? nfDias(r.enviado_em, nfHoje()) : null;
+    return '<tr><td>'+nfDt(r.enviado_em)+'</td><td>'+esc(nfNome(NF.d.conv,g.convenio_id))+'</td><td><b>'+esc(g.numero_guia||'')+'</b></td><td class="n">'+nfR(r.valor_recursado)+'</td><td>'+esc(r.status)+'</td><td class="n">'+(r.status==='enviado'&&dias!=null?dias+' d':'—')+'</td><td class="n">'+nfR(r.valor_recuperado)+'</td>'+
+    '<td class="nf-ac">'+(nfEdita()&&r.status==='enviado'?'<button class="nf-bt mini" onclick="nfRecursoResp(\''+r.id+'\')">resposta</button>':'')+'</td></tr>'; });
+  const env = NF.d.rec.filter(r=>r.status==='enviado'), rec = NF.d.rec.reduce((s,r)=>s+Number(r.valor_recuperado||0),0), tot = NF.d.rec.reduce((s,r)=>s+Number(r.valor_recursado||0),0);
+  return '<div class="nf-tot"><span>'+NF.d.rec.length+' recursos</span><span>Aguardando resposta: <b>'+env.length+'</b> (R$ '+nfR(env.reduce((s,r)=>s+Number(r.valor_recursado||0),0))+')</span><span class="nf-ok">Recuperado: <b>'+nfR(rec)+'</b>'+(tot?' ('+Math.round(rec/tot*100)+'%)':'')+'</span></div>'+
+    nfTabela([['ENVIADO'],['CONVÊNIO'],['GUIA'],['RECURSADO','n'],['STATUS'],['AGUARDANDO','n'],['RECUPERADO','n'],['AÇÕES']], linhas); }
+function nfRecursoResp(id){ S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>Resposta do recurso</h2><div class="nf-fg">'+
+  nfCampo('Resultado','<select id="nf-rr-s"><option value="deferido">Deferido (pago tudo)</option><option value="parcial">Parcial</option><option value="indeferido">Indeferido</option></select>')+nfCampo('Valor recuperado','<input id="nf-rr-v" inputmode="decimal">')+nfCampo('Data da resposta','<input type="date" id="nf-rr-d" value="'+nfHoje()+'">')+'</div>'+
+  '<div class="nf-fb"><button class="nf-bt g" onclick="S.modal=null;render()">Cancelar</button><button class="nf-bt" onclick="nfRecursoRespOk(\''+id+'\')">Salvar</button></div></div></div>'; render(); }
+async function nfRecursoRespOk(id){ const r = nfPorId(NF.d.rec,id), gl = nfPorId(NF.d.glosas,r.glosa_id), s = val('nf-rr-s'), v = nfNum(val('nf-rr-v'));
+  try{ await nfGrava('recursos_glosa','update',{ status:s, valor_recuperado:v, resposta_em:val('nf-rr-d') }, id);
+    await nfGrava('glosas','update',{ status: s==='indeferido' ? 'aceita' : 'revertida' }, gl.id);
+    if(v>0){ const g = nfPorId(NF.d.guias, gl.guia_id); await nfGrava('guias','update',{ valor_pago:Number(g.valor_pago||0)+v, valor_glosado:Math.max(0, Number(g.valor_glosado||0)-v), status:'paga' }, g.id); }
+    S.modal = null; aviso('Resposta registrada.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- FINANCEIRO › PREVISÃO DE CAIXA ---------- */
+function nfPrevDados(){ const hoje = nfHoje(), r = { atras:0, sem:[], s:{} };
+  NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo<=0 || g.status==='cancelada' || g.status==='em_recurso') return;
+    if(!c.prev){ r.sem.push(c.saldo); return; } if(c.prev<hoje){ r.atras += c.saldo; return; }
+    const dd = nfDias(hoje, c.prev); if(dd>90) return; const k = c.prev.slice(0,7); r.s[k] = r.s[k] || { v:0, conv:{} }; r.s[k].v += c.saldo; r.s[k].conv[g.convenio_id] = (r.s[k].conv[g.convenio_id]||0)+c.saldo; });
+  return r; }
+function nfPrevResumo(){ const r = nfPrevDados(), ks = Object.keys(r.s).sort(), mx = Math.max.apply(null, ks.map(k=>r.s[k].v).concat([r.atras,1]));
+  return '<div class="nf-hb v" onclick="nfAvIr(\'receb\',{sit:\'vencida\'})"><span>Atrasado (já devia ter entrado)</span><div><i class="v" style="width:'+(r.atras/mx*100).toFixed(1)+'%"></i></div><b>'+nfK(r.atras)+'</b><small></small></div>'+
+    ks.map(k=>'<div class="nf-hb"><span>'+['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][+k.slice(5)]+'/'+k.slice(0,4)+'</span><div><i style="width:'+(r.s[k].v/mx*100).toFixed(1)+'%"></i></div><b>'+nfK(r.s[k].v)+'</b><small></small></div>').join('')+
+    (r.sem.length?'<p class="nf-mini">'+r.sem.length+' guias (R$ '+nfR(r.sem.reduce((a,b)=>a+b,0))+') sem previsão: falta o prazo de pagamento no convênio.</p>':''); }
+function nfTelaPrev(){ const r = nfPrevDados(), ks = Object.keys(r.s).sort(), convs = {};
+  ks.forEach(k=>Object.keys(r.s[k].conv).forEach(c=>{ convs[c] = convs[c] || {}; convs[c][k] = r.s[k].conv[c]; }));
+  const linhas = Object.keys(convs).sort((a,b)=>ks.reduce((s,k)=>s+(convs[b][k]||0),0)-ks.reduce((s,k)=>s+(convs[a][k]||0),0)).map(c=>'<tr><td>'+esc(nfNome(NF.d.conv,c))+'</td>'+ks.map(k=>'<td class="n">'+nfR(convs[c][k]||0)+'</td>').join('')+'<td class="n"><b>'+nfR(ks.reduce((s,k)=>s+(convs[c][k]||0),0))+'</b></td></tr>');
+  return '<p class="nf-p">Quanto deve entrar nos próximos 90 dias, por convênio, pela data prevista de cada guia (prazo do convênio contado do envio do lote, ou do atendimento quando não há lote).</p>'+
+    '<div class="nf-pn">'+nfPrevResumo()+'</div>'+nfTabela([['CONVÊNIO']].concat(ks.map(k=>[k.slice(5)+'/'+k.slice(0,4),'n'])).concat([['TOTAL','n']]), linhas); }
+
+/* ---------- CADASTROS (convênios, hospitais, anestesistas) ---------- */
+const NF_CAD = {
+  conv:{ t:'convenios', l:'conv', tit:'CONVÊNIOS', campos:[['nome','Nome'],['registro_ans','Registro ANS'],['cnpj','CNPJ'],['prazo_pagamento_dias','Prazo de pagamento (dias)','n'],['prazo_recurso_glosa_dias','Prazo de recurso de glosa (dias)','n'],['dia_fechamento','Dia de fechamento','n'],['via_cooperativa','Recebe pela cooperativa','b'],['obs','Observação']] },
+  hosp:{ t:'hospitais', l:'hosp', tit:'HOSPITAIS E CLÍNICAS', campos:[['nome','Nome'],['cnpj','CNPJ'],['cidade','Cidade']] },
+  anes:{ t:'anestesistas', l:'anes', tit:'ANESTESISTAS', campos:[['nome','Nome'],['crm','CRM']] }
+};
+function nfTelaConv(){ return nfCad('conv'); } function nfTelaHosp(){ return nfCad('hosp'); } function nfTelaAnes(){ return nfCad('anes'); }
+function nfCad(k){ const C = NF_CAD[k], b = (NF.f.busca||'').toLowerCase(), L = NF.d[C.l].filter(x=>!b || String(x.nome).toLowerCase().indexOf(b)>=0);
+  const linhas = L.map(x=>'<tr class="'+(x.ativo===false?'nf-in':'')+(k==='conv'&&(x.prazo_pagamento_dias==null||x.prazo_recurso_glosa_dias==null)?' nf-la':'')+'">'+C.campos.filter(c=>c[0]!=='obs').map(c=>'<td'+(c[2]==='n'?' class="n"':'')+'>'+(c[2]==='b'?(x[c[0]]?'sim':'não'):(x[c[0]]==null?(c[0].indexOf('prazo_')===0?'<span class="nf-er">falta</span>':'—'):esc(x[c[0]])))+'</td>').join('')+
+    '<td>'+(x.ativo===false?'inativo':'ativo')+'</td><td class="nf-ac">'+(nfEdita()?'<button class="nf-bt mini" onclick="nfCadForm(\''+k+'\',\''+x.id+'\')">✎</button>':'')+'</td></tr>');
+  return (k==='conv'?'<p class="nf-p">O prazo de pagamento e o prazo de recurso são o que faz o robô avisar dinheiro atrasado e glosa vencendo. No SiGA eles estavam vazios.</p>':'')+
+    nfFiltros([nfCampo('Nome', nfIn('busca','text','buscar'))], nfTitulo(C.tit, (nfEdita()?'<button class="nf-bt" onclick="nfCadForm(\''+k+'\')">NOVO</button>':'')))+
+    nfTabela(C.campos.filter(c=>c[0]!=='obs').map(c=>[c[1].toUpperCase(), c[2]==='n'?'n':'']).concat([['SITUAÇÃO'],['AÇÕES']]), linhas); }
+function nfCadForm(k, id){ const C = NF_CAD[k], x = id ? nfPorId(NF.d[C.l], id) : {};
+  S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal"><h2>'+(id?'Editar':'Novo')+' · '+C.tit.toLowerCase()+'</h2><div class="nf-fg">'+
+    C.campos.map(c=>nfCampo(c[1], c[2]==='b' ? '<select id="nf-cd-'+c[0]+'"><option value="0">não</option><option value="1"'+(x[c[0]]?' selected':'')+'>sim</option></select>' : '<input id="nf-cd-'+c[0]+'"'+(c[2]==='n'?' inputmode="numeric"':'')+' value="'+esc(x[c[0]]==null?'':x[c[0]])+'">')).join('')+
+    nfCampo('Situação','<select id="nf-cd-ativo"><option value="1">ativo</option><option value="0"'+(x.ativo===false?' selected':'')+'>inativo</option></select>')+'</div>'+
+    '<div class="nf-fb"><button class="nf-bt g" onclick="S.modal=null;render()">Cancelar</button><button class="nf-bt" onclick="nfCadSalvar(\''+k+'\','+(id?'\''+id+'\'':'null')+')">Salvar</button></div></div></div>'; render(); }
+async function nfCadSalvar(k, id){ const C = NF_CAD[k], d = {};
+  C.campos.forEach(c=>{ const v = val('nf-cd-'+c[0]); d[c[0]] = c[2]==='b' ? v==='1' : c[2]==='n' ? (String(v).trim()===''?null:parseInt(v,10)) : (String(v).trim()||null); });
+  d.ativo = val('nf-cd-ativo')==='1'; if(!d.nome) return aviso('Informe o nome.','erro'); if(k==='conv') d.atualizado_em = new Date().toISOString();
+  try{ await nfGrava(C.t, id?'update':'insert', d, id); S.modal = null; aviso('Salvo.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- CADASTROS › USUÁRIOS DA NAFS (nível de cada login dentro da NAFS; o login é o do MR) ---------- */
+function nfTelaUsu(){ if(!nfMestre()) return '<div class="nf-vazio">Só o mestre muda os níveis da NAFS.</div>';
+  const nv = ['mestre','adm','financeiro','operador','anestesista','leitura'];
+  const linhas = (NF.d.perfis||[]).map(p=>'<tr><td>'+esc(p.nome||'')+'</td><td><select onchange="nfUsuNivel(\''+p.user_id+'\',this.value)">'+nv.map(n=>'<option'+(p.nivel===n?' selected':'')+'>'+n+'</option>').join('')+'</select></td><td><select onchange="nfUsuAtivo(\''+p.user_id+'\',this.value)"><option value="1">ativo</option><option value="0"'+(p.ativo===false?' selected':'')+'>bloqueado</option></select></td><td>'+nfDt(String(p.criado_em||'').slice(0,10))+'</td></tr>');
+  return '<p class="nf-p">O login é o mesmo do Sistema MR. Quem tem a aba NAFS liberada no MR entra aqui na primeira vez com o nível parecido com o do MR (mestre → mestre, dono → adm, operador → operador, demais → leitura). Aqui o mestre ajusta o nível de cada um dentro da NAFS.</p>'+
+    nfTabela([['NOME'],['NÍVEL NA NAFS'],['ACESSO'],['DESDE']], linhas); }
+async function nfUsuNivel(uid, n){ try{ await nfGrava('perfis','update',{ nivel:n }, uid); aviso('Nível alterado.'); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+async function nfUsuAtivo(uid, a){ try{ await nfGrava('perfis','update',{ ativo:a==='1' }, uid); aviso('Acesso alterado.'); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
+
+/* ---------- MODO EXEMPLO (só para a prévia: ?nafdemo=1) — dados fictícios, nada vai para o banco ---------- */
+function nfDemo(){ let s = 7; const rnd = ()=>{ s = (s*9301+49297)%233280; return s/233280; };
+  const conv = [['UNIMED FEIRA',45,30],['PLANSERV',60,30],['BRADESCO SAÚDE',30,30],['SULAMÉRICA',30,null],['CASSI',45,30],['GEAP',60,30],['AMIL',30,30],['PARTICULAR',0,null],['COOPERATIVA (COOPANEST)',null,null]].map((c,i)=>({ id:'c'+i, nome:c[0], prazo_pagamento_dias:c[1], prazo_recurso_glosa_dias:c[2], via_cooperativa:i===8, ativo:true }));
+  const hosp = ['HDPA','HEMO','HCARDIO','HTO','RBD','EMEC','CLIHON','UNIMED PL'].map((n,i)=>({ id:'h'+i, nome:n, cidade:'Feira de Santana', ativo:true }));
+  const anes = ['Anestesista 01','Anestesista 02','Anestesista 03','Anestesista 04','Anestesista 05','Anestesista 06','Anestesista 07','Anestesista 08','Anestesista 09','Anestesista 10'].map((n,i)=>({ id:'a'+i, nome:n, crm:'0000'+i, ativo:true }));
+  const guias = [], lotes = [], glosas = [], pag = [], rec = [], ano = new Date().getFullYear(), hoje = nfHoje();
+  for(let m=1;m<=12;m++){ const lm = {};
+    for(let k=0;k<70;k++){ const dia = String(1+Math.floor(rnd()*28)).padStart(2,'0'), d = ano+'-'+String(m).padStart(2,'0')+'-'+dia; if(d>hoje) continue;
+      const ci = Math.floor(rnd()*rnd()*9), c = conv[ci], v = Math.round(600+rnd()*2400), g = { id:'g'+m+'-'+k, numero_guia:String(40000000+m*1000+k), tipo:'honorario', convenio_id:c.id, hospital_id:hosp[Math.floor(rnd()*8)].id, anestesista_id:anes[Math.floor(rnd()*10)].id,
+        paciente_codigo:'PR'+(10000+Math.floor(rnd()*6330)), data_atendimento:d, valor_faturado:v, valor_pago:0, valor_glosado:0, status:'pendente' };
+      const idade = nfDias(d, hoje), pagoProb = idade<40 ? 0.05 : m<=6 ? 0.86 : m<=8 ? 0.62 : m<=9 ? 0.3 : 0.15;
+      if(idade>12 && rnd()<0.93){ const lk = c.id; if(!lm[lk]){ lm[lk] = { id:'l'+m+'-'+ci, convenio_id:c.id, numero:String(m).padStart(2,'0')+'/'+ano+'-'+(ci+1), competencia:ano+'-'+String(m).padStart(2,'0')+'-01', enviado_em:nfSomaDias(ano+'-'+String(m).padStart(2,'0')+'-28', 5) > hoje ? null : nfSomaDias(ano+'-'+String(m).padStart(2,'0')+'-28', 5), valor_total:0, status:'enviado' }; lotes.push(lm[lk]); } g.lote_id = lm[lk].id; lm[lk].valor_total += v; }
+      if(rnd()<pagoProb){ g.valor_pago = v; g.status = 'paga'; if(rnd()<0.12){ const gv = Math.round(v*(0.2+rnd()*0.5)); g.valor_pago = v-gv; g.valor_glosado = gv; g.status = 'glosada';
+        const dg = nfSomaDias(d, 50+Math.floor(rnd()*40)); if(dg<=hoje) glosas.push({ id:'gl'+g.id, guia_id:g.id, valor:gv, data_glosa:dg, codigo_motivo:['1801','1705','2501','1909'][Math.floor(rnd()*4)], motivo:['Procedimento não autorizado','Valor acima da tabela','Porte divergente','Ausência de documento'][Math.floor(rnd()*4)], prazo_recurso: c.prazo_recurso_glosa_dias!=null ? nfSomaDias(dg, c.prazo_recurso_glosa_dias) : null, status:'aberta' }); } }
+      else if(g.lote_id) g.status = 'enviada';
+      guias.push(g); } }
+  glosas.slice(0, Math.floor(glosas.length*0.5)).forEach((gl,i)=>{ gl.status = 'em_recurso'; rec.push({ id:'r'+i, glosa_id:gl.id, enviado_em:nfSomaDias(gl.data_glosa, 10), valor_recursado:gl.valor, valor_recuperado: i%3===0 ? gl.valor : 0, status: i%3===0 ? 'deferido' : 'enviado', sugerido_por_ia:true }); });
+  for(let i=0;i<6;i++) pag.push({ id:'p'+i, convenio_id:conv[i].id, data_pagamento:nfSomaDias(hoje, -i*9), valor:Math.round(20000+rnd()*60000), documento:'DEMONSTRATIVO '+(1200+i), origem: i%2 ? 'tiss_xml' : 'xls', conciliado: i>1 });
+  NF.d = { conv, hosp, anes, lotes, guias, pag, pg:[], glosas, rec, perfis:[{ user_id:'u1', nome:'Renato', nivel:'mestre', ativo:true, criado_em:hoje }, { user_id:'u2', nome:'Katiane', nivel:'leitura', ativo:true, criado_em:hoje }] };
+  NF.carregado = true; NF.nome = 'Exemplo';
+}
+
+window.addEventListener('load', iniciar);
+</script>
+</body>
+</html>
