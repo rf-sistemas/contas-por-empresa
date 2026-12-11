@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v474">
+<meta name="rf-versao" content="v475">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v474',
+  versao : 'v475',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14912,7 +14912,9 @@ async function rsmCaixaDia(F){
   const formas = {}, recAg = {};
   (r.data||[]).forEach(x=>{ const a = agId[x.agenda_id] || null; if(F.med && (!a || a.profissional_id!==F.med)) return; if(x.agenda_id) recAg[x.agenda_id] = 1;
     const k = rsmFormaCx(x.forma), b = +x.bruto||0, l = x.liquido!=null ? +x.liquido : b;
-    (formas[k] = formas[k] || []).push({ Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': a ? rsmMed(a.profissional_id) : '',
+    // v475: divisão médico / IDAD do particular (pagamento já cobrado em partes usa a parte; senão a regra do item — consulta 70/30, exame 40/60)
+    let pm = null; if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0; else { const d = a && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); }
+    (formas[k] = formas[k] || []).push({ 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm), _profId: a ? a.profissional_id : null, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') }); });
   const planos = {}, semRec = [];
   ag.filter(a=>['chegou','atendido'].indexOf(a.status)>=0).forEach(a=>{
@@ -14921,7 +14923,7 @@ async function rsmCaixaDia(F){
     else if(!recAg[a.id]) semRec.push({ Data:dataBR(a.data), Hora:agHM(a.hora), Paciente:a.paciente_nome||'', Atendimento:rsmProc(a), 'Médico':rsmMed(a.profissional_id), Valor:rsmVal(a) }); });
   let fech = [];
   if(!F.med){ const fx = await sb.from('idad_caixa_fech').select('*').gte('data', F.de).lte('data', F.ate).order('data'); fech = fx.data||[]; }
-  return { caixa:true, formas, planos, semRec, fech, cols:['Data','Hora','Forma','Paciente','Atendimento','Médico','Bandeira','Parcela','Valor','Taxa','Líquido'],
+  return { caixa:true, formas, planos, semRec, fech, cols:['Data','Hora','Forma','Paciente','Atendimento','Médico','Bandeira','Parcela','Valor','Taxa','Líquido','Parte médico','Parte IDAD'],
     rows: [].concat(...Object.keys(formas).map(k=>formas[k].map(x=>Object.assign({ Forma:RSM_CX[k][1] }, x))), ...Object.keys(planos).map(k=>planos[k].map(x=>Object.assign({ Forma:'Plano: '+k, Taxa:0, 'Líquido':x.Valor }, x)))) };
 }
 /* v474 (Renato 11/12/2026: "preciso de um filtro para gerar o relatório que preciso — particular, onde contém cartão crédito/débito, espécie, pix e outros,
@@ -14948,19 +14950,28 @@ function rsmCaixaHtml(res){
   const pl = V.planos, totPl = pl.reduce((s,k)=>s+soma(res.planos[k],'Valor'),0), qPl = pl.reduce((s,k)=>s+res.planos[k].length,0);
   const card = (ic, t, v, sub, cor) => '<div style="flex:1;min-width:150px;border:1px solid var(--linha,#ddd);border-left:5px solid '+cor+';border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#555">'+ic+' '+t+'</div><div style="font-size:19px;font-weight:800">'+brl(v)+'</div><div style="font-size:11.5px;color:#666">'+sub+'</div></div>';
   const tab = (cols, rows, somar) => '<table class="tb"><thead><tr>'+cols.map(c=>'<th'+(somar.indexOf(c)>=0?' style="text-align:right"':'')+'>'+c+'</th>').join('')+'</tr></thead><tbody>'+
-    rows.map(r=>'<tr>'+cols.map(c=>'<td'+(somar.indexOf(c)>=0?' style="text-align:right"':'')+'>'+esc(somar.indexOf(c)>=0 ? brl(r[c]) : (r[c]==null?'':String(r[c])))+'</td>').join('')+'</tr>').join('')+'</tbody>'+
+    rows.map(r=>'<tr>'+cols.map(c=>'<td'+(somar.indexOf(c)>=0?' style="text-align:right"':'')+'>'+esc(somar.indexOf(c)>=0 ? (r[c]==null ? '—' : brl(r[c])) : (r[c]==null?'':String(r[c])))+'</td>').join('')+'</tr>').join('')+'</tbody>'+
     '<tfoot><tr>'+cols.map((c,i)=>'<td style="font-weight:800'+(somar.indexOf(c)>=0?';text-align:right':'')+'">'+(somar.indexOf(c)>=0 ? brl(soma(rows,c)) : (i===0 ? 'Subtotal ('+rows.length+')' : ''))+'</td>').join('')+'</tr></tfoot></table>';
   const tit = (t, sub) => '<div style="margin:16px 0 4px;padding:6px 10px;background:#e6f4f1;border-radius:8px;font-weight:800;color:#0b5f52">'+t+(sub?' <span style="font-weight:600;color:#555;font-size:12.5px">· '+sub+'</span>':'')+'</div>';
   const cD = umDia ? [] : ['Data'];
   let h = '<div style="font-size:13px;margin-bottom:8px">'+(umDia ? 'Caixa do dia <b>'+dataBR(F.de)+'</b>' : 'Caixa de <b>'+dataBR(F.de)+'</b> a <b>'+dataBR(F.ate)+'</b>')+'. Cada linha é um atendimento pago; os planos não entram no dinheiro do caixa — são faturados para o convênio.</div>';
+  const todosPart = [].concat(...ordem.map(k=>res.formas[k])), semDiv = todosPart.filter(x=>x['Parte médico']==null).length;
+  const totMed = soma(todosPart,'Parte médico'), totIdad = soma(todosPart,'Parte IDAD');
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
     (soConv ? '' : card('🧾','Recebido no caixa (particular)', totPart, ordem.reduce((s,k)=>s+res.formas[k].length,0)+' pagamento(s)', '#0e9f8a'))+
     ordem.map(k=>card(RSM_CX[k][0], RSM_CX[k][1], soma(res.formas[k],'Valor'), res.formas[k].length+' pagamento(s)'+(k==='debito'||k==='credito' ? ' · taxa '+brl(soma(res.formas[k],'Taxa')) : ''), k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
     (res.semValPl || soPart ? '' : card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb'))+'</div>';
+  if(!soConv && todosPart.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+card('👨‍⚕️','Parte dos médicos (particular)', totMed, 'consulta 70% · exame 40%', '#0369a1')+card('🏥','Parte do IDAD (particular)', totIdad, 'consulta 30% · exame 60%'+(semDiv?' · <b style="color:#b45309">'+semDiv+' sem divisão</b>':''), '#0e9f8a')+'</div>';
   if(!soConv) h += '<div style="margin-top:8px;font-size:13px"><b>Líquido particular</b> (o que fica depois das taxas das maquininhas): <b>'+brl(totLiq)+'</b> · taxas: '+brl(totTaxa)+' '+(res.semValPl || res.cxf ? '' : '· <b>Movimento total do dia</b> (particular + planos): <b>'+brl(totPart+totPl)+'</b>')+'</div>';
   ordem.forEach(k=>{ const l = res.formas[k], cart = k==='debito'||k==='credito';
     h += tit(RSM_CX[k][0]+' '+RSM_CX[k][1], l.length+' pagamento(s) · '+brl(soma(l,'Valor')));
-    h += tab(cD.concat(['Hora','Paciente','Atendimento','Médico']).concat(cart?['Bandeira']:[]).concat(k==='credito'?['Parcela']:[]).concat(['Etapa','Valor']).concat(cart?['Taxa','Líquido']:[]), l, cart?['Valor','Taxa','Líquido']:['Valor']); });
+    h += tab(cD.concat(['Hora','Paciente','Atendimento','Médico']).concat(cart?['Bandeira']:[]).concat(k==='credito'?['Parcela']:[]).concat(['Etapa','Valor']).concat(cart?['Taxa','Líquido']:[]).concat(['Parte médico','Parte IDAD']), l, (cart?['Valor','Taxa','Líquido']:['Valor']).concat(['Parte médico','Parte IDAD'])); });
+  // v475: repasse por médico (particular) — quanto de cada médico ficou no caixa
+  if(todosPart.length){ const pm = {}; todosPart.forEach(x=>{ const n = x['Médico']||'—', r = pm[n] = pm[n] || { 'Médico':n, Atendimentos:0, Valor:0, 'Parte médico':0, 'Parte IDAD':0 };
+      r.Atendimentos++; r.Valor += +x.Valor||0; r['Parte médico'] += +x['Parte médico']||0; r['Parte IDAD'] += +x['Parte IDAD']||0; });
+    const L = Object.keys(pm).sort().map(n=>pm[n]);
+    h += tit('👨‍⚕️ Repasse por médico (particular)', 'consulta: 70% médico / 30% IDAD · exame: 40% médico / 60% IDAD');
+    h += tab(['Médico','Atendimentos','Valor','Parte médico','Parte IDAD'], L, ['Valor','Parte médico','Parte IDAD']); }
   if(pl.length){ h += tit('🏥 Planos / convênios', qPl+' atendimento(s)'+(res.semValPl ? '' : ' · '+brl(totPl)+' a faturar'));
     // v474: "Todos os convênios" → na impressão cada convênio sai numa folha, com cabeçalho próprio (regra dos relatórios do IDAD)
     const cabPl = k => V.porPag ? '<div class="rsm-cab-prt" style="display:none"><div style="display:flex;justify-content:space-between"><b>IDAD Hospital Day</b><span>Emitido em '+new Date().toLocaleString('pt-BR')+'</span></div>'+
@@ -16609,7 +16620,11 @@ async function agReceberSalvar(){
    Abre sozinho depois de registrar o pagamento, em qualquer forma; reimprime pelo botão Recibo da OS e pelo rastreio. Duas vias na mesma folha. ===== */
 /* v407 (Renato 08/12/2026: "no particular tem que ser cobrado dividido, uma parte para o IDAD e outra para o médico"): % do médico por item em tiss_itens.perc_part, tirado do Repasse de Caixa do Smart de 10/2026
    (consulta 70, exame 50, pH+manometria 40, cirurgia/ligadura/anestesia 100, taxa 0). Item sem % definido = não mostra divisão. */
-function divPerc(id){ const it = tissIt(id); if(!it) return null; if(it.perc_part!=null && it.perc_part!=='') return +it.perc_part; if(ehTaxa(it) || it.tipo!=='proc') return 0; const r = it.part_item_id && tissIt(it.part_item_id); if(r && r.perc_part!=null) return +r.perc_part; return consGen(it) ? 70 : null; }
+/* v475 (Renato 11/12/2026: "consulta é 70% do médico e 30% do hospital, exames 60% do hospital e 40% do médico — já tem que sair parametrizado nos relatórios"):
+   regra padrão do particular. Item com % próprio em tiss_itens.perc_part continua valendo (cirurgia/anestesia/honorário 100, taxa/material 0); os exames que estavam em 50 passaram para 40 no banco.
+   Item sem % definido: consulta → 70, demais procedimentos (exames) → 40. */
+const DIV_PADRAO = { consulta:70, exame:40 };
+function divPerc(id){ const it = tissIt(id); if(!it) return null; if(it.perc_part!=null && it.perc_part!=='') return +it.perc_part; if(ehTaxa(it) || it.tipo!=='proc') return 0; const r = it.part_item_id && tissIt(it.part_item_id); if(r && r.perc_part!=null) return +r.perc_part; return /^\s*CONSULTA/i.test(it.descricao||'') ? DIV_PADRAO.consulta : DIV_PADRAO.exame; }
 function divItens(a){ const L = ((a.os||{}).itens||[]).filter(x=>x && x.itemId); return L.length || (a.os||{}).semItens ? L : osItensDe(a); }
 function divAg(a){ if(!a || !a.pagamento || a.pagamento==='convenio') return null; let m = 0, t = 0; for(const x of divItens(a)){ const v = rc2((+x.valor||0)*(+x.qtd||1)); if(!v) continue; const p = divPerc(x.itemId); if(p==null) return null; m += v*p/100; t += v; }
   t = rc2(t); m = rc2(m); if(!(t>0) || (+a.valor>0 && Math.abs(+a.valor-t)>0.01)) return null; return { med:m, idad:rc2(t-m), tot:t }; }
