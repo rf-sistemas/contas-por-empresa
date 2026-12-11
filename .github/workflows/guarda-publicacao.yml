@@ -1,0 +1,54 @@
+# Guarda de publicação (Fase 0 da Diretriz Geral do ecossistema MR, aprovada pelo Renato em 11/12/2026).
+# A cada push no main: confere se a versão publicada sobe +1 e se partiu da versão que estava no ar (rf-base).
+# Em violação, volta o index.html para o último publicado válido e abre um aviso (issue). Regras: PUBLICACAO.md
+name: guarda-publicacao
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # roda só os testes da guarda (não mexe no site)
+permissions:
+  contents: write
+  issues: write
+concurrency: { group: guarda-publicacao, cancel-in-progress: false }
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testes da guarda (11 cenários)
+        run: python3 .github/guarda/test_guarda.py
+  guarda:
+    if: github.event_name == 'push'
+    needs: testes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Conferir a publicação
+        id: conf
+        env:
+          ANTES: ${{ github.event.before }}
+          DEPOIS: ${{ github.event.after }}
+          FORCADO: ${{ github.event.forced }}
+        run: |
+          set +e
+          python3 .github/guarda/guarda.py verificar "$ANTES" "$DEPOIS" "$FORCADO" | tee saida.txt
+          echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          echo "bom=$(grep '^BOM=' saida.txt | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - name: Barrar (voltar o index.html para o último válido)
+        if: steps.conf.outputs.rc == '2'
+        env:
+          BOM: ${{ steps.conf.outputs.bom }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "guarda-publicacao"
+          git config user.email "guarda@rf-sistemas.invalid"
+          git fetch -q origin main && git checkout -q main && git reset -q --hard origin/main
+          git checkout "$BOM" -- index.html
+          V=$(grep -o 'name="rf-versao" content="v[0-9]*' index.html | grep -o 'v[0-9]*')
+          git commit -q -m "[guarda] publicação barrada: index.html volta para $V (ver aviso)" || exit 0
+          git push -q origin main
+          gh issue create --title "Publicação barrada pela guarda — site voltou para $V" \
+            --body "$(printf 'A guarda de publicação barrou um push no main e voltou o site para %s.\n\n```\n%s\n```\n\nRefaça a mudança por cima da versão no ar, com o número seguinte e a meta rf-base. Regras em PUBLICACAO.md.' "$V" "$(cat saida.txt)")" || true
+          echo "::error::Publicação barrada — site voltou para $V"
+          exit 1
