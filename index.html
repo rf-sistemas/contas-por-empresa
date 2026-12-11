@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v481">
+<meta name="rf-versao" content="v482">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v481',
+  versao : 'v482',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7048,7 +7048,16 @@ function filaNovoBuscar(v){ const N = _fila.novo; N.busca = v; N.er = false; cle
 /* v386 (Renato 08/12/2026: "para ela tem que pesquisar todos os pacientes do BD, não é quem está só na agenda/fila"): o campo Paciente, embaixo, filtra a lista do dia
    E procura na base toda; tocar no paciente abre o encaixe dele. Só para quem coloca na fila. */
 var _fbT = null;
-function filaBusca(v){ _fila.busca = v; const t = String(v||'').trim(); clearTimeout(_fbT); _fila.bd = t.length>=3 && filaPoe() && !_fila.soAg ? { busc:true, l:[] } : null; /* v480/v481 (Renato 11/12/2026: "selecionou Só agenda e não apareceu só a agenda"): com 📅 Só agenda a busca fica só na agenda do dia */ filaDesenhar(); const e = document.getElementById('fila-busca'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
+/* v482 (Renato 11/12/2026: "quando procurar o paciente, o campo de cima tem que já estar selecionado — ex.: Renato está em consulta; ao filtrar Renato o sistema já acha
+   onde estou agendado e já seleciona o botão"): a busca acha o paciente na lista do dia e marca sozinha a aba (Agenda / Fila de espera / Atendidos), Consultas ou
+   Procedimentos, e solta o filtro de médico/convênio se ele estiver em outro. Um só paciente achado → a linha já fica selecionada. */
+function filaAutoSel(t){ const b = String(t||'').trim().toUpperCase(); if(b.length<3) return;
+  const M = _fila.lista.filter(a=>(!_fila.soAg || !a.encaixe) && (String(a.paciente_nome||(_fila.pac[a.paciente_id]||{}).nome||'').toUpperCase().indexOf(b)>=0 || String((_fila.pac[a.paciente_id]||{}).prontuario||'')===b));
+  if(!M.length) return; const pr = a => a.status==='chegou' ? 0 : a.status==='atendido' ? 2 : 1, m = M.slice().sort((x,y)=>pr(x)-pr(y))[0];
+  _fila.aba = m.status==='chegou' ? 'fila' : m.status==='atendido' ? 'atendidos' : 'agenda'; _filaCat = filaCat(m);
+  if(_fila.med && m.profissional_id!==_fila.med) _fila.med = ''; if(_fila.conv && filaConv(m)!==_fila.conv) _fila.conv = '';
+  const mesmos = M.filter(a=>a.paciente_id===m.paciente_id && pr(a)===pr(m) && filaCat(a)===_filaCat); _fila.sel = mesmos.length===1 && new Set(M.map(a=>a.paciente_id)).size===1 ? m.id : null; }
+function filaBusca(v){ _fila.busca = v; const t = String(v||'').trim(); clearTimeout(_fbT); filaAutoSel(t); _fila.bd = t.length>=3 && filaPoe() && !_fila.soAg ? { busc:true, l:[] } : null; /* v480/v481 (Renato 11/12/2026: "selecionou Só agenda e não apareceu só a agenda"): com 📅 Só agenda a busca fica só na agenda do dia */ filaDesenhar(); const e = document.getElementById('fila-busca'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
   if(_fila.bd) _fbT = setTimeout(async ()=>{ const R = await pacProcura(t); if(!_fila.aberta || _fila.busca!==v) return; _fila.bd = R; const b = document.getElementById('fila-bd'); if(b) b.innerHTML = filaBdHtml(); }, 300); }
 function filaBdHtml(){ const B = _fila.bd; if(!B || _fila.novo) return ''; const d = {}; _fila.lista.forEach(a=>{ if(a.paciente_id) (d[a.paciente_id] = d[a.paciente_id]||[]).push(a); });
   return '<div style="margin:0 16px 10px;border:2px solid #0a6cf0;border-radius:10px;background:#fff;color:#0f172a;overflow:hidden"><div style="background:#e8f1ff;color:#0a5bb5;font-weight:800;font-size:14px;padding:8px 12px">Todos os pacientes do IDAD'+(B.busc || B.er || !B.l.length ? '' : ': toque para colocar na fila')+'</div><div style="max-height:210px;overflow:auto">'+
