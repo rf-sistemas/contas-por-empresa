@@ -8,8 +8,9 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v494">
-<meta name="rf-afeta" content="idad">
+<meta name="rf-versao" content="v495">
+<meta name="rf-base" content="v494">
+<meta name="rf-afeta" content="todos">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -23,8 +24,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Sistema MR">
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="lib/supabase-js@2.120.0/supabase.js"></script>
+<script src="lib/pdfjs@3.11.174/pdf.min.js"></script>
 
 <style>
   /* CLARO — padrão */
@@ -326,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v494',
+  versao : 'v495',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -417,7 +418,7 @@ async function iniciar(){
   };
   sb = window.supabase.createClient(CFG.url, CFG.anon, { auth:{ persistSession:true, autoRefreshToken:true }, global:{ fetch: mrFetch } });
   if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    'lib/pdfjs@3.11.174/pdf.worker.min.js';
 
   const tokA = new URLSearchParams(location.search).get('a');
   if(tokA){ S.anesTok = tokA; S.av = { mes: hojeISO().slice(0,7), dados:null }; render(); anesCarregar(); return; }
@@ -9321,7 +9322,7 @@ async function cartaoLerNotas(){
   // v138: .zip — abre no próprio aparelho (sem limite de tamanho do WhatsApp) e lê cada foto/PDF de dentro
   const zips = fs.filter(f=>/\.zip$/i.test(f.name) || /zip/i.test(f.type));
   if(zips.length){
-    try{ await relLib('https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js', ()=>!!window.fflate); }catch(e){ return aviso('Não consegui abrir o .zip: '+e.message,'erro'); }
+    try{ await relLib('lib/fflate@0.8.2/index.js', ()=>!!window.fflate); }catch(e){ return aviso('Não consegui abrir o .zip: '+e.message,'erro'); }
     const MIME = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
     let ign = 0;
     for(const z of zips){
@@ -10453,7 +10454,7 @@ async function fichExcluir(id){
 }
 function fichXlsxLib(){
   if(window.XLSX) return Promise.resolve();
-  return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = 'lib/xlsx@0.18.5/xlsx.full.min.js';
     s.onload = ()=>ok(); s.onerror = ()=>nok(new Error('não carregou o gerador de Excel — verifique a internet')); document.head.appendChild(s); });
 }
 var _fichLink = '';
@@ -10556,7 +10557,7 @@ function telaTerceirizados(){   // v86: painel com 2 botões — Saldo terceiriz
    O arquivo sobe para o armazenamento e abre por link (funciona no app Android, iPhone e computador — mesma solução do Fichário v110). */
 var _relLink = '';
 function relLib(src, teste){ if(teste()) return Promise.resolve(); return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = src; s.onload = ()=>ok(); s.onerror = ()=>nok(new Error('não carregou o gerador — verifique a internet')); document.head.appendChild(s); }); }
-async function relPdfLib(){ await relLib('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', ()=>!!window.jspdf); await relLib('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js', ()=>!!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable)); }
+async function relPdfLib(){ await relLib('lib/jspdf@2.5.1/jspdf.umd.min.js', ()=>!!window.jspdf); await relLib('lib/jspdf-autotable@3.8.2/jspdf.plugin.autotable.min.js', ()=>!!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable)); }
 const relSerie = d=>{ if(!d) return null; const p = String(d).slice(0,10).split('-').map(Number); return (Date.UTC(p[0],p[1]-1,p[2]) - Date.UTC(1899,11,30))/86400000; };
 async function relEntregar(nome, blob, ext, info){
   const limpo = nome.normalize('NFD').replace(/[̀-ͯ]/g,''), arq = limpo.replace(/[^\w.\- ]/g,'').replace(/\s+/g,'_')+'.'+ext;
