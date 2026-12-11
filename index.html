@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v489">
-<meta name="rf-afeta" content="idad">
+<meta name="rf-versao" content="v490">
+<meta name="rf-afeta" content="todos">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v489',
+  versao : 'v490',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -818,10 +818,24 @@ function irPara(t){ if(!/^(pessoais|fin(hub|ent|sai|deb|cred|obr))$/.test(t)) S.
    Depois da senha, o mestre/dono digita o código de 6 números do aplicativo autenticador (Google Authenticator,
    Microsoft Authenticator ou Authy). Na primeira vez o sistema mostra o QR para cadastrar o celular.
    Perdeu o celular? A RF Sistemas confere a identidade e remove o cadastro antigo (procedimento registrado em seg_evidencias). */
+/* ===== v490 (Renato 11/12/2026: autenticador no celular pessoal pode virar passivo trabalhista): COMPUTADOR AUTORIZADO.
+   A equipe do IDAD (operador com acesso ao IDAD) só entra nos computadores liberados; em casa ou em máquina de fora, bloqueado.
+   A liberação é do COMPUTADOR (qualquer login do IDAD entra em qualquer computador liberado — médicos trocam de consultório).
+   Cada navegador guarda um código próprio (mr_disp); o banco guarda só o hash (cpe_dispositivos). Modos: aprendendo (o computador que entra
+   com login da equipe é liberado sozinho — fase de cadastro) · ligada (computador novo é bloqueado e aparece para o mestre liberar) · desligada.
+   Mestre e dono continuam com o autenticador; anestesistas e logins sem IDAD não entram nessa trava. ===== */
+function dispToken(){ let t = ''; try{ t = localStorage.getItem('mr_disp')||''; }catch(e){} if(t.length>=32) return t;
+  const b = new Uint8Array(32); crypto.getRandomValues(b); t = Array.from(b, x=>x.toString(16).padStart(2,'0')).join(''); try{ localStorage.setItem('mr_disp', t); }catch(e){} return t; }
+async function dispChecar(){ try{ const r = await sb.rpc('cpe_disp_check', { p_token:dispToken(), p_ua:navigator.userAgent||'' }); if(r.error) throw r.error;
+    S.disp = r.data||{}; if(r.data && r.data.ok===false){ S.mfa = { fase:'disp', nome:r.data.nome, res:r.data.resultado }; return false; } return true; }
+  catch(e){ console.warn('computador autorizado', e); return true; } }
+setInterval(async ()=>{ if(!S.user || S.mfa || S.anesTok || ['mestre','dono'].indexOf(papel())>=0) return; if(!(await dispChecar())) render(); }, 10*60000);
+async function dispSair(){ try{ await sb.auth.signOut(); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); }
 async function mfaChecar(){
   try{
     const { data:pp } = await sb.rpc('cpe_meu_papel');
-    if(['mestre','dono'].indexOf(pp)<0) return true;
+    if(['mestre','dono'].indexOf(pp)<0) return await dispChecar();   // v490: equipe do IDAD só entra em computador autorizado
+    dispChecar();   // v490: mestre/dono só registra o computador, não bloqueia
     const { data:a } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
     if(a && a.currentLevel==='aal2') return true;
     const { data:f } = await sb.auth.mfa.listFactors();
@@ -877,6 +891,10 @@ function telaMfa(){
     '<img src="marca/solutions.png?v=451" class="mr-sol-g" alt="Solutions — Tecnologia e Inteligência Artificial">'+
     '<div style="color:var(--fraco);font-size:12px;letter-spacing:2px;margin-bottom:16px">VERIFICAÇÃO EM DUAS ETAPAS</div>'+
     (S.msg? '<div class="'+S.msgTipo+'">'+esc(S.msg)+'</div>' : '');
+  if(m.fase==='disp') return '<div class="login"><div style="margin-bottom:8px;display:flex;justify-content:center">'+marcaSVG(104)+'</div><div class="card" style="text-align:center"><div style="font-size:44px">🖥️🔒</div>'+
+    '<b style="font-size:19px;color:#b91c1c">Este computador não está liberado para o Sistema MR</b><div style="margin:10px 0;font-size:15px;color:#334155">'+(m.res==='bloqueado'?'O acesso por este computador foi bloqueado pelo administrador.':'Por segurança, os logins da equipe do IDAD só funcionam nos computadores do IDAD.')+'</div>'+
+    '<div style="background:#f1f5f9;border-radius:10px;padding:10px;margin:10px 0;font-size:14px">Se este computador é do IDAD, peça ao administrador para liberar:<br><b style="font-size:17px">'+esc(m.nome||'Computador novo')+'</b></div>'+
+    '<button class="bt" onclick="dispSair()">Sair</button></div></div>';
   if(m.fase==='erro') return '<div class="login">'+topo+'<div class="card"><div class="aviso">Não foi possível abrir a verificação: '+esc(m.msg)+'</div>'+
     '<button class="bt g" style="width:100%;margin-top:12px" onclick="S.mfa=null;sair()">Voltar</button></div></div>';
   const passo = (n,t,corpo) => '<div style="display:flex;gap:12px;margin:0 0 16px">'+
@@ -1542,6 +1560,24 @@ function mlImprimir(){ const L = (_ml||[]).filter(x=>x.st==='ok');
   const w = '<html><head><meta charset="utf-8"><title>Logins dos médicos</title><style>body{font-family:Arial;padding:24px}div{border:1px dashed #999;padding:14px;margin:10px 0;page-break-inside:avoid}b{font-size:15px}</style></head><body>'+
     L.map(x=>'<div><b>'+esc(x.nome)+'</b><br>Sistema MR: https://rf-sistemas.github.io/contas-por-empresa/<br>Login: <b>'+esc(x.email)+'</b><br>Senha provisória: <b>'+esc(x.senha)+'</b><br><small>Uso pessoal. Não compartilhe. Peça a troca da senha à administração.</small></div>').join('')+'</body></html>';
   const f = document.createElement('iframe'); f.style.display='none'; document.body.appendChild(f); f.contentDocument.write(w); f.contentDocument.close(); setTimeout(()=>{ f.contentWindow.print(); setTimeout(()=>f.remove(), 2000); }, 300); }
+var _disp = null;
+async function dispPainel(){ if(papel()!=='mestre') return; const [c, d] = await Promise.all([sb.from('cpe_disp_config').select('*').eq('id',1).maybeSingle(), sb.from('cpe_dispositivos').select('*').order('ultimo_uso',{ascending:false, nullsFirst:false})]);
+  if(d.error) return aviso('Não abriu: '+d.error.message,'erro'); _disp = { modo:(c.data||{}).modo||'desligada', L:d.data||[] }; dispDesenhar(); }
+function dispDesenhar(){ const D = _disp; if(!D) return; const meu = (S.disp||{}).id, dh = t => t ? new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+  const M = { aprendendo:['🟡 Aprendendo','Todo computador em que alguém da equipe do IDAD entra é liberado sozinho. Use enquanto os computadores do IDAD vão sendo cadastrados.'], ligada:['🟢 Trava ligada','Só os computadores liberados entram. Computador novo fica bloqueado e aparece aqui para você liberar.'], desligada:['⚪ Desligada','Ninguém é bloqueado (como era antes).'] };
+  const pend = D.L.filter(x=>!x.autorizado && !x.bloqueado);
+  abrirModal('<style>.modal{max-width:980px}</style><h2>🖥️ Computadores autorizados</h2>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+Object.keys(M).map(k=>'<button class="bt'+(D.modo===k?'':' g')+'" onclick="dispModo(\''+k+'\')">'+M[k][0]+'</button>').join('')+'</div><div class="aviso" style="margin-bottom:10px">'+M[D.modo][1]+'<br><small>Vale para os logins da equipe do IDAD. Mestre e dono usam o autenticador; anestesistas e logins sem IDAD não entram na trava.</small></div>'+
+    (pend.length ? '<div style="background:#fff7e6;border:1px solid #f3d36b;border-radius:10px;padding:8px 10px;margin-bottom:10px"><b>'+pend.length+' computador(es) esperando liberação</b></div>' : '')+
+    '<table class="tb"><thead><tr><th>Computador</th><th>Situação</th><th>Último acesso</th><th>Quem entrou</th><th>Primeiro login</th><th></th></tr></thead><tbody>'+
+    (D.L.length ? D.L.map(x=>'<tr'+(x.id===meu?' style="background:#eef6ff"':'')+'><td><input value="'+esc(x.nome||'')+'" onchange="dispUpd(\''+x.id+'\',{nome:this.value.trim()})" style="margin:0;min-width:170px;font-weight:700">'+(x.id===meu?'<br><small style="color:#0a5bb5">este computador</small>':'')+'</td>'+
+      '<td>'+(x.bloqueado?'<b style="color:#b91c1c">Bloqueado</b>':x.autorizado?'<b style="color:#0e9f6e">Liberado</b>':'<b style="color:#b45309">Esperando</b>')+(x.autorizado_por?'<br><small style="color:var(--fraco)">'+esc(x.autorizado_por)+'</small>':'')+'</td>'+
+      '<td>'+dh(x.ultimo_uso)+'</td><td>'+esc(x.ultimo_usuario||'')+'</td><td>'+esc(x.primeiro_usuario||'')+'<br><small style="color:var(--fraco)">'+dh(x.criado_em)+'</small></td>'+
+      '<td style="white-space:nowrap">'+(!x.autorizado || x.bloqueado ? '<button class="bt mini" onclick="dispUpd(\''+x.id+'\',{autorizado:true,bloqueado:false,autorizado_por:\''+esc(cmpQuem())+'\',autorizado_em:new Date().toISOString()})">Liberar</button> ' : '')+(!x.bloqueado ? '<button class="bt g mini" style="color:#b91c1c" onclick="if(confirm(\'Bloquear '+esc(x.nome||'')+'? Quem estiver nele sai em até 10 minutos.\'))dispUpd(\''+x.id+'\',{bloqueado:true,autorizado:false})">Bloquear</button>' : '')+'</td></tr>').join('') : '<tr><td colspan="6" style="color:var(--fraco)">Nenhum computador ainda. Eles aparecem aqui quando alguém entra no MR.</td></tr>')+
+    '</tbody></table><div style="text-align:right;margin-top:10px"><button class="bt g" onclick="dispPainel()">↻ Atualizar</button> <button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+async function dispModo(k){ if(k==='ligada' && !confirm('Ligar a trava? A partir de agora, a equipe do IDAD só entra nos computadores LIBERADOS desta lista.')) return;
+  const r = await sb.from('cpe_disp_config').update({ modo:k, mudado_em:new Date().toISOString(), mudado_por:cmpQuem() }).eq('id',1).select('modo').maybeSingle(); if(r.error || !r.data) return aviso('Não mudou: '+((r.error||{}).message||'sem permissão'),'erro'); _disp.modo = k; dispDesenhar(); }
+async function dispUpd(id, up){ const r = await sb.from('cpe_dispositivos').update(up).eq('id', id).select('*').maybeSingle(); if(r.error || !r.data) return aviso('Não gravou: '+((r.error||{}).message||'sem permissão'),'erro'); const i = _disp.L.findIndex(x=>x.id===id); if(i>=0) _disp.L[i] = r.data; dispDesenhar(); }
 function telaUsuarios(){
   if(!S.anesTodos) escAnesTodos().then(render).catch(()=>{});
   if(!S.permEmp) permCarregarListas().then(render).catch(()=>{ S.permEmp = {}; });
@@ -1550,7 +1586,7 @@ function telaUsuarios(){
     '<div class="aviso">Papéis: <b>dono</b> vê tudo e cria usuários · <b>operador</b> lança e edita · '+
     '<b>leitura</b> só consulta · <b>anestesista</b> só olha a escala, vê só os valores dele e confirma os próprios plantões.<br>'+
     'Toque em <b>🔒 permissões</b> para escolher, login por login, <b>quais abas</b>, <b>quais hospitais</b> e <b>quais CNPJs</b> ele enxerga.</div>'+
-    '<button class="bt" onclick="abrirUsuario()">+ Novo usuário</button>'+(papel()==='mestre'?' <button class="bt g" onclick="mlAbrir()">👨‍⚕️ Logins dos médicos do IDAD</button>':'')+
+    '<button class="bt" onclick="abrirUsuario()">+ Novo usuário</button>'+(papel()==='mestre'?' <button class="bt g" onclick="mlAbrir()">👨‍⚕️ Logins dos médicos do IDAD</button> <button class="bt g" onclick="dispPainel()">🖥️ Computadores autorizados</button>':'')+
     '<div style="margin-top:12px">'+
     visiveis.map(p=>'<div class="ucard">'+
       '<div class="uc1"><div><b>'+esc(p.nome||'—')+'</b><div class="ucm">'+esc(p.email||'')+'</div></div>'+
