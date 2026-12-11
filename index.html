@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v477">
+<meta name="rf-versao" content="v478">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v477',
+  versao : 'v478',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -14901,6 +14901,12 @@ function rsmGrpFiltro(v){ const r = S.rsm.res; if(!r) return; r.gsel = v; rsmMos
    um bloco por forma, planos por operadora, conferência do fechamento e assinaturas. Só o financeiro vê (tem valores). */
 function rsmFormaCx(f){ f = String(f||'').toLowerCase(); if(/pix/.test(f)) return 'pix'; if(/d[eé]bito/.test(f)) return 'debito'; if(/cr[eé]dito|cart/.test(f)) return 'credito'; if(/dinheiro|esp[eé]cie|avista|à vista/.test(f)) return 'dinheiro'; return 'outros'; }
 const RSM_CX = { dinheiro:['💵','Dinheiro'], pix:['⚡','Pix'], debito:['💳','Cartão de débito'], credito:['💳','Cartão de crédito'], outros:['•','Outras formas'] };
+/* v478 (Renato 11/12/2026: "coloca a opção NAFS, pois eles recebem também, são os anestesistas"): atendimento da anestesia (OS do NAFS ou item de anestesia/porte
+   anestésico feito pelo NAFS) sai marcado como NAFS no 14 — médico "NAFS (anestesia)", o valor é todo do NAFS (não entra na divisão médico/IDAD) — e o filtro ganha a opção NAFS. */
+function rsmNafsId(){ const p = (S.tiss.profs||[]).find(x=>/NAFS|ANESTESIOLOGIA/i.test(x.nome||'')); return p ? p.id : '__sem_nafs__'; }
+function rsmEhNafs(a){ if(!a) return false; const nid = rsmNafsId(); if(a.profissional_id===nid) return true;
+  const its = ((a.os||{}).itens||[]).filter(x=>x && x.itemId); if(!its.length) return false;
+  return its.every(x=>x.profId===nid || /ANESTES/i.test((tissIt(x.itemId)||{}).descricao||'')); }
 async function rsmCaixaDia(F){
   const ini = F.de+'T00:00:00-03:00', fim = F.ate+'T23:59:59-03:00';   // v387: dia da Bahia (antes, pagamento depois das 21h caía no dia seguinte)
   const r = await sb.from('idad_receb').select('*').or('and(recebido_em.gte.'+ini+',recebido_em.lte.'+fim+'),and(recebido_em.is.null,criado_em.gte.'+ini+',criado_em.lte.'+fim+')').limit(20000);
@@ -14913,13 +14919,15 @@ async function rsmCaixaDia(F){
   (r.data||[]).forEach(x=>{ const a = agId[x.agenda_id] || null; if(F.med && (!a || a.profissional_id!==F.med)) return; if(x.agenda_id) recAg[x.agenda_id] = 1;
     const k = rsmFormaCx(x.forma), b = +x.bruto||0, l = x.liquido!=null ? +x.liquido : b;
     // v475: divisão médico / IDAD do particular (pagamento já cobrado em partes usa a parte; senão a regra do item — consulta 70/30, exame 40/60)
-    let pm = null; if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0; else { const d = a && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); }
-    (formas[k] = formas[k] || []).push({ 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm), _profId: a ? a.profissional_id : null, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': a ? rsmMed(a.profissional_id) : '',
+    const nf = rsmEhNafs(a);
+    let pm = null; if(nf) pm = b; else if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0; else { const d = a && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); }
+    (formas[k] = formas[k] || []).push({ 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm), _profId: a ? a.profissional_id : null, _nafs:nf, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': nf ? 'NAFS (anestesia)' : a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') }); });
   const planos = {}, semRec = [];
   ag.filter(a=>['chegou','atendido'].indexOf(a.status)>=0).forEach(a=>{
     if(a.pagamento==='convenio' || a.pagamento==='prepago'){ const nome = tissOp(a.operadora_id).nome || 'Plano não informado';
-      (planos[nome] = planos[nome] || []).push({ Data:dataBR(a.data), Hora:agHM(a.hora), Paciente:a.paciente_nome||'', Atendimento:rsmProc(a), 'Médico':rsmMed(a.profissional_id), 'Guia/Senha':[(a.os||{}).goper||a.aut_numero, a.aut_senha].filter(Boolean).join(' / '), Valor:rsmVal(a), _pre: a.pagamento==='prepago' }); }
+      (planos[nome] = planos[nome] || []).push({ Data:dataBR(a.data), Hora:agHM(a.hora), Paciente:a.paciente_nome||'', Atendimento:rsmProc(a), 'Médico':rsmMed(a.profissional_id), 'Guia/Senha':[(a.os||{}).goper||a.aut_numero, a.aut_senha].filter(Boolean).join(' / '), Valor:rsmVal(a), _pre: a.pagamento==='prepago', _nafs: rsmEhNafs(a) });
+      if(rsmEhNafs(a)) planos[nome][planos[nome].length-1]['Médico'] = 'NAFS (anestesia)'; }
     else if(!recAg[a.id]) semRec.push({ Data:dataBR(a.data), Hora:agHM(a.hora), Paciente:a.paciente_nome||'', Atendimento:rsmProc(a), 'Médico':rsmMed(a.profissional_id), Valor:rsmVal(a) }); });
   let fech = [];
   if(!F.med){ const fx = await sb.from('idad_caixa_fech').select('*').gte('data', F.de).lte('data', F.ate).order('data'); fech = fx.data||[]; }
@@ -14935,16 +14943,19 @@ function rsmCxfVis(res){ const f = res.cxf||'', todas = ['dinheiro','pix','debit
   if(f==='part') return { formas:todas, planos:[], semRec:true, fech:true };
   if(f.indexOf('part:')===0){ const k = f.slice(5); return { formas: k==='cartoes' ? ['debito','credito'] : [k], planos:[], semRec:false, fech:false }; }
   if(f==='conv') return { formas:[], planos:plAll, semRec:false, fech:false, porPag:true };
+  if(f==='nafs') return { formas:todas, planos:plAll, semRec:false, fech:false, nafs:true };
   return { formas:[], planos: plAll.filter(k=>k===f.slice(5)), semRec:false, fech:false }; }
-function rsmCxfNome(f){ if(!f) return ''; if(f==='part') return 'Particular — todas as formas'; if(f==='conv') return 'Todos os convênios';
+function rsmCxfNome(f){ if(!f) return ''; if(f==='part') return 'Particular — todas as formas'; if(f==='conv') return 'Todos os convênios'; if(f==='nafs') return 'NAFS (anestesistas)';
   if(f.indexOf('part:')===0) return 'Particular — '+((RSM_CXF_FORMAS.find(x=>x[0]===f.slice(5))||[])[1]||''); return 'Convênio: '+f.slice(5); }
 function rsmCxfSel(res){ const f = res.cxf||'', o = (v,t) => '<option value="'+esc(v)+'"'+(f===v?' selected':'')+'>'+esc(t)+'</option>';
   return '<div class="rsm-nopr" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Filtro:</b><select onchange="rsmCxfFiltro(this.value)" style="margin:0;width:auto;min-width:250px">'+
     o('','Tudo (particular + convênios)')+'<optgroup label="Particular">'+o('part','Particular — todas as formas')+RSM_CXF_FORMAS.map(x=>o('part:'+x[0],'Particular — '+x[1])).join('')+'</optgroup>'+
-    '<optgroup label="Convênios">'+o('conv','Todos os convênios')+Object.keys(res.planos||{}).sort().map(k=>o('conv:'+k,k)).join('')+'</optgroup></select></div>'; }
+    '<optgroup label="Anestesia">'+o('nafs','NAFS (anestesistas)')+'</optgroup><optgroup label="Convênios">'+o('conv','Todos os convênios')+Object.keys(res.planos||{}).sort().map(k=>o('conv:'+k,k)).join('')+'</optgroup></select></div>'; }
 function rsmCxfFiltro(v){ const r = S.rsm.res; if(!r) return; r.cxf = v; rsmMostrar(r); }
 function rsmCaixaHtml(res){
   const soma = (l,c) => l.reduce((s,x)=>s+(+x[c]||0),0), F = res.F, umDia = F.de===F.ate, V = rsmCxfVis(res), soConv = /^conv/.test(res.cxf||''), soPart = /^part/.test(res.cxf||'');
+  if(V.nafs){ const fl = o => { const r = {}; Object.keys(o||{}).forEach(k=>{ const l = o[k].filter(x=>x._nafs); if(l.length) r[k] = l; }); return r; };   // v478: só o que é do NAFS
+    res = Object.assign({}, res, { formas: fl(res.formas), planos: fl(res.planos) }); V.planos = Object.keys(res.planos).sort(); }
   const ordem = V.formas.filter(k=>res.formas[k]);
   const totPart = ordem.reduce((s,k)=>s+soma(res.formas[k],'Valor'),0), totLiq = ordem.reduce((s,k)=>s+soma(res.formas[k],'Líquido'),0), totTaxa = totPart-totLiq;
   const pl = V.planos, totPl = pl.reduce((s,k)=>s+soma(res.planos[k],'Valor'),0), qPl = pl.reduce((s,k)=>s+res.planos[k].length,0);
@@ -14960,7 +14971,7 @@ function rsmCaixaHtml(res){
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
     (soConv ? '' : card('🧾','Recebido no caixa (particular)', totPart, ordem.reduce((s,k)=>s+res.formas[k].length,0)+' pagamento(s)', '#0e9f8a'))+
     ordem.map(k=>card(RSM_CX[k][0], RSM_CX[k][1], soma(res.formas[k],'Valor'), res.formas[k].length+' pagamento(s)'+(k==='debito'||k==='credito' ? ' · taxa '+brl(soma(res.formas[k],'Taxa')) : ''), k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
-    (res.semValPl || soPart ? '' : card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb'))+'</div>';
+    (res.semValPl || soPart || (V.nafs && !pl.length) ? '' : card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb'))+'</div>';
   if(!soConv && todosPart.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+card('👨‍⚕️','Parte dos médicos (particular)', totMed, 'consulta 70% · exame 40%', '#0369a1')+card('🏥','Parte do IDAD (particular)', totIdad, 'consulta 30% · exame 60%'+(semDiv?' · <b style="color:#b45309">'+semDiv+' sem divisão</b>':''), '#0e9f8a')+'</div>';
   if(!soConv) h += '<div style="margin-top:8px;font-size:13px"><b>Líquido particular</b> (o que fica depois das taxas das maquininhas): <b>'+brl(totLiq)+'</b> · taxas: '+brl(totTaxa)+' '+(res.semValPl || res.cxf ? '' : '· <b>Movimento total do dia</b> (particular + planos): <b>'+brl(totPart+totPl)+'</b>')+'</div>';
   ordem.forEach(k=>{ const l = res.formas[k], cart = k==='debito'||k==='credito';
@@ -15011,7 +15022,7 @@ function rsmJanela(titulo, corpo, paisagem){ const old = document.getElementById
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 400); }
 function rsmImprimir(){ const e = document.getElementById('rsm-res'); if(e) rsmJanela(S.rsm.res.nome, e.innerHTML.replace(/<button[\s\S]*?<\/button>/g,'').replace(/<div class="rsm-nopr"[\s\S]*?<\/select><\/div>/g,''), !!S.rsm.res.caixa); }   // v277: o filtro não sai na impressão
 function rsmCsv(){ const res = S.rsm.res; if(!res) return; let vis = (res.smg||res.caixa||res.atestado) ? res : rsmGrpVis(res);
-  if(res.caixa && res.cxf){ const V = rsmCxfVis(res), fl = V.formas.map(k=>RSM_CX[k][1]), pl = V.planos.map(k=>'Plano: '+k); vis = { rows:(res.rows||[]).filter(r=>fl.indexOf(r.Forma)>=0 || pl.indexOf(r.Forma)>=0) }; }   // v474: Excel sai com o filtro do 14
+  if(res.caixa && res.cxf){ const V = rsmCxfVis(res), fl = V.formas.map(k=>RSM_CX[k][1]), pl = V.planos.map(k=>'Plano: '+k); vis = { rows:(res.rows||[]).filter(r=>(fl.indexOf(r.Forma)>=0 || pl.indexOf(r.Forma)>=0) && (!V.nafs || r._nafs)) }; }   // v474: Excel sai com o filtro do 14
   const rows = vis.grupos ? vis.grupos.flatMap(g=>g.rows) : (vis.rows||[]);   // v282: Excel sai só com o convênio escolhido
   const cols = res.grupos && res.cols.indexOf('Data')<0 && rows.length && rows[0].Data!==undefined ? ['Data'].concat(res.cols) : res.cols;
   const csv = '﻿'+[cols.join(';')].concat(rows.map(r=>cols.map(c=>{ let v = r[c]; if(typeof v==='number') v = String(v.toFixed ? (Math.round(v*100)/100) : v).replace('.',','); return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }).join(';'))).join('\r\n');
