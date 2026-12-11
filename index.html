@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v479">
+<meta name="rf-versao" content="v480">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v479',
+  versao : 'v480',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6893,7 +6893,7 @@ function filaDesenhar(){
           '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="padding:5px 8px;min-width:190px">'+filaVaiHtml(a)+'</td>'+
           '<td style="padding:5px 8px">'+esc(filaConv(a))+'</td><td style="padding:5px 8px">'+(i===''?'':i)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(p.celular||a.telefone||p.telefone||'')+'</td>'+
           '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+filaFimBt(a)+'</td><td style="padding:5px 8px">'+filaRec(a)+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 10) : ''); }).join('')
-        : '<tr><td colspan="10" style="padding:14px;color:var(--fraco)">'+(b0 ? 'Não está na lista de hoje.' : 'Nenhum paciente ')+(b0 ? '' : _fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+(b0 ? '' : '.')+'</td></tr>')+'</tbody></table>')+
+        : '<tr><td colspan="10" style="padding:14px;color:var(--fraco)">'+(b0 ? (_fila.soAg ? 'Não está na agenda de hoje. Para procurar em todos os pacientes, desligue o 📅 Só agenda.' : 'Não está na lista de hoje.') : 'Nenhum paciente ')+(b0 ? '' : _fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+(b0 ? '' : '.')+'</td></tr>')+'</tbody></table>')+
       '</div>'+
       '<div style="width:190px;display:flex;flex-direction:column;gap:6px"><b style="font-size:12.5px;color:var(--fraco)">Filtro · Convênio</b>'+
         '<div style="border:1px solid var(--linha);border-radius:8px;overflow:auto;max-height:52vh">'+['',...convs].map(c=>'<div onclick="_fila.conv=\''+esc(c)+'\';filaDesenhar()" style="padding:5px 8px;font-size:12.5px;cursor:pointer;'+(_fila.conv===c?'background:#0b8fa8;color:#fff;font-weight:700':'')+'">'+(c?esc(c):'Todos')+'</div>').join('')+'</div></div>'+
@@ -6903,7 +6903,7 @@ function filaDesenhar(){
       '<b>Mudar posição de '+esc(m.paciente_nome||'')+' na fila de '+esc(agNome(m.profissional_id))+':</b>'+filaPosSel(m.profissional_id, m.id, 'fm-pos')+'<button class="bt" onclick="filaMoverGravar()">Confirmar</button><button class="bt g mini" onclick="_fila.mover=null;filaDesenhar()">Cancelar</button></div>'; })() : '')+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--linha)">'+
       '<label style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;margin:0"><b style="font-size:13px">Paciente:</b><input id="fila-busca" value="'+esc(_fila.busca)+'" oninput="filaBusca(this.value)" autocomplete="off" placeholder="'+(filaPoe()?'procurar em todos os pacientes: nome, registro ou CPF':'nome ou registro')+'" style="margin:0;flex:1"></label>'+
-      (!filaPoe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+'<button class="bt'+(_fila.soAg?'':' g')+'" onclick="_fila.soAg=!_fila.soAg;_fila.sel=null;filaDesenhar()" title="Mostra só quem foi marcado na agenda (esconde os encaixes sem horário)">📅 Só agenda'+(_fila.soAg?' ✓':'')+'</button>'+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
+      (!filaPoe() ? '' : '<button class="bt g" onclick="filaNovoAbrir()">+ Encaixe (sem horário)</button>')+'<button class="bt'+(_fila.soAg?'':' g')+'" onclick="_fila.soAg=!_fila.soAg;_fila.sel=null;filaBusca(_fila.busca||\'\')" title="Mostra só quem foi marcado na agenda (esconde os encaixes sem horário)">📅 Só agenda'+(_fila.soAg?' ✓':'')+'</button>'+(_fila.aba==='fila' && (filaMexe() || ehMedicoRestrito()) ? '<button class="bt g" onclick="filaChamar(null)">📣 Chamar próximo</button>'+(sel && sel.status==='chegou' && !sel.atend_inicio ? '<button class="bt g" onclick="filaChamar(\''+sel.id+'\')">Chamar selecionado</button>'+(filaMexe() ? '<button class="bt g" onclick="filaMoverAbrir()">↕ Mudar posição</button>' : '') : '')+(filaMexe() && sel && sel.atend_inicio && !sel.atend_fim ? '<button class="bt g" onclick="filaEncerrar()">✔ Encerrar atendimento</button>' : '') : '')+
       (idadVeTela('idadcap') && !ehMedicoRestrito() ? '<button class="bt g"'+(sel?'':' disabled')+' onclick="exaAbrir(_fila.sel)">🔬 Exame</button>' : '')+   // v345
       (idadArea('laudos') && !ehMedicoRestrito() ? '<button class="bt g" onclick="lauImpAbrir(_fila.sel)">🖨 Laudos</button>' : '')+   // v425
       (idadArea('agimp') && !ehMedicoRestrito() ? '<button class="bt g" onclick="agImpLivre()">🖨 Agenda médica</button>' : '')+   // v459
@@ -7048,7 +7048,7 @@ function filaNovoBuscar(v){ const N = _fila.novo; N.busca = v; N.er = false; cle
 /* v386 (Renato 08/12/2026: "para ela tem que pesquisar todos os pacientes do BD, não é quem está só na agenda/fila"): o campo Paciente, embaixo, filtra a lista do dia
    E procura na base toda; tocar no paciente abre o encaixe dele. Só para quem coloca na fila. */
 var _fbT = null;
-function filaBusca(v){ _fila.busca = v; const t = String(v||'').trim(); clearTimeout(_fbT); _fila.bd = t.length>=3 && filaPoe() ? { busc:true, l:[] } : null; filaDesenhar(); const e = document.getElementById('fila-busca'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
+function filaBusca(v){ _fila.busca = v; const t = String(v||'').trim(); clearTimeout(_fbT); _fila.bd = t.length>=3 && filaPoe() && !_fila.soAg ? { busc:true, l:[] } : null;   // v480 (Renato 11/12/2026: "selecionou Só agenda e não apareceu só a agenda"): com 📅 Só agenda a busca fica só na agenda do dia filaDesenhar(); const e = document.getElementById('fila-busca'); if(e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
   if(_fila.bd) _fbT = setTimeout(async ()=>{ const R = await pacProcura(t); if(!_fila.aberta || _fila.busca!==v) return; _fila.bd = R; const b = document.getElementById('fila-bd'); if(b) b.innerHTML = filaBdHtml(); }, 300); }
 function filaBdHtml(){ const B = _fila.bd; if(!B || _fila.novo) return ''; const d = {}; _fila.lista.forEach(a=>{ if(a.paciente_id) (d[a.paciente_id] = d[a.paciente_id]||[]).push(a); });
   return '<div style="margin:0 16px 10px;border:2px solid #0a6cf0;border-radius:10px;background:#fff;color:#0f172a;overflow:hidden"><div style="background:#e8f1ff;color:#0a5bb5;font-weight:800;font-size:14px;padding:8px 12px">Todos os pacientes do IDAD'+(B.busc || B.er || !B.l.length ? '' : ': toque para colocar na fila')+'</div><div style="max-height:210px;overflow:auto">'+
