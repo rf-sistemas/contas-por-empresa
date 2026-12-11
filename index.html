@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v482">
+<meta name="rf-versao" content="v483">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v482',
+  versao : 'v483',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16014,17 +16014,33 @@ function imgGrade(pid, n){ const t = imgTam(pid); if(t==='dobro') return { c:1, 
 const EXG = [['eda','Endoscopia',/ENDOSCOPIA DIGESTIVA|ENDOSC DIG|ESOFAGOGASTRO|VIDEO ?ENDOSCOPIA|\bEDA\b/],['colono','Colonoscopia',/COLONOSCOPIA|\bCOLONO\b|POLIPECTOMIA/],['reto','Retossigmoidoscopia',/RETOSSIG|RETO ?FLEX/],['mano','Manometria',/MANOMETRI/],['ph','pHmetria',/PH ?METRI/],['anu','Anuscopia',/ANUSCOPIA/]];
 function exDe(t){ t = pacNm(t); const g = EXG.find(x=>x[2].test(t)); return g ? g[0] : null; }
 function exNome(k){ return (EXG.find(x=>x[0]===k)||[])[1]||''; }
-function exGrupos(a){ if(!a || !a.id || a.virt) return []; const ks = [], poe = k => { if(k && ks.indexOf(k)<0) ks.push(k); };
+/* v483 (Renato 11/12/2026, na sala de procedimento: "as fotos dos exames estão se misturando e não pode de forma nenhuma"): Rogério tinha a endoscopia e a colonoscopia
+   em DOIS agendamentos separados; a técnica capturou tudo no da colonoscopia (34 fotos) e a endoscopia ficou sem nenhuma. Agora os exames do MESMO paciente no MESMO dia
+   são tratados juntos: a captura mostra os botões Endoscopia / Colonoscopia, cada foto tem o seletor de exame e as fotos dos dois agendamentos aparecem nos dois,
+   separadas pelo exame — o laudo de cada um imprime só as fotos dele. */
+/* v483 (Renato: "o Dr. não vai querer escolher; o sistema errou, ele deve separar"): a foto vai SOZINHA para o exame certo.
+   Exame em andamento (iniciado e não concluído) recebe a foto; se nenhum foi iniciado, o que ainda não foi concluído; com os dois abertos, a endoscopia primeiro
+   (na mesma sessão a endoscopia é feita antes da colonoscopia). Concluiu a endoscopia → as próximas fotos vão para a colonoscopia. */
+function exDoAg(b){ return exDe(String(b.fila_vai||'')) || exDe(String(capItens(b)||'')) || exDe(String(capProc(b)||'')); }
+function exAlvo(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return a; const aberto = b => !b.atend_fim && b.status!=='atendido';
+  const and = T.filter(b=>aberto(b) && b.atend_inicio); if(and.length) return and.find(b=>b.id===a.id) || and[0];
+  const ab = T.filter(aberto); if(ab.length===1) return ab[0]; if(!ab.length) return a;
+  return ab.find(b=>exDoAg(b)==='eda') || (ab.find(b=>b.id===a.id) || ab[0]); }
+function exIrmaos(a){ if(!a || !a.paciente_id || a.virt) return []; return ((S.cm||{}).lista||[]).filter(x=>x.id!==a.id && x.paciente_id===a.paciente_id && x.data===a.data && x.tipo==='exame' && x.status!=='cancelado' && x.status!=='faltou'); }
+function exGrupos(a, f){ if(!a || !a.id || a.virt) return []; const ks = [], poe = k => { if(k && ks.indexOf(k)<0) ks.push(k); };
   String(capItens(a)||'').split(' + ').concat(a.tipo==='exame' ? String(a.fila_vai||'').split(/\s*\+\s*/) : []).forEach(t=>poe(exDe(t)));
   if(!ks.length) String(capProc(a)||'').split(/\s*\+\s*/).forEach(t=>poe(exDe(t)));
   /* v433 (Renato 09/12/2026, João Luiz: OS só com endoscopia, mas fez colonoscopia antes): também conta o exame dos laudos já salvos e das fotos já marcadas deste atendimento */
   ((S.cm||{}).hist||[]).filter(h=>h.tipo==='laudo' && h.agenda_id===a.id).forEach(h=>poe(exDe(String(h.titulo||h.texto||'').slice(0,160))));
-  (((S.cm||{}).imgsAll||{})[a.id]||[]).forEach(x=>poe(x.exame)); return ks; }
-function exSel(x){ const C = S.cm, id = typeof x==='string' ? x : (x&&x.id); if(!id) return null; const a = typeof x==='string' ? (C.lista||[]).find(y=>y.id===id) : x, G = exGrupos(a); if(G.length<2) return null; C.exSel = C.exSel||{}; if(G.indexOf(C.exSel[id])<0) C.exSel[id] = G[0]; return C.exSel[id]; }
+  if(f || !exIrmaos(a).length) (((S.cm||{}).imgsAll||{})[a.id]||[]).forEach(x=>poe(x.exame));   /* v483: com exame irmão no dia, a foto marcada não divide o laudo deste atendimento */
+  if(f && ks.length) exIrmaos(a).forEach(b=>String(capItens(b)||'').split(' + ').concat(String(b.fila_vai||'').split(/\s*\+\s*/), String(capProc(b)||'').split(/\s*\+\s*/)).forEach(t=>poe(exDe(t))));   // v483
+  return ks; }
+function exSel(x, f){ const C = S.cm, id = typeof x==='string' ? x : (x&&x.id); if(!id) return null; const a = typeof x==='string' ? (C.lista||[]).find(y=>y.id===id) : x, G = exGrupos(a, f);   // v483: f = fotos (conta os exames irmãos do dia); sem f = laudo (só os do próprio atendimento)
+  if(G.length<2) return null; C.exSel = C.exSel||{}; if(G.indexOf(C.exSel[id])<0) C.exSel[id] = G[0]; return C.exSel[id]; }
 function exlK(x){ const id = typeof x==='string' ? x : (x&&x.id), s = exSel(x); return s ? id+'|'+s : id; }
 function exProc(a){ const s = exSel(a); return s ? exNome(s).toUpperCase() : capProc(a); }
-function exFiltra(ag, L){ const s = exSel(ag); return s ? (L||[]).filter(x=>!x.exame || x.exame===s) : (L||[]); }
-function exChips(a){ const G = exGrupos(a); if(G.length<2) return ''; const s = exSel(a), T = (S.cm.imgsAll||{})[a.id]||[], sem = T.filter(x=>!x.exame).length;
+function exFiltra(ag, L){ const s = exSel(ag, 1); return s ? (L||[]).filter(x=>!x.exame || x.exame===s) : (L||[]); }
+function exChips(a){ const G = exGrupos(a, 1); if(G.length<2) return ''; const s = exSel(a, 1), T = (S.cm.imgsAll||{})[a.id]||[], sem = T.filter(x=>!x.exame).length;
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><b style="font-size:13px">Exame:</b>'+G.map(k=>'<button type="button" class="bt mini'+(k===s?'':' g')+'" style="padding:8px 12px;font-size:14px" onclick="exEscolhe(\''+a.id+'\',\''+k+'\')">'+exNome(k)+' ('+T.filter(x=>x.exame===k).length+')</button>').join('')+
     (sem ? '<span style="background:#fef3c7;color:#92400e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700">'+sem+' foto(s) sem exame aparecem em todos — escolha o exame de cada uma</span>' : '')+'</div>'; }
 function exEscolhe(ag, k){ const C = S.cm; if(S.capt && S.capt.laudo) exlGuardar(); C.exSel = C.exSel||{}; C.exSel[ag] = k; if((C.imgsAll||{})[ag]) C.imgs[ag] = exFiltra(ag, C.imgsAll[ag]);
@@ -16041,7 +16057,7 @@ function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">'+lista.map((x,i)=>'<div draggable="true" ondragstart="cmImgPega(event,'+i+')" ondragover="event.preventDefault();this.style.outline=\'3px solid #d97706\'" ondragleave="this.style.outline=\'\'" ondrop="event.preventDefault();this.style.outline=\'\';cmImgMove(_imgDe,'+i+')" style="border:1px solid '+(x.imprimir?'#0a6cf0':'var(--linha)')+';border-radius:8px;padding:4px;background:'+(x.imprimir?'#eef6ff':'transparent')+'">'+
         (x.url?'<img src="'+x.url+'" style="width:100%;border-radius:6px;display:block;aspect-ratio:3/2;object-fit:cover;cursor:grab" draggable="false">':'<div style="aspect-ratio:3/2;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--fraco)">enviando…</div>')+
         '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px"><label style="margin:0;font-size:12px;display:flex;gap:3px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto" '+(x.imprimir?'checked':'')+' onchange="cmImgMarca(\''+x.id+'\',this.checked)" title="Sai no laudo impresso"></label><input value="'+(i+1)+'" inputmode="numeric" maxlength="3" title="Digite a posição desta foto" onfocus="this.select()" onkeydown="if(event.keyCode===13)this.blur()" onchange="cmImgNum('+i+',this.value)" style="width:42px;flex:none;text-align:center;font-weight:800;font-size:16px;color:#0a5bb5;border:2px solid #0a6cf0;padding:3px 2px;margin:0">'+
-        (exGrupos(a).length>1 ? '<select title="Exame desta foto" onchange="exFoto(\''+x.id+'\',this.value)" style="order:4;flex:1 0 100%;font-size:12px;padding:3px;margin:0;'+(x.exame?'':'background:#fef3c7')+'"><option value="">— sem exame —</option>'+exGrupos(a).map(k=>'<option value="'+k+'"'+(x.exame===k?' selected':'')+'>'+exNome(k)+'</option>').join('')+'</select>' : '')+'<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="order:3;flex:1 0 100%;min-width:0;font-size:12px;padding:4px 6px;margin:0"><button class="bt g mini" style="margin-left:auto" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div>'+(lista.length>1 ? '<div style="display:flex;gap:4px;margin-top:4px"><button class="bt g mini" style="flex:1" title="Passar para antes" '+(i?'':'disabled')+' onclick="cmImgMove('+i+','+(i-1)+')">‹ antes</button><button class="bt g mini" style="flex:1" title="Passar para depois" '+(i<lista.length-1?'':'disabled')+' onclick="cmImgMove('+i+','+(i+1)+')">depois ›</button></div>' : '')+'</div>').join('')+'</div>'+(lista.length>1 ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:8px">Para mudar a sequência: <b>digite o número</b> da posição e aperte Enter, arraste a foto, ou use <b>antes</b> e <b>depois</b>. A ordem vale para o laudo e para a impressão.</div>' : ''))+'</div>'; }
+        (exGrupos(a, 1).length>1 ? '<select title="Exame desta foto" onchange="exFoto(\''+x.id+'\',this.value)" style="order:4;flex:1 0 100%;font-size:12px;padding:3px;margin:0;'+(x.exame?'':'background:#fef3c7')+'"><option value="">— sem exame —</option>'+exGrupos(a, 1).map(k=>'<option value="'+k+'"'+(x.exame===k?' selected':'')+'>'+exNome(k)+'</option>').join('')+'</select>' : '')+'<input value="'+esc(x.legenda||'')+'" placeholder="legenda" onchange="cmImgLegenda(\''+x.id+'\',this.value)" style="order:3;flex:1 0 100%;min-width:0;font-size:12px;padding:4px 6px;margin:0"><button class="bt g mini" style="margin-left:auto" title="Tirar do laudo" onclick="cmImgTirar(\''+x.id+'\')">✕</button></div>'+(lista.length>1 ? '<div style="display:flex;gap:4px;margin-top:4px"><button class="bt g mini" style="flex:1" title="Passar para antes" '+(i?'':'disabled')+' onclick="cmImgMove('+i+','+(i-1)+')">‹ antes</button><button class="bt g mini" style="flex:1" title="Passar para depois" '+(i<lista.length-1?'':'disabled')+' onclick="cmImgMove('+i+','+(i+1)+')">depois ›</button></div>' : '')+'</div>').join('')+'</div>'+(lista.length>1 ? '<div style="color:var(--fraco);font-size:12.5px;margin-top:8px">Para mudar a sequência: <b>digite o número</b> da posição e aperte Enter, arraste a foto, ou use <b>antes</b> e <b>depois</b>. A ordem vale para o laudo e para a impressão.</div>' : ''))+'</div>'; }
 /* v349 (médico na sala, 07/12/2026: "colocar o botão de imprimir as imagens, imprimir todas"): folha A4 só com as fotos do exame, todas, identificadas */
 async function cmImgsImprimir(){ const a = cmAtual(); if(!a) return; const L = ((S.cm.imgs||{})[a.id]||[]).filter(x=>x.url), P = S.capt.pac[a.paciente_id] || (S.cm.pac && S.cm.pac.id===a.paciente_id ? S.cm.pac : {}) || {}, pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{};
   if(!L.length) return aviso('Nenhuma imagem para imprimir.','erro'); const G = imgGrade(a.profissional_id, L.length), c = G.c, h = G.hi, por = Math.min(G.por, 15), pgs = []; for(let i=0;i<L.length;i+=por) pgs.push(L.slice(i,i+por));
@@ -16064,22 +16080,25 @@ function cmImgMove(de, pa){ const ag = S.cm.sel, L = (S.cm.imgs||{})[ag]||[]; _i
   L.splice(pa, 0, L.splice(de,1)[0]); const mud = []; L.forEach((x,i)=>{ if(+x.ordem!==i+1){ x.ordem = i+1; mud.push([x.id, i+1]); } }); cmImgsRedesenha();
   _imgFila = _imgFila.then(async ()=>{ const r = await Promise.all(mud.map(m=>sb.from('idad_laudo_img').update({ ordem:m[1] }).eq('id', m[0]).select('id').maybeSingle())); if(r.some(x=>x.error || !x.data)){ aviso('A nova sequência não foi gravada. Confira a internet.','erro'); await cmImgsCarregar(ag); cmImgsRedesenha(); } }).catch(e=>aviso('A nova sequência não foi gravada: '+(e.message||e),'erro')); }
 async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{}; if(String(ag).slice(0,4)==='pac:'){ C.imgs[ag] = []; return []; }
-  await imgTamCarregar(); const r = await sb.from('idad_laudo_img').select('id,path,ordem,imprimir,legenda,exame').eq('agenda_id', ag).eq('ativo', true).order('ordem');
+  await imgTamCarregar(); const ids = [ag].concat(exIrmaos((C.lista||[]).find(x=>x.id===ag)).map(x=>x.id));   // v483: fotos dos exames do mesmo paciente no dia
+  const r = await sb.from('idad_laudo_img').select('id,agenda_id,path,ordem,imprimir,legenda,exame').in('agenda_id', ids).eq('ativo', true).order('ordem');
   const L = r.data||[]; if(L.length){ const u = await sb.storage.from('laudo-img').createSignedUrls(L.map(x=>x.path), 3600); (u.data||[]).forEach((d,i)=>{ if(L[i]) L[i].url = d.signedUrl; }); }
   C.imgsAll = C.imgsAll||{}; C.imgsAll[ag] = L; C.imgs[ag] = exFiltra(ag, L); return C.imgs[ag]; }
 function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm-imgs'); if(a && e) e.innerHTML = cmImgsHtml(a); cmCapStrip(); }
 async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob); } finally{ _capEnv--; } }
 function capMsg(t){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5;font-size:15px">'+esc(t)+'</b>'; return aviso(t,'erro'); }
-async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a);
-  const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:ex, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
+async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a, 1);
+  const alvo = exAlvo(a), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
+  if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
+  const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
   let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
     try{ up = await sb.storage.from('laudo-img').upload(path, blob, { contentType: blob.type||'image/jpeg', upsert:false }); }catch(e){ up = { error:e }; }
     if(!up.error) break; if(k<2) await new Promise(r=>setTimeout(r,1500)); }
   const tira = ()=>{ L.splice(L.indexOf(tmp),1); if(T!==L && T.indexOf(tmp)>=0) T.splice(T.indexOf(tmp),1); cmImgsRedesenha(); };
   if(up.error){ tira(); return capMsg('Imagem não enviada: '+up.error.message); }
-  const r = await sb.from('idad_laudo_img').insert({ agenda_id:a.id, paciente_id:a.paciente_id||null, path, ordem:tmp.ordem, imprimir:true, exame:ex||null }).select('id,path,ordem,imprimir,legenda,exame').maybeSingle();
+  const r = await sb.from('idad_laudo_img').insert({ agenda_id:alvo.id, paciente_id:a.paciente_id||null, path, ordem:tmp.ordem, imprimir:true, exame:exA||null }).select('id,agenda_id,path,ordem,imprimir,legenda,exame').maybeSingle();
   if(r.error){ tira(); return capMsg('Imagem não gravada: '+r.error.message); }
-  Object.assign(tmp, r.data); cmImgsRedesenha(); }
+  Object.assign(tmp, r.data); if(T!==L) C.imgs[a.id] = exFiltra(a.id, T); cmImgsRedesenha(); }
 async function cmImgArquivos(fs){ for(const f of Array.from(fs||[])){ if(!/^image\//.test(f.type)) continue; await cmImgEnviar(await cmImgReduz(f)); } }
 function cmImgReduz(f){ return new Promise(ok=>{ const i = new Image(); i.onload = ()=>{ const k = Math.min(1, 1280/Math.max(i.width,i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width*k); c.height = Math.round(i.height*k); c.getContext('2d').drawImage(i,0,0,c.width,c.height); c.toBlob(b=>ok(b||f),'image/jpeg',.9); URL.revokeObjectURL(i.src); }; i.onerror = ()=>ok(f); i.src = URL.createObjectURL(f); }); }
 async function cmImgMarca(id, v){ const x = ((S.cm.imgs||{})[S.cm.sel]||[]).find(z=>z.id===id); if(!x) return; x.imprimir = v; await sb.from('idad_laudo_img').update({ imprimir:v }).eq('id', id); cmImgsRedesenha(); }
@@ -16127,7 +16146,7 @@ function cmCapFoto(){ const v = document.getElementById('cap-v'); if(!v || !v.vi
   c.toBlob(b=>{ if(b) cmImgEnviar(b); }, 'image/jpeg', .9); }
 function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
   s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="width:100%;box-sizing:border-box;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('');
-  const n = document.getElementById('cap-n'); if(n) n.textContent = (exSel(S.cm.sel) ? exNome(exSel(S.cm.sel))+': ' : '')+L.length+(L.length===1?' foto':' fotos'); s.scrollTop = s.scrollHeight; const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); }
+  const n = document.getElementById('cap-n'); if(n) n.textContent = (exSel(S.cm.sel, 1) ? exNome(exSel(S.cm.sel, 1))+': ' : '')+L.length+(L.length===1?' foto':' fotos'); s.scrollTop = s.scrollHeight; const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); }
 function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d && document.fullscreenElement===d){ try{ document.exitFullscreen(); }catch(e){} } if(d) d.remove(); cmImgsRedesenha(); if(d && S.tela==='idadcap') render(); }
 /* ===== v342 (Renato 07/12/2026, sala de endoscopia/Rafaela): CAPTURA DE IMAGENS DO EXAME — no Smart a técnica abre o paciente, escolhe o
    exame e fotografa em "Imagem Edição"; o médico lauda depois. Aqui: lista dos exames de hoje → Capturar. Sem prontuário, laudo ou valores.
