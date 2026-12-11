@@ -7,7 +7,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 
-const VERSAO = "vini-ponte v30 (11/12/2026)";
+const VERSAO = "vini-ponte v31 (11/12/2026)";
+// v31 (11/12/2026): cada lançamento do grupo FINANCEIRO também entra no módulo IDAD II (mr_es_fluxo), discriminando de onde veio
+// (empresa + banco/agência/conta) e para onde foi (quem recebeu + banco/agência/conta), com o "referente a" sugerido pelo texto.
 // v30 (11/12/2026): grupo FINANCEIRO — (1) data do comprovante conferida pelo ID do Pix (o Pix de 11/12 foi gravado como 11/11);
 // (2) Pix diferentes nunca se juntam (Reinildo/NAFS foi juntado ao "Festa" por ter o mesmo valor); só liga ao extrato com nome parecido;
 // (3) resumo de dívida no texto ("Limite", "Cartão", "Total"...) não vira lançamento — com comprovante, só lança o comprovante.
@@ -1087,7 +1089,9 @@ const CAT_IC: Record<string, [string, string]> = {
 const PROMPT_COMP = `Voce le um COMPROVANTE bancario (Pix, TED, DOC, boleto pago, deposito) mandado num grupo de WhatsApp do financeiro.
 Responda SOMENTE JSON:
 {"eh_comprovante":true,"tipo":"pix|ted|doc|boleto|deposito|outro","valor":0,"data":"AAAA-MM-DD ou null","hora":"HH:MM ou vazio",
- "pagador_nome":"","pagador_doc":"so numeros (CNPJ/CPF, pode vir mascarado)","recebedor_nome":"","recebedor_doc":"so numeros","pix_id":"ID/E2E da transacao ou vazio","banco_pagador":"","resumo":"1 frase"}
+ "pagador_nome":"","pagador_doc":"so numeros (CNPJ/CPF, pode vir mascarado)","recebedor_nome":"","recebedor_doc":"so numeros","pix_id":"ID/E2E da transacao ou vazio","banco_pagador":"",
+ "pagador_agencia":"","pagador_conta":"","recebedor_banco":"","recebedor_agencia":"","recebedor_conta":"","chave_pix":"","resumo":"1 frase"}
+Banco: so o nome curto (ex.: "Banco do Brasil", "Bradesco", "Itau", "Caixa", "Nubank", "Inter"). Agencia e conta exatamente como aparecem (ex.: "7612-0", "2822-3").
 DATAS: os comprovantes sao brasileiros, no formato DIA/MES/ANO. "11/12/2026" = 11 de dezembro = "2026-12-11" (NUNCA 2026-11-12 nem 2026-11-11). Use a data da transacao.
 Se a imagem NAO for comprovante de pagamento/transferencia, responda {"eh_comprovante":false,"resumo":"o que e"}.`;
 async function lerComprovante(b64: string, mime: string) {
@@ -1108,7 +1112,7 @@ function dataDoPix(pix: any): string | null {
 }
 const PROMPT_FIN = (emp: string, rg: string) => `Voce e a Vica, do financeiro do Sistema MR. Voce le o que foi mandado no grupo FINANCEIRO (comprovante lido + texto da pessoa + conversa recente) e decide o que LANCAR.
 EMPRESAS DO GRUPO (CNPJs da casa): ${emp}
-Responda SOMENTE JSON: {"ignorar":false,"duvida":"pergunta curta ou vazio","lancamentos":[{"natureza":"emprestimo|devolucao|aporte|transferencia|pagamento|recebimento","de":"empresa do grupo que PAGOU (apelido) ou vazio","para":"empresa do grupo que RECEBEU (apelido) ou vazio","contraparte":"nome de quem paga/recebe quando NAO e do grupo","valor":0,"data":"AAAA-MM-DD ou null","descricao":"curta, ex.: Emprestimo CMVR para IDAD","do_comprovante":true,"so_total":false}]}
+Responda SOMENTE JSON: {"ignorar":false,"duvida":"pergunta curta ou vazio","lancamentos":[{"natureza":"emprestimo|devolucao|aporte|transferencia|pagamento|recebimento","de":"empresa do grupo que PAGOU (apelido) ou vazio","para":"empresa do grupo que RECEBEU (apelido) ou vazio","contraparte":"nome de quem paga/recebe quando NAO e do grupo","valor":0,"data":"AAAA-MM-DD ou null","descricao":"curta, ex.: Emprestimo CMVR para IDAD","referente":"assunto, ver lista","do_comprovante":true,"so_total":false}]}
 REGRAS:
 - Comprovante entre duas empresas do grupo = um lancamento com "de" e "para". A natureza vem do texto (emprestimo, devolucao, aporte); sem pista use "transferencia".
 - Pagamento de uma empresa do grupo para fora = "pagamento" (de = empresa, contraparte = quem recebeu). Recebimento de fora = "recebimento".
@@ -1119,7 +1123,22 @@ REGRAS:
 - Valores em formato brasileiro: 40.000 = 40000; 1.234,56 = 1234.56.
 - Conversa que nao manda lancar nada (pergunta, comentario, cobranca, "ok") => {"ignorar":true}.
 - So pergunte (duvida) se nao der para saber a empresa do grupo ou o valor. Nunca invente empresa.
+- "referente": o ASSUNTO do dinheiro, curto, tirado do texto. Use de preferencia um destes: ${REFS_PADRAO.join(", ")}. Ex.: "1.000 rei nafs" = NAFS; "Salario secretaria instituto" = Instituto; "Debito Dra. Carol" = Débitos dos médicos; "Empregada Neuzinha" = Casa; transferencia para o IDAD = IDAD. Sem pista: vazio.
 REGRAS APRENDIDAS: ${rg || "(nenhuma)"}`;
+const REFS_PADRAO = ["IDAD", "NAFS", "Instituto", "Débitos dos médicos", "Casa", "Festa", "Obra do IDAD", "Pessoal Vinicius", "Pessoal Carol", "Investimentos"];
+// v31: tudo que é lançado pelo grupo FINANCEIRO entra também no módulo que recebe (hoje: IDAD II), discriminado
+let MOD_FLUXO: string | null | undefined;
+async function moduloFluxo() { if (MOD_FLUXO === undefined) MOD_FLUXO = (await sb.from("mr_es_modulos").select("id").eq("recebe_financeiro", true).eq("ativo", true).order("ordem").limit(1).maybeSingle()).data?.id || null; return MOD_FLUXO; }
+const conta = (banco: any, ag: any, cc: any) => [banco, ag ? "ag. " + ag : "", cc ? "cc " + cc : ""].filter((x) => x && String(x).trim()).join(" · ") || null;
+async function registrarFluxo(f: any) {
+  try {
+    const mod = await moduloFluxo(); if (!mod) return;
+    const reg = { modulo_id: mod, ...f };
+    if (f.pix_id) { const { data: ja } = await sb.from("mr_es_fluxo").select("id").eq("pix_id", f.pix_id).maybeSingle(); if (ja) { await sb.from("mr_es_fluxo").update(reg).eq("id", ja.id); return; } }
+    else if (f.vini_item_id) { const { data: ja } = await sb.from("mr_es_fluxo").select("id").eq("vini_item_id", f.vini_item_id).eq("valor", f.valor).is("pix_id", null).maybeSingle(); if (ja) { await sb.from("mr_es_fluxo").update(reg).eq("id", ja.id); return; } }
+    await sb.from("mr_es_fluxo").insert(reg);
+  } catch (e) { await erro("fluxo_falhou", { detalhe: String((e as Error)?.message || e), item: f.vini_item_id }); }
+}
 async function grupoOuvido(chat: string) { const { data } = await sb.from("vini_grupos").select("modo,ativo").eq("chat", chat).maybeSingle(); return data?.ativo ? data : null; }
 function acharEmpresa(lista: any[], nome: string, doc = "") {
   const d = so(doc);
@@ -1213,6 +1232,10 @@ async function lancarFin(item: any, contato: any): Promise<string> {
       const ms = await gravarMov("saida", de, { nome: para.nome, cnpj: para.cnpj }, valor, data, cats[0], `${cats[0]} — ${para.apelido || para.nome}`, obs, anexo, semDado);
       const me = await gravarMov("entrada", para, { nome: de.nome, cnpj: de.cnpj }, valor, data, cats[1], `${cats[1]} — ${de.apelido || de.nome}`, obs, anexo, semDado);
       await sb.from("fin_intercompany").insert({ de_empresa_id: de.id, para_empresa_id: para.id, valor, data, natureza: CAT_IC[nat] ? nat : "transferencia", descricao: l.descricao || null, mov_saida_id: ms, mov_entrada_id: me, comprovante_path: anexo, pix_id: pix, sem_data: !data, sem_comprovante: !anexo, chat: item.chat, autor: item.autor, autor_nome: contato.nome });
+      await registrarFluxo({ data, hora: usaComp ? comp.hora || null : null, valor, natureza: CAT_IC[nat] ? nat : "transferencia", de_empresa_id: de.id, de_nome: de.apelido || de.nome, de_doc: so(de.cnpj) || null,
+        de_conta: usaComp ? conta(comp.banco_pagador, comp.pagador_agencia, comp.pagador_conta) : null, para_empresa_id: para.id, para_nome: para.apelido || para.nome, para_doc: so(para.cnpj) || null,
+        para_conta: usaComp ? conta(comp.recebedor_banco, comp.recebedor_agencia, comp.recebedor_conta) : null, referente: l.referente || para.apelido || para.nome, texto_grupo: item.legenda || l.descricao || null,
+        autor_nome: contato.nome, pix_id: pix, comprovante_path: anexo, mov_id: ms, mov2_id: me, vini_item_id: item.id });
       if (semDado) falta = true;
       linhas.push(`✅ *Lançado* — ${rot} · *${brl(valor)}*${data ? " · " + dbr(data) : " · _sem data_"} · ${cats[0].replace(" concedido", "").replace(" enviado", "")}${semDado ? " ⚠️ *preciso do comprovante e da data*" : " · comprovante ✓"}`);
       continue;
@@ -1224,7 +1247,14 @@ async function lancarFin(item: any, contato: any): Promise<string> {
     const outroDoc = so(tipo === "saida" ? comp.recebedor_doc : comp.pagador_doc);
     const semDado = !data || !anexo;
     const obs = `${l.descricao || ""} — lançado pela Vica (${quem})${item.legenda ? ': "' + item.legenda.slice(0, 200) + '"' : ""}${pix ? " · Pix " + pix : ""}${semDado ? " · AGUARDANDO COMPROVANTE/DATA" : ""}`;
-    await gravarMov(tipo, emp, { nome: outroNome, cnpj: outroDoc.length === 14 ? outroDoc : undefined }, valor, data, tipo === "saida" ? "Pagamento" : "Recebimento", l.descricao || `${tipo === "saida" ? "Pagamento a" : "Recebido de"} ${outroNome}`, obs, anexo, semDado);
+    const movId = await gravarMov(tipo, emp, { nome: outroNome, cnpj: outroDoc.length === 14 ? outroDoc : undefined }, valor, data, tipo === "saida" ? "Pagamento" : "Recebimento", l.descricao || `${tipo === "saida" ? "Pagamento a" : "Recebido de"} ${outroNome}`, obs, anexo, semDado);
+    const eu = { empresa_id: emp.id, nome: emp.apelido || emp.nome, doc: so(emp.cnpj) || null }, fora = { nome: outroNome, doc: outroDoc || null };
+    const contaEmp = usaComp ? (tipo === "saida" ? conta(comp.banco_pagador, comp.pagador_agencia, comp.pagador_conta) : conta(comp.recebedor_banco, comp.recebedor_agencia, comp.recebedor_conta)) : null;
+    const contaFora = usaComp ? (tipo === "saida" ? conta(comp.recebedor_banco, comp.recebedor_agencia, comp.recebedor_conta) : conta(comp.banco_pagador, comp.pagador_agencia, comp.pagador_conta)) : null;
+    await registrarFluxo({ data, hora: usaComp ? comp.hora || null : null, valor, natureza: tipo === "saida" ? "pagamento" : "recebimento",
+      de_empresa_id: tipo === "saida" ? eu.empresa_id : null, de_nome: tipo === "saida" ? eu.nome : fora.nome, de_doc: tipo === "saida" ? eu.doc : fora.doc, de_conta: tipo === "saida" ? contaEmp : contaFora,
+      para_empresa_id: tipo === "saida" ? null : eu.empresa_id, para_nome: tipo === "saida" ? fora.nome : eu.nome, para_doc: tipo === "saida" ? fora.doc : eu.doc, para_conta: tipo === "saida" ? contaFora : contaEmp,
+      referente: l.referente || null, texto_grupo: item.legenda || l.descricao || null, autor_nome: contato.nome, pix_id: pix, comprovante_path: anexo, mov_id: movId, vini_item_id: item.id });
     if (semDado) falta = true;
     linhas.push(`✅ *Lançado* — ${emp.apelido || emp.nome} · ${tipo === "saida" ? "saída para" : "entrada de"} ${outroNome} · *${brl(valor)}*${data ? " · " + dbr(data) : " · _sem data_"}${semDado ? " ⚠️ *preciso do comprovante e da data*" : ""}`);
   }
@@ -1432,6 +1462,39 @@ Deno.serve(async (req) => {
     if (!TOKEN) TOKEN = (await sb.from("vini_segredo").select("token").eq("id", 1).maybeSingle()).data?.token || "";
     if (!TOKEN || req.headers.get("x-vini-token") !== TOKEN) return J({ erro: "não autorizado" }, 401);
     const b = await req.json(), agora = new Date().toISOString();
+    if (b.acao === "fluxo_carregar") {   // v31: carrega no IDAD II o que o grupo já lançou (relê o comprovante para pegar banco/agência/conta); não mexe nos movimentos
+      const desde = String(b.desde || "2026-12-01"), out: any[] = [];
+      const { data: its } = await sb.from("vini_fin_itens").select("*").eq("status", "processado").gte("em", desde + "T03:00:00Z").order("id");
+      const emps = ((await sb.from("empresas").select("id,nome,apelido,cnpj")).data || []);
+      for (const it of its || []) {
+        let comp = it.comp || null;
+        if (it.path && b.reler !== false) { const { data: f } = await sb.storage.from("notas").download(it.path);
+          if (f) { const u8 = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+            const c2 = await lerComprovante(btoa(bin), it.mime || "image/jpeg"); if (c2?.eh_comprovante) { comp = { ...(comp || {}), ...c2 }; await sb.from("vini_fin_itens").update({ comp }).eq("id", it.id); } } }
+        const pix = comp?.pix_id ? String(comp.pix_id).replace(/\s/g, "") : null;
+        let movs: any[] = [];
+        if (pix) movs = (await sb.from("movimentos").select("id,tipo,empresa_id,valor,data_movimento,fornecedor,descricao,cnpj_fornecedor").ilike("observacao", `%${pix}%`)).data || [];
+        const ic = pix ? (await sb.from("fin_intercompany").select("*").eq("pix_id", pix).maybeSingle()).data : null;
+        const ref = (t: string) => { const x = norm(t || ""); return /NAFS/.test(x) ? "NAFS" : /INSTITUTO/.test(x) ? "Instituto" : /DEBITO|DEBITOS/.test(x) ? "Débitos dos médicos" : /EMPREGADA|NEUZINHA|CASA/.test(x) ? "Casa" : /FESTA/.test(x) ? "Festa" : /OBRA/.test(x) ? "Obra do IDAD" : null; };
+        const nomeE = (id: string) => { const e = emps.find((x: any) => x.id === id); return e ? (e.apelido || e.nome) : null; };
+        const docE = (id: string) => so(emps.find((x: any) => x.id === id)?.cnpj || "") || null;
+        const cPag = conta(comp?.banco_pagador, comp?.pagador_agencia, comp?.pagador_conta), cRec = conta(comp?.recebedor_banco, comp?.recebedor_agencia, comp?.recebedor_conta);
+        if (ic) {
+          await registrarFluxo({ data: ic.data, hora: comp?.hora || null, valor: +ic.valor, natureza: ic.natureza, de_empresa_id: ic.de_empresa_id, de_nome: nomeE(ic.de_empresa_id), de_doc: docE(ic.de_empresa_id), de_conta: cPag,
+            para_empresa_id: ic.para_empresa_id, para_nome: nomeE(ic.para_empresa_id), para_doc: docE(ic.para_empresa_id), para_conta: cRec, referente: ref(it.legenda) || nomeE(ic.para_empresa_id),
+            texto_grupo: it.legenda || ic.descricao || null, autor_nome: it.autor_nome, pix_id: pix, comprovante_path: it.path, mov_id: ic.mov_saida_id, mov2_id: ic.mov_entrada_id, vini_item_id: it.id });
+          out.push({ item: it.id, ok: "intercompany" }); continue;
+        }
+        const m = movs[0]; if (!m) { out.push({ item: it.id, ok: false, motivo: "movimento não achado" }); continue; }
+        const saida = m.tipo !== "entrada";
+        await registrarFluxo({ data: m.data_movimento, hora: comp?.hora || null, valor: +m.valor, natureza: saida ? "pagamento" : "recebimento",
+          de_empresa_id: saida ? m.empresa_id : null, de_nome: saida ? nomeE(m.empresa_id) : (comp?.pagador_nome || m.fornecedor), de_doc: saida ? docE(m.empresa_id) : so(comp?.pagador_doc || "") || null, de_conta: cPag,
+          para_empresa_id: saida ? null : m.empresa_id, para_nome: saida ? (comp?.recebedor_nome || m.fornecedor) : nomeE(m.empresa_id), para_doc: saida ? so(comp?.recebedor_doc || "") || null : docE(m.empresa_id), para_conta: cRec,
+          referente: ref(it.legenda), texto_grupo: it.legenda || null, autor_nome: it.autor_nome, pix_id: pix, comprovante_path: it.path, mov_id: m.id, vini_item_id: it.id });
+        out.push({ item: it.id, ok: true });
+      }
+      return J({ ok: true, itens: out });
+    }
     if (b.acao === "fin_reprocessar") {   // v28: reprocessa um item do grupo FINANCEIRO (equipe técnica)
       const { data: it } = await sb.from("vini_fin_itens").select("*").eq("id", Number(b.id)).maybeSingle();
       if (!it) return J({ erro: "item não existe" }, 404);
