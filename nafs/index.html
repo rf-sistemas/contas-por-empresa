@@ -6,7 +6,7 @@
 <title>Sistema NAFS</title>
 <meta name="rf-sistema" content="NAF">
 <meta name="rf-nome" content="Sistema NAFS">
-<meta name="rf-versao" content="v4">
+<meta name="rf-versao" content="v5">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-casa" content="RF Sistemas">
 <meta name="rf-ecossistema" content="Sistema MR (CPE) — entrada pelo login do MR, banco próprio nafs-sistema">
@@ -118,6 +118,22 @@
   .nf-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;cursor:pointer;font-size:11px}
   .nf-col>div{flex:1;width:70%;display:flex;align-items:flex-end}.nf-col i{display:block;width:100%;background:#0A6CF0;border-radius:3px 3px 0 0}.nf-col i.v{background:#dc3545}
   .nf-col span{color:var(--fraco);margin-top:4px}
+  /* v5: Funcionários Cibernéticos */
+  .nf-fks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}.nf-fk{border:1px solid var(--linha);border-radius:10px;padding:8px 10px;background:var(--carta)}
+  .nf-fk small{display:block;font-size:11px;color:var(--fraco)}.nf-fk b{font-size:20px}
+  .nf-fu{border:1px solid var(--linha);border-left:4px solid #16a34a;border-radius:12px;padding:12px;background:var(--carta)}.nf-fu-t{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+  .nf-fu-r{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;padding:8px 10px;background:var(--fundo2);border-radius:10px;margin-bottom:10px}.nf-fu-r>span:not(.nf-mini){border:1px solid var(--linha);border-radius:14px;padding:2px 9px;background:var(--carta)}
+  .nf-fcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+  .nf-fc{border:1px solid #bfe5cc;background:#f1fbf4;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .nf-fc.er{border-color:#f3c2c7;background:#fdf3f4}.nf-fc.pa,.nf-fc.ag{border-color:#f3dca6;background:#fffaf0}
+  .nf-fc-t{display:flex;gap:8px;align-items:center}.nf-fc-t img{width:36px;height:36px}.nf-fc-t div{flex:1}.nf-fc-t b{display:block;font-size:14px}.nf-fc-t small{font-size:11px;color:var(--fraco)}
+  .nf-fc-t em{font-style:normal;font-size:11.5px;font-weight:700;color:#16a34a;white-space:nowrap}.nf-fc.er .nf-fc-t em{color:#dc3545}.nf-fc.pa .nf-fc-t em,.nf-fc.ag .nf-fc-t em{color:#d97706}
+  .nf-fc-d{font-size:12px;color:var(--fraco);line-height:1.4}.nf-fc-l{font-size:12.5px}.nf-fc-b{margin-top:auto}
+  [data-tema="escuro"] .nf-fc{background:#0f1f15;border-color:#1f4d2e}[data-tema="escuro"] .nf-fc.er{background:#241113;border-color:#5a2329}[data-tema="escuro"] .nf-fc.pa,[data-tema="escuro"] .nf-fc.ag{background:#261d0b;border-color:#5a4718}
+  .nf-fx{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .nf-ex{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:9px 4px;border-bottom:1px solid var(--linha2);font-size:13.5px}.nf-ex.cr{background:linear-gradient(90deg,rgba(220,53,69,.06),transparent 40%)}
+  .nf-ex-v{white-space:nowrap}.nf-ex-v.neg{color:#dc3545}.nf-ex-b{display:flex;gap:6px}
+  @media (max-width:900px){ .nf-fks{grid-template-columns:repeat(3,1fr)} } @media (max-width:560px){ .nf-fks{grid-template-columns:1fr 1fr} }
   .nf-robo{border:1px solid var(--av-bd);background:var(--av-bg);border-radius:8px;padding:8px 10px;margin:8px 0 10px;font-size:13px}
   .nf-robo.ok{border-color:var(--ok-bd);background:var(--ok-bg)}
   .nf-robo-t{display:flex;gap:6px;margin-bottom:4px}.nf-robo-t a{margin-left:auto;font-size:12px}
@@ -185,7 +201,7 @@
    Endereço: rf-sistemas.github.io/contas-por-empresa/nafs/ · banco próprio nafs-sistema.
    Versão própria: subir rf-versao + SISTEMA.versao + NAF.versao a cada entrega. O MR (../index.html) NÃO muda quando a NAFS muda.
    ========================================================================== */
-const SISTEMA = { codigo:'NAF', nome:'Sistema NAFS', versao:'v4', data:'11/12/2026', cliente:'Vinicius', casa:'RF Sistemas' };
+const SISTEMA = { codigo:'NAF', nome:'Sistema NAFS', versao:'v5', data:'11/12/2026', cliente:'Vinicius', casa:'RF Sistemas' };
 const CFG_MR = { url:'https://btbxqbozmrbbhjjpajbv.supabase.co', anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0YnhxYm96bXJiYmhqanBhamJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5NjA5NDksImV4cCI6MjEwNDUzNjk0OX0.SGX5jvB_xoxbv2nqRaEhbk1QDHsnEIVqTau5xyekVVo' };   // só para ler a sessão do login do MR (mesmo endereço)
 const MR_LOGO = 'data:image/webp;base64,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';
 let sb = null;
@@ -247,7 +263,7 @@ async function iniciar(){
    a NAFS saiu do index.html do MR e virou o próprio arquivo nafs/index.html, com versão própria (NAF). O card do MR só aponta para cá;
    o login é o mesmo (mesmo endereço, a sessão do MR vale aqui). Atualizar a NAFS não mexe no arquivo do MR nem no IDAD.
    ========================================================================== */
-const NAF = { codigo:'NAF', nome:'Sistema NAFS', versao:'v4', data:'11/12/2026',
+const NAF = { codigo:'NAF', nome:'Sistema NAFS', versao:'v5', data:'11/12/2026',
   url:'https://nxyrdhgaaivcbgqinuoh.supabase.co', anon:'sb_publishable_iqsjzkKV09IJffNCDnnU-w_QlCFe31t' };
 const NF = { sb:null, st:'off', erro:'', nivel:null, nome:'', sub:'inicio', demo:false, carregado:false, carregando:false,
   d:{ conv:[], hosp:[], anes:[], lotes:[], guias:[], pag:[], pg:[], glosas:[], rec:[], perfis:[] },
@@ -256,7 +272,7 @@ const NF = { sb:null, st:'off', erro:'', nivel:null, nome:'', sub:'inicio', demo
 /* ---------- menu (mesma organização do SiGA; o que não é da fase 1 aparece com a fase) ---------- */
 const NF_ICO_BASE = '../icones/';   // ícones 3D do ecossistema MR (mesma pasta do site)
 const NF_MENU = [
-  ['Dashboard', [['dash','Faturamento',1],['robo','Robô NAFS',1]]],
+  ['Dashboard', [['dash','Faturamento',1],['robo','Robô NAFS',1],['fisc','Funcionários Cibernéticos',1]]],
   ['Operacional', [['guias','Procedimentos (guias)',1],['agenda','Agenda',2],['mapa','Mapa cirúrgico',2],['orc','Orçamento',2]]],
   ['Financeiro', [['receb','Análise faturamento',1],['lotes','Lotes',1],['pagto','Importação de pagamentos',1],['glosa','Prazos de recurso de glosa',1],
     ['recurso','Glosas e recursos',1],['prev','Previsão de caixa',1],['entsai','Entradas, saídas e caixa',3],['vale','Vale',3]]],
@@ -284,7 +300,7 @@ function nfMestre(){ return NF.demo || NF.nivel==='mestre'; }
 const NF_NIVEL_NOME = { mestre:'dono', adm:'ADM (contratante)', financeiro:'financeiro', operador:'operador', anestesista:'anestesista', leitura:'só consulta' };
 function nfNivelNome(n){ return NF_NIVEL_NOME[n] || n || ''; }
 function nfGerencia(){ return NF.demo || NF.nivel==='mestre' || NF.nivel==='adm'; }
-function nfVe(k){ if(NF.demo || NF.nivel==='mestre') return true; if(k==='usu') return NF.nivel==='adm';
+function nfVe(k){ if(NF.demo || NF.nivel==='mestre') return true; if(k==='fisc' && !nfFiscVe()) return false; if(k==='usu') return NF.nivel==='adm';
   return !Array.isArray(NF.telas) || NF.telas.indexOf(k)>=0; }
 function nfIr(k){ NF.sub = nfItem(k) && nfVe(k) ? k : 'inicio'; NF.sel = {}; render(); window.scrollTo(0,0); }
 
@@ -396,7 +412,7 @@ function telaNaf(){
   if(!it) return nfCasca(nfInicio());
   let corpo;
   if(it[2]>1) corpo = nfEmBreve(it);
-  else corpo = ({ dash:nfTelaDash, robo:nfTelaRobo, guias:nfTelaGuias, receb:nfTelaReceb, lotes:nfTelaLotes, pagto:nfTelaPagto, glosa:nfTelaGlosa,
+  else corpo = ({ dash:nfTelaDash, robo:nfTelaRobo, fisc:nfTelaFisc, guias:nfTelaGuias, receb:nfTelaReceb, lotes:nfTelaLotes, pagto:nfTelaPagto, glosa:nfTelaGlosa,
     recurso:nfTelaRecursos, prev:nfTelaPrev, conv:nfTelaConv, hosp:nfTelaHosp, anes:nfTelaAnes, usu:nfTelaUsu }[it[0]] || nfTelaDash)();
   return nfCasca(corpo, it);
 }
@@ -406,7 +422,7 @@ function nfCasca(corpo, it){
   return '<div class="nf2">'+(it ? '<div class="nf-trilha"><button class="nf-bt g" onclick="nfIr(\'inicio\')">‹ Voltar</button><span>'+esc(it[3])+' › <b>'+esc(it[1])+'</b></span>'+(NF.carregando?' <span class="nf-mini">atualizando…</span>':'')+'<button class="nf-bt g" style="margin-left:auto" onclick="nfCarregar()">⟳ Atualizar</button></div><h1 class="nf-h1">'+esc(it[1])+'</h1>' : '')+corpo+'</div>'+
     '<div class="nf-selo2">'+NAF.codigo+' '+NAF.versao+' · banco próprio da NAFS'+(NF.nivel?' · '+esc(nfNivelNome(NF.nivel)):'')+(NF.demo?' · <b style="color:#d97706">MODO EXEMPLO — dados fictícios</b>':'')+'</div>';
 }
-const NF_SECOES = { Dashboard:'visão geral do dinheiro e o que o robô encontrou', Financeiro:'faturamento, pagamentos, glosas e caixa', Operacional:'procedimentos, agenda e mapa cirúrgico',
+const NF_SECOES = { Dashboard:'visão geral do dinheiro, o que o robô encontrou e os fiscais de cada área', Financeiro:'faturamento, pagamentos, glosas e caixa', Operacional:'procedimentos, agenda e mapa cirúrgico',
   'Clínico':'pacientes e fichas anestésicas', Cooperativa:'produção e extrato da cooperativa', 'Relatórios':'relatórios no formato do SiGA', Cadastros:'convênios, hospitais, anestesistas e acessos' };
 const NF_ORDEM = ['Dashboard','Financeiro','Operacional','Cadastros','Cooperativa','Clínico','Relatórios'];
 function nfCartoes(){
@@ -415,6 +431,7 @@ function nfCartoes(){
   const pv = nfPrevDados(), pv30 = Object.keys(pv.s).sort().slice(0,1).reduce((s,k)=>s+pv.s[k].v,0);
   return {
     dash:['gest','Faturado, recebido e pendente', ()=>[['din','R$ '+nfK(som(ab))+' pendente'], venc.length && ['al', 'R$ '+nfK(som(venc))+' vencido', 1]]],
+    fisc:['ia','Fiscais de cada área e exceções', ()=>{ if(!NF.rob.robos && !NF.rob.carregando) setTimeout(nfRobCarregar,0); return nfRobResumo(); }],
     robo:['ia','O que precisa de atenção', ()=>[av.length ? ['al', q(av.length,'aviso agora','avisos agora'), 1] : ['ok','nada pendente'], ['doc','sem dado de paciente']]],
     receb:['rep','Recebíveis guia a guia', ()=>[['doc', q(ab.length,'guia em aberto','guias em aberto')], venc.length && ['al', q(venc.length,'vencida','vencidas'), 1]]],
     lotes:['nf','Lotes enviados aos convênios', ()=>[['doc', q(NF.d.lotes.length,'lote','lotes')], ['cal', q(NF.d.lotes.filter(l=>!l.enviado_em).length,'a enviar','a enviar')]]],
@@ -520,6 +537,137 @@ function nfTelaRobo(){ const av = nfAvisos();
     '<li>Avisar no WhatsApp da NAFS, todo dia de manhã, as glosas que vencem e as guias atrasadas (depende do número do robô).</li>'+
     '<li>Montar o rascunho do recurso de glosa com o código do motivo e o procedimento (sem dado de paciente).</li>'+
     '<li>Prever o caixa da semana e do mês por convênio.</li></ul></div>'; }
+
+/* ---------- v5 (Renato 11/12/2026: "temos que definir nossos agentes para rastrear cada área, esse sistema NAFS tem que ser rastreado minuciosamente"):
+   FUNCIONÁRIOS CIBERNÉTICOS da NAFS — 11 fiscais no modelo dos do Hospital IDAD no MR, mas tudo no banco próprio da NAFS.
+   Rodam sozinhos no banco (pg_cron): cada fiscal a cada 15 min e o Vigia a cada 5 min (função robos_rodar). Cada divergência vira EXCEÇÃO
+   (sem nome de paciente); quando o problema some do sistema, ela fecha sozinha. Tabelas: robos, robos_pulso, excecoes, robos_config.
+   "Em tratamento" e "Ignorar" exigem nota e ficam na auditoria (log_alteracoes). Veem a tela: dono, ADM e financeiro. ---------- */
+NF.rob = { robos:null, pulso:[], exc:[], cfg:{}, carregando:false, f:'abertas', robo:'', regras:false };
+function nfFiscVe(){ return NF.demo || ['mestre','adm','financeiro'].indexOf(NF.nivel)>=0; }
+async function nfRobCarregar(){
+  if(NF.rob.carregando || !nfFiscVe()) return; if(NF.demo){ nfRobDemo(); render(); return; }
+  NF.rob.carregando = true;
+  try{
+    const d7 = new Date(Date.now()-7*864e5).toISOString();
+    const [r, p, e, c] = await Promise.all([ NF.sb.from('robos').select('*').order('ordem'),
+      NF.sb.from('robos_pulso').select('*').gte('em', d7).order('em',{ascending:false}).limit(3000),
+      NF.sb.from('excecoes').select('*').or('status.neq.resolvida,resolvida_em.gte.'+d7).order('aberta_em',{ascending:false}).limit(3000),
+      NF.sb.from('robos_config').select('*').eq('id',1).maybeSingle() ]);
+    if(r.error) throw r.error;
+    Object.assign(NF.rob, { robos:r.data||[], pulso:p.data||[], exc:e.data||[], cfg:c.data||{} });
+  }catch(x){ aviso('Funcionários Cibernéticos: '+((x && x.message)||x),'erro'); NF.rob.robos = NF.rob.robos || []; }
+  NF.rob.carregando = false; render();
+}
+function nfRobMin(t){ return t ? Math.round((Date.now()-new Date(t).getTime())/60000) : null; }
+function nfRobQuando(t){ const m = nfRobMin(t); if(m==null) return 'nunca'; if(m<1) return 'agora'; if(m<60) return 'há '+m+' min'; if(m<1440) return 'há '+Math.round(m/60)+' h'; return 'há '+Math.round(m/1440)+' dia(s)'; }
+function nfRobResumo(){ const R = NF.rob; if(!R.robos) return [['ia','11 fiscais · só exceções']];
+  const ab = R.exc.filter(x=>x.status==='aberta'), cr = ab.filter(x=>x.critico);
+  return [ab.length ? ['al', ab.length+' exceção(ões) aberta(s)'+(cr.length?' · '+cr.length+' prioridade':''), 1] : ['ok','nenhuma exceção aberta'], ['doc', R.robos.filter(r=>r.ativo).length+' fiscais rodando']]; }
+function nfRobStatus(r){ const u = NF.rob.pulso.find(p=>p.robo===r.id);
+  if(!r.ativo) return ['Pausado','pa']; if(r.aguarda) return ['Aguardando dados','ag']; if(!u) return ['Nunca rodou','er'];
+  if(u.erro) return ['Erro','er']; if(nfRobMin(u.em) > r.intervalo_min*3) return ['Atrasado','er']; return ['Rodando','ok']; }
+function nfRobCard(r){ const R = NF.rob, ps = R.pulso.filter(p=>p.robo===r.id), u = ps[0], ex = R.exc.filter(x=>x.robo===r.id), ab = ex.filter(x=>x.status==='aberta').length,
+    res = ex.filter(x=>x.status==='resolvida').length, st = nfRobStatus(r);
+  return '<div class="nf-fc '+st[1]+'"><div class="nf-fc-t"><img src="'+NF_ICO_BASE+'ia.webp?v=341" alt=""><div><b>'+esc(r.nome)+'</b><small>'+esc(r.setor)+'</small></div><em>● '+st[0]+'</em></div>'+
+    '<div class="nf-fc-d">'+esc(r.descricao||'')+'</div>'+
+    (r.aguarda ? '<div class="nf-fc-l" style="color:#b45309">'+esc(r.aguarda)+'</div>' :
+      '<div class="nf-fc-l">Última rodada '+nfRobQuando(u&&u.em)+(u&&!u.erro?' · '+u.processados+' registros vistos · '+u.divergencias+' divergência(s)':'')+'</div>'+(u&&u.erro?'<div class="nf-fc-l" style="color:#dc3545">'+esc(u.erro)+'</div>':''))+
+    '<div class="nf-fc-l"><b style="color:'+(ab?'#d97706':'#16a34a')+'">'+ab+' aberta(s)</b> · '+res+' resolvida(s) em 7 dias · '+ps.length+' rodadas em 7 dias</div>'+
+    '<div class="nf-fc-b">'+(nfGerencia()?'<button class="bt g mini" onclick="nfRobPausar(\''+r.id+'\','+(!r.ativo)+')">'+(r.ativo?'⏸ Pausar':'▶ Retomar')+'</button> ':'')+
+    '<button class="bt g mini" onclick="NF.rob.robo=\''+r.id+'\';NF.rob.f=\'abertas\';render();setTimeout(()=>{const e=document.getElementById(\'nf-exc\');if(e)e.scrollIntoView({behavior:\'smooth\'})},0)">Ver exceções</button></div></div>'; }
+function nfTelaFisc(){
+  if(!nfFiscVe()) return '<div class="nf-vazio">Só o dono, o ADM e o financeiro veem os Funcionários Cibernéticos.</div>';
+  const R = NF.rob; if(!R.robos){ setTimeout(nfRobCarregar,0); return '<div class="nf-vazio">Carregando os fiscais…</div>'; }
+  const ex = R.exc, ab = ex.filter(x=>x.status==='aberta'), cr = ab.filter(x=>x.critico), tr = ex.filter(x=>x.status==='tratamento'), ig = ex.filter(x=>x.status==='ignorada');
+  const hoje = new Date(); hoje.setHours(0,0,0,0); const resH = ex.filter(x=>x.status==='resolvida' && new Date(x.resolvida_em)>=hoje).length;
+  const ok = R.robos.filter(r=>nfRobStatus(r)[1]==='ok').length, lim = +R.cfg.limite_prioridade||1000, valAb = ab.reduce((s,x)=>s+Math.abs(+x.valor||0),0);
+  const kp = (t,v,cor)=>'<div class="nf-fk"><small>'+t+'</small><b'+(cor?' style="color:'+cor+'"':'')+'>'+v+'</b></div>';
+  let h = '<p class="nf-p">Cada fiscal confere a sua área sozinho, a cada 15 minutos (o Vigia a cada 5). Cada divergência vira uma <b>exceção</b>; quando o problema é corrigido no sistema, ela fecha sozinha. Nenhuma exceção leva nome de paciente.</p>'+
+    '<div class="nf-fks">'+kp('Exceções abertas', ab.length, ab.length?'#d97706':'#16a34a')+kp('Prioridade (≥ R$ '+nfR(lim)+' ou prazo curto)', cr.length, cr.length?'#dc3545':'#16a34a')+
+    kp('Valor nas exceções abertas', 'R$ '+nfK(valAb))+kp('Em tratamento', tr.length)+kp('Resolvidas hoje', resH, '#16a34a')+kp('Fiscais rodando', ok+' de '+R.robos.length)+'</div>';
+  h += '<div class="nf-fu"><div class="nf-fu-t"><span style="font-size:24px">💉</span><div style="flex:1"><b>NAFS</b> <small>· agentes fiscais</small><div class="nf-mini">Faturamento, lotes, recebimentos, glosas, caixa, cooperativa, repasse, cadastros e auditoria</div></div>'+
+    (nfGerencia()?'<button class="bt g mini" onclick="nfRobRodar()">⟳ Rodar agora</button>':'')+'</div>'+
+    '<div class="nf-fu-r"><b>Recebe exceções e relatório:</b> <span>Renato (dono)</span><span class="nf-mini">· envio pelo WhatsApp e relatório das 7h e 19h: a combinar (só resumo, sem dado de paciente)</span></div>'+
+    '<div class="nf-fcs">'+R.robos.map(nfRobCard).join('')+'</div></div>';
+  // exceções
+  const F = [['abertas','Abertas ('+ab.length+')'],['criticas','Prioridade ('+cr.length+')'],['tratamento','Em tratamento ('+tr.length+')'],['ignoradas','Ignoradas ('+ig.length+')'],['resolvidas','Resolvidas 7 dias']];
+  let l = R.f==='abertas' ? ab : R.f==='criticas' ? cr : R.f==='tratamento' ? tr : R.f==='ignoradas' ? ig : ex.filter(x=>x.status==='resolvida');
+  if(R.robo) l = l.filter(x=>x.robo===R.robo);
+  l = l.slice().sort((a,b)=>(b.critico-a.critico) || (Math.abs(+b.valor||0)-Math.abs(+a.valor||0)));
+  const nomeR = id=>((R.robos.find(r=>r.id===id)||{}).nome||id), trata = NF.demo || ['mestre','adm','financeiro'].indexOf(NF.nivel)>=0;
+  h += '<div class="nf-pn" id="nf-exc" style="margin-top:14px"><div class="nf-pnt">EXCEÇÕES</div><div class="nf-fx">'+F.map(f=>'<button class="bt '+(R.f===f[0]?'':'g ')+'mini" onclick="NF.rob.f=\''+f[0]+'\';render()">'+f[1]+'</button>').join('')+
+    '<select onchange="NF.rob.robo=this.value;render()" style="width:auto;margin-left:auto"><option value="">Todos os fiscais</option>'+R.robos.map(r=>'<option value="'+r.id+'"'+(R.robo===r.id?' selected':'')+'>'+esc(r.nome)+'</option>').join('')+'</select></div>'+
+    (l.length ? l.slice(0,300).map(x=>'<div class="nf-ex'+(x.critico?' cr':'')+'"><div style="flex:1;min-width:220px"><div>'+(x.critico?'<b style="color:#dc3545">● </b>':'')+'<b>'+esc(x.titulo)+'</b></div>'+
+      (x.detalhe?'<div class="nf-mini" style="font-size:12.5px;margin-top:2px">'+esc(x.detalhe)+'</div>':'')+
+      '<div class="nf-mini" style="margin-top:3px">'+esc(nomeR(x.robo))+' · aberta '+nfRobQuando(x.aberta_em)+(x.prazo?' · prazo '+nfDt(x.prazo):'')+(x.status==='resolvida'?' · resolvida '+nfRobQuando(x.resolvida_em)+' ('+esc(x.resolvida_como||'')+')':'')+(x.nota?' · nota: “'+esc(x.nota)+'”':'')+'</div></div>'+
+      (x.valor!=null?'<b class="nf-ex-v'+(+x.valor<0?' neg':'')+'">R$ '+nfR(x.valor)+'</b>':'')+
+      (trata && x.status==='aberta'?'<div class="nf-ex-b"><button class="bt g mini" onclick="nfRobTratar(\''+x.id+'\',\'tratamento\')">Em tratamento</button><button class="bt g mini" onclick="nfRobTratar(\''+x.id+'\',\'ignorada\')">Ignorar</button></div>'
+        : trata && (x.status==='tratamento'||x.status==='ignorada')?'<div class="nf-ex-b"><button class="bt g mini" onclick="nfRobTratar(\''+x.id+'\',\'aberta\')">Reabrir</button></div>':'')+'</div>').join('')+(l.length>300?'<div class="nf-nada">… e mais '+(l.length-300)+'</div>':'')
+      : '<div class="nf-nada">Nada aqui. ✔</div>')+
+    '<div class="nf-mini" style="padding-top:8px">"Em tratamento" e "Ignorar" pedem uma nota e ficam na auditoria. A exceção fecha sozinha quando o problema é corrigido no sistema.</div></div>';
+  // regras
+  if(nfGerencia()){ const c = R.cfg, n = (k,t,min)=>'<label class="nf-c"><span>'+t+'</span><input type="number" id="nf-rc-'+k+'" min="'+(min||0)+'" value="'+(c[k]==null?'':c[k])+'"></label>';
+    h += '<div class="nf-pn" style="margin-top:14px"><div class="nf-pnt">REGRAS DOS FISCAIS <a href="#" style="color:#fff;float:right;font-weight:400" onclick="NF.rob.regras=!NF.rob.regras;render();return false">'+(R.regras?'esconder':'mostrar')+'</a></div>'+
+      (R.regras ? '<div class="nf-fg">'+n('limite_prioridade','Valor que vira prioridade (R$)')+n('guia_sem_lote_dias','Guia sem lote: avisar após (dias)',1)+n('lote_aberto_dias','Lote aberto: avisar após (dias)',1)+
+        n('glosa_aviso_dias','Glosa: avisar quando faltar (dias)',1)+n('glosa_critico_dias','Glosa: prioridade quando faltar (dias)')+n('recurso_rascunho_dias','Recurso em rascunho: avisar após (dias)',1)+
+        n('recurso_resposta_dias','Recurso sem resposta: avisar após (dias)',1)+n('hora_ini','Horário normal: das (h)')+n('hora_fim','até as (h)')+'</div>'+
+        '<div class="nf-fb"><button class="nf-bt c" onclick="nfRobRegras()">SALVAR REGRAS</button></div>' : '<div class="nf-mini">Prioridade a partir de R$ '+nfR(lim)+' · guia sem lote '+c.guia_sem_lote_dias+' dias · lote aberto '+c.lote_aberto_dias+' dias · glosa '+c.glosa_aviso_dias+' dias ('+c.glosa_critico_dias+' = prioridade)</div>')+'</div>'; }
+  return h;
+}
+function nfRobModal(html){ S.modal = '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal" style="max-width:520px">'+html+'</div></div>'; render(); }
+function nfRobTratar(id, st){
+  if(st==='aberta') return nfRobSalvarTrat(id, st, null);
+  nfRobModal('<h2>'+(st==='tratamento'?'Marcar em tratamento':'Ignorar esta exceção')+'</h2><p class="nf-p">'+(st==='tratamento'?'Diga o que está sendo feito.':'Diga por que este caso não é problema. O fiscal não volta a abrir enquanto a situação for a mesma.')+'</p>'+
+    '<textarea id="nf-rt-nota" rows="3"></textarea><div style="display:flex;gap:8px;margin-top:14px"><button class="bt" onclick="nfRobSalvarTrat(\''+id+'\',\''+st+'\',document.getElementById(\'nf-rt-nota\').value)">Gravar</button><button class="bt g" onclick="S.modal=null;render()">Cancelar</button></div>'); }
+async function nfRobSalvarTrat(id, st, nota){
+  if(st!=='aberta' && (!nota || nota.trim().length<5)) return aviso('Escreva a nota (pelo menos 5 letras).','erro');
+  if(NF.demo){ const x = NF.rob.exc.find(e=>e.id===id); if(x){ x.status = st; if(st!=='aberta') x.nota = nota.trim(); } S.modal = null; aviso('Gravado (exemplo).'); return; }
+  const r = await NF.sb.rpc('rob_tratar', { p_id:id, p_status:st, p_nota:nota }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  S.modal = null; aviso('Gravado (fica na auditoria).'); nfRobCarregar(); }
+async function nfRobPausar(id, ativo){
+  if(NF.demo){ const r = NF.rob.robos.find(x=>x.id===id); if(r) r.ativo = ativo; render(); return; }
+  const r = await NF.sb.rpc('rob_pausar', { p_id:id, p_ativo:ativo }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  aviso(ativo?'Fiscal retomado.':'Fiscal pausado: ele para de rodar até você retomar.'); nfRobCarregar(); }
+async function nfRobRodar(){ if(NF.demo) return aviso('No modo exemplo os fiscais não rodam.');
+  aviso('Rodando os fiscais…'); const r = await NF.sb.rpc('rob_rodar_agora'); if(r.error) return aviso('Não rodou: '+r.error.message,'erro'); aviso('Fiscais rodados agora.'); nfRobCarregar(); }
+async function nfRobRegras(){ const k = ['limite_prioridade','guia_sem_lote_dias','lote_aberto_dias','glosa_aviso_dias','glosa_critico_dias','recurso_rascunho_dias','recurso_resposta_dias','hora_ini','hora_fim'], p = {};
+  k.forEach(x=>{ const e = document.getElementById('nf-rc-'+x); if(e && e.value!=='') p[x] = Number(e.value); });
+  if(NF.demo){ Object.assign(NF.rob.cfg, p); aviso('Regras salvas (exemplo).'); return; }
+  const r = await NF.sb.rpc('rob_config_salvar', { p }); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); aviso('Regras salvas. Valem a partir da próxima rodada.'); nfRobCarregar(); }
+function nfRobDemo(){ const ag = m=>new Date(Date.now()-m*60000).toISOString(), hj = nfHoje();
+  const robos = [['producao','Fiscal da Produção','NAFS · Produção por anestesista','Guia lançada em dobro (mesmo paciente, data e convênio), guia sem anestesista e guia sem hospital'],
+    ['faturamento','Fiscal do Faturamento','NAFS · Guias','Guia pendente sem lote há mais de 10 dias, guia com valor zero e prazo de envio do convênio chegando'],
+    ['lotes','Fiscal dos Lotes','NAFS · Lotes','Lote aberto há mais de 7 dias, total do lote diferente da soma das guias, lote sem data de envio e lote vencido sem pagamento'],
+    ['recebimentos','Fiscal dos Recebimentos','NAFS · Pagamentos e conciliação','Pagamento sem guia, pagamento em dobro, soma diferente, guia paga com diferença sem glosa e guias vencidas por convênio'],
+    ['glosas','Fiscal das Glosas','NAFS · Glosas e recursos','Glosa a 5 dias do prazo (2 = prioridade), prazo perdido, glosa sem prazo, recurso parado, recurso sem resposta e glosa acima do normal'],
+    ['caixa','Fiscal do Caixa','NAFS · Previsão de caixa','Previsto na semana que não entrou, convênio atrasando além do prazo e queda do recebido'],
+    ['cooperativa','Fiscal da Cooperativa','NAFS · Cooperativa','Produção enviada à cooperativa e não paga, taxa fora do combinado e documentação pendente','Aguarda os dados da cooperativa (fase 3)'],
+    ['repasse','Fiscal do Repasse','NAFS · Repasse aos anestesistas','Repasse sem o dinheiro ter entrado, repasse fora da regra e produção paga não repassada','Aguarda os repasses aos anestesistas (fase 3)'],
+    ['cadastros','Fiscal dos Cadastros','NAFS · Cadastros','Convênio sem prazo, sem registro ANS ou CNPJ, hospital incompleto, anestesista sem CRM e duplicados'],
+    ['acessos','Fiscal dos Acessos e Alterações','NAFS · Auditoria','Valor alterado em guia enviada ou paga, exclusões, baixa manual sem documento, permissão, ação em massa e fora do horário'],
+    ['vigia','Vigia da NAFS','NAFS · Vigilância','Fiscais rodando sem atraso e sem erro, e importações vazias']].map((r,i)=>({ id:r[0], nome:r[1], setor:r[2], descricao:r[3], aguarda:r[4]||null, ativo:true, intervalo_min:r[0]==='vigia'?5:15, ordem:i }));
+  const pv = { producao:[412,3], faturamento:[412,5], lotes:[38,3], recebimentos:[121,4], glosas:[57,3], caixa:[96,1], cooperativa:[0,0], repasse:[0,0], cadastros:[71,4], acessos:[188,2], vigia:[10,0] };
+  const pulso = []; robos.forEach(r=>{ for(let k=0;k<40;k++) pulso.push({ robo:r.id, em:ag(3+k*(r.intervalo_min)), processados:pv[r.id][0], divergencias:pv[r.id][1] }); });
+  const E = (robo,tit,det,v,cr,m,pz)=>({ id:'d'+Math.random().toString(36).slice(2), robo, titulo:tit, detalhe:det, valor:v, critico:cr, status:'aberta', aberta_em:ag(m), prazo:pz||null });
+  const exc = [E('glosas','Glosa da guia 88213: prazo de recurso em 1 dia(s)','Planserv · vence '+nfDt(nfSomaDias(hj,1))+' · código 1801 (procedimento não autorizado)',4820,true,600,nfSomaDias(hj,1)),
+    E('recebimentos','Bradesco Saúde: 14 guia(s) vencida(s) sem pagamento','A mais antiga venceu em 02/10/2026 (70 dias)',38412.5,true,2900),
+    E('lotes','Lote 2026-11-UNI vencido sem pagamento há 12 dias','Unimed Feira · previsto para 29/11/2026',21960,true,1800),
+    E('acessos','Valor de guia já enviada alterado por Junior','De 1850.00 para 2450.00 em 10/12 18:42',600,true,300),
+    E('recebimentos','Pagamento em dobro: 2 lançamentos iguais em 05/12/2026','Cassi · mesmo convênio, data e valor',3120,true,900),
+    E('glosas','Glosa da guia 87990: prazo de recurso em 4 dia(s)','SulAmérica · vence '+nfDt(nfSomaDias(hj,4)),760,false,1500,nfSomaDias(hj,4)),
+    E('faturamento','Guia 90114 parada sem lote há 23 dias','Geap · atendimento 18/11/2026',1340,true,4000),
+    E('faturamento','Fechamento de Planserv em 13/12: 9 guia(s) ainda sem lote','Guias de atendimento antes de 01/12/2026 precisam ir no lote',12870,true,200,nfSomaDias(hj,2)),
+    E('producao','Guia em dobro: 2 guias do mesmo paciente, data e convênio','Guias 90231, 90232 · atendimento 03/12/2026 · Unimed Feira',3700,true,700),
+    E('producao','Guia 90410 sem anestesista','Atendimento 08/12/2026 · sem anestesista não dá para fechar a produção nem o repasse',980,false,500),
+    E('cadastros','Convênio Geap sem prazo de recurso de glosa','Sem o prazo os fiscais não conseguem avisar atraso nem glosa vencendo',null,false,5000),
+    E('cadastros','Anestesista sem CRM cadastrado','',null,false,5000),
+    E('caixa','Unimed Feira: previsto na semana não entrou','Previsto 45.300,00 · entrou 12.000,00',33300,true,400),
+    E('acessos','Alterações fora do horário por Katiane','6 alteração(ões) em 09/12 entre 23:10 e 23:42',null,false,1300)];
+  exc.push(Object.assign(E('lotes','Lote 2026-11-CAS aberto há 9 dias','Cassi · ainda não foi enviado',8450,true,3000), { status:'tratamento', nota:'Neuza conferindo as guias antes de enviar' }));
+  for(let k=0;k<6;k++) exc.push(Object.assign(E('glosas','Glosa recorrida a tempo','',500,false,9000), { status:'resolvida', resolvida_em:ag(60*k+30), resolvida_como:'corrigida no sistema' }));
+  Object.assign(NF.rob, { robos, pulso, exc, cfg:{ limite_prioridade:1000, guia_sem_lote_dias:10, lote_aberto_dias:7, glosa_aviso_dias:5, glosa_critico_dias:2, recurso_rascunho_dias:3, recurso_resposta_dias:30, hora_ini:6, hora_fim:22 } });
+}
 
 /* ---------- FINANCEIRO › ANÁLISE FATURAMENTO (recebíveis guia a guia) ---------- */
 function nfFiltrarGuias(){ const f = NF.f, b = (f.busca||'').toLowerCase();
