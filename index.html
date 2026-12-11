@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v484">
+<meta name="rf-versao" content="v485">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v484',
+  versao : 'v485',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16284,6 +16284,19 @@ function exDocOk(a, x){ const s = exSel(a); return !s || (x.exame ? x.exame===s 
 async function exlVigente(a){ const r = await sb.rpc('sala_ficha', { p_pac:a.paciente_id }), d = ((r.data||{}).docs||[]).find(x=>x.tipo==='laudo' && x.agenda_id===a.id && !x.subst && exDocOk(a, x)), E = EXL[exlK(a)]; if(d && E.ass && d.id!==E.ass.id){ E.ass = { id:d.id, texto:d.texto, crm:d.crm, nome:cmQuem(d.crm), data:d.data }; if(S.capt.laudo) render(); } }   // pode ter sido corrigido no Consultório
 async function exlCorrigir(){ const a = cmAtual(), E = EXL[exlK(a)]; if(!E || !E.ass) return; await exlVigente(a); if(!E.ass.id) return aviso('Toque em "Voltar ao exame" e abra o laudo de novo para corrigir.','erro'); E.cor = E.ass; E.ass = null; E.mod = false; E.tx = E.ini = lauLimpo(E.cor.texto); render(); const t = document.getElementById('exl-tx'); if(t) t.focus(); }
 function exlCorCancelar(){ const E = EXL[exlK(S.capt.exa)]; if(!E || !E.cor) return; exlGuardar(); if(E.tx.trim()!==E.ini.trim() && !confirm('Desistir da correção? O que foi digitado agora se perde; o laudo assinado continua como estava.')) return; E.ass = E.cor; E.cor = null; E.tx = E.ini = E.ass.texto; render(); }
+/* v485 (Renato 11/12/2026, Dr. Valdemir na sala: "toda vez que o médico faz a atualização daquele laudo o sistema já salva — toda vez ele tem que formatar; já grava a formatação"):
+   ao ASSINAR um laudo com conclusão de exame normal, o texto (com a formatação do médico) vira sozinho o padrão DELE para aquele exame — o próximo paciente já abre formatado.
+   Laudo com achado (pólipo, biópsia…) não vira padrão: o achado iria para o paciente seguinte. Nome e data do paciente viram {PACIENTE} e {DATA}. */
+const LAU_NORMAL = /conclus[ãa]o\s*:?\s*(exame\s+(endosc[oó]pico\s+)?normal|exame\s+dentro\s+d[ao]s?\s+(limites\s+d[ae]\s+)?normal)/i;
+async function lauAutoModelo(c, a, p, tx){ let x = lauLimpo(tx).trim(); if(!x || !LAU_NORMAL.test(x)) return;
+  if(a.paciente_nome) x = x.replace(new RegExp(String(a.paciente_nome).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+'),'gi'), '{PACIENTE}'); x = x.split(new Date().toLocaleDateString('pt-BR')).join('{DATA}');
+  const crm = String(p.numero), L = (S.capt.mod||[]), base = L.filter(m=>!m.prof_crm), g = base.find(m=>pacNm(String(m.texto||'').split('\n')[0])===pacNm(x.split('\n')[0])) || lauModelo(a, base, crm); if(!g) return;
+  const meu = L.find(m=>String(m.prof_crm||'')===crm && pacNm(m.nome)===pacNm(g.nome)); if(meu && String(meu.texto||'').trim()===x) return;
+  const r = meu ? await c.from('idad_modelos_texto').update({ texto:x, updated_at:new Date().toISOString() }).eq('id', meu.id).select('id,nome,texto,prof_crm,ordem').maybeSingle()
+               : await c.from('idad_modelos_texto').insert({ prof_crm:crm, nome:g.nome, tipo:'laudo', texto:x }).select('id,nome,texto,prof_crm,ordem').maybeSingle();
+  if(r.error || !r.data) return console.warn('modelo automático', r.error);
+  S.capt.mod = L.filter(m=>m.id!==r.data.id).concat(r.data); if(S.cm.modelos) S.cm.modelos[crm] = null;
+  aviso('✔ Formatação guardada: o próximo laudo de '+g.nome+' de '+cmCurto(p.nome)+' já abre assim.','ok'); }
 function exlFechar(){ const w = document.getElementById('exl-win'); if(w) w.remove(); }
 async function exlGravar(){ const a = cmAtual(), E = EXL[exlK(a)], meu = ehMedicoRestrito(), em = meu ? '' : val('exl-em').trim().toLowerCase(), se = meu ? '' : document.getElementById('exl-se').value, er = t => { const e = document.getElementById('exl-er'); if(e) e.textContent = t; const b = document.getElementById('exl-ok'); if(b) b.disabled = false; };
   if(!meu && (!em || !se)) return er('Preencha o login e a senha do médico.'); document.getElementById('exl-ok').disabled = true; let c = null;
@@ -16295,6 +16308,7 @@ async function exlGravar(){ const a = cmAtual(), E = EXL[exlK(a)], meu = ehMedic
     const r = await c.from('idad_prontuario').insert({ paciente_id:a.paciente_id||null, paciente_reg:P.prontuario||null, agenda_id:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo:'laudo', titulo:(tx.split('\n').map(x=>x.trim()).filter(Boolean)[0]||'LAUDO').slice(0,120), texto:tx, dados: Object.assign(E.cor ? { sala:true, corrige:E.cor.id } : { sala:true }, exSel(a) ? { exame:exSel(a) } : {}), procedimento:exProc(a)||null, origem:'mr' }).select('id,data').maybeSingle();
     if(r.error || !r.data) return er('Não gravou: '+((r.error&&r.error.message)||'sem retorno'));
     rsSalaFim(exlK(a)); const cor = !!E.cor; E.cor = null; E.ass = { id:r.data.id, texto:tx, crm:String(p.numero), nome:p.nome, data:r.data.data }; exlFechar(); aviso((cor?'Correção assinada por ':'Laudo assinado por ')+p.nome+' e gravado.','ok');
+    try{ await lauAutoModelo(c, a, p, tx); }catch(x){ console.warn('modelo automático', x); }   /* v485 */
     if(!a.atend_fim && a.status!=='atendido'){ const now = new Date().toISOString(), up = { atend_fim:now, atualizado_em:now }; if(!a.atend_inicio) up.atend_inicio = now; if(a.status!=='chegou'){ up.status = 'chegou'; up.chegou_em = a.chegou_em||now; } const u = await sb.from('agenda').update(up).eq('id', a.id).select('id').maybeSingle(); if(!u.error && u.data) Object.assign(a, up); }
     render();
   }catch(e){ er('Não gravou: '+(e.message||e)); } finally{ if(c && !meu) try{ await c.auth.signOut({ scope:'local' }); }catch(e){} } }
