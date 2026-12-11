@@ -8,7 +8,7 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v487">
+<meta name="rf-versao" content="v488">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v487',
+  versao : 'v488',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6009,14 +6009,26 @@ const OS_SETORES = [['3','COMPRAS'],['CON','CONSULTÓRIOS'],['DUP','DUPLEX SCAN'
 const OS_ATEND = ['Assistencial','Ocupacional','Cortesia','Retorno'];
 const OS_TPATD = [['','— escolha —'],['04','04 - Consulta'],['23','23 - Exame'],['05','05 - Exame ambulatorial'],['03','03 - Outras terapias'],['07','07 - Pequena cirurgia'],['22','22 - Telessaúde']];
 const OS_SAIDA = [['','—'],['1','1 - Retorno'],['2','2 - Retorno com SADT'],['3','3 - Referência'],['4','4 - Internação'],['5','5 - Alta'],['6','6 - Óbito']];
+/* v488 (Renato 11/12/2026: "quando as meninas pegam o paciente na fila para cobrar, na ficha/lançamento têm que lançar o procedimento — mas na fila já tem o procedimento;
+   não tem por que criar de novo, deve descer com essas informações da fila para tudo"): agendamento sem item (os que vieram da agenda do Smart, ou o "O que vai fazer" da fila)
+   acha o procedimento pelo NOME e a OS já abre com ele (código, valor do convênio, médico). Preferência: item com preço neste convênio; particular usa o código "P…".
+   Consulta sem nome reconhecido → consulta padrão do convênio (tissCobr troca para o código do plano, ex.: Planserv 00014302). Continua editável. */
+function agItemFila(a){ if(!a) return null; const I = (S.tiss||{}).itens||[]; if(!I.length) return null; const N = t => pacNm(String(t||'')).replace(/\s+/g,' ').trim();
+  let t = a.fila_vai ? String(a.fila_vai).replace(/^CONSULTA\s*·\s*/i,'') : ''; if(!t && /^Smart \d+\/\d+:/.test(a.obs||'')) t = String(a.obs).split(' · ')[1]||''; t = N(t);
+  const part = a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago', temPreco = i => (S.tiss.precos||[]).some(x=>x.operadora_id===a.operadora_id && x.item_id===i.id);
+  const nota = i => (temPreco(i)?4:0) + (part ? (/^P/i.test(i.codigo||'')?2:0) : (/^P/i.test(i.codigo||'')?0:2)) + (String(i.tabela||'')==='00'?1:0);
+  if(t.length>=4){ let C = I.filter(i=>i.tipo==='proc' && N(i.descricao)===t); if(!C.length && t.length>=15) C = I.filter(i=>i.tipo==='proc' && N(i.descricao).indexOf(t)===0);
+    if(C.length) return C.sort((x,y)=>nota(y)-nota(x))[0].id; }
+  if(a.tipo==='consulta' && !part){ const c = tissItCod('22','10101012'); return c ? tissCobr(a.operadora_id, c.id) : null; }
+  return null; }
 function osItensDe(a){ const g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form;
   if(gf) return [...(gf.procs||[]), ...(gf.desps||[])].map(x=>({ itemId:x.itemId, qtd:x.qtd||1, valor:x.valor, red:x.red||1, stExe:'Executado', setor:'CON', profId:gf.profId||a.profissional_id, senha:gf.senha||'', auto:x.auto }));
-  if(!a.item_id) return [];
+  const iid = a.item_id || agItemFila(a); if(!iid) return [];   // v488
   const part = a.pagamento && a.pagamento!=='convenio';
-  if(part && a.status!=='atendido' && !a.pago){ const c = agConvCod(a), tx = pctTaxas(c, a.item_id, a.data, a.profissional_id), n = agTotal(a, a.item_id);   // v398
-    if(tx.length && n!=null){ const t = tx.reduce((s,x)=>s+x.v*(+x.k.qtd||1),0), v = ehHon(tissIt(a.item_id)) && n<=t ? (a.valor!=null && +a.valor>t ? tissN(+a.valor-t) : null) : a.valor!=null && +a.valor>t && +a.valor<n ? tissN(+a.valor-t) : tissN(n-t), b = { stExe:'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'' };
-      return [Object.assign({ itemId:a.item_id, qtd:1, valor:v, auto:v===tissN(n-t) }, b)].concat(tx.map(x=>Object.assign({ itemId:x.k.pacote_id, qtd:+x.k.qtd||1, valor:x.v, auto:true, pacDe:a.item_id }, b))); } }
-  return [{ itemId:a.item_id, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, a.item_id, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'', auto:!part }]; }
+  if(part && a.status!=='atendido' && !a.pago){ const c = agConvCod(a), tx = pctTaxas(c, iid, a.data, a.profissional_id), n = agTotal(a, iid);   // v398
+    if(tx.length && n!=null){ const t = tx.reduce((s,x)=>s+x.v*(+x.k.qtd||1),0), v = ehHon(tissIt(iid)) && n<=t ? (a.valor!=null && +a.valor>t ? tissN(+a.valor-t) : null) : a.valor!=null && +a.valor>t && +a.valor<n ? tissN(+a.valor-t) : tissN(n-t), b = { stExe:'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'' };
+      return [Object.assign({ itemId:iid, qtd:1, valor:v, auto:v===tissN(n-t) }, b)].concat(tx.map(x=>Object.assign({ itemId:x.k.pacote_id, qtd:+x.k.qtd||1, valor:x.v, auto:true, pacDe:iid }, b))); } }
+  return [{ itemId:iid, qtd:1, valor: part ? (a.valor!=null?+a.valor:null) : tissPreco(a.operadora_id, iid, a.data), stExe: a.status==='atendido'?'Executado':'Pendente', setor:'CON', profId:a.profissional_id, senha:a.aut_senha||'', auto:!part }]; }
 function osDeAgenda(a, p){ const o = a.os || {}, g = a.guia_id ? S.tiss.guias.find(x=>x.id===a.guia_id) : null, gf = g && g.dados && g.dados.form || {};
   return { id:a.id, execAg:a.profissional_id||'', os_numero:a.os_numero, status:a.status, guia_id:a.guia_id, pago:a.pago, resta:agResta(a), data:a.data, hora:agHM(a.hora),
     urg:o.urg||'N', atend:o.atend||'Assistencial', goper:o.goper||gf.numeroGuiaOperadora||a.aut_numero||'', dataAut:o.dataAut||gf.dataAut||'', valSenha:o.valSenha||gf.validadeSenha||a.aut_validade||'',   /* v242: autorização da Agenda de exames */ rn:o.rn||'N', tipoCons:o.tipoCons||'1', tipoConsM:!!o.tipoConsM, solProfId:o.solProfId||'', hIni:o.hIni||agHM(a.hora)||'', hFim:o.hFim||'', grauPart:o.grauPart||'12', codProfOp:o.codProfOp||'', valCart:o.valCart||String(p.dt_val||p.conv_validade||'').slice(0,10), ppFech: a.pp_fechamento_id||null, conv: a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : a.pagamento && a.pagamento!=='convenio' ? 'p:'+a.pagamento : (a.operadora_id||''),
