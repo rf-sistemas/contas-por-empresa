@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v493">
-<meta name="rf-afeta" content="vinicius">
+<meta name="rf-versao" content="v494">
+<meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v493',
+  versao : 'v494',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15568,7 +15568,7 @@ function cmTextosHtml(a){ const C = S.cm, L = cmTxtModelos();
   return h; }
 function cmTxtTrocar(x, tipo, nome){ const C = S.cm, t = document.getElementById('cm-txt'), atual = t ? t.value.trim() : '', pad = cmPadrao(cmAtual()||{}, 'atestado').trim();
   if(atual && atual!==pad && atual!==String(x||'').trim() && !confirm('Trocar o texto atual por "'+nome+'"?')) return false;
-  C.txt.textos = x; C.txtTipo = tipo; cmAtRedesenha(); return true; }
+  C.txt.textos = x; C.txtTipo = tipo; C.txtModNome = nome||null; cmAtRedesenha(); return true; }   // v494: guarda de qual modelo veio o texto
 function cmTxtEscolhe(v){ const C = S.cm, a = cmAtual()||{}; if(!v) return;
   if(v.slice(0,3)==='mt:'){ const m = cmTxtMods().find(x=>x.id===v.slice(3)); if(m) cmTxtTrocar(cmTxtPreenche(m.texto, a), m.tipo||'atestado', m.nome); return; }
   if(v==='_ates') return cmTxtTrocar(cmPadrao(a,'atestado'), 'atestado', 'Atestado médico');
@@ -15586,7 +15586,14 @@ const cmEhHoje = d => new Date(d).toLocaleDateString('pt-BR')===new Date().toLoc
 function cmTxtPreenche(t, a){ return String(t||'').split('{PACIENTE}').join(a.paciente_nome||'________________').split('{IDADE}').join(cmTxtIdade()).split('{DATA}').join(new Date().toLocaleDateString('pt-BR')); }
 async function cmTxtSalvarModelo(){ const C = S.cm, p = cmProf(), t = document.getElementById('cm-txt'); if(!p || !t) return; let x = t.value; if(!x.trim()) return aviso('O texto está vazio.','erro');
   const a = cmAtual()||{}; if(a.paciente_nome) x = x.split(a.paciente_nome).join('{PACIENTE}'); x = x.split(new Date().toLocaleDateString('pt-BR')).join('{DATA}');
-  const nome = (prompt('Nome do modelo (aparece na lista "Atestado / Texto"):', (x.split('\n')[0]||'').trim().slice(0,60))||'').trim(); if(!nome) return;
+  /* v494 (Dr. Valdemir 11/12/2026, "as atualizações não estão ficando salvas"): ele abria "Orientação Valdemir/fibra", ajustava e salvava; o nome sugerido era a 1ª linha
+     ("ORIENTAÇÃO") e virava um modelo NOVO — o que ele usa continuava com o texto antigo. Agora, se o texto veio de um modelo dele, o OK atualiza esse mesmo modelo. */
+  const cur = C.txtModNome ? cmTxtMods().find(m=>m.prof_crm===String(p.numero) && m.nome.toLowerCase()===String(C.txtModNome).toLowerCase()) : null;
+  if(cur && confirm('Atualizar o seu modelo "'+cur.nome+'" com o texto que está na tela?\n\nOK = atualizar "'+cur.nome+'"\nCancelar = gravar com outro nome')){
+    const u = await sb.from('idad_modelos_texto').update({ texto:x, updated_at:new Date().toISOString() }).eq('id', cur.id).select('id').maybeSingle();
+    if(u.error || !u.data) return aviso('Não gravou o modelo: '+((u.error&&u.error.message)||'sem permissão'),'erro');
+    C.modelos[p.numero] = null; await cmModelosCarregar(); aviso('✔ Modelo "'+cur.nome+'" atualizado. Da próxima vez já abre assim.'); cmAtRedesenha(); return; }
+  const nome = (prompt('Nome do modelo (aparece na lista "Atestado / Texto"):', cur ? '' : (x.split('\n')[0]||'').trim().slice(0,60))||'').trim(); if(!nome) return;
   const ex = cmTxtMods().find(m=>m.prof_crm===String(p.numero) && m.nome.toLowerCase()===nome.toLowerCase());
   if(ex && !confirm('Já existe o modelo "'+ex.nome+'". Substituir pelo texto atual?')) return;
   const r = ex ? await sb.from('idad_modelos_texto').update({ texto:x, tipo:C.txtTipo||'atestado', updated_at:new Date().toISOString() }).eq('id', ex.id)
