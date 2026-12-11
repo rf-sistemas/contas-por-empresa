@@ -35,9 +35,9 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--preto);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
   a{color:var(--ouro-claro)}
-  .wrap{max-width:1600px;margin:0 auto;padding:0 14px 60px}
+  .wrap{max-width:1320px;margin:0 auto;padding:0 14px 60px}
   header.top{background:var(--carvao);border-bottom:1px solid var(--linha);position:sticky;top:0;z-index:40}
-  .topin{max-width:1600px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .topin{max-width:1320px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .marca{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--texto)}
   .marca span{font-size:12px;color:var(--fraco)}
   .quem{text-align:right;font-size:12px;color:var(--fraco)}.quem b{display:block;color:var(--texto);font-size:13px}
@@ -126,6 +126,52 @@
   @media (max-width:900px){ .nf{grid-template-columns:1fr} .nf-lado nav{display:flex;flex-wrap:wrap;gap:2px} .nf-mg:not(.on) {display:inline-block} .nf-cards,.nf-g2{grid-template-columns:1fr 1fr} .nf-meses{grid-template-columns:repeat(7,1fr)} .nf-cont{padding:12px} }
   @media (max-width:560px){ .nf-cards,.nf-g2{grid-template-columns:1fr} }
 
+  /* v336/v337: cartão de acesso padrão do MR (mrCard) — modelo da Joana: vidro claro, borda verde-água, ícone 3D, indicadores com ícone */
+  .mrcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;margin-bottom:24px}
+  .mrc{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:150px;padding:18px 16px 18px 18px;border:2px solid #5fd4e0;border-radius:26px;cursor:pointer;text-align:left;font:inherit;color:#0b1f3a;overflow:hidden;
+    background:linear-gradient(135deg,#ffffff 0%,#f2fbfe 45%,#dff4fb 100%);box-shadow:0 8px 22px rgba(0,150,200,.14),inset 0 0 0 3px rgba(255,255,255,.7);transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+  .mrc:hover{transform:translateY(-3px);border-color:#22c3d6;box-shadow:0 14px 30px rgba(0,150,200,.24),inset 0 0 0 3px rgba(255,255,255,.7)}
+  .mrc:active{transform:translateY(0) scale(.985)}
+  .mrc:focus-visible{outline:3px solid #0a6cf0;outline-offset:3px}
+  .mrc-onda{position:absolute;left:0;right:0;bottom:0;width:100%;height:30px;pointer-events:none}
+  .mrc-ic{flex:0 0 84px;height:84px;border-radius:24px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;
+    background:linear-gradient(160deg,#e6fbfd,#c9eefa);border:2px solid #5fd4e0;box-shadow:0 8px 18px rgba(0,140,200,.22),inset 0 2px 0 #fff;transition:transform .2s ease}
+  .mrc-ic>span{width:58px;height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#c3ecfb,#9fdcf5);box-shadow:0 4px 10px rgba(0,120,190,.25),inset 0 2px 0 rgba(255,255,255,.8)}
+  .mrc-ic svg{width:40px;height:40px}
+  .mrc:hover .mrc-ic{transform:rotate(-4deg) scale(1.05)}
+  .mrc-div{align-self:stretch;width:2px;margin:10px 2px;border-radius:2px;background:linear-gradient(180deg,rgba(95,212,224,0),#9fe0ea,rgba(95,212,224,0));position:relative;z-index:1}
+  .mrc-tx{flex:1;min-width:0;position:relative;z-index:1;display:flex;flex-direction:column;gap:5px}
+  .mrc-tx b{display:block;font-size:19px;line-height:1.2;font-weight:800;color:#0b1f3a;margin-bottom:2px}
+  .mrc-ic.rico>span{width:66px;height:66px;background:linear-gradient(160deg,#e9f8ff,#c4e8fb)} .mrc-ic.rico svg{width:58px;height:58px;filter:drop-shadow(0 3px 4px rgba(0,90,170,.25))}
+  @media (max-width:600px){ .mrc-ic.rico>span{width:56px;height:56px} .mrc-ic.rico svg{width:48px;height:48px} }
+  .mrc-foto{flex:0 0 112px;height:112px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;transition:transform .2s ease}
+  .mrc-foto img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,70,140,.18))}
+  .mrc-foto.jn img{mix-blend-mode:multiply;filter:none}
+  .mrc:hover .mrc-foto{transform:scale(1.05) rotate(-2deg)}
+  @media (max-width:600px){ .mrc-foto{flex-basis:84px;height:84px} }
+  .mrc-cap{font-size:14.5px;line-height:1.3;color:#4a5d75;font-weight:600;margin:-2px 0 2px}
+  .mrc-li{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.3;color:#3a4a5e}
+  .mrc-li .mrc-mi{flex:0 0 18px;color:#1a73e8}
+  .mrc-li:nth-of-type(3) .mrc-mi{color:#12a37a}
+  .mrc-li.al{color:#c62828;font-weight:700}.mrc-li.al .mrc-mi{color:#e53935}
+  .mrc-tag{font-style:normal;font-size:10.5px;font-weight:800;background:#fff4cc;color:#7a5a00;border-radius:6px;padding:1px 6px;vertical-align:3px}
+  .mrc-seta{position:relative;z-index:1;flex:0 0 44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#0a5bd0;
+    background:linear-gradient(160deg,#ffffff,#d7f1fb);box-shadow:0 4px 10px rgba(0,120,190,.2);transition:transform .18s}
+  .mrc:hover .mrc-seta{transform:translateX(3px)}
+  body.escuro .mrc,html.escuro .mrc{color:#0b1f3a}
+  @media (max-width:600px){ .mrcs{grid-template-columns:1fr;gap:12px} .mrc{min-height:124px;padding:14px 12px;gap:12px;border-radius:22px} .mrc-ic{flex-basis:72px;height:72px;border-radius:20px} .mrc-ic>span{width:50px;height:50px;border-radius:14px} .mrc-ic svg{width:34px;height:34px} .mrc-tx b{font-size:16.5px} .mrc-li{font-size:13px} .mrc-seta{flex-basis:36px;height:36px} }
+  @media (prefers-reduced-motion:reduce){ .mrc,.mrc-ic,.mrc-seta{transition:none} .mrc:hover,.mrc:hover .mrc-ic,.mrc:hover .mrc-seta{transform:none} }
+  .secao{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--linha);padding-bottom:8px;margin:6px 0 14px}
+  .secao b{color:var(--ouro);letter-spacing:2px;font-size:15px}
+  .secao span{color:var(--fraco);font-size:13px}
+  .mrc.nf-fase{opacity:.62}.mrc.nf-fase:hover{opacity:.85}
+  .nf2{margin-top:14px}
+  .nf-topo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 6px}.nf-topo .nf-busca{margin-left:auto;max-width:320px}
+  .nf2 .nf-trilha{gap:10px;font-size:13px;margin-bottom:4px}
+  .nf-selo2{font-size:11px;color:var(--fraco);text-align:center;margin:18px 0}
+  body[data-tema="escuro"] .mrc{filter:brightness(.92)}
+  .nf2 .mrcs{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))} @media (max-width:600px){ .nf2 .mrcs{grid-template-columns:1fr} }
+
 </style>
 </head>
 <body>
@@ -196,13 +242,14 @@ async function iniciar(){
    ========================================================================== */
 const NAF = { codigo:'NAF', nome:'Sistema NAFS', versao:'v2', data:'11/12/2026',
   url:'https://nxyrdhgaaivcbgqinuoh.supabase.co', anon:'sb_publishable_iqsjzkKV09IJffNCDnnU-w_QlCFe31t' };
-const NF = { sb:null, st:'off', erro:'', nivel:null, nome:'', sub:'dash', demo:false, carregado:false, carregando:false,
+const NF = { sb:null, st:'off', erro:'', nivel:null, nome:'', sub:'inicio', demo:false, carregado:false, carregando:false,
   d:{ conv:[], hosp:[], anes:[], lotes:[], guias:[], pag:[], pg:[], glosas:[], rec:[], perfis:[] },
   f:{ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, filtros:true, sel:{}, menu:'', ano:new Date().getFullYear(), mesSel:0 };
 
 /* ---------- menu (mesma organização do SiGA; o que não é da fase 1 aparece com a fase) ---------- */
+const NF_ICO_BASE = '../icones/';   // ícones 3D do ecossistema MR (mesma pasta do site)
 const NF_MENU = [
-  ['Dashboard', [['dash','Faturamento',1],['robo','Robô NAFS · avisos',1]]],
+  ['Dashboard', [['dash','Faturamento',1],['robo','Robô NAFS',1]]],
   ['Operacional', [['guias','Procedimentos (guias)',1],['agenda','Agenda',2],['mapa','Mapa cirúrgico',2],['orc','Orçamento',2]]],
   ['Financeiro', [['receb','Análise faturamento',1],['lotes','Lotes',1],['pagto','Importação de pagamentos',1],['glosa','Prazos de recurso de glosa',1],
     ['recurso','Glosas e recursos',1],['prev','Previsão de caixa',1],['entsai','Entradas, saídas e caixa',3],['vale','Vale',3]]],
@@ -224,7 +271,7 @@ function nfPorId(lista, id){ return lista.find(x=>x.id===id) || null; }
 function nfNome(lista, id){ const x = nfPorId(lista, id); return x ? x.nome : '—'; }
 function nfEdita(){ return NF.demo || ['mestre','adm','financeiro','operador'].indexOf(NF.nivel)>=0; }
 function nfMestre(){ return NF.demo || NF.nivel==='mestre'; }
-function nfIr(k){ const it = nfItem(k); if(!it) return; NF.sub = k; NF.sel = {}; render(); window.scrollTo(0,0); }
+function nfIr(k){ NF.sub = nfItem(k) ? k : 'inicio'; NF.sel = {}; render(); window.scrollTo(0,0); }
 
 /* ---------- cálculo do recebível de cada guia ---------- */
 function nfCalc(g){
@@ -330,25 +377,68 @@ function telaNaf(){
   if(NF.st==='off'){ setTimeout(nfEntrar, 0); }
   if(NF.st!=='ok') return nfCasca('<div class="nf-vazio">'+(NF.st==='erro' ? '<b>Não entrou no Sistema NAFS.</b><br>'+esc(NF.erro)+'<br><br><button class="bt" onclick="NF.st=\'off\';nfEntrar()">Tentar de novo</button>' : 'Entrando no Sistema NAFS com o seu login do MR…')+'</div>');
   if(NF.carregando && !NF.carregado) return nfCasca('<div class="nf-vazio">Carregando dados da NAFS…</div>');
-  const it = nfItem(NF.sub) || nfItem('dash'), fase = it[2];
+  const it = nfItem(NF.sub);
+  if(!it) return nfCasca(nfInicio());
   let corpo;
-  if(fase>1) corpo = nfEmBreve(it);
+  if(it[2]>1) corpo = nfEmBreve(it);
   else corpo = ({ dash:nfTelaDash, robo:nfTelaRobo, guias:nfTelaGuias, receb:nfTelaReceb, lotes:nfTelaLotes, pagto:nfTelaPagto, glosa:nfTelaGlosa,
     recurso:nfTelaRecursos, prev:nfTelaPrev, conv:nfTelaConv, hosp:nfTelaHosp, anes:nfTelaAnes, usu:nfTelaUsu }[it[0]] || nfTelaDash)();
   return nfCasca(corpo, it);
 }
+/* v2 (Renato 11/12/2026: "em vez de os botões serem lateralizados, será nesse modelo"): tela inicial em CARTÕES por seção,
+   no mesmo modelo dos cartões do Hospital IDAD (ícone 3D, título, subtítulo, 2 linhas e seta). Dentro de cada tela, "‹ NAFS" volta. */
 function nfCasca(corpo, it){
-  const busca = (NF.menu||'').toLowerCase();
-  const menu = NF_MENU.map(g=>{ const its = g[1].filter(i=>!busca || i[1].toLowerCase().indexOf(busca)>=0 || g[0].toLowerCase().indexOf(busca)>=0);
-    if(!its.length) return ''; const aberto = busca || (it && it[3]===g[0]);
-    return '<div class="nf-mg'+(aberto?' on':'')+'"><div class="nf-mgt" onclick="nfIr(\''+its[0][0]+'\')">'+esc(g[0])+'</div>'+(aberto ? its.map(i=>'<a href="#" class="'+(NF.sub===i[0]?'on':'')+(i[2]>1?' fx':'')+'" onclick="nfIr(\''+i[0]+'\');return false">'+esc(i[1])+(i[2]>1?' <small>fase '+i[2]+'</small>':'')+'</a>').join('') : '')+'</div>'; }).join('');
-  return '<div class="nf">'+
-    '<aside class="nf-lado"><div class="nf-logo">🩺 <b>NAFS</b><small>Núcleo de Anestesiologia<br>de Feira de Santana</small></div>'+
-      '<input class="nf-busca" placeholder="🔎 Buscar menu…" value="'+esc(NF.menu||'')+'" oninput="NF.menu=this.value;render();setTimeout(()=>{const e=document.querySelector(\'.nf-busca\');if(e){e.focus();e.setSelectionRange(99,99);}},0)">'+
-      '<nav>'+menu+'</nav>'+
-      '<div class="nf-selo">'+NAF.codigo+' '+NAF.versao+' · banco próprio da NAFS'+(NF.demo?'<br><b style="color:#d97706">MODO EXEMPLO — dados fictícios</b>':'')+(NF.nivel?'<br>nível: '+esc(NF.nivel):'')+'</div></aside>'+
-    '<section class="nf-cont">'+(it ? '<div class="nf-trilha">'+esc(it[3])+' › <b>'+esc(it[1])+'</b>'+(NF.carregando?' <span class="nf-mini">atualizando…</span>':'')+'<button class="nf-bt g" style="margin-left:auto" onclick="nfCarregar()">⟳ Atualizar</button></div><h1 class="nf-h1">'+esc(it[1])+'</h1>' : '')+corpo+'</section></div>';
+  return '<div class="nf2">'+(it ? '<div class="nf-trilha"><button class="nf-bt g" onclick="nfIr(\'inicio\')">‹ NAFS</button><span>'+esc(it[3])+' › <b>'+esc(it[1])+'</b></span>'+(NF.carregando?' <span class="nf-mini">atualizando…</span>':'')+'<button class="nf-bt g" style="margin-left:auto" onclick="nfCarregar()">⟳ Atualizar</button></div><h1 class="nf-h1">'+esc(it[1])+'</h1>' : '')+corpo+'</div>'+
+    '<div class="nf-selo2">'+NAF.codigo+' '+NAF.versao+' · banco próprio da NAFS'+(NF.nivel?' · nível '+esc(NF.nivel):'')+(NF.demo?' · <b style="color:#d97706">MODO EXEMPLO — dados fictícios</b>':'')+'</div>';
 }
+const NF_SECOES = { Dashboard:'visão geral do dinheiro e o que o robô encontrou', Financeiro:'faturamento, pagamentos, glosas e caixa', Operacional:'procedimentos, agenda e mapa cirúrgico',
+  'Clínico':'pacientes e fichas anestésicas', Cooperativa:'produção e extrato da cooperativa', 'Relatórios':'relatórios no formato do SiGA', Cadastros:'convênios, hospitais, anestesistas e acessos' };
+const NF_ORDEM = ['Dashboard','Financeiro','Operacional','Cadastros','Cooperativa','Clínico','Relatórios'];
+function nfCartoes(){
+  const gs = NF.d.guias.map(g=>[g, nfCalc(g)]), ab = gs.filter(x=>x[1].saldo>0 && x[0].status!=='cancelada'), venc = gs.filter(x=>x[1].sit==='vencida');
+  const glA = NF.d.glosas.filter(x=>x.status==='aberta').map(x=>nfGlosaCalc(x)), av = nfAvisos(), q = (n,a,b)=>n+' '+(n===1?a:b), som = l=>l.reduce((s,x)=>s+x[1].saldo,0);
+  const pv = nfPrevDados(), pv30 = Object.keys(pv.s).sort().slice(0,1).reduce((s,k)=>s+pv.s[k].v,0);
+  return {
+    dash:['gest','Faturado, recebido e pendente', ()=>[['din','R$ '+nfK(som(ab))+' pendente'], venc.length && ['al', 'R$ '+nfK(som(venc))+' vencido', 1]]],
+    robo:['ia','O que precisa de atenção', ()=>[av.length ? ['al', q(av.length,'aviso agora','avisos agora'), 1] : ['ok','nada pendente'], ['doc','sem dado de paciente']]],
+    receb:['rep','Recebíveis guia a guia', ()=>[['doc', q(ab.length,'guia em aberto','guias em aberto')], venc.length && ['al', q(venc.length,'vencida','vencidas'), 1]]],
+    lotes:['nf','Lotes enviados aos convênios', ()=>[['doc', q(NF.d.lotes.length,'lote','lotes')], ['cal', q(NF.d.lotes.filter(l=>!l.enviado_em).length,'a enviar','a enviar')]]],
+    pagto:['tiss','Demonstrativo e baixa automática', ()=>{ const n = NF.d.pag.filter(p=>!p.conciliado).length; return [['doc','XML TISS ou planilha'], n ? ['al', q(n,'pagamento a conciliar','pagamentos a conciliar'), 1] : ['ok','tudo conciliado']]; }],
+    glosa:['pin','Vencimento do recurso', ()=>{ const v = glA.filter(x=>x.sit==='vencido').length, a = glA.filter(x=>x.sit==='avencer').length; return [['cal', q(a,'glosa a vencer','glosas a vencer')], v && ['al', q(v,'vencida','vencidas'), 1]]; }],
+    recurso:['cc','Recursos enviados e respostas', ()=>[['doc', q(NF.d.rec.filter(r=>r.status==='enviado').length,'aguardando resposta','aguardando resposta')], ['din','R$ '+nfK(NF.d.rec.reduce((s,r)=>s+Number(r.valor_recuperado||0),0))+' recuperado']]],
+    prev:['fin','O que deve entrar', ()=>[['din','R$ '+nfK(pv.atras)+' atrasado', pv.atras>0], ['cal','R$ '+nfK(pv30)+' no próximo mês']]],
+    entsai:['din','Entradas, saídas e caixa', null], vale:['calc','Vales dos anestesistas', null],
+    guias:['med','Guias de procedimento', ()=>[['doc', q(NF.d.guias.length,'guia','guias')], ['pes','paciente só por código']]],
+    agenda:['agenda','Agenda de procedimentos', null], mapa:['conc','Mapa cirúrgico do dia', null], orc:['calc','Orçamentos particulares', null],
+    pac:['pac','Cadastro do paciente', null], ficha:['nf','Ficha anestésica digital', null], aval:['med','Avaliação pré-anestésica', null],
+    coop:['conc','Produção e boletins', null], coopext:['din','Extrato da cooperativa', null], rel:['print','Relatórios do SiGA', null],
+    conv:['conv','Prazos de pagamento e recurso', ()=>{ const f = NF.d.conv.filter(c=>c.ativo!==false && (c.prazo_pagamento_dias==null || c.prazo_recurso_glosa_dias==null)).length; return [['doc', q(NF.d.conv.length,'convênio','convênios')], f ? ['al', q(f,'sem prazo','sem prazo'), 1] : ['ok','prazos completos']]; }],
+    hosp:['tv','Onde a NAFS atende', ()=>[['doc', q(NF.d.hosp.length,'hospital/clínica','hospitais e clínicas')]]],
+    anes:['pac','Equipe da NAFS', ()=>[['pes', q(NF.d.anes.filter(a=>a.ativo!==false).length,'anestesista ativo','anestesistas ativos')]]],
+    usu:['param','Nível de cada login', ()=>[['pes','mesmo login do MR'], ['ok','só o mestre altera']]], cir:['med','Cirurgiões', null]
+  };
+}
+function nfCard(i, C){ const c = C[i[0]] || ['gest','',null]; let l = null;
+  if(i[2]>1) l = [['cal','entra na fase '+i[2]], ['doc','por enquanto no SiGA']]; else { try{ l = c[2] ? c[2]() : null; }catch(e){ l = null; } }
+  l = (l||[]).filter(Boolean).slice(0,2);
+  return '<button type="button" class="mrc'+(i[2]>1?' nf-fase':'')+'" onclick="nfIr(\''+i[0]+'\')"><span class="mrc-foto"><img src="'+NF_ICO_BASE+c[0]+'.webp?v=341" alt="" onerror="this.parentNode.style.visibility=\'hidden\'"></span><span class="mrc-div"></span>'+
+    '<span class="mrc-tx"><b>'+esc(i[1])+(i[2]>1?' <em class="mrc-tag">fase '+i[2]+'</em>':'')+'</b><span class="mrc-cap">'+esc(c[1])+'</span>'+
+    l.map(x=>'<span class="mrc-li'+(x[2]?' al':'')+'">'+nfMini(x[0])+'<span>'+esc(x[1])+'</span></span>').join('')+'</span>'+
+    '<span class="mrc-seta"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'+
+    '<svg class="mrc-onda" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 80 C120 70 220 40 400 20 L400 80 Z" fill="url(#nfOnda)"/></svg></button>'; }
+function nfMini(k){ const P = { doc:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/>', cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>', al:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>', pes:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+    din:'<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.8"/>' };
+  return '<svg class="mrc-mi" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(P[k]||P.doc)+'</g></svg>'; }
+function nfInicio(){ const C = nfCartoes(), busca = (NF.menu||'').toLowerCase();
+  let h = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="nfOnda" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7fe3e8" stop-opacity=".15"/><stop offset=".6" stop-color="#3fd0dc" stop-opacity=".45"/><stop offset="1" stop-color="#5ab8f0" stop-opacity=".6"/></linearGradient></defs></svg>'+
+    '<div class="nf-topo"><div><h1 class="nf-h1" style="margin:0">NAFS</h1><span class="nf-mini">Núcleo de Anestesiologia de Feira de Santana</span></div><input class="nf-busca" placeholder="🔎 Buscar tela…" value="'+esc(NF.menu||'')+'" oninput="NF.menu=this.value;render();setTimeout(()=>{const e=document.querySelector(\'.nf-busca\');if(e){e.focus();e.setSelectionRange(99,99);}},0)"></div>'+
+    (busca ? '' : nfRoboFaixa());
+  NF_ORDEM.forEach(g=>{ const grp = NF_MENU.find(x=>x[0]===g); if(!grp) return;
+    const its = grp[1].filter(i=>!busca || i[1].toLowerCase().indexOf(busca)>=0 || g.toLowerCase().indexOf(busca)>=0 || ((C[i[0]]||[])[1]||'').toLowerCase().indexOf(busca)>=0);
+    if(!its.length) return;
+    h += '<div class="secao"><b>'+esc(g.toUpperCase())+'</b><span>'+esc(NF_SECOES[g]||'')+'</span></div><div class="mrcs">'+its.map(i=>nfCard(i, C)).join('')+'</div>'; });
+  return h; }
 function nfEmBreve(it){ return '<div class="nf-vazio"><b>'+esc(it[1])+'</b> entra na <b>fase '+it[2]+'</b> do Sistema NAFS.<br>Por enquanto continua no SiGA. A fase 1 é o dinheiro parado (Financeiro e Dashboard).</div>'; }
 
 /* ---------- componentes no estilo das telas do SiGA ---------- */
