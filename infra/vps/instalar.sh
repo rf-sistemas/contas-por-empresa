@@ -3,7 +3,7 @@
 # Rodar UMA vez como root:   bash instalar.sh
 # - cria o usuário de sistema mrbkp (sem login) e a pasta /var/backups/mr (só root e mrbkp);
 # - instala o cliente PostgreSQL 17 e o GnuPG (gratuitos);
-# - gera um token próprio desta VPS e MOSTRA na tela para o Renato colar no Supabase (MR_VPS_BACKUP_TOKEN);
+# - gera um token próprio desta VPS (fica só nela) e mostra apenas a IMPRESSÃO DIGITAL (SHA-256) dele — não é segredo;
 # - agenda: cópia a cada hora (minuto 23) e limpeza do que tiver mais de 48 h (cópias horárias) / 5 semanas (semanais);
 # - faz o diagnóstico da VPS para o estudo da réplica contínua (IPv6 até o banco, CPU, memória, disco).
 # Não mexe em nenhum outro serviço da VPS (robôs do MR e da RF continuam como estão).
@@ -92,10 +92,9 @@ echo "== 5/5 Diagnóstico da VPS (para o estudo da réplica contínua)"
 } | tee "$BASE/diagnostico.txt"
 echo
 echo "================================================================================"
-echo " PRONTO. Falta 1 passo: copie a linha abaixo e cole no Supabase quando o Claude"
-echo " pedir o segredo MR_VPS_BACKUP_TOKEN (é a senha desta VPS para o backup)."
+echo " PRONTO. Mande ao Claude uma foto desta tela (não tem senha nenhuma):"
 echo
-echo "   $TOKEN"
+echo "   IMPRESSAO DIGITAL DA VPS: $(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
 echo
-echo " Depois, mande ao Claude uma foto ou cópia do DIAGNÓSTICO acima (não tem senha)."
+echo " e o DIAGNÓSTICO acima. O Claude cadastra a impressão digital e o backup horário começa."
 echo "================================================================================"
