@@ -39,3 +39,7 @@ A cada push no `main`, o GitHub Actions (`guarda-publicacao`) confere as regras 
 A regra do `rf-base` passa a valer a partir da **CPE v495** e da **NAF v9**.
 
 **Publicar só depois da guarda:** quando o Pages estiver configurado em *Settings > Pages > Source: GitHub Actions*, o site passa a ser publicado **somente** pelo job `publicar`, e só se a guarda aprovar. Assim, uma publicação errada nunca chega ao ar. Enquanto estiver em *Deploy from a branch*, a guarda age logo depois da publicação.
+
+
+## Publicação pelo GitHub Actions (12/12/2026)
+O GitHub Pages publica só pelo workflow `guarda-publicacao`. Uma versão só vai ao ar depois que a guarda aprova.
