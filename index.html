@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v503">
-<meta name="rf-base" content="v502">
+<meta name="rf-versao" content="v504">
+<meta name="rf-base" content="v503">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v503',
+  versao : 'v504',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -1810,7 +1810,7 @@ async function limparNome(chave){
   aviso('Destino removido. Os lançamentos já apontados continuam como estão.','ok');
 }
 
-function fecharModal(){ S.modal=null; render(); }
+function fecharModal(){ if(typeof osSujo==='function' && osSujo() && !osPodeSair()) return; S.modal=null; render(); }   // v504: não fecha a OS sem gravar sem perguntar
 function abrirModal(html){ S.modal = '<div class="modalbg" onclick="if(event.target===this)fecharModal()"><div class="modal">'+html+'</div></div>'; render(); }
 
 /* --- lançamento --- */
@@ -6494,7 +6494,15 @@ function osNovoItem(){ // v153: F3 abre linha em branco (azul) e põe o cursor n
   _osMenu = 'itens'; pacDesenhar(_pacReg.id);
   const i = vazio<0 ? _osEd.itens.length-1 : vazio; setTimeout(()=>{ const e = document.getElementById('os-cod-'+i); if(e){ e.focus(); e.scrollIntoView({block:'center'}); } }, 30); }
 document.addEventListener('keydown', e=>{ if(e.key!=='F3' || !document.getElementById('pc-tabs') || _pacTela!=='os') return; e.preventDefault(); osNovoItem(); });
-function osAbrir(aid, pid){ const a = _pacOS.lista.find(x=>x.id===aid); if(!a) return; _pacOS.sel = aid; _osEd = osDeAgenda(a, _pacReg); _osEd._pid = pid; _osMenu = 'itens'; pacDesenhar(pid); }
+/* v504 (Poly: "dá F5 e não grava a OS"; Renato: "evitar passar sem gravar a OS"): assinatura do que foi gravado; ao fechar a janela, trocar de OS
+   ou recarregar a página com algo não gravado, o MR pergunta antes. O F5 é pego antes do navegador (nunca recarrega com a OS aberta). */
+function osSig(e){ if(!e) return ''; return JSON.stringify(['conv','goper','guia','cid','indClin','dataAut','valSenha','profId','medTxt','obs','data','hora'].map(k=>String(e[k]==null?'':e[k]))
+  .concat((e.itens||[]).filter(x=>x && x.itemId).map(x=>[x.itemId, x.qtd, x.valor, x.senha||''].join('|')))); }
+function osMarcaGravada(){ if(typeof _osEd!=='undefined' && _osEd) _osEd._sig = osSig(_osEd); }
+function osSujo(){ const e = typeof _osEd!=='undefined' ? _osEd : null; if(!e || e.guia_id || !document.getElementById('pc-tabs') || _pacTela!=='os' || !document.getElementById('os-gravar')) return false;
+  if(e._sig == null) return !e.id && (e.itens||[]).some(x=>x && x.itemId); return osSig(e)!==e._sig; }
+function osPodeSair(){ return !osSujo() || confirm('A OS tem alterações que NÃO foram gravadas.\n\nOK = sair sem gravar (perde o que foi digitado)\nCancelar = voltar para gravar (F5 ou Gravar OS)'); }
+function osAbrir(aid, pid){ if(_osEd && _osEd.id!==aid && !osPodeSair()) return; const a = _pacOS.lista.find(x=>x.id===aid); if(!a) return; _pacOS.sel = aid; _osEd = osDeAgenda(a, _pacReg); _osEd._pid = pid; osMarcaGravada(); _osMenu = 'itens'; pacDesenhar(pid); }
 function osConvMudou(){ const e = _osEd, opId = convOpId(e.conv); if(!e.guia_id) e.guia = '';
   e.itens.forEach(x=>{ if(!x.codDig) return; const o = S.tiss.itens.find(q=>q.codigo===x.codDig && q.tabela==='22') || S.tiss.itens.find(q=>q.codigo===x.codDig); if(o) x.itemId = o.id; x.codDig = ''; });   // v395: outro convênio, outro Cód. Conv
   const b = convBalcao(e._convA) && convBalcao(e.conv); e._convA = e.conv; if(!b && e.conv){ e.itens = e.itens.filter(x=>!x.pacDe); e.itens.forEach(x=>{ if(x.itemId){ x.valor = osPreco(x); x.auto = true; } }); for(let i=e.itens.length-1;i>=0;i--) osPacotes(i); }   // v397: trocou o convênio ou virou particular → valor da tabela nova; à vista ↔ cartão não mexe
@@ -6617,6 +6625,12 @@ function osSolDe(e){ const fora = String(e.medTxt||'').trim().toUpperCase();
 async function osGravar0(quieto){ if(document.getElementById('osag-win')) return false;
   const e = _osEd, p = _pacReg;
   if(!e.conv) return aviso('Escolha o convênio ou o particular.','erro'), false;
+  /* v504 (Renato 14/12/2026: "os campos em amarelo são obrigatórios, passou e gerou pendência; a Poly coloca e o sistema não salva"):
+     1) convênio em que a Guia é igual ao G. Oper. (Planserv): o número digitado em qualquer um dos dois vale para os dois — não se perde mais;
+     2) ao gravar a OS do convênio, se faltar algum campo amarelo, o MR avisa na hora o que falta (a guia não sai sem eles). */
+  if(!convPP(e.conv) && osGuiaRegra(e)==='goper' && !e.guia_id){ const g = String(e.goper||'').trim(), n = String(e.guia||'').trim(); if(!g && n) e.goper = n; else if(g) e.guia = g; }
+  if(!quieto && convOpId(e.conv) && !convPP(e.conv) && e.itens.some(x=>x.itemId) && !e.guia_id){ let falta = []; try{ falta = osFaltaAut(e); }catch(er){}
+    if(falta.length && !confirm('ATENÇÃO — faltam campos obrigatórios (em amarelo) para a guia do convênio:\n\n• '+falta.join('\n• ')+'\n\nSem eles a guia não sai e o atendimento fica pendente no faturamento.\n\nOK = gravar assim mesmo (vai ficar pendente)\nCancelar = voltar e preencher')) return false; }
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId || e.execAg; if(m){ e.profId = m; osExecGuarda(e); } }   // v190; v464: médico de fora usa o executante da marcação: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
@@ -6647,7 +6661,7 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
       const k = (S.ag.ppart = S.ag.ppart||[]).find(y=>y.item_id===x.itemId); if(k) k.valor = v; else S.ag.ppart.push({ item_id:x.itemId, valor:v }); }); }
   const a = r.data, i = _pacOS.lista.findIndex(x=>x.id===a.id); if(i>=0) _pacOS.lista[i] = a; else _pacOS.lista.unshift(a);
   const j = S.ag.lista.findIndex(x=>x.id===a.id); if(j>=0) S.ag.lista[j] = a; else S.ag.lista.push(a);
-  _pacOS.sel = a.id; _osEd = osDeAgenda(a, p); _osEd._pid = p.id;
+  _pacOS.sel = a.id; _osEd = osDeAgenda(a, p); _osEd._pid = p.id; osMarcaGravada();   // v504
   if(!quieto) aviso('✔ OS nº '+a.os_numero+' gravada.');
   osMedSolGuardar(e);   // v210: médico de fora digitado com CRM fica cadastrado
   osBaixaKit(a.id);   // v207: exame executado → saída do kit da farmácia (uma vez por OS)
@@ -8116,10 +8130,11 @@ function camArquivo(){ const inp = _cam.input; camFechar(); if(!inp) return; inp
    Com a janela do paciente aberta o F5 nunca recarrega a página (não perde o que foi digitado). */
 document.addEventListener('keydown', e=>{
   if(e.key!=='F5' || e.ctrlKey || e.metaKey) return;
+  if(typeof _osEd!=='undefined' && _osEd && document.getElementById('os-gravar') && !document.getElementById('pc-tabs')){ e.preventDefault(); const g = document.getElementById('os-gravar'); if(!g.disabled) g.click(); return; }   // v504: OS aberta fora da ficha também grava
   const bt = document.getElementById('pc-salvar');
   if(_pacTela==='os' && document.getElementById('pc-tabs')){ e.preventDefault(); const g = document.getElementById('os-gravar'); if(g && !g.disabled) g.click(); return; }   // OS fechada (guia em lote) não tem o botão: F5 não faz nada
   if(bt){ e.preventDefault(); if(!bt.disabled) bt.click(); return; }
-});
+}, true);   // v504: fase de captura — o F5 chega aqui antes de qualquer campo ou lista aberta
 document.addEventListener('keydown', e=>{ if(e.key!=='F8' || !document.getElementById('pc-tabs') || _pacTela!=='os' || !_osEd) return; e.preventDefault(); osImprimirAbrir(); });
 /* v500 (Polyana/Renato 14/12/2026: "como no Smart, F11 para saber quem criou aquele procedimento"): mostra quem criou o atendimento/OS, quando, a origem,
    e cada alteração (quem, quando, o que mudou). Lê do registro protegido (cpe_auditoria) pela função cpe_agenda_historico — só para quem vê a agenda. */
@@ -16539,7 +16554,7 @@ function exlAuto(a){ const E = EXL[exlK(a)], K = S.capt, pr = S.tiss.profs.find(
    O texto fica só na memória da tela até assinar (nada de dado clínico salvo no PC). ===== */
 const EXL = {};   // agenda_id → { tx, ass:{texto,crm,nome,data} }
 function exlSujo(){ return Object.keys(EXL).some(k=>!EXL[k].ass && String(EXL[k].tx||'').trim()!==String(EXL[k].ini||'').trim()); }
-window.addEventListener('beforeunload', e=>{ if(S.user && exlSujo()){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e=>{ if(S.user && (exlSujo() || (typeof osSujo==='function' && osSujo()))){ e.preventDefault(); e.returnValue = ''; } });   // v504: OS não gravada também
 function exlPad(a){ return (exProc(a)||'LAUDO').toUpperCase()+'\n\n'; }
 async function exlAbrir(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); if(!a) return; S.cm.sel = a.id; if(!EXL[exlK(a)]) EXL[exlK(a)] = { tx:exlPad(a), ini:exlPad(a) }; K.laudo = true; render(); scrollTo(0,0); await exlRascLer(a);
   if(!K.mod){ const r = await sb.from('idad_modelos_texto').select('id,nome,texto,prof_crm,ordem').eq('ativo',true).eq('tipo','laudo').order('ordem'); K.mod = r.error ? [] : (r.data||[]); exlGuardar(); exlAuto(a); if(K.laudo) render(); }
@@ -16973,7 +16988,7 @@ async function agReceberSalvar(){
     const up = { data:q.data.agenda }, ins = { data:q.data.receb||[] }, movs = q.data.lancado ? [1] : [];
     const i = S.ag.lista.findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = up.data;
     if(typeof _osEd!=='undefined' && _osEd && _osEd.id===a.id && _pacReg){ const pid = _osEd._pid, men = _osMenu;   // v220: a OS aberta passa a mostrar "Atendido · Pago" na hora
-      _osEd = osDeAgenda(up.data, _pacReg); _osEd._pid = pid; _osMenu = men;
+      _osEd = osDeAgenda(up.data, _pacReg); _osEd._pid = pid; osMarcaGravada(); _osMenu = men;
       const k = (_pacOS.lista||[]).findIndex(x=>x.id===a.id); if(k>=0) _pacOS.lista[k] = up.data; }
     if(S.rc.carregado) S.rc.lista = S.rc.lista.concat(ins.data||[]);
     if(S.rc.agPend) S.rc.agPend = S.rc.agPend.filter(x=>x.id!==a.id).concat(agResta(up.data) ? [up.data] : []);
