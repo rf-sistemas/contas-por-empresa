@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v514">
-<meta name="rf-base" content="v513">
+<meta name="rf-versao" content="v515">
+<meta name="rf-base" content="v514">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v514',
+  versao : 'v515',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11720,7 +11720,7 @@ function telaIdadTiss(){
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'), lt = S.tiss.guias.filter(g=>g.status==='no_lote');
   h += '<div class="card"><div class="kpis">'+kpi('Guias abertas', String(ab.length))+kpi('A faturar', brl(ab.reduce((s,g)=>s+(+g.valor_total||0),0)))+
     kpi('Em lote', String(lt.length))+kpi('Lotes gerados', String(S.tiss.lotes.length))+kpi('Convênios ativos', String(S.tiss.ops.filter(o=>o.ativo).length))+'</div></div>';
-  const abas = [['fluxo','🔀 Fluxo por convênio'],['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['retorno','↩ Retorno do plano'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
+  const abas = [['fluxo','🔀 Fluxo por convênio'],['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['retorno','↩ Retorno do plano'],['reenvio','↻ Reenvio'+(rvGuias().length?' ('+rvGuias().length+')':'')],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
   // v181: passo a passo do faturamento (a Sandra não estava entendendo por onde sai o XML)
   const passos = [['guias','1','Guia','gerada na OS'],['prefat','2','Pré-Fatura','convênio + período'],['fatura','3','Fatura','junta as pré-faturas'],['exportar','4','Exportar XML','gera o arquivo para a operadora']];
   h += '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+passos.map((x,i)=>'<button onclick="S.tiss.aba=\''+x[0]+'\';render()" style="flex:1;min-width:150px;display:flex;gap:8px;align-items:center;text-align:left;cursor:pointer;border-radius:10px;padding:8px 10px;border:1px solid '+(S.tiss.aba===x[0]?'#0a6cf0':'var(--linha)')+';background:'+(S.tiss.aba===x[0]?'#e8f1ff':'transparent')+';color:var(--texto)">'+
@@ -11734,6 +11734,7 @@ function telaIdadTiss(){
   else if(S.tiss.aba==='exportar') h += exTela();
   else if(S.tiss.aba==='pasta') h += psTela();
   else if(S.tiss.aba==='retorno') h += rtTela();   // v510
+  else if(S.tiss.aba==='reenvio') h += rvTela();   // v515
   else if(S.tiss.aba==='lotes') h += tissTelaLotes();
   else if(S.tiss.aba==='pp') h += ppTela();
   else if(S.tiss.aba==='conv') h += tissTelaConv();
@@ -12836,15 +12837,16 @@ async function rtImportar(inp){
         paciente_nome: g ? g.paciente_nome : a ? a.paciente_nome : null, tipo_guia: g ? g.tipo : a ? (a.tipo==='consulta'?'consulta':'sadt') : (/consulta/i.test(r.tipo)?'consulta':null),
         valor: valores[n]!=null ? tissN(valores[n]) : g ? +g.valor_total : null, motivo: grupos[n].join(' | '), arquivo_path: path })); });
     if(novos.length){ const ins = await sb.from('tiss_retornos').insert(novos).select(); if(ins.error) throw ins.error; S.tiss.retornos = (ins.data||[]).concat(S.tiss.retornos||[]); }
-    if(lt){ const rec = /RECUSAD/i.test(r.sit||''), t = r.tot||{};   // v512: o que o plano devolveu fica no lote (conciliação enviado × plano)
-      await rtLoteRet(lt, { ret_lote_plano: r.lote||null, ret_situacao: rec ? 'recusado' : (t.glo>0 || Object.keys(grupos).length ? 'glosa' : 'aceito'),
+    const recTot = /RECUSAD/i.test(r.sit||'') && !/PARCIAL/i.test(r.sit||'');   // v515: "recusado parcialmente" não é o lote inteiro
+    if(lt){ const rec = recTot, t = r.tot||{};   // v512: o que o plano devolveu fica no lote (conciliação enviado × plano)
+      await rtLoteRet(lt, { ret_lote_plano: r.lote||null, ret_situacao: rec ? 'recusado' : /PARCIAL/i.test(r.sit||'') || (!t.glo && Object.keys(grupos).length && !r.tot) ? 'parcial' : (t.glo>0 || Object.keys(grupos).length ? 'glosa' : 'aceito'),
         ret_informado: t.inf!=null ? tissN(t.inf) : +lt.valor_total, ret_glosado: rec ? +lt.valor_total : t.glo!=null ? tissN(t.glo) : tissN(Object.keys(valores).reduce((a,k)=>a+valores[k],0)),
         ret_liberado: rec ? 0 : t.lib!=null ? tissN(t.lib) : undefined, ret_guias: t.n || undefined }); }
     _rt.fat = fat ? fat.id : ''; _rt.sit = 'abertos';
     const n = Object.keys(grupos).length, semErro = doLote.length - n;
     aviso('Lote '+(r.lote||'?')+(lt?'':' (enviado pelo Smart)')+(r.sit?' · '+r.sit:'')+': '+n+' guia(s) não liberada(s)'+(novos.length<n?' ('+(n-novos.length)+' já estavam importadas)':'')+
-      (lt && /RECUSAD/i.test(r.sit) && semErro>0 ? '. O lote inteiro foi recusado: as outras '+semErro+' guias voltam no "Refazer lote".' : '.'), novos.length ? 'ok' : 'erro');
-    if(lt && lt.status==='gerado' && /RECUSAD/i.test(r.sit||'')) setTimeout(()=>rtLiberarPend(lt.id), 400);   // v514: lote recusado não serve mais — já oferece liberar para o lote novo
+      (lt && recTot && semErro>0 ? '. O lote inteiro foi recusado: as outras '+semErro+' guias também vão no lote novo.' : lt && !recTot && n ? '. Recusa parcial: o resto do lote foi aceito; só essas guias vão para um lote novo.' : '.'), novos.length ? 'ok' : 'erro');
+    if(lt && lt.status==='gerado' && n) setTimeout(()=>rtLiberarPend(lt.id), 400);   // v515: total → lote inteiro; parcial → só as guias com erro   // v514: lote recusado não serve mais — já oferece liberar para o lote novo
   }catch(e){ aviso('Não importou o retorno: '+(e.message||e),'erro'); }
   _rt.importando = false; render();
 }
@@ -12885,7 +12887,12 @@ async function rtLiberarLote(loteId){   // v513: lote recusado volta para corre�
     l.status = 'substituido';
     const b = await sb.from('tiss_guias').update({ status:'aberta', lote_id:null, atualizado_em:new Date().toISOString() }).eq('lote_id', loteId).eq('status','no_lote').select(); if(b.error) throw b.error;
     (b.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
-    aviso('✔ Lote '+l.numero_lote+' liberado: '+(b.data||[]).length+' guia(s) abertas para correção.'); return true;
+    const sem = (b.data||[]).filter(g=>!(S.tiss.retornos||[]).some(r=>r.guia_id===g.id && r.situacao!=='aceita' && r.situacao!=='reenviada'));   // v515: guia sem erro do lote recusado também vai para o Reenvio
+    if(sem.length){ const fat = S.tiss.faturas.find(f=>ftGuias(f.id).some(x=>x.id===sem[0].id));
+      const ins = await sb.from('tiss_retornos').insert(sem.map(g=>({ fatura_id: fat ? fat.id : null, lote_id: l.id, lote_numero: String(l.numero_lote), lote_situacao: 'RECUSADO', guia_id: g.id, numero_guia: g.numero_guia_prestador,
+        paciente_nome: g.paciente_nome, tipo_guia: g.tipo, valor: +g.valor_total, motivo: 'Lote recusado pelo plano — sem erro nesta guia; vai no lote novo', situacao: 'corrigida' }))).select();
+      if(!ins.error) S.tiss.retornos = (ins.data||[]).concat(S.tiss.retornos||[]); }
+    aviso('✔ Lote '+l.numero_lote+' liberado: '+(b.data||[]).length+' guia(s) abertas para correção — veja a aba ↻ Reenvio.'); return true;
   }catch(e){ aviso('Não liberou o lote: '+(e.message||e),'erro'); return false; } }
 /* v514 (Renato 14/12/2026: "o plano só aceita um XML; os pendentes têm que voltar para ser criado um novo lote"): lote RECUSADO volta inteiro
    (rtLiberarLote: o lote vira substituído e não sai mais); lote ACEITO com guias recusadas/glosadas: só essas guias saem do lote e ficam abertas para
@@ -12899,7 +12906,7 @@ async function rtLiberarPend(loteId){
   const b = await sb.from('tiss_guias').update({ status:'aberta', lote_id:null, atualizado_em:new Date().toISOString() }).in('id', gs.map(g=>g.id)).eq('lote_id', loteId).eq('status','no_lote').select();
   if(b.error) return aviso('Não liberou: '+b.error.message,'erro');
   (b.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
-  aviso('✔ '+(b.data||[]).length+' guia(s) liberada(s). Corrija e gere o lote novo em Exportar XML.'); render(); }
+  aviso('✔ '+(b.data||[]).length+' guia(s) liberada(s). Elas estão na aba ↻ Reenvio: corrija e gere o lote novo ali.'); render(); }
 async function rtIrErro(id){
   const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return;
   let g = x.guia_id ? S.tiss.guias.find(q=>q.id===x.guia_id) : null; const mots = String(x.motivo||'').split(' | ');
@@ -12923,7 +12930,7 @@ async function rtSit(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id);
 async function rtObs(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return; const r = await sb.from('tiss_retornos').update({ obs:v||null, atualizado_em:new Date().toISOString() }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); x.obs = v; }
 /* v512 (Renato 14/12/2026: "saber entre o que enviamos do XML nosso e o que o plano aceitou/descontou/glosou"): CONCILIAÇÃO por lote —
    enviado pelo MR (guias e R$ do XML) × o que o plano devolveu (situação, protocolo, glosado, liberado) e a diferença. "Ver guias" abre guia por guia. */
-const RT_LS = { aceito:['Aceito','#047857'], glosa:['Aceito com glosa','#d97706'], recusado:['Recusado','#dc2626'] };
+const RT_LS = { aceito:['Aceito','#047857'], glosa:['Aceito com glosa','#d97706'], parcial:['Recusa parcial','#d97706'], recusado:['Recusado','#dc2626'] };
 function rtConcHtml(){
   const lts = S.tiss.lotes.filter(l=>!l.teste || true).filter(l=>{ if(!_rt.fat) return true; const f = S.tiss.faturas.find(x=>x.id===_rt.fat); return f && (ftLotes(f.id).some(y=>y.id===l.id) || (S.tiss.retornos||[]).some(r=>r.lote_id===l.id && r.fatura_id===f.id)); })
     .filter(l=>!_rt.tipo || (_rt.tipo==='consulta' ? l.tipo_guia==='consulta' : l.tipo_guia!=='consulta'));
@@ -12958,6 +12965,84 @@ function rtConcHtml(){
     '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Tipo</th><th style="text-align:right">Enviado</th><th>Situação no plano</th><th style="text-align:right">Glosado</th><th style="text-align:right">Liberado</th><th style="text-align:right">Diferença</th><th></th></tr></thead><tbody>'+linhas+
     '<tr style="border-top:2px solid var(--linha);font-weight:800"><td colspan="3">Total (sem os lotes refeitos)</td><td style="text-align:right">'+brl(T.env)+'</td><td>'+(T.pend?'<small style="font-weight:400;color:var(--fraco)">aguardando '+brl(T.pend)+'</small>':'')+'</td><td style="text-align:right;color:#dc2626">'+brl(T.gl)+'</td><td style="text-align:right;color:#047857">'+brl(T.li)+'</td><td></td><td></td></tr></tbody></table></div>';
 }
+/* v515 (Renato 14/12/2026: "deveria ir para um local onde eu pudesse ver todos e daí gerar em lote ou em unidade"): ABA REENVIO — todas as guias que o
+   plano devolveu e já saíram do XML antigo (estão abertas de novo), com o erro, se já foram corrigidas, e os botões para gerar o lote novo com as marcadas
+   ou só com uma. Gera um lote por convênio/contrato + tipo de guia (regra do XML) e marca o retorno como "Reenviada". */
+var _rv = { marc:{}, gerando:false };
+function rvGuias(){ const R = S.tiss.retornos||[]; if(!R.length) return [];
+  const ids = new Set(R.filter(r=>r.guia_id && r.situacao!=='aceita' && r.situacao!=='reenviada').map(r=>r.guia_id));
+  return S.tiss.guias.filter(g=>ids.has(g.id) && g.status==='aberta'); }
+function rvRet(g){ return (S.tiss.retornos||[]).filter(r=>r.guia_id===g.id && r.situacao!=='aceita' && r.situacao!=='reenviada'); }
+async function rvGerar(soId){
+  const l = rvGuias().filter(g=>soId ? g.id===soId : _rv.marc[g.id]); if(!l.length) return aviso('Marque as guias que vão no lote novo.','erro');
+  const pend = l.filter(g=>rvRet(g).some(r=>r.situacao==='pendente'));
+  if(pend.length && !confirm(pend.length+' guia(s) ainda estão como "Pendente" (não marcadas como corrigidas):\n'+pend.map(g=>'• '+g.numero_guia_prestador+' '+g.paciente_nome).join('\n')+'\n\nGerar o lote assim mesmo?')) return;
+  const semPf = l.filter(g=>!pfAtiva(g.pre_fatura_id)); if(semPf.length) return aviso(semPf.length+' guia(s) estão fora de pré-fatura. Coloque na pré-fatura antes.','erro');
+  const grupos = {}; l.forEach(g=>{ const k = g.contrato_id+'|'+g.tipo; (grupos[k] = grupos[k]||[]).push(g.id); });
+  if(!confirm('Gerar '+Object.keys(grupos).length+' lote(s) novo(s) com '+l.length+' guia(s) ('+brl(l.reduce((a,g)=>a+(+g.valor_total||0),0))+')?\nO arquivo sai com número novo para enviar ao plano.')) return;
+  _rv.gerando = true; render(); const feitos = [];
+  try{ for(const k of Object.keys(grupos)){ const [ct, tp] = k.split('|'); const lt = await tissGerarLote(ct, tp, grupos[k], true, false); if(!lt) throw new Error('o lote de '+(TISS_TIPOS[tp]||tp)+' não foi gerado'); feitos.push(lt);
+      const rids = (S.tiss.retornos||[]).filter(r=>grupos[k].indexOf(r.guia_id)>=0 && r.situacao!=='aceita' && r.situacao!=='reenviada').map(r=>r.id);
+      if(rids.length){ const u = await sb.from('tiss_retornos').update({ situacao:'reenviada', obs: null, atualizado_em:new Date().toISOString() }).in('id', rids).select(); if(!u.error) (u.data||[]).forEach(n=>{ const x = S.tiss.retornos.find(r=>r.id===n.id); if(x) Object.assign(x, n); }); } }
+    aviso('✔ '+feitos.length+' lote(s) novo(s): '+feitos.map(x=>x.numero_lote+' ('+x.qtd_guias+' guia(s), '+brl(+x.valor_total)+')').join(' · ')+'. O arquivo foi baixado e fica na Pasta de faturas.');
+  }catch(e){ aviso('Parou: '+(e.message||e)+(feitos.length?' — '+feitos.length+' lote(s) já foram gerados.':''),'erro'); }
+  _rv.marc = {}; _rv.gerando = false; render(); }
+function rvTela(){
+  const l = rvGuias().slice().sort((a,b)=>String(a.tipo).localeCompare(String(b.tipo)) || (a.data_atendimento<b.data_atendimento?-1:1)), m = l.filter(g=>_rv.marc[g.id]);
+  const fat = g => S.tiss.faturas.find(f=>ftGuias(f.id).some(x=>x.id===g.id));
+  let h = '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><b style="font-size:15px">↻ Reenvio — guias para o lote novo</b>'+
+    '<div style="font-size:12.5px;color:var(--fraco)">Guias que o plano devolveu e já saíram do XML antigo. Corrija (Ir ao erro), marque e gere o lote novo — todas de uma vez ou uma a uma. O XML antigo nunca é reenviado.</div></div>'+
+    (l.length ? '<button class="bt g" onclick="'+(m.length===l.length?'_rv.marc={}':'_rv.marc={};rvGuias().forEach(g=>_rv.marc[g.id]=true)')+';render()">'+(m.length===l.length?'Desmarcar todas':'Marcar todas')+'</button>'+
+      '<button class="bt" onclick="rvGerar()" '+(_rv.gerando||!m.length?'disabled':'')+'>'+(_rv.gerando?'Gerando…':'Gerar lote com as marcadas ('+m.length+' · '+brl(m.reduce((a,g)=>a+(+g.valor_total||0),0))+')')+'</button>' : '')+'</div>';
+  const kp = t => l.filter(g=>rvRet(g).every(r=>t ? r.situacao==='corrigida' : r.situacao!=='corrigida')).length;
+  h += '<div class="kpis" style="margin-top:10px">'+kpi('Aguardando lote novo', String(l.length))+kpi('Já corrigidas', String(kp(true)))+kpi('Ainda pendentes', String(l.length-kp(true)))+kpi('Valor', brl(l.reduce((a,g)=>a+(+g.valor_total||0),0)))+'</div></div>';
+  h += '<div class="card" style="overflow-x:auto;padding:6px 10px">'+(l.length ? '<table><thead><tr><th style="width:30px"></th><th>Fatura</th><th>Tipo</th><th>Guia</th><th>Paciente</th><th>Data</th><th style="text-align:right">Valor</th><th>Erro do plano</th><th>Situação</th><th></th></tr></thead><tbody>'+
+    l.map(g=>{ const rr = rvRet(g), f = fat(g), corr = rr.every(r=>r.situacao==='corrigida'), mot = Array.from(new Set(rr.map(r=>r.motivo).join(' | ').split(' | ')));
+      return '<tr><td><input type="checkbox" style="width:auto" '+(_rv.marc[g.id]?'checked':'')+' onchange="_rv.marc[\''+g.id+'\']=this.checked;render()"></td><td>'+(f?'nº '+f.numero:'—')+'<br><small>'+esc(tissOp(g.operadora_id).nome||'')+'</small></td><td>'+(TISS_TIPOS[g.tipo]||g.tipo)+'</td>'+
+        '<td><b>'+esc(g.numero_guia_prestador||'')+'</b></td><td>'+esc(g.paciente_nome||'')+'</td><td>'+dataBR(g.data_atendimento)+'</td><td style="text-align:right">'+brl(+g.valor_total)+'</td>'+
+        '<td style="font-size:12.5px;min-width:200px">'+mot.map(d=>'<div title="'+esc(d)+'">• '+esc(rtCurto(d))+'</div>').join('')+'</td>'+
+        '<td><b style="color:'+(corr?'#d97706':'#dc2626')+'">'+(corr?'Corrigida':'Pendente')+'</b></td>'+
+        '<td style="white-space:nowrap"><button class="bt g mini" onclick="rtIrErro(\''+rr[0].id+'\')">Ir ao erro ➜</button> <button class="bt mini" onclick="rvGerar(\''+g.id+'\')" '+(_rv.gerando?'disabled':'')+'>Gerar lote só desta</button></td></tr>'; }).join('')+'</tbody></table>'
+    : '<div class="vazio">Nenhuma guia esperando lote novo. Quando o plano recusar guias, use "Ir ao erro" ou "↻ Pendentes para lote novo" na aba Retorno do plano — elas aparecem aqui.</div>')+'</div>';
+  return h;
+}
+/* v515 (Renato 14/12/2026: "onde vamos ver o novo lote? fiz a correção da recusa e essas OS têm que ir para algum lugar para gerar um lote de novo"):
+   quadro "Prontas para o lote novo" — por fatura e tipo, as guias que voltaram do plano e estão abertas: corrigidas, ainda pendentes e as que voltaram
+   sem erro (lote recusado inteiro). "Gerar lote novo" gera o arquivo só com as corrigidas + as sem erro (pendente fica de fora, salvo se pedir) e marca
+   o retorno delas como "Reenviada". O lote novo entra na conciliação como "Aguardando retorno". */
+function rtProntasGrupos(){
+  const R = S.tiss.retornos||[], G = {};
+  (S.tiss.faturas||[]).filter(f=>f.status!=='cancelada').forEach(f=>{
+    const ab = ftGuias(f.id).filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id)); if(!ab.length) return;
+    const voltou = ab.some(g=>R.some(r=>r.guia_id===g.id)) || ftLotes(f.id).some(l=>l.ret_situacao) || S.tiss.lotes.some(l=>l.status==='substituido' && l.ret_situacao && R.some(r=>r.lote_id===l.id && r.fatura_id===f.id));
+    if(!voltou) return;
+    ab.forEach(g=>{ const k = f.id+'|'+g.contrato_id+'|'+g.tipo, x = G[k] = G[k] || { f, ct:g.contrato_id, tipo:g.tipo, gs:[], corr:[], pend:[], sem:[] };
+      const rs = R.filter(r=>r.guia_id===g.id && r.situacao!=='aceita' && r.situacao!=='recurso'); x.gs.push(g);
+      if(!rs.length) x.sem.push(g); else if(rs.some(r=>r.situacao==='pendente')) x.pend.push(g); else x.corr.push(g); }); });
+  return Object.values(G).filter(x=>!_rt.fat || x.f.id===_rt.fat).filter(x=>!_rt.tipo || (_rt.tipo==='consulta' ? x.tipo==='consulta' : x.tipo!=='consulta'));
+}
+function rtProntasHtml(){
+  const L = rtProntasGrupos(); if(!L.length) return '';
+  const soma = a => a.reduce((t,g)=>t+(+g.valor_total||0),0);
+  return '<div class="card" style="border:2px solid #0d9488;padding:8px 12px"><b style="font-size:14px">📦 Prontas para o lote novo</b>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 6px">Guias que voltaram do plano e já saíram do lote antigo. O plano só aceita cada XML uma vez: elas vão num lote NOVO, com outro número.</div>'+
+    L.map((x,i)=>{ const ok = x.corr.length + x.sem.length;
+      return '<div style="display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--linha)">'+
+        '<div style="flex:1;min-width:240px"><b>Fatura nº '+x.f.numero+' · '+esc(tissOp(x.f.operadora_id).nome||'')+' · '+(TISS_TIPOS[x.tipo]||x.tipo)+'</b><br>'+
+        '<span style="font-size:13px"><b style="color:#047857">'+x.corr.length+' corrigida(s)</b> · <b style="color:'+(x.pend.length?'#dc2626':'var(--fraco)')+'">'+x.pend.length+' ainda pendente(s)</b> · '+x.sem.length+' sem erro (vão junto) · total '+brl(soma(x.gs))+'</span></div>'+
+        '<button class="bt" onclick="rtGerarNovo('+i+')"'+(ok?'':' disabled')+'>Gerar lote novo ('+ok+' guia(s) · '+brl(soma(x.corr.concat(x.sem)))+')</button></div>'; }).join('')+'</div>';
+}
+async function rtGerarNovo(i){
+  const x = rtProntasGrupos()[i]; if(!x) return;
+  let ids = x.corr.concat(x.sem).map(g=>g.id);
+  if(x.pend.length && confirm(x.pend.length+' guia(s) ainda estão pendentes (sem correção).\n\nOK = incluir também essas no lote novo\nCancelar = gerar só com as '+ids.length+' corrigidas/sem erro')) ids = x.gs.map(g=>g.id);
+  if(!ids.length) return;
+  const lt = await tissGerarLote(x.ct, x.tipo, ids, false, false); if(!lt) return;
+  const rs = (S.tiss.retornos||[]).filter(r=>ids.indexOf(r.guia_id)>=0 && (r.situacao==='pendente'||r.situacao==='corrigida'));
+  if(rs.length){ const u = await sb.from('tiss_retornos').update({ situacao:'reenviada', atualizado_em:new Date().toISOString() }).in('id', rs.map(r=>r.id));
+    if(!u.error) rs.forEach(r=>{ r.situacao = 'reenviada'; }); }
+  aviso('✔ Lote novo '+lt.numero_lote+' gerado com '+ids.length+' guia(s). O arquivo foi baixado e está na Pasta da fatura nº '+x.f.numero+'. Envie ao plano.'); render();
+}
 function rtTela(){
   const todos = S.tiss.retornos||[], opt = (v, t, sel) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
   const fats = S.tiss.faturas.filter(f=>todos.some(x=>x.fatura_id===f.id));
@@ -12970,7 +13055,8 @@ function rtTela(){
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><select style="width:auto" onchange="_rt.fat=this.value;render()">'+opt('','Todas as faturas',_rt.fat)+fats.map(f=>opt(f.id,'Fatura nº '+f.numero+' · '+(tissOp(f.operadora_id).nome||''),_rt.fat)).join('')+'</select>'+
     '<select style="width:auto" onchange="_rt.sit=this.value;render()">'+opt('abertos','Em aberto (pendente + corrigida)',_rt.sit)+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],_rt.sit)).join('')+opt('todos','Todas',_rt.sit)+'</select>'+
     [['','Todas'],['consulta','Consulta'],['exame','Exame']].map(x=>'<button class="bt mini'+(_rt.tipo===x[0]?'':' g')+'" onclick="_rt.tipo=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div></div>';
-  h += rtConcHtml();   // v512
+  { const n = rvGuias().length; if(n) h += '<div class="card" style="border-color:#d97706;background:rgba(217,119,6,.07);display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="flex:1">↻ '+n+' guia(s) fora do XML recusado, esperando o lote novo.</b><button class="bt" onclick="S.tiss.aba=\'reenvio\';render()">Ir para o Reenvio ➜</button></div>'; }   // v515
+  h += rtProntasHtml() + rtConcHtml();   // v512 · v515
   h += '<div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:14px;display:block;margin:4px 0 6px">Guias não liberadas</b>'+(l.length ? '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Guia</th><th>Paciente</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Motivo</th><th>Situação</th><th>Obs.</th><th></th></tr></thead><tbody>'+
     l.map(x=>{ const f = S.tiss.faturas.find(q=>q.id===x.fatura_id), g = x.guia_id ? S.tiss.guias.find(q=>q.id===x.guia_id) : null, st = RT_SIT[x.situacao]||[x.situacao,'#666'];
       const mot = String(x.motivo||'').split(' | ');
