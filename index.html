@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v500">
-<meta name="rf-base" content="v499">
+<meta name="rf-versao" content="v501">
+<meta name="rf-base" content="v500">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v500',
+  versao : 'v501',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16321,7 +16321,7 @@ async function cmImgsCarregar(ag){ const C = S.cm; C.imgs = C.imgs||{}; if(Strin
   const L = r.data||[]; if(L.length){ const u = await sb.storage.from('laudo-img').createSignedUrls(L.map(x=>x.path), 3600); (u.data||[]).forEach((d,i)=>{ if(L[i]) L[i].url = d.signedUrl; }); }
   C.imgsAll = C.imgsAll||{}; C.imgsAll[ag] = L; C.imgs[ag] = exFiltra(ag, L); return C.imgs[ag]; }
 function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm-imgs'); if(a && e) e.innerHTML = cmImgsHtml(a); cmCapStrip(); }
-async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob); } finally{ _capEnv--; } }
+async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob); }catch(e){ capMsg('Erro ao gravar a foto: '+(e && e.message || e)); try{ console.error('MR captura', e); }catch(_){} } finally{ _capEnv--; } }   // v501: erro nunca mais some calado
 /* v499: botões "Iniciar <exame>" na captura — aparecem só quando o exame atual já tem laudo salvo e nenhum outro está em andamento */
 function capProxDesenha(a, fe){ const box = document.getElementById('cap-prox'); if(!box || !a) return; const ks = EXG.map(g=>g[0]).filter(k=>!fe.has(k));
   box.innerHTML = '<div style="background:#052e16;border:2px solid #22c55e;border-radius:8px;padding:6px;margin-top:4px"><div style="font-size:12px;font-weight:800;color:#86efac;margin-bottom:4px">Próximo exame:</div>'+
@@ -16338,18 +16338,19 @@ async function capIniciar(k){ const a = cmAtual(); if(!a) return; let tv = null;
   const ce = document.getElementById('cap-ex'); if(ce) ce.innerHTML = exChips(a); }
 function capMsg(t){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5;font-size:15px">'+esc(t)+'</b>'; return aviso(t,'erro'); }
 async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a, 1);
-  const tv = await exTrava(a), feitos = tv ? tv.feitos : null;   // v496/v497
-  let alvo = exAlvo(a, feitos), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
+  let tv = null; try{ tv = await exTrava(a); }catch(e){ tv = null; }   // v501: se a conferência falhar, a foto é gravada assim mesmo
+  const feitos = tv ? tv.feitos : null;   // v496/v497
+  let alvo = a, exA = ex; try{ alvo = exAlvo(a, feitos); exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex; }catch(e){ alvo = a; exA = ex; }   // v483: o sistema separa sozinho
   if(tv && tv.curso){ if(exA!==tv.curso) exTravaMsg(tv, exA); alvo = tv.ag; exA = tv.curso; }   // v497: exame em andamento sem laudo recebe TODAS as fotos
-  if(!exA) exA = exDoAg(alvo) || null;   // v498: toda foto nasce amarrada ao exame do agendamento (também quando o paciente faz um exame só)
+  if(!exA){ try{ exA = exDoAg(alvo) || null; }catch(e){ exA = null; } }   // v498: toda foto nasce amarrada ao exame do agendamento (também quando o paciente faz um exame só)
   /* v499 (Renato 14/12/2026, Dr. Valdemir: "as fotos da colonoscopia estão iguais às da endoscopia" — 2º exame veio como PORTE ANESTÉSICO / não agendado).
      REGRA DO RENATO: "assim que sair o laudo ele não tira mais foto até se iniciar outro exame — independente se foi marcado ou não".
      Exame com laudo salvo NÃO recebe foto: a captura trava e mostra os botões "Iniciar <exame>". A técnica toca no próximo exame (agendado ou não)
      e só então as fotos voltam, amarradas a ele. Com um exame em andamento sem laudo, o botão não aparece (trava da v497). */
-  { const fe = feitos || await exLaudados(a) || new Set(), pk = a.paciente_id+'|'+a.data, px = (C.exProx||{})[pk];
+  try{ const fe = feitos || await exLaudados(a) || new Set(), pk = a.paciente_id+'|'+a.data, px = (C.exProx||{})[pk];
     const k = (tv && tv.curso) ? exA : (px && !fe.has(px) ? px : exA);
     if(k && fe.has(k)){ capMsg('Laudo da '+exNome(k).toUpperCase()+' já saiu — esta foto NÃO foi gravada. Toque em INICIAR o próximo exame para continuar.'); capProxDesenha(a, fe); return; }
-    if(k && k!==exA){ exA = k; alvo = exIrmaos(a).find(b=>exDoAg(b)===k) || a; } }
+    if(k && k!==exA){ exA = k; alvo = exIrmaos(a).find(b=>exDoAg(b)===k) || a; } }catch(e){ if(e && e.trava) return; }
   if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
   let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
