@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v515">
-<meta name="rf-base" content="v514">
+<meta name="rf-versao" content="v516">
+<meta name="rf-base" content="v515">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v515',
+  versao : 'v516',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12116,8 +12116,23 @@ async function tissCtPedirNome(ctId, redesenha){
    (17 números): o MR tira o "000" sozinho; qualquer outro tamanho não grava a OS nem a guia. */
 function opPlanserv(opId){ return /planserv/i.test(String((tissOp(opId)||{}).nome||'')); }
 function cartNorm(opId, cart){ const d = soDig(cart); if(opPlanserv(opId) && d.length===17 && d.slice(0,3)==='000') return d.slice(3); return cart; }
+function cartAoDigitar(el){   // v516: mostra o erro embaixo do campo enquanto digita (OS e guia)
+  const op = el.id==='os-f-matric' ? (typeof _osEd!=='undefined' && _osEd ? convOpId(_osEd.conv) : null) : (S.tiss && S.tiss.form ? S.tiss.form.opId : null);
+  const m = op ? cartErro(op, el.value, false) : null; let b = document.getElementById(el.id+'-msg');
+  if(!b){ b = document.createElement('div'); b.id = el.id+'-msg'; b.style.cssText = 'color:#dc2626;font-size:12px;font-weight:700;margin-top:2px;max-width:420px;line-height:1.3'; el.insertAdjacentElement('afterend', b); }
+  b.textContent = m ? '⛔ '+m : ''; el.style.borderColor = m ? '#dc2626' : ''; el.style.background = m ? '#fff1f1' : ''; }
+document.addEventListener('input', e=>{ const t = e.target; if(t && (t.id==='os-f-matric' || t.id==='tg-carteira')) cartAoDigitar(t); });
+document.addEventListener('focusin', e=>{ const t = e.target; if(t && (t.id==='os-f-matric' || t.id==='tg-carteira')) cartAoDigitar(t); });
 function cartOp(opId){ const o = opId && tissOp(opId); return o && +o.cart_digitos>0 ? o : null; }
-function cartErro(opId, cart, obrig){ const o = cartOp(opId); if(!o && opPlanserv(opId)){ const d = soDig(cartNorm(opId, cart)); if(!d) return obrig ? 'Informe a carteirinha do Planserv (14 números).' : null; return d.length===14 ? null : 'Carteirinha do Planserv tem 14 números. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.'; } if(!o) return null; const d = soDig(cart);
+/* v516 (Renato 14/12/2026: "se está tendo erro no número da carteirinha temos que criar uma trava junto com uma msg para as meninas não errarem mais"):
+   no Planserv a carteirinha é o CPF do titular (11 números) + 3 números de dependente. Conferido nas 18.823 carteirinhas do Smart: 97% seguem a regra, e as
+   recusadas pelo plano em 14/12 (ex.: 117.801.076-93) não. Agora trava também quando os 11 primeiros não formam um CPF válido. */
+function cpfOk(c){ c = soDig(c); if(c.length!==11 || /^(\d)\1{10}$/.test(c)) return false; const n = c.split('').map(Number);
+  const dv = k => { let t = 0; for(let i=0;i<k;i++) t += n[i]*(k+1-i); return (t*10)%11%10; }; return dv(9)===n[9] && dv(10)===n[10]; }
+function cartErro(opId, cart, obrig){ const o = cartOp(opId); if(!o && opPlanserv(opId)){ const d = soDig(cartNorm(opId, cart)); if(!d) return obrig ? 'Informe a carteirinha do Planserv (14 números).' : null;
+    if(d.length!==14) return 'Carteirinha do Planserv tem 14 números. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.';
+    if(!cpfOk(d.slice(0,11))) return 'Carteirinha do Planserv errada: ela começa com o CPF do titular ('+d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9,11)+' não é um CPF válido) e termina com 3 números. Confira número por número na carteirinha do paciente.';
+    return null; } if(!o) return null; const d = soDig(cart);
   if(!d) return obrig ? 'Informe a carteirinha da '+o.nome+' ('+o.cart_digitos+' números'+(o.cart_mascara?', '+o.cart_mascara:'')+').' : null;
   return d.length===+o.cart_digitos ? null : 'Carteirinha da '+o.nome+' tem '+o.cart_digitos+' números'+(o.cart_mascara?' ('+o.cart_mascara+')':'')+'. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.'; }
 async function cartErrosAbrir(){ const ops = (S.tiss.ops||[]).filter(o=>+o.cart_digitos>0); if(!ops.length) return aviso('Nenhum convênio com regra de carteirinha.','erro');
