@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v509">
-<meta name="rf-base" content="v508">
+<meta name="rf-versao" content="v510">
+<meta name="rf-base" content="v509">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v509',
+  versao : 'v510',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11594,7 +11594,7 @@ async function tissCarregar(){
     Object.assign(S.tiss, { ops:ops.data, contratos:ct.data, profs:pr.data, itens:it.data, precos:pc.data, kits:kt.data, guias:gu.data, lotes:lo.data, prefats:pf.data, faturas:fa.data, fdocs:fd.data, carregado:true, erro:null });
   }catch(e){ S.tiss.erro = e.message||String(e); }
   S.tiss.carregando = false; if(S.tela==='idadtiss' || S.tela==='idad' || S.tela==='idadmed') render();
-  pctCarregar();
+  pctCarregar(); rtCarregar();   // v510
 }
 /* v189 (Renato 30/11/2026: "toda vez que eu lanço um procedimento ele já deve vir de default com o seu pacote, como está na foto"):
    PACOTE AUTOMÁTICO por convênio. Ex.: Unimed 40202038 (Endoscopia com biópsia, tab. 22) → entra junto o 77982940 (Pacote endoscopia, tab. 98),
@@ -11720,7 +11720,7 @@ function telaIdadTiss(){
   const ab = S.tiss.guias.filter(g=>g.status==='aberta'), lt = S.tiss.guias.filter(g=>g.status==='no_lote');
   h += '<div class="card"><div class="kpis">'+kpi('Guias abertas', String(ab.length))+kpi('A faturar', brl(ab.reduce((s,g)=>s+(+g.valor_total||0),0)))+
     kpi('Em lote', String(lt.length))+kpi('Lotes gerados', String(S.tiss.lotes.length))+kpi('Convênios ativos', String(S.tiss.ops.filter(o=>o.ativo).length))+'</div></div>';
-  const abas = [['fluxo','🔀 Fluxo por convênio'],['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
+  const abas = [['fluxo','🔀 Fluxo por convênio'],['guias','Guias'],['prefat','Pré-Fatura'],['fatura','Fatura'],['exportar','Exportar XML'],['pasta','📁 Pasta de faturas'],['retorno','↩ Retorno do plano'],['lotes','Lotes gerados'],['pp','Pré-pago (fechamento)'],['conv','Convênios e preços'],['smart','⏳ Pendências do Smart'],['conf','Conferir com o Smart']];
   // v181: passo a passo do faturamento (a Sandra não estava entendendo por onde sai o XML)
   const passos = [['guias','1','Guia','gerada na OS'],['prefat','2','Pré-Fatura','convênio + período'],['fatura','3','Fatura','junta as pré-faturas'],['exportar','4','Exportar XML','gera o arquivo para a operadora']];
   h += '<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+passos.map((x,i)=>'<button onclick="S.tiss.aba=\''+x[0]+'\';render()" style="flex:1;min-width:150px;display:flex;gap:8px;align-items:center;text-align:left;cursor:pointer;border-radius:10px;padding:8px 10px;border:1px solid '+(S.tiss.aba===x[0]?'#0a6cf0':'var(--linha)')+';background:'+(S.tiss.aba===x[0]?'#e8f1ff':'transparent')+';color:var(--texto)">'+
@@ -11733,6 +11733,7 @@ function telaIdadTiss(){
   else if(S.tiss.aba==='fatura') h += ftTela();
   else if(S.tiss.aba==='exportar') h += exTela();
   else if(S.tiss.aba==='pasta') h += psTela();
+  else if(S.tiss.aba==='retorno') h += rtTela();   // v510
   else if(S.tiss.aba==='lotes') h += tissTelaLotes();
   else if(S.tiss.aba==='pp') h += ppTela();
   else if(S.tiss.aba==='conv') h += tissTelaConv();
@@ -12531,14 +12532,16 @@ function ftTela(){
       '<div style="font-size:14px"><b>'+m.length+'</b> pré-fatura(s) · <b style="font-size:17px">'+brl(m.reduce((s,p)=>s+(+p.valor_total||0),0))+'</b></div>'+
       '<button class="bt" onclick="ftCompor()" '+(_ft.gravando||!m.length?'disabled':'')+'>'+(_ft.gravando?'Gravando…':'Compor fatura')+'</button></div>';
   }
-  h += '</div><div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:15px;display:block;margin:6px 0">Faturas</b>';
-  const fs = S.tiss.faturas||[];
+  h += '</div><div class="card" style="overflow-x:auto;padding:6px 10px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0"><b style="font-size:15px;flex:1">Faturas</b>'+
+    [['','Todas'],['consulta','Consulta'],['exame','Exame']].map(x=>'<button class="bt mini'+((_ft.tipo||'')===x[0]?'':' g')+'" onclick="_ft.tipo=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>';   // v510: filtro consulta x exame
+  const ftTp = g => !_ft.tipo || (_ft.tipo==='consulta' ? g.tipo==='consulta' : g.tipo!=='consulta');
+  const fs = (S.tiss.faturas||[]).filter(f=>!_ft.tipo || ftGuias(f.id).some(ftTp));
   if(!fs.length) h += '<div style="color:var(--fraco);font-size:13.5px;padding:4px 0 8px">Nenhuma fatura ainda.</div>';
   else h += '<table><thead><tr><th>Nº</th><th>Convênio</th><th>Emissão</th><th>Vencimento</th><th>Pré-faturas</th><th>Guias</th><th style="text-align:right">Valor</th><th>Situação</th><th></th></tr></thead><tbody>'+
-    fs.map(f=>{ const st = FT_ST[f.status]||[f.status,'#666'], pf = ftPfs(f.id), gu = ftGuias(f.id), lt = ftLotes(f.id), aberto = gu.some(g=>g.status==='aberta'), viva = f.status!=='cancelada';
+    fs.map(f=>{ const st = FT_ST[f.status]||[f.status,'#666'], pf = ftPfs(f.id), gu = ftGuias(f.id).filter(ftTp), lt = ftLotes(f.id), rp = rtPend(f.id), aberto = gu.some(g=>g.status==='aberta'), viva = f.status!=='cancelada';
       let r = '<tr'+(_ft.ver===f.id?' style="background:#e8f1ff"':'')+'><td><b>'+f.numero+'</b></td><td><b>'+esc(tissOp(f.operadora_id).nome||'')+'</b>'+(f.nf?'<br><small>NF '+esc(f.nf)+'</small>':'')+'</td><td>'+dataBR(f.emissao)+'</td><td>'+dataBR(f.vencimento)+'</td>'+
-        '<td>'+pf.map(p=>p.numero).join(', ')+'</td><td>'+gu.length+'</td><td style="text-align:right;font-weight:800">'+brl(+f.valor_total)+(f.status==='recebida'?'<br><small style="color:#047857">recebido '+brl(+f.valor_recebido)+'</small>':'')+'</td>'+
-        '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(f.envio?'<br><small>envio '+dataBR(f.envio)+'</small>':'')+(f.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td><td style="white-space:nowrap">'+
+        '<td>'+pf.map(p=>p.numero).join(', ')+'</td><td>'+gu.length+'</td><td style="text-align:right;font-weight:800">'+brl(_ft.tipo ? gu.reduce((a,g)=>a+(+g.valor_total||0),0) : +f.valor_total)+(_ft.tipo?'<br><small style="font-weight:400;color:var(--fraco)">de '+brl(+f.valor_total)+'</small>':'')+(f.status==='recebida'?'<br><small style="color:#047857">recebido '+brl(+f.valor_recebido)+'</small>':'')+'</td>'+
+        '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(f.envio?'<br><small>envio '+dataBR(f.envio)+'</small>':'')+(f.teste?'<br><small style="color:#d97706">teste</small>':'')+(rp.length?'<br><a href="#" onclick="_rt.fat=\''+f.id+'\';_rt.sit=\'abertos\';S.tiss.aba=\'retorno\';render();return false" style="color:#dc2626;font-weight:700;font-size:12px">⚠ '+rp.length+' não liberada(s)</a>':'')+'</td><td style="white-space:nowrap">'+
         '<button class="bt g mini" onclick="_ft.ver=_ft.ver===\''+f.id+'\'?null:\''+f.id+'\';render()">'+(_ft.ver===f.id?'Fechar':'Ver')+'</button> '+
         '<button class="bt g mini" onclick="ftEspelho(\''+f.id+'\')">📄 Espelho</button> '+
         (viva ? '<button class="bt mini" onclick="_ex.fat=\''+f.id+'\';_ex.res=null;S.tiss.aba=\'exportar\';render()">Exportar XML ➜</button> ' : '')+
@@ -12734,6 +12737,84 @@ function exTela(){
       '<div style="margin-top:6px"><button class="bt g mini" onclick="_ex.md5=!_ex.md5;render()">'+(_ex.md5?'Esconder':'Hash MD5')+'</button></div></div>';
   }
   return h+'</div>';
+}
+/* ---------- v510 (Renato 14/12/2026: "o sistema tem que ter um lugar para importar o que o plano não liberou para poder fazer essa conciliação e recorrer
+   ou até reenviar"): RETORNO DO PLANO. A Sandra importa o PDF que o portal devolve (ex.: "Relatório de erros" do Planserv); o MR lê o lote e as guias,
+   grava uma linha por guia não liberada (tiss_retornos) com o motivo, guarda o PDF na Pasta da fatura e mostra a lista para corrigir (Abrir OS),
+   reenviar (Refazer lote), recorrer ou aceitar a glosa. Na lista de Faturas aparece "⚠ N não liberada(s)". */
+var _rt = { sit:'abertos', fat:'', tipo:'', importando:false };
+const RT_SIT = { pendente:['Pendente','#dc2626'], corrigida:['Corrigida — reenviar','#d97706'], reenviada:['Reenviada','#0a6cf0'], recurso:['Em recurso','#7c3aed'], aceita:['Glosa aceita','#6b7280'] };
+async function rtCarregar(){ try{ const r = await sb.from('tiss_retornos').select('*').order('criado_em',{ascending:false}).limit(3000); if(!r.error){ S.tiss.retornos = r.data||[]; if(S.tiss.aba==='retorno' || S.tiss.aba==='fatura') render(); } }catch(e){} }
+function rtPend(fid){ return (S.tiss.retornos||[]).filter(x=>x.fatura_id===fid && (x.situacao==='pendente' || x.situacao==='corrigida')); }
+async function rtPdfTexto(file){ const pdf = await pdfjsLib.getDocument({ data:new Uint8Array(await file.arrayBuffer()) }).promise; let t = '';
+  for(let p=1;p<=pdf.numPages;p++){ const c = await (await pdf.getPage(p)).getTextContent(); t += c.items.map(i=>i.str).join(' ')+' '; } return t.replace(/\s+/g,' '); }
+function rtLer(t){   // lê o relatório do plano: lote, situação e uma linha por erro (o nº da guia vem do texto "guia nº …" ou da coluna Guia)
+  const lote = (t.match(/Lote:\s*(\d{3,})/i)||[])[1]||'', sit = ((t.match(/Situa[cç][aã]o:\s*([A-Za-zÀ-ú ]+?)\s+Tipo/i)||[])[1]||'').trim(), tipo = (t.match(/Tipo de lote:\s*([A-Za-zÀ-ú\/]+)/i)||[])[1]||'';
+  const corpo = (t.split(/Erros encontrados/i)[1]||'').replace(/N[ºo°]\s+Guia\s+Descri[cç][aã]o/gi,' ');
+  const re = /(?:^|\s)(\d{1,3})\s+(\d{6,12})(?:\s(\d{1,3}))?\s+(?=[A-Za-zÀ-ú]|\d{3,5}\s*[–-])/g, ms = []; let m;
+  while((m = re.exec(corpo))) ms.push({ i:m.index, fim:re.lastIndex, num:m[2]+(m[3]||'') });
+  const itens = ms.map((x,k)=>{ const desc = corpo.slice(x.fim, k+1<ms.length ? ms[k+1].i : corpo.length).trim(); return { guia: (desc.match(/guia n[ºo°]\s*(\d+)/i)||[])[1] || x.num, desc }; });
+  return { lote, sit, tipo, itens };
+}
+function rtCurto(d){ d = String(d||'');
+  if(/benefici[aá]ri.*n[aã]o foi encontrad/i.test(d)) return 'Carteirinha não encontrada';
+  if(/guia.*n[aã]o foi encontrad/i.test(d)) return 'Nº da guia não encontrado no plano';
+  if(/Procedimento n[aã]o autorizado/i.test(d)) return 'Procedimento diferente do autorizado';
+  if(/biometria/i.test(d)) return 'Biometria'; return d.length>90 ? d.slice(0,90)+'…' : d; }
+async function rtImportar(inp){
+  const file = (inp.files||[])[0]; inp.value = ''; if(!file) return;
+  _rt.importando = true; render();
+  try{
+    const r = rtLer(await rtPdfTexto(file)); if(!r.lote) throw new Error('não achei o número do lote no arquivo');
+    let lt = S.tiss.lotes.find(l=>String(l.numero_lote)===r.lote); if(!lt) throw new Error('o lote '+r.lote+' não está no MR');
+    const doLote = S.tiss.guias.filter(g=>g.lote_id===lt.id), daOp = S.tiss.guias.filter(g=>g.operadora_id===lt.operadora_id && g.status!=='cancelada');
+    const acha = n => doLote.find(g=>g.numero_guia_prestador===n || ((g.dados||{}).modelo||{}).numeroGuiaOperadora===n) || daOp.find(g=>g.numero_guia_prestador===n || ((g.dados||{}).modelo||{}).numeroGuiaOperadora===n);
+    const fat = S.tiss.faturas.find(f=>ftLotes(f.id).some(l=>l.id===lt.id)) || S.tiss.faturas.find(f=>doLote.some(g=>ftGuias(f.id).some(x=>x.id===g.id))) || null;
+    let path = null;
+    if(fat){ const limpo = file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]/g,'_'); path = 'tiss/faturas/'+fat.id+'/'+Date.now()+'-'+limpo;
+      const up = await sb.storage.from('notas').upload(path, file, { upsert:false, contentType:'application/pdf' });
+      if(!up.error){ const d = await sb.from('tiss_fatura_docs').insert({ fatura_id:fat.id, tipo:'glosa', nome:file.name, path, tamanho:file.size }).select().maybeSingle(); if(d.data) S.tiss.fdocs.unshift(d.data); } else path = null; }
+    const grupos = {}; r.itens.forEach(x=>{ const k = x.guia; (grupos[k] = grupos[k]||[]); if(grupos[k].indexOf(x.desc)<0) grupos[k].push(x.desc); });
+    const ja = new Set((S.tiss.retornos||[]).filter(x=>x.lote_numero===r.lote).map(x=>x.numero_guia)), novos = [];
+    Object.keys(grupos).forEach(n=>{ if(ja.has(n)) return; const g = acha(n);
+      novos.push({ fatura_id: fat ? fat.id : null, lote_id: lt.id, lote_numero: r.lote, lote_situacao: r.sit||null, guia_id: g ? g.id : null, numero_guia: n, paciente_nome: g ? g.paciente_nome : null,
+        tipo_guia: g ? g.tipo : (/consulta/i.test(r.tipo)?'consulta':null), valor: g ? +g.valor_total : null, motivo: grupos[n].join(' | '), arquivo_path: path }); });
+    if(novos.length){ const ins = await sb.from('tiss_retornos').insert(novos).select(); if(ins.error) throw ins.error; S.tiss.retornos = (ins.data||[]).concat(S.tiss.retornos||[]); }
+    _rt.fat = fat ? fat.id : ''; _rt.sit = 'abertos';
+    const semErro = doLote.length - Object.keys(grupos).length;
+    aviso('Lote '+r.lote+(r.sit?' · '+r.sit:'')+': '+Object.keys(grupos).length+' guia(s) não liberada(s)'+(novos.length<Object.keys(grupos).length?' ('+(Object.keys(grupos).length-novos.length)+' já estavam importadas)':'')+
+      (/RECUSAD/i.test(r.sit) && semErro>0 ? '. O lote inteiro foi recusado: as outras '+semErro+' guias voltam no "Refazer lote".' : '.'), novos.length ? 'ok' : 'erro');
+  }catch(e){ aviso('Não importou o relatório: '+(e.message||e),'erro'); }
+  _rt.importando = false; render();
+}
+async function rtSit(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return;
+  const r = await sb.from('tiss_retornos').update({ situacao:v, atualizado_em:new Date().toISOString() }).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  Object.assign(x, r.data); render(); }
+async function rtObs(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return; const r = await sb.from('tiss_retornos').update({ obs:v||null, atualizado_em:new Date().toISOString() }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); x.obs = v; }
+function rtTela(){
+  const todos = S.tiss.retornos||[], opt = (v, t, sel) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
+  const fats = S.tiss.faturas.filter(f=>todos.some(x=>x.fatura_id===f.id));
+  const l = todos.filter(x=>(!_rt.fat || x.fatura_id===_rt.fat) && (_rt.sit==='todos' || (_rt.sit==='abertos' ? (x.situacao==='pendente'||x.situacao==='corrigida') : x.situacao===_rt.sit)) &&
+    (!_rt.tipo || (_rt.tipo==='consulta' ? x.tipo_guia==='consulta' : x.tipo_guia!=='consulta')));
+  const soma = a => a.reduce((s,x)=>s+(+x.valor||0),0), base = todos.filter(x=>!_rt.fat || x.fatura_id===_rt.fat), ab = base.filter(x=>x.situacao==='pendente'||x.situacao==='corrigida');
+  let h = '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="font-size:15px">↩ Retorno do plano</b><div style="font-size:12.5px;color:var(--fraco)">Importe o relatório que o portal devolve (PDF). O MR separa guia por guia o que não foi liberado, com o motivo.</div></div>'+
+    '<button class="bt" onclick="document.getElementById(\'rt-arq\').click()"'+(_rt.importando?' disabled':'')+'>'+(_rt.importando?'Lendo o relatório…':'📥 Importar relatório do plano (PDF)')+'</button><input id="rt-arq" type="file" accept="application/pdf,.pdf" style="display:none" onchange="rtImportar(this)"></div>'+
+    '<div class="kpis" style="margin-top:10px">'+kpi('Não liberadas em aberto', String(ab.length))+kpi('Valor em aberto', brl(soma(ab)))+kpi('Em recurso', String(base.filter(x=>x.situacao==='recurso').length))+kpi('Reenviadas', String(base.filter(x=>x.situacao==='reenviada').length))+kpi('Glosa aceita', brl(soma(base.filter(x=>x.situacao==='aceita'))))+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><select style="width:auto" onchange="_rt.fat=this.value;render()">'+opt('','Todas as faturas',_rt.fat)+fats.map(f=>opt(f.id,'Fatura nº '+f.numero+' · '+(tissOp(f.operadora_id).nome||''),_rt.fat)).join('')+'</select>'+
+    '<select style="width:auto" onchange="_rt.sit=this.value;render()">'+opt('abertos','Em aberto (pendente + corrigida)',_rt.sit)+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],_rt.sit)).join('')+opt('todos','Todas',_rt.sit)+'</select>'+
+    [['','Todas'],['consulta','Consulta'],['exame','Exame']].map(x=>'<button class="bt mini'+(_rt.tipo===x[0]?'':' g')+'" onclick="_rt.tipo=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div></div>';
+  h += '<div class="card" style="overflow-x:auto;padding:6px 10px">'+(l.length ? '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Guia</th><th>Paciente</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Motivo</th><th>Situação</th><th>Obs.</th><th></th></tr></thead><tbody>'+
+    l.map(x=>{ const f = S.tiss.faturas.find(q=>q.id===x.fatura_id), g = x.guia_id ? S.tiss.guias.find(q=>q.id===x.guia_id) : null, st = RT_SIT[x.situacao]||[x.situacao,'#666'];
+      const mot = String(x.motivo||'').split(' | ');
+      return '<tr><td>'+(f?'nº '+f.numero:'—')+'</td><td>'+esc(x.lote_numero||'')+(x.lote_situacao?'<br><small style="color:var(--fraco)">'+esc(x.lote_situacao)+'</small>':'')+'</td><td><b>'+esc(x.numero_guia)+'</b></td><td>'+esc(x.paciente_nome||'(guia não achada no MR)')+'</td>'+
+        '<td>'+(x.tipo_guia==='consulta'?'Consulta':x.tipo_guia?'Exame':'—')+'</td><td style="text-align:right">'+(x.valor!=null?brl(+x.valor):'—')+'</td>'+
+        '<td style="min-width:200px">'+mot.map(d=>'<div title="'+esc(d)+'" style="font-size:12.5px">• '+esc(rtCurto(d))+'</div>').join('')+'</td>'+
+        '<td><select style="width:auto;margin:0;padding:4px 6px;color:'+st[1]+';font-weight:700" onchange="rtSit(\''+x.id+'\',this.value)">'+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],x.situacao)).join('')+'</select></td>'+
+        '<td><input value="'+esc(x.obs||'')+'" placeholder="recurso, protocolo…" style="width:150px;margin:0;padding:4px 6px" onchange="rtObs(\''+x.id+'\',this.value)"></td>'+
+        '<td style="white-space:nowrap">'+(g && g.agenda_id ? '<button class="bt g mini" onclick="flAbrirOS(\''+g.agenda_id+'\',\''+g.paciente_id+'\')">Abrir OS</button>' : '')+'</td></tr>'; }).join('')+'</tbody></table>'
+    : '<div class="vazio">'+(todos.length ? 'Nada nesse filtro.' : 'Nenhum retorno importado ainda. Quando o plano devolver o relatório de erros ou de glosa, importe o PDF aqui.')+'</div>')+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px">Como resolver: <b>Abrir OS</b> e corrigir → marque <b>Corrigida — reenviar</b> → na aba Exportar XML use <b>Refazer lote</b> e envie de novo → marque <b>Reenviada</b>. Se o plano glosou e cabe recurso, marque <b>Em recurso</b> e anote o protocolo em Obs.</div></div>';
+  return h;
 }
 /* ---------- v182 (Renato 30/11/2026): PASTA DE FATURAS — "no Smart ele abre a área de trabalho; devíamos ter um local dentro do
    próprio sistema para ela lançar esses documentos — dentro do IDAD traz mais segurança".
