@@ -8,9 +8,10 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v494">
-<meta name="rf-afeta" content="idad">
-<meta name="rf-data" content="2026-12-11">
+<meta name="rf-versao" content="v495">
+<meta name="rf-base" content="v494">
+<meta name="rf-afeta" content="vinicius">
+<meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -326,8 +327,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v494',
-  data   : '11/12/2026',
+  versao : 'v495',
+  data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -655,7 +656,7 @@ function pesMinhas(){ const eu = S.user && S.user.id; if(!eu) return [];
 function pesArea(id){ return (S.pesAreas||[]).find(a=>a.dono_id===id) || null; }
 function pesNome(id){ const a = pesArea(id); return a ? a.nome : '—'; }
 function pesPrimeiro(n){ return String(n||'').split(/[ .]/)[0]; }
-function vePessoais(){ return pesMinhas().length>0; }
+function vePessoais(){ return pesMinhas().length>0 || mresVe(); }   // v495: quem só tem a Entrada/Saída (Neuza) também vê o cartão MR
 async function pesCarregar(){
   const [ar, ac] = await Promise.all([ sb.from('pessoais_area').select('*'), sb.from('pessoais_acesso').select('*') ]);
   if(!ar.error) S.pesAreas = ar.data||[]; if(!ac.error) S.pesAcesso = ac.data||[];
@@ -1093,7 +1094,7 @@ function pesCatDe(m){ const c = (m.categoria||'').trim(); return pesCategorias()
 function pesCor(c){ const i = PES_CATS.indexOf(c); return i>=0 ? PES_COR[i] : '#94A3B8'; }
 function telaPessoais(){
   const minhas = pesMinhas();
-  if(!minhas.length) return '<div class="card"><div class="vazio">Você ainda não tem área no MR.<br>Peça ao administrador para liberar.</div></div>';
+  if(!minhas.length && !mresVe()) return '<div class="card"><div class="vazio">Você ainda não tem área no MR.<br>Peça ao administrador para liberar.</div></div>';
   if(S.pesDono && !minhas.some(a=>a.dono_id===S.pesDono)) S.pesDono = null;
   if(!S.pesDono && minhas.length===1 && !mresVe()) S.pesDono = minhas[0].dono_id;
   if(!S.pesDono) return pesHub(minhas);
@@ -1243,7 +1244,10 @@ function mresAbrirPessoal(mid){ const m = (S.mres.lista||[]).find(x=>x.id===mid)
   S.pesDono = m.pessoal_de; S.pesCat = ''; S.pesDeMod = m.id; S.tela = 'pessoais'; S.msg = null; window.scrollTo(0,0); render(); }
 function mresResumo(id){ const ms = (S.movimentos||[]).filter(x=>x.pessoal && x.pessoa_id===id && pfOk(x) && x.tipo!=='entrada');
   return brl(ms.reduce((t,x)=>t+(Number(x.valor)||0),0))+' · '+ms.length+' lançamento'+(ms.length===1?'':'s'); }
-function mresVe(){ return pesAdmin() || !!(S.perfil && S.perfil.papel==='dono'); }
+/* v495 (Renato 14/12/2026: "tem que liberar para Neuza"): a Neuza (mestre) também vê a Entrada/Saída do MR — os módulos comuns, nunca as caixas
+   pessoais (VINICIUS/CAROLINA). O banco trava igual (mr_es_ve_modulo, migração mr_es_neuza_v495). O Leonardo (mestre) continua sem ver. */
+const MRES_LIBERADOS = ['8bf230df-942c-4338-8fa7-d6cf67876576'];   // Neuza
+function mresVe(){ return pesAdmin() || !!(S.perfil && S.perfil.papel==='dono') || !!(S.user && MRES_LIBERADOS.includes(S.user.id)); }
 /* v451 (Renato 09/12/2026: "o MR continua, o que está circulado de vermelho será essa"): o texto SISTEMA MR / RF SISTEMAS sai e entra a logo Solutions
    (marca/solutions.png no login e na verificação em duas etapas; marca/solutions-texto.png no topo). A logo MR continua. */
 /* v450 (Renato 09/12/2026): cartão Captura de imagens ganha o ícone 3D da câmera (icones/cap.webp), no padrão dos outros cartões do IDAD. */
