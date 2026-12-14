@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v497">
-<meta name="rf-base" content="v496">
+<meta name="rf-versao" content="v498">
+<meta name="rf-base" content="v497">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v497',
+  versao : 'v498',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16255,7 +16255,14 @@ async function exEscolhe(ag, k){ const C = S.cm; const a0 = (C.lista||[]).find(y
   if(S.capt && S.capt.laudo && S.capt.exa===ag){ exlAbrir(); return; } cmImgsRedesenha(); const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); if(!document.getElementById('cm-imgs')) render(); }
 async function exFoto(id, k){ const C = S.cm, ag = C.sel, T = (C.imgsAll||{})[ag]||[], x = T.find(z=>z.id===id); if(!x) return; const r = await sb.from('idad_laudo_img').update({ exame:k||null }).eq('id', id).select('id').maybeSingle(); if(r.error || !r.data) return aviso('Não gravou o exame da foto.','erro');
   x.exame = k||null; C.imgs[ag] = exFiltra(ag, T); cmImgsRedesenha(); }
-function exImgsLaudo(ag, texto){ const C = S.cm, L = ((C.imgsAll||{})[ag] || (C.imgs||{})[ag] || []).filter(x=>x.imprimir && x.url), k = exDe(String(texto||'').slice(0,160)); if(!k || !L.some(x=>x.exame)) return L; return L.filter(x=>!x.exame || x.exame===k); }
+/* v498 (Renato 14/12/2026: "as fotos ficarão amarradas ao seu exame — o que é colonoscopia sai no laudo dela e o que é endoscopia sai no seu, assim para todos os exames"):
+   cada foto tem um exame "efetivo" = o marcado nela, ou, sem marca, o exame do agendamento em que ela está. O laudo imprime SÓ as fotos do exame dele
+   (pelo título do laudo; sem título reconhecível, pelo exame do agendamento). Foto sem exame só entra quando o paciente tem um exame só. */
+function exImgsLaudo(ag, texto){ const C = S.cm, L = ((C.imgsAll||{})[ag] || (C.imgs||{})[ag] || []).filter(x=>x.imprimir && x.url);
+  const agDe = id => ((C.lista||[]).find(y=>y.id===id)), efe = x => x.exame || (agDe(x.agenda_id) ? exDoAg(agDe(x.agenda_id)) : null) || null;
+  const tipos = new Set(L.map(efe).filter(Boolean)); if(tipos.size<2) return L;   // um exame só: saem todas as fotos dele
+  const k = exDe(String(texto||'').slice(0,160)) || (agDe(ag) ? exDoAg(agDe(ag)) : null); if(!k) return [];   // dois exames e laudo sem exame reconhecível: não arrisca misturar
+  return L.filter(x=>efe(x)===k); }
 function cmImgsHtml(a){ const C = S.cm, L = (C.imgs||{})[a.id];
   if(L===undefined){ cmImgsCarregar(a.id).then(()=>{ const e = document.getElementById('cm-imgs'); if(e) e.innerHTML = cmImgsHtml(a); }); }
   const lista = (L||[]), sel = lista.filter(x=>x.imprimir).length;
@@ -16299,6 +16306,7 @@ async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return;
   const tv = await exTrava(a), feitos = tv ? tv.feitos : null;   // v496/v497
   let alvo = exAlvo(a, feitos), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
   if(tv && tv.curso){ if(exA!==tv.curso) exTravaMsg(tv, exA); alvo = tv.ag; exA = tv.curso; }   // v497: exame em andamento sem laudo recebe TODAS as fotos
+  if(!exA) exA = exDoAg(alvo) || null;   // v498: toda foto nasce amarrada ao exame do agendamento (também quando o paciente faz um exame só)
   if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
   let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
