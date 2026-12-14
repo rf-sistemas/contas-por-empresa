@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v495">
-<meta name="rf-base" content="v494">
+<meta name="rf-versao" content="v496">
+<meta name="rf-base" content="v495">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v495',
+  versao : 'v496',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -4471,7 +4471,10 @@ async function checarVersao(){
     const af = (tx.match(/name="rf-afeta" content="([^"]*)"/)||[])[1]||'todos';
     if(!cpeAfetaMe(af)) return;
     let ja = ''; try{ ja = sessionStorage.getItem('cpe_recarregou')||''; }catch(e){}
-    if(!cpeOcupadoBg() && cpeParado(180000) && ja!==m[1]){ try{ sessionStorage.setItem('cpe_recarregou', m[1]); }catch(e){} cpeRecarregar(m[1]); return; }
+    /* v496 (Renato 14/12/2026: "não pode atualizar o computador que faz os exames"): o computador que já abriu a Captura fica marcado
+       como sala de exame e nunca recarrega sozinho — só mostra a faixa "Nova versão"; atualiza quando a equipe clicar. */
+    let sala = false; try{ if(S.tela==='idadcap') localStorage.setItem('cpe_sala_exame','1'); sala = localStorage.getItem('cpe_sala_exame')==='1'; }catch(e){}
+    if(!sala && !cpeOcupadoBg() && cpeParado(180000) && ja!==m[1]){ try{ sessionStorage.setItem('cpe_recarregou', m[1]); }catch(e){} cpeRecarregar(m[1]); return; }
     if(S.novaVersao!==m[1]){ S.novaVersao = m[1]; if(!cpeOcupadoBg()) render(); }
   }catch(e){}
 }
@@ -16203,7 +16206,16 @@ function exNome(k){ return (EXG.find(x=>x[0]===k)||[])[1]||''; }
    Exame em andamento (iniciado e não concluído) recebe a foto; se nenhum foi iniciado, o que ainda não foi concluído; com os dois abertos, a endoscopia primeiro
    (v484: tirada a regra 'endoscopia primeiro' — fica no exame aberto pela técnica). Concluiu a endoscopia → as próximas fotos vão para a colonoscopia. */
 function exDoAg(b){ return exDe(String(b.fila_vai||'')) || exDe(String(capItens(b)||'')) || exDe(String(capProc(b)||'')); }
-function exAlvo(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return a; const aberto = b => !b.atend_fim && b.status!=='atendido';
+/* v496 (Renato 14/12/2026: "as fotos da colonoscopia estão vindo juntas com a da endoscopia"): o laudo SALVO também encerra o exame.
+   Caso real: endoscopia com laudo salvo às 11:20, mas ninguém concluiu o atendimento nem iniciou a colonoscopia — as fotos das 11:22 caíram na endoscopia.
+   Agora, exame que já tem laudo salvo hoje (em qualquer agendamento do paciente) não recebe mais foto: ela vai para o outro exame ainda sem laudo. */
+async function exLaudados(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return null; const C = S.cm; C._lauOk = C._lauOk||{}; const k = a.paciente_id+'|'+a.data, c = C._lauOk[k];
+  if(c && Date.now()-c.t < 15000) return c.s;
+  const s = new Set(); try{ const r = await sb.from('idad_prontuario').select('titulo,texto,agenda_id').eq('tipo','laudo').in('agenda_id', T.map(b=>b.id));
+    (r.data||[]).forEach(h=>{ const e = exDe(String(h.titulo||h.texto||'').slice(0,160)); if(e) s.add(e); }); }catch(e){ return c ? c.s : null; }
+  C._lauOk[k] = { t:Date.now(), s }; return s; }
+function exAlvo(a, feitos){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return a; const aberto0 = b => !b.atend_fim && b.status!=='atendido';
+  const aberto = b => aberto0(b) && !(feitos && T.some(x=>aberto0(x) && !feitos.has(exDoAg(x))) && feitos.has(exDoAg(b)));
   const and = T.filter(b=>aberto(b) && b.atend_inicio); if(and.length) return and.find(b=>b.id===a.id) || and[0];
   const ab = T.filter(aberto); if(ab.length===1) return ab[0]; if(!ab.length) return a;
   return ab.find(b=>b.id===a.id) || ab[0]; }   /* v484: sem chute de ordem (no Rogério a colonoscopia foi antes) — fica no exame que a técnica abriu */
@@ -16269,7 +16281,8 @@ function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm
 async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob); } finally{ _capEnv--; } }
 function capMsg(t){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5;font-size:15px">'+esc(t)+'</b>'; return aviso(t,'erro'); }
 async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a, 1);
-  const alvo = exAlvo(a), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
+  const feitos = exIrmaos(a).length ? await exLaudados(a) : null;   // v496
+  const alvo = exAlvo(a, feitos), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
   if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
   let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
