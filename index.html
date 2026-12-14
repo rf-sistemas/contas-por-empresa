@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v501">
-<meta name="rf-base" content="v500">
+<meta name="rf-versao" content="v502">
+<meta name="rf-base" content="v501">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v501',
+  versao : 'v502',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12274,8 +12274,42 @@ function pfProcessar(){
   const l = S.tiss.guias.filter(g=>g.status==='aberta' && !pfAtiva(g.pre_fatura_id) && g.operadora_id===_pf.op &&
     g.data_atendimento>=_pf.de && g.data_atendimento<=_pf.ate && (!_pf.tipo || g.tipo===_pf.tipo) && (!_pf.prof || g.profissional_id===_pf.prof))
     .sort((a,b)=>(a.data_atendimento<b.data_atendimento?-1:a.data_atendimento>b.data_atendimento?1:String(a.paciente_nome).localeCompare(String(b.paciente_nome))));
-  _pf.res = l.map(g=>g.id); _pf.marc = {}; l.forEach(g=>_pf.marc[g.id] = true); render();
+  _pf.res = l.map(g=>g.id); _pf.marc = {}; l.forEach(g=>_pf.marc[g.id] = true); _pf.sem = null; render(); pfSemGuia();
 }
+/* v502 (Renato 14/12/2026, Sandra: "Planserv só mostra 2 e tem umas 27"): a pré-fatura mostra também os ATENDIMENTOS SEM GUIA do convênio no período,
+   com o que falta em cada um, e "Gerar guias" gera de uma vez as completas — pelo mesmo caminho da OS (Gravar e gerar guia TISS → Salvar guia). */
+async function pfSemGuia(){ const op = _pf.op, de = _pf.de, ate = _pf.ate; if(!op) return;
+  try{ const r = await sb.from('agenda').select('*').eq('operadora_id', op).gte('data', de).lte('data', ate).is('guia_id', null).in('status', ['atendido','chegou']).in('tipo', ['consulta','exame']).order('data').order('hora');
+    if(r.error) throw r.error; if(_pf.op!==op || _pf.de!==de || _pf.ate!==ate) return;
+    _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a))).map(a=>{ let falta = [];
+      try{ const e = osDeAgenda(a, {}); if(!e.itens.some(x=>x.itemId)) falta.push('itens da OS'); else falta = falta.concat(osFaltaAut(e)); if(!String(e.cid||'').trim() && e.itens.some(x=>x.itemId) && !(e.itens.filter(x=>x.itemId).length===1 && tissEhCons(tissIt(e.itens.find(x=>x.itemId).itemId)))) falta.push('CID'); }catch(er){ falta = ['abrir a OS para conferir']; }
+      return { id:a.id, pid:a.paciente_id, nome:a.paciente_nome||'', data:a.data, tipo:a.tipo, status:a.status, falta }; });
+  }catch(e){ _pf.sem = []; aviso('Atendimentos sem guia: '+(e.message||e),'erro'); }
+  render(); }
+function pfSemHtml(){ const L = _pf.sem; if(!L) return _pf.res ? '<div style="margin-top:12px;color:var(--fraco)">Procurando atendimentos sem guia…</div>' : ''; if(!L.length) return '';
+  const ok = L.filter(x=>!x.falta.length);
+  return '<div style="margin-top:14px;padding-top:10px;border-top:2px solid #f59e0b"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
+    '<b style="font-size:15px;color:#b45309">⚠ '+L.length+' atendimento(s) sem guia neste período</b>'+
+    (ok.length ? '<button class="bt" onclick="pfGerarGuias()" '+(_pf.gerando?'disabled':'')+'>'+(_pf.gerando ? 'Gerando '+_pf.gerando+'…' : 'Gerar guias ('+ok.length+' completa'+(ok.length>1?'s':'')+')')+'</button>' : '')+'</div>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 6px">Sem guia não entram na pré-fatura. As completas geram de uma vez; nas outras, abra a OS e preencha o que falta.</div>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Paciente</th><th>Tipo</th><th>Falta</th><th></th></tr></thead><tbody>'+
+    L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td><b>'+esc(x.nome)+'</b></td><td>'+(x.tipo==='exame'?'Exame':'Consulta')+'</td><td style="color:'+(x.falta.length?'#b91c1c':'#047857')+'">'+(x.falta.length ? esc(x.falta.join(' · ')) : '✔ completa')+'</td>'+
+      '<td><button class="bt g mini" onclick="pfAbrirOS(\''+x.id+'\',\''+x.pid+'\')">Abrir OS</button></td></tr>').join('')+'</tbody></table></div></div>'; }
+function pfAbrirOS(aid, pid){ _pf.volta = S.tela; flAbrirOS(aid, pid); }
+async function pfGerarGuias(){ const L = (_pf.sem||[]).filter(x=>!x.falta.length); if(!L.length || _pf.gerando) return;
+  if(!confirm('Gerar '+L.length+' guia(s) do '+(tissOp(_pf.op).nome||'convênio')+' de uma vez?\n\nCada uma passa pelas mesmas conferências da OS. Se alguma pedir confirmação, responda na tela.')) return;
+  const tela = S.tela, op = _pf.op, de = _pf.de, ate = _pf.ate; let ok = 0; const fal = [];
+  for(let i=0;i<L.length;i++){ const x = L[i]; _pf.gerando = (i+1)+' de '+L.length;
+    try{ await flAbrirOS(x.id, x.pid); if(!_osEd || _osEd.id!==x.id) throw new Error('OS não abriu');
+      const falta = osFaltaAut(_osEd); if(falta.length) throw new Error('falta '+falta.join(', '));
+      S.modal = null; await osGuia(); if(!S.modal || !S.tiss.form || S.tiss.form.agendaId!==x.id) throw new Error('a guia não abriu (veja a OS)');
+      const erro = tissValidar(S.tiss.form); if(erro) throw new Error(erro);
+      await tissGuiaSalvar(); const a = await sb.from('agenda').select('guia_id').eq('id', x.id).maybeSingle();
+      if(!(a.data && a.data.guia_id) && !S.tiss.guias.some(g=>(g.dados&&g.dados.form&&g.dados.form.agendaId)===x.id)) throw new Error('guia não gravada');
+      ok++; }
+    catch(e){ fal.push(x.nome+' ('+dataBR(x.data)+'): '+(e.message||e)); S.modal = null; } }
+  _pf.gerando = null; S.modal = null; _pacTela = 'ficha'; S.tela = tela; S.tiss.aba = 'prefat'; Object.assign(_pf, { op, de, ate }); render(); pfProcessar();
+  alert('Guias geradas: '+ok+' de '+L.length+'.'+(fal.length ? '\n\nNão geradas:\n• '+fal.join('\n• ') : '')); }
 function pfMarcarTodas(v){ (_pf.res||[]).forEach(id=>_pf.marc[id] = v); render(); }
 async function pfGravar(){
   const ids = (_pf.res||[]).filter(id=>_pf.marc[id]); if(!ids.length) return aviso('Marque pelo menos uma guia.','erro');
@@ -12369,6 +12403,7 @@ function pfTela(){
       '<div style="font-size:14px"><b>'+m.length+'</b> de '+l.length+' guia(s) · <b style="font-size:17px">'+brl(m.reduce((s,g)=>s+(+g.valor_total||0),0))+'</b></div>'+
       '<button class="bt" onclick="pfGravar()" '+(_pf.gravando||!m.length?'disabled':'')+'>'+(_pf.gravando?'Gravando…':'Gravar pré-fatura')+'</button></div>';
   }
+  if(_pf.res) h += pfSemHtml();   // v502
   h += '</div><div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:15px;display:block;margin:6px 0">Pré-faturas</b>';
   const pfs = S.tiss.prefats||[];
   if(!pfs.length) h += '<div style="color:var(--fraco);font-size:13.5px;padding:4px 0 8px">Nenhuma pré-fatura ainda.</div>';
