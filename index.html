@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v499">
-<meta name="rf-base" content="v498">
+<meta name="rf-versao" content="v500">
+<meta name="rf-base" content="v499">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v499',
+  versao : 'v500',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6320,7 +6320,7 @@ function pacOsHtml(id){
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+mn.map(m=>'<button type="button" class="bt '+(_osMenu===m[0]?'':'g ')+'mini" onclick="_osMenu=\''+m[0]+'\';pacDesenhar(\''+id+'\')">'+m[1]+'</button>').join('')+'</div><div>'+osMenuHtml(id, ro)+'</div><div id="os-pct">'+(_osMenu==='itens' ? osPctHtml() : '')+'</div>'; setTimeout(()=>osPctAtual(id), 0);   // v155: menu em cima, tabela com a largura toda
   h += '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px">'+
     '<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="bt g mini" onclick="aviso(\'Trat. Ambulatorial — em construção no Sistema MR.\')">Trat. Ambulatorial</button>'+
-      '<button class="bt g mini" onclick="osDeposito()">Depósito</button><button class="bt g mini" onclick="_osMenu=\'ocor\';pacDesenhar(\''+id+'\')">Registro de Ocorrências</button></span>'+
+      '<button class="bt g mini" onclick="osDeposito()">Depósito</button><button class="bt g mini" onclick="_osMenu=\'ocor\';pacDesenhar(\''+id+'\')">Registro de Ocorrências</button>'+(e.id?'<button class="bt g mini" onclick="osQuem(\''+e.id+'\')" title="Atalho: F11">🕘 Quem criou (F11)</button>':'')+'</span>'+
     '<span style="display:flex;gap:6px;flex-wrap:wrap">'+(e.id?'<button class="bt g" onclick="_osEd=osNovaEd(_pacReg);_osEd._pid=\''+id+'\';_osMenu=\'itens\';pacDesenhar(\''+id+'\')">+ Nova OS</button>':'')+
       (ro?'':'<button class="bt g" id="os-gravar" onclick="osGravar()" title="Atalho: F5">Gravar OS (F5)</button>')+'<button class="bt g" onclick="osImprimirAbrir()">🖨 Imprimir (F8)</button>'+
       (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt g" onclick="osGuiaImprimir()" title="Imprime o papel da guia, sem gerar a guia do faturamento">🖨 Imprimir guia TISS</button><button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
@@ -6423,8 +6423,8 @@ function osMedDigitado(v){ const e = _osEd, t = String(v||'').trim(), n = permNo
 function osMenuHtml(id, ro){
   const e = _osEd, itsE = e.itens.filter(x=>x.itemId), exame = !convBalcao(e.conv) && !convPP(e.conv) && !(itsE.length===1 && tissEhCons(tissIt(itsE[0].itemId)));   // v219: mesma regra do cabeçalho, para pintar a Senha do item
   if(_osMenu==='atend'){ const l = _pacOS.lista; if(!l.length) return '<div class="vazio">Nenhuma OS anterior.</div>';
-    return '<table><thead><tr><th>OS</th><th>Data</th><th>Tipo</th><th>Convênio</th><th>Médico</th><th>Situação</th></tr></thead><tbody>'+l.map(x=>{ const s = AG_ST[x.status]||['','#666'];
-      return '<tr style="cursor:pointer'+(x.id===e.id?';background:#e8f1ff':'')+'" onclick="osAbrir(\''+x.id+'\',\''+id+'\')"><td>'+(x.os_numero||'—')+'</td><td>'+dataBR(x.data)+' '+agHM(x.hora)+'</td><td>'+(AG_TIPO[x.tipo]||'')+'</td><td>'+esc(agConvRot(x))+'</td><td>'+esc(agNome(x.profissional_id))+'</td><td style="color:'+s[1]+';font-weight:700">'+s[0]+'</td></tr>'; }).join('')+'</tbody></table>'; }
+    return '<table><thead><tr><th>OS</th><th>Data</th><th>Tipo</th><th>Convênio</th><th>Médico</th><th>Situação</th><th></th></tr></thead><tbody>'+l.map(x=>{ const s = AG_ST[x.status]||['','#666'];
+      return '<tr style="cursor:pointer'+(x.id===e.id?';background:#e8f1ff':'')+'" onclick="osAbrir(\''+x.id+'\',\''+id+'\')"><td>'+(x.os_numero||'—')+'</td><td>'+dataBR(x.data)+' '+agHM(x.hora)+'</td><td>'+(AG_TIPO[x.tipo]||'')+'</td><td>'+esc(agConvRot(x))+'</td><td>'+esc(agNome(x.profissional_id))+'</td><td style="color:'+s[1]+';font-weight:700">'+s[0]+'</td><td><button type="button" class="bt g mini" title="Quem criou e quem alterou (F11)" onclick="event.stopPropagation();osQuem(\''+x.id+'\')">🕘 Quem criou</button></td></tr>'; }).join('')+'</tbody></table>'; }
   if(_osMenu==='obs') return '<textarea rows="5" style="width:100%" onchange="_osEd.obs=this.value"'+ro+'>'+esc(e.obs||'')+'</textarea>';
   if(_osMenu==='ocor') return (e.ocorrencias.length ? '<table><tbody>'+e.ocorrencias.map(o=>'<tr><td style="white-space:nowrap">'+esc(o.em)+'</td><td>'+esc(o.por||'')+'</td><td>'+esc(o.txt)+'</td></tr>').join('')+'</tbody></table>' : '<div style="color:var(--fraco)">Nenhuma ocorrência registrada.</div>')+
     '<div style="display:flex;gap:6px;margin-top:8px"><input id="os-ocor" placeholder="Nova ocorrência" style="flex:1;margin:0"><button class="bt mini" onclick="osOcorrencia()">Registrar</button></div>';
@@ -8117,6 +8117,27 @@ document.addEventListener('keydown', e=>{
   if(bt){ e.preventDefault(); if(!bt.disabled) bt.click(); return; }
 });
 document.addEventListener('keydown', e=>{ if(e.key!=='F8' || !document.getElementById('pc-tabs') || _pacTela!=='os' || !_osEd) return; e.preventDefault(); osImprimirAbrir(); });
+/* v500 (Polyana/Renato 14/12/2026: "como no Smart, F11 para saber quem criou aquele procedimento"): mostra quem criou o atendimento/OS, quando, a origem,
+   e cada alteração (quem, quando, o que mudou). Lê do registro protegido (cpe_auditoria) pela função cpe_agenda_historico — só para quem vê a agenda. */
+document.addEventListener('keydown', e=>{ if(e.key!=='F11' || !document.getElementById('pc-tabs') || _pacTela!=='os' || !_osEd || !_osEd.id) return; e.preventDefault(); osQuem(_osEd.id); });
+const OS_CAMPO = { status:'situação', data:'data', hora:'hora', profissional_id:'médico', item_id:'procedimento', convenio_id:'convênio', conv:'convênio', tipo:'tipo', obs:'observação', paciente_id:'paciente', fila_vai:'exame da fila', guia_id:'guia TISS', valor:'valor', forma_pg:'forma de pagamento', pago:'pagamento', os:'itens da OS', chegou_em:'chegada', atend_inicio:'início do atendimento', atend_fim:'fim do atendimento' };
+async function osQuem(agId){ const fechar = () => { const d = document.getElementById('os-quem'); if(d) d.remove(); }; fechar();
+  const d = document.createElement('div'); d.id = 'os-quem'; d.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center';
+  d.onclick = ev => { if(ev.target===d) fechar(); }; d.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;padding:16px 18px;width:min(640px,94vw);max-height:84vh;overflow:auto"><b>Carregando…</b></div>'; document.body.appendChild(d);
+  const box = d.firstChild; const r = await sb.rpc('cpe_agenda_historico', { p_id: agId });
+  if(r.error){ box.innerHTML = '<b style="color:#b91c1c">Não consegui ler o histórico: '+esc(r.error.message)+'</b><div style="text-align:right;margin-top:10px"><button class="bt" onclick="document.getElementById(\'os-quem\').remove()">Fechar</button></div>'; return; }
+  const L = r.data||[], a = (_pacOS.lista||[]).find(x=>x.id===agId) || {}, ini = L.find(x=>x.acao==='INSERT');
+  const quando = t => t ? new Date(t).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+  const ORIG = { recepcao:'Recepção', whatsapp:'WhatsApp (Vica)', site:'Site', smart:'Importado do Smart', robo:'Robô' };
+  let h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">🕘 Quem criou'+(a.os_numero?' · OS '+esc(String(a.os_numero)):'')+'</b><button class="bt g mini" onclick="document.getElementById(\'os-quem\').remove()">✕</button></div>';
+  h += '<div style="background:#ecfdf5;border:1px solid #10b981;border-radius:8px;padding:10px;margin:10px 0;font-size:15px">'+
+    (ini ? 'Criado por <b>'+esc(ini.quem)+'</b> em <b>'+quando(ini.em)+'</b>' : 'Criado em <b>'+quando(a.criado_em)+'</b> · <span style="color:#64748b">sem registro de quem criou (anterior ao controle)</span>')+
+    (a.origem ? '<br><span style="color:#64748b">Origem: '+esc(ORIG[a.origem]||a.origem)+'</span>' : '')+'</div>';
+  const alts = L.filter(x=>x.acao!=='INSERT');
+  h += alts.length ? '<table style="width:100%;font-size:13.5px"><thead><tr><th style="text-align:left">Quando</th><th style="text-align:left">Quem</th><th style="text-align:left">O que fez</th></tr></thead><tbody>'+
+    alts.map(x=>'<tr><td style="white-space:nowrap">'+quando(x.em)+'</td><td>'+esc(x.quem)+'</td><td>'+(x.acao==='DELETE' ? '<b style="color:#b91c1c">excluiu</b>' : 'alterou '+esc([...new Set((x.campos||[]).map(c=>OS_CAMPO[c]||c.replace(/_/g,' ')))].join(', ')||'dados'))+'</td></tr>').join('')+'</tbody></table>'
+    : '<div style="color:#64748b">Nenhuma alteração depois de criado.</div>';
+  box.innerHTML = h; }
 /* ===== v286 (Polyana/Renato 04/12/2026): na FICHA do paciente o F8 abre "Imprimir", igual ao Smart. Por enquanto só o
    Formulário de Prontuário — "Centro de Procedimento", a ficha da ENFERMAGEM para paciente que vai ser sedado. Sai só com o
    cabeçalho do paciente (como no Smart); o resto é marcado à mão, porque cada paciente é diferente. As etiquetas vêm depois. */
