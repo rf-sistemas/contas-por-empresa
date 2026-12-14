@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v502">
-<meta name="rf-base" content="v501">
+<meta name="rf-versao" content="v503">
+<meta name="rf-base" content="v502">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v502',
+  versao : 'v503',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6663,14 +6663,18 @@ async function osBaixaKit(aid){ try{ const r = await sb.rpc('cpe_os_baixa_kit', 
     aviso('🧰 Farmácia: saída automática do '+ok.map(x=>x.kit+' ('+x.itens+' itens)').join(' e ')+'.','ok');
     if(S.idad && S.idad.carregado!==undefined){ try{ const b = await sb.from('idad_movs').select('*').order('data'); if(!b.error) S.idad.movs = b.data||[]; }catch(e){} } }catch(e){ console.warn('kit OS', e); } }
 /* v190 (Renato 30/11/2026: "não pode gerar guia sem essas informações"): guia de exame (SP/SADT) só sai com os dados da autorização completos */
+/* v503 (Renato 14/12/2026, pré-fatura do Planserv: "esses dados não são obrigatórios no Planserv"): data da autorização (4) e validade da senha (6)
+   deixam de ser exigidas nos convênios desta lista. A senha (5) continua onde o convênio exige. */
+function opSemDatasAut(opId){ return /planserv/i.test(String((tissOp(opId)||{}).nome||'')); }
 function osFaltaAut(e){ const f = [], its = e.itens.filter(x=>x.itemId);
   if(osGuiaObrig(e) && !osGuiaNum(e)) f.push('Guia ('+osGuiaPh(e)+')');   // v372
   const cons = its.length===1 && tissEhCons(tissIt(its[0].itemId)); if(cons) return f;
   if(!String(e.goper||'').trim() && osGoperObrig(e)) f.push('7 - Nº da guia atribuído pela operadora');
   const pede = its.filter(x=>osSenhaPede(e, x));   // v392
   if(!pede.every(x=>String(x.senha||'').trim())) f.push('5 - Senha');
-  if(pede.length && !e.dataAut) f.push('4 - Data da autorização');
-  if(pede.length && !e.valSenha) f.push('6 - Data de validade da senha');
+  const datas = !opSemDatasAut(convOpId(e.conv));   // v503
+  if(datas && pede.length && !e.dataAut) f.push('4 - Data da autorização');
+  if(datas && pede.length && !e.valSenha) f.push('6 - Data de validade da senha');
   if(!String(e.indClin||'').trim() && !String(e.cid||'').trim()) f.push('23 - Indicação clínica (CID)');
   return f; }
 /* v432 (Renato 09/12/2026, OS 430: "nem sempre o médico solicitante é o executante; quem solicitou foi Eugênio e quem executa é Valdemir"):
@@ -12124,7 +12128,7 @@ function tissValidar(f){
   if(f.tipo==='sadt'){ const fl = [];   // v190: exame só com a autorização completa
     const gr = tissOp(f.opId).goper_regra, sn = f.procs.some(x=>tissSenhaItem(f.opId, x.itemId));   // v392: só o que o convênio exige
     if((gr==='obrigatoria' || gr==='exame') && !String(f.numeroGuiaOperadora||'').trim()) fl.push('Nº guia na operadora'); if(sn && !String(f.senha||'').trim()) fl.push('Senha de autorização');
-    if(sn && !f.dataAut) fl.push('Data da autorização'); if(sn && !f.validadeSenha) fl.push('Validade da senha'); if(!String(f.indicacao||'').trim()) fl.push('Indicação clínica');
+    if(sn && !f.dataAut && !opSemDatasAut(f.opId)) fl.push('Data da autorização'); if(sn && !f.validadeSenha && !opSemDatasAut(f.opId)) fl.push('Validade da senha');   // v503 if(!String(f.indicacao||'').trim()) fl.push('Indicação clínica');
     if(fl.length) return 'A guia não foi gravada. Falta: '+fl.join(' · '); }
   return null;
 }
@@ -12282,7 +12286,7 @@ async function pfSemGuia(){ const op = _pf.op, de = _pf.de, ate = _pf.ate; if(!o
   try{ const r = await sb.from('agenda').select('*').eq('operadora_id', op).gte('data', de).lte('data', ate).is('guia_id', null).in('status', ['atendido','chegou']).in('tipo', ['consulta','exame']).order('data').order('hora');
     if(r.error) throw r.error; if(_pf.op!==op || _pf.de!==de || _pf.ate!==ate) return;
     _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a))).map(a=>{ let falta = [];
-      try{ const e = osDeAgenda(a, {}); if(!e.itens.some(x=>x.itemId)) falta.push('itens da OS'); else falta = falta.concat(osFaltaAut(e)); if(!String(e.cid||'').trim() && e.itens.some(x=>x.itemId) && !(e.itens.filter(x=>x.itemId).length===1 && tissEhCons(tissIt(e.itens.find(x=>x.itemId).itemId)))) falta.push('CID'); }catch(er){ falta = ['abrir a OS para conferir']; }
+      try{ const e = osDeAgenda(a, {}); if(!e.itens.some(x=>x.itemId)) falta.push('itens da OS'); else falta = falta.concat(osFaltaAut(e)); }catch(er){ falta = ['abrir a OS para conferir']; }
       return { id:a.id, pid:a.paciente_id, nome:a.paciente_nome||'', data:a.data, tipo:a.tipo, status:a.status, falta }; });
   }catch(e){ _pf.sem = []; aviso('Atendimentos sem guia: '+(e.message||e),'erro'); }
   render(); }
