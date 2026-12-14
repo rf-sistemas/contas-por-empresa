@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v508">
-<meta name="rf-base" content="v507">
+<meta name="rf-versao" content="v509">
+<meta name="rf-base" content="v508">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v508',
+  versao : 'v509',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12593,37 +12593,63 @@ function ftEspelho(id){
     Object.keys(d.porTipo).map(k=>'<span>'+k+': <b>'+d.porTipo[k].n+'</b> guia(s) · <b>'+brl(d.porTipo[k].v)+'</b></span>').join('')+'<span style="font-size:16px">Total da fatura: <b>'+brl(d.total)+'</b></span></div>';
   abrirModal(h);
 }
-function ftEspelhoHtml(id){
-  const d = ftEspelhoDados(id), f = d.f;
-  return '<!doctype html><html><head><meta charset="utf-8"><title>Espelho fatura '+f.numero+'</title><style>body{font:11.5px Arial;margin:16px}h1{font-size:16px;margin:0 0 4px}.s{color:#555;margin-bottom:8px}'+
-    '.g{border:1px solid #999;border-radius:6px;padding:6px 8px;margin:6px 0;page-break-inside:avoid}table{width:100%;border-collapse:collapse;margin-top:4px}th,td{border:1px solid #bbb;padding:3px 5px;text-align:left}th{background:#eee}.n{text-align:right}</style></head><body>'+
-    '<h1>Espelho da fatura nº '+f.numero+' · '+esc(opNomeGuia(d.op))+' (ANS '+esc(d.op.ans||'')+')</h1><div class="s">Emissão '+dataBR(f.emissao)+' · vencimento '+dataBR(f.vencimento)+' · '+(FT_ST[f.status]||[f.status])[0]+(f.setor?' · setor '+esc(f.setor):'')+(f.nf?' · NF '+esc(f.nf):'')+' · '+d.guias.length+' guia(s) · total '+brl(d.total)+'</div>'+
-    d.guias.map((x,i)=>{ const g = x.g; return '<div class="g"><b>'+(i+1)+'. '+esc(g.paciente_nome||'')+'</b> · '+TISS_TIPOS[g.tipo]+' · '+dataBR(g.data_atendimento)+' · carteira '+esc(g.carteira||'—')+' · guia prestador '+esc(g.numero_guia_prestador||'—')+
-      ' · guia operadora '+esc(x.fm.numeroGuiaOperadora||'—')+' · autorização '+esc(x.fm.numeroAutorizacao||x.fm.senha||'—')+' · médico '+esc(x.medico||'—')+' · <b>'+brl(+g.valor_total)+'</b>'+
-      (x.itens.length?'<table><tr><th>Código</th><th>Descrição</th><th>Qtd</th><th class="n">Unitário</th><th class="n">Total</th></tr>'+x.itens.map(it=>'<tr><td>'+esc(it.cod)+'</td><td>'+esc(it.desc)+'</td><td>'+it.qtd+'</td><td class="n">'+brl(it.unit)+'</td><td class="n">'+brl(it.total)+'</td></tr>').join('')+'</table>':'')+'</div>'; }).join('')+
-    '<p style="text-align:right;font-size:13px">'+Object.keys(d.porTipo).map(k=>k+': '+d.porTipo[k].n+' guia(s) · '+brl(d.porTipo[k].v)).join(' &nbsp; ')+' &nbsp; <b>Total: '+brl(d.total)+'</b></p></body></html>';
+/* v509 (Renato 14/12/2026: "nosso espelho tem que sair igual o modelo da Smart, o nosso leva muitas folhas"): espelho impresso e PDF no modelo do Smart —
+   cabeçalho do contratado, dados da fatura e UMA LINHA POR ATENDIMENTO (Matrícula · Reg. · Nome · Data · Nº OS · Valor), total por extenso. Sem os itens de cada guia.
+   O detalhe por guia continua na tela do espelho. Consulta e SP/SADT saem em blocos separados, como a Sandra separa no papel. */
+const FT_END = 'GETÚLIO VARGAS. EDF. MEDICAL SERVICE 5º ANDAR. FEIRA DE SANTANA-BA - Tel.: 7536035800';
+async function ftEspelhoSmart(id){
+  const d = ftEspelhoDados(id); if(!d) return null; const gs = d.guias.map(x=>x.g);
+  const ags = Array.from(new Set(gs.map(g=>g.agenda_id).filter(Boolean))), pids = Array.from(new Set(gs.map(g=>g.paciente_id).filter(Boolean))), os = {}, reg = {};
+  try{ if(ags.length){ const r = await sb.from('agenda').select('id,os_numero').in('id', ags); (r.data||[]).forEach(a=>os[a.id] = a.os_numero); } }catch(e){}
+  try{ if(pids.length){ const r = await sb.from('idad_pacientes').select('id,prontuario').in('id', pids); (r.data||[]).forEach(p=>reg[p.id] = p.prontuario); } }catch(e){}
+  const ct = tissCt((gs[0]||{}).contrato_id), pr = ct.tiss_prestadores || {}, cnpj = soDig(ct.cnpj || pr.cnpj || '');
+  const blocos = []; ['consulta','sadt','honorarios'].concat(Array.from(new Set(gs.map(g=>g.tipo)))).forEach(t=>{ if(blocos.some(b=>b.tipo===t)) return; const l = gs.filter(g=>g.tipo===t); if(l.length) blocos.push({ tipo:t, nome:TISS_TIPOS[t]||t, l, v:tissN(l.reduce((a,g)=>a+(+g.valor_total||0),0)) }); });
+  return { d, os, reg, blocos, nome: tissCtNome(ct) || String(pr.nome||'').toUpperCase(), cnpj: cnpj.length===14 ? cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5') : cnpj,
+    dt: g => { const x = String(g.data_atendimento||''); return x ? x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(2,4) : ''; }, v: n => (+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) };
 }
-function ftEspelhoImprimir(id){
+function ftEspelhoHtml(e){
+  const d = e.d, f = d.f, linha = g => '<tr><td>'+esc(g.carteira||'')+'</td><td>'+esc(e.reg[g.paciente_id]||'')+'</td><td>'+esc(String(g.paciente_nome||'').toUpperCase())+'</td><td>'+e.dt(g)+'</td><td>'+esc(e.os[g.agenda_id]||g.numero_guia_prestador||'')+'</td><td class="n">'+e.v(g.valor_total)+'</td></tr>';
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Fatura '+f.numero+'</title><style>@page{size:A4;margin:12mm}body{font:11px Arial;margin:0;color:#000}'+
+    '.cab{text-align:center;margin-bottom:10px}.cab b{font-size:15px}.fat{display:flex;justify-content:space-between;margin:8px 0 4px}.fat td{padding:0 6px 0 0;font-size:11.5px}'+
+    'table.l{width:100%;border-collapse:collapse;table-layout:fixed}table.l th{text-align:left;font-weight:normal;border-bottom:1px solid #000;padding:2px 3px;font-size:10.5px}table.l td{padding:2px 3px}.n{text-align:right}'+
+    '.bl{font-weight:bold;margin:8px 0 2px}.tot{margin-top:10px}</style></head><body>'+
+    '<div class="cab"><b>'+esc(e.nome)+'</b><br>CNPJ: '+esc(e.cnpj)+'<br>'+esc(FT_END)+'</div>'+
+    '<div class="fat"><table><tr><td>Fatura:</td><td><b>'+f.numero+'</b></td></tr><tr><td>Convênio:</td><td><b>'+esc(String(opNomeGuia(d.op)||'').toUpperCase())+'</b></td></tr><tr><td>Emissão:</td><td>'+dataBR(f.emissao)+'</td></tr><tr><td>Venc.:</td><td>'+dataBR(f.vencimento)+'</td></tr></table>'+
+    '<table><tr><td>Total da Fatura:</td><td><b>'+e.v(d.total)+'</b></td></tr><tr><td>Envio:</td><td>'+(f.envio?dataBR(f.envio):'')+'</td></tr><tr><td>Qt OS:</td><td>'+d.guias.length+'</td></tr><tr><td>Emissão Bloqueto:</td><td>Não</td></tr></table></div>'+
+    e.blocos.map(b=>(e.blocos.length>1?'<div class="bl">'+esc(b.nome)+' · '+b.l.length+' · R$ '+e.v(b.v)+'</div>':'')+
+      '<table class="l"><colgroup><col style="width:21%"><col style="width:9%"><col style="width:44%"><col style="width:10%"><col style="width:7%"><col style="width:9%"></colgroup><tr><th>Matrícula</th><th>Reg.</th><th>Nome</th><th>Data</th><th>No. OS</th><th class="n">Valor</th></tr>'+b.l.map(linha).join('')+'</table>').join('')+
+    '<div class="tot">Importa a presente fatura em R$ '+e.v(d.total)+'<br>('+esc(rxExtenso(d.total).toUpperCase())+')</div></body></html>';
+}
+async function ftEspelhoImprimir(id){
+  const e = await ftEspelhoSmart(id); if(!e) return;
   let fr = document.getElementById('ft-print'); if(fr) fr.remove();
   fr = document.createElement('iframe'); fr.id = 'ft-print'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
-  const doc = fr.contentWindow.document; doc.open(); doc.write(ftEspelhoHtml(id)); doc.close();
-  setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ aviso('Não abriu a impressão: '+e.message,'erro'); } }, 300);
+  const doc = fr.contentWindow.document; doc.open(); doc.write(ftEspelhoHtml(e)); doc.close();
+  setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(x){ aviso('Não abriu a impressão: '+x.message,'erro'); } }, 300);
 }
 async function ftEspelhoPdf(id){
-  const d = ftEspelhoDados(id); if(!d) return; const f = d.f;
   aviso('Gerando o PDF…','ok');
   try{
+    const e = await ftEspelhoSmart(id); if(!e) return; const d = e.d, f = d.f;
     await relPdfLib();
-    const doc = relPdfNovo('Espelho da fatura nº '+f.numero+' · '+(d.op.nome||''), 'ANS '+(d.op.ans||'')+' · emissão '+dataBR(f.emissao)+' · vencimento '+dataBR(f.vencimento)+' · '+d.guias.length+' guia(s) · total '+relBRL(d.total), true);
-    const body = [];
-    d.guias.forEach((x,i)=>{ const g = x.g;
-      body.push([{ content:(i+1)+'. '+(g.paciente_nome||'')+' · '+(TISS_TIPOS[g.tipo]||'')+' · '+dataBR(g.data_atendimento)+' · cart. '+(g.carteira||'—')+' · guia prest. '+(g.numero_guia_prestador||'—')+' · guia oper. '+(x.fm.numeroGuiaOperadora||'—')+' · aut. '+(x.fm.numeroAutorizacao||x.fm.senha||'—')+' · '+(x.medico||''), colSpan:4, styles:{ fontStyle:'bold', fillColor:[232,241,255] } }, { content: relBRL(g.valor_total), styles:{ fontStyle:'bold', halign:'right', fillColor:[232,241,255] } }]);
-      x.itens.forEach(it=>body.push([it.cod, it.desc, String(it.qtd), relBRL(it.unit), relBRL(it.total)])); });
-    doc.autoTable({ startY:25, head:[['Código','Descrição','Qtd','Unitário','Total']], body, styles:{ fontSize:8, cellPadding:1.5 }, headStyles:{ fillColor:[10,108,240] }, columnStyles:{ 3:{halign:'right'}, 4:{halign:'right'} } });
-    doc.autoTable({ startY: doc.lastAutoTable.finalY+3, theme:'plain', styles:{ fontSize:10 }, body: Object.keys(d.porTipo).map(k=>[k, d.porTipo[k].n+' guia(s)', relBRL(d.porTipo[k].v)]).concat([['TOTAL DA FATURA', d.guias.length+' guia(s)', relBRL(d.total)]]), columnStyles:{ 2:{halign:'right', fontStyle:'bold'} } });
+    const doc = new window.jspdf.jsPDF({ orientation:'portrait', unit:'mm', format:'a4' }), W = doc.internal.pageSize.getWidth();
+    doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(e.nome, W/2, 14, { align:'center' });
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text('CNPJ: '+e.cnpj, W/2, 19, { align:'center' }); doc.text(FT_END, W/2, 23.5, { align:'center' });
+    const L = [['Fatura:', String(f.numero)], ['Convênio:', String(opNomeGuia(d.op)||'').toUpperCase()], ['Emissão:', dataBR(f.emissao)], ['Venc.:', dataBR(f.vencimento)]],
+          R = [['Total da Fatura:', e.v(d.total)], ['Envio:', f.envio?dataBR(f.envio):''], ['Qt OS:', String(d.guias.length)], ['Emissão Bloqueto:', 'Não']];
+    doc.setFontSize(9.5); L.forEach((r,i)=>{ doc.setFont('helvetica','normal'); doc.text(r[0], 14, 32+i*4.6); doc.setFont('helvetica','bold'); doc.text(r[1], 34, 32+i*4.6); });
+    R.forEach((r,i)=>{ doc.setFont('helvetica','normal'); doc.text(r[0], 120, 32+i*4.6); doc.setFont('helvetica','bold'); doc.text(r[1], 152, 32+i*4.6); });
+    let y = 52;
+    e.blocos.forEach(b=>{
+      if(e.blocos.length>1){ doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text(b.nome+' · '+b.l.length+' · R$ '+e.v(b.v), 14, y); y += 2; }
+      doc.autoTable({ startY:y, theme:'plain', head:[['Matrícula','Reg.','Nome','Data','No. OS','Valor']],
+        body: b.l.map(g=>[g.carteira||'', String(e.reg[g.paciente_id]||''), String(g.paciente_nome||'').toUpperCase(), e.dt(g), String(e.os[g.agenda_id]||g.numero_guia_prestador||''), e.v(g.valor_total)]),
+        styles:{ fontSize:8.5, cellPadding:0.8, textColor:20 }, headStyles:{ fontStyle:'normal', lineWidth:{ bottom:0.3 }, lineColor:0 }, columnStyles:{ 5:{ halign:'right' } }, margin:{ left:14, right:14 } });
+      y = doc.lastAutoTable.finalY + 5; });
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text('Importa a presente fatura em R$ '+e.v(d.total), 14, y); doc.text('('+rxExtenso(d.total).toUpperCase()+')', 14, y+4.5);
     relPdfRodape(doc);
     await relEntregar('Espelho fatura '+f.numero+' '+(d.op.nome||''), doc.output('blob'), 'pdf', d.guias.length+' guia(s) · '+brl(d.total));
-  }catch(e){ aviso('Não gerou o PDF: '+(e.message||e),'erro'); }
+  }catch(x){ aviso('Não gerou o PDF: '+(x.message||x),'erro'); }
 }
 /* ---------- v181 (Renato 30/11/2026): EXPORTAR XML — igual à janela "TISS: Exportação de Fatura" do Smart, que é o que a Sandra conhece.
    Escolhe a fatura (ou faturas por período + convênio), a versão vem do convênio, escolhe a guia (SP/SADT, Consulta, Honorários, Todas),
