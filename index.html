@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v513">
-<meta name="rf-base" content="v512">
+<meta name="rf-versao" content="v514">
+<meta name="rf-base" content="v513">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v513',
+  versao : 'v514',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12165,8 +12165,11 @@ async function tissGuiaSalvar(imp){   // v381: salva e já imprime o papel; a gu
     const reg = { tipo: f.tipo, operadora_id: f.opId, contrato_id: f.ctId, prestador_id: tissCt(f.ctId).prestador_id || null, paciente_id: f.pacienteId || null, paciente_nome: String(f.paciente).trim(),
       carteira: f.carteira, numero_guia_prestador: num, data_atendimento: f.data, profissional_id: f.profId, valor_total: tissTotais().total, teste: tissOp(f.opId).producao!==true,   // v380: convênio em produção gera guia de verdade (antes nascia como teste e sumia do Fluxo por convênio)
       dados: { form: Object.assign({}, f, { id: undefined, status: undefined }), modelo }, obs: f.obs || null, atualizado_em: new Date().toISOString() };
+    const cartAntes = f.id ? (S.tiss.guias.find(g=>g.id===f.id)||{}).carteira : null;   // v514
     const r = f.id ? await sb.from('tiss_guias').update(reg).eq('id', f.id).eq('status','aberta').select().maybeSingle() : await sb.from('tiss_guias').insert(reg).select().maybeSingle();
     if(r.error) throw r.error; if(!r.data) throw new Error('A guia não está mais aberta.');
+    if(cartAntes && soDig(cartAntes)!==soDig(f.carteira) && f.pacienteId) await tissCartCadeia(f.pacienteId, f.opId, cartAntes, f.carteira, r.data.id);   // v514: corrige em cadeia
+    if(f.id) await rtGuiaCorrigida(r.data.id);   // v514: retorno do plano dessa guia passa a "Corrigida — reenviar"
     const i = S.tiss.guias.findIndex(g=>g.id===r.data.id); if(i>=0) S.tiss.guias[i] = r.data; else S.tiss.guias.unshift(r.data);
     if(f.smartPendId){ await sb.from('idad_smart_pend').update({ situacao:'guia_gerada', guia_id:r.data.id, atualizado_em:new Date().toISOString() }).eq('id', f.smartPendId); S.sp.lista = (S.sp.lista||[]).filter(x=>x.id!==f.smartPendId); }   // v264
     S.modal = null; aviso('Guia '+num+' salva ('+brl(r.data.valor_total)+').');
@@ -12174,6 +12177,24 @@ async function tissGuiaSalvar(imp){   // v381: salva e já imprime o papel; a gu
     if(imp===true){ tissGuiaAbrir(r.data.id); (f.tipo==='consulta' ? tissGcImprimir : tissSpImprimir)(Object.assign({}, f)); aviso('✔ Guia '+num+' salva. Abrindo a impressão…'); }
   }catch(e){ aviso('Não salvou: '+(e.message||e),'erro'); }
 }
+/* v514 (Renato 14/12/2026: "assim que conserta a guia tem que consertar em cadeia, pois o erro pode estar também no cadastro do paciente e em outro
+   momento gerar o mesmo erro"): carteirinha corrigida na guia vai para o cadastro do paciente, para os agendamentos dele nesse convênio que estavam com o
+   número antigo e para as outras guias ABERTAS dele com o número antigo. Guia já em lote não muda (o lote é o que foi enviado). */
+async function tissCartCadeia(pacId, opId, velho, novo, guiaId){
+  const dv = soDig(velho), feito = []; let emLote = 0;
+  try{ const r = await sb.rpc('cpe_cart_cadeia', { p_pac: pacId, p_op: opId, p_velho: velho, p_novo: novo });   // função do banco: só troca onde estava o número antigo
+    if(r.error) throw r.error; const d = r.data||{}; if(d.paciente){ feito.push('cadastro do paciente'); const c = ((S.idad||{}).pac||[]).find(x=>x.id===pacId); if(c) c.carteirinha = novo; } if(d.agenda) feito.push(d.agenda+' agendamento(s)');
+  }catch(e){ aviso('A guia foi salva, mas o cadastro do paciente não foi atualizado: '+(e.message||e),'erro'); }
+  const outras = S.tiss.guias.filter(g=>g.id!==guiaId && g.paciente_id===pacId && g.operadora_id===opId && soDig(g.carteira)===dv); let n = 0;
+  for(const g of outras){ if(g.status!=='aberta'){ if(g.status!=='cancelada') emLote++; continue; }
+    const d = JSON.parse(JSON.stringify(g.dados||{})); if(d.form) d.form.carteira = novo; if(d.modelo) d.modelo.carteira = novo;
+    const u = await sb.from('tiss_guias').update({ carteira: novo, dados: d, atualizado_em: new Date().toISOString() }).eq('id', g.id).eq('status','aberta').select().maybeSingle();
+    if(!u.error && u.data){ Object.assign(g, u.data); n++; } }
+  if(n) feito.push(n+' outra(s) guia(s) aberta(s)');
+  aviso('✔ Carteirinha corrigida também em: '+(feito.length ? feito.join(', ') : 'nada mais (já estava certa)')+'.'+(emLote ? ' '+emLote+' guia(s) já em lote ficaram como foram enviadas.' : ''));
+}
+async function rtGuiaCorrigida(guiaId){ const l = (S.tiss.retornos||[]).filter(x=>x.guia_id===guiaId && x.situacao==='pendente'); if(!l.length) return;
+  const r = await sb.from('tiss_retornos').update({ situacao:'corrigida', atualizado_em:new Date().toISOString() }).in('id', l.map(x=>x.id)); if(!r.error) l.forEach(x=>x.situacao = 'corrigida'); }
 async function tissGuiaCancelar(){ const f = S.tiss.form; if(!confirm('Cancelar esta guia? Ela não entra em lote.')) return;
   const r = await sb.from('tiss_guias').update({ status:'cancelada', atualizado_em:new Date().toISOString() }).eq('id', f.id).eq('status','aberta').select().maybeSingle();
   if(r.error) return aviso('Não cancelou: '+r.error.message,'erro'); const i = S.tiss.guias.findIndex(g=>g.id===f.id); if(i>=0 && r.data) S.tiss.guias[i] = r.data; S.modal = null; aviso('Guia cancelada.'); }
@@ -12823,6 +12844,7 @@ async function rtImportar(inp){
     const n = Object.keys(grupos).length, semErro = doLote.length - n;
     aviso('Lote '+(r.lote||'?')+(lt?'':' (enviado pelo Smart)')+(r.sit?' · '+r.sit:'')+': '+n+' guia(s) não liberada(s)'+(novos.length<n?' ('+(n-novos.length)+' já estavam importadas)':'')+
       (lt && /RECUSAD/i.test(r.sit) && semErro>0 ? '. O lote inteiro foi recusado: as outras '+semErro+' guias voltam no "Refazer lote".' : '.'), novos.length ? 'ok' : 'erro');
+    if(lt && lt.status==='gerado' && /RECUSAD/i.test(r.sit||'')) setTimeout(()=>rtLiberarPend(lt.id), 400);   // v514: lote recusado não serve mais — já oferece liberar para o lote novo
   }catch(e){ aviso('Não importou o retorno: '+(e.message||e),'erro'); }
   _rt.importando = false; render();
 }
@@ -12865,6 +12887,19 @@ async function rtLiberarLote(loteId){   // v513: lote recusado volta para corre�
     (b.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
     aviso('✔ Lote '+l.numero_lote+' liberado: '+(b.data||[]).length+' guia(s) abertas para correção.'); return true;
   }catch(e){ aviso('Não liberou o lote: '+(e.message||e),'erro'); return false; } }
+/* v514 (Renato 14/12/2026: "o plano só aceita um XML; os pendentes têm que voltar para ser criado um novo lote"): lote RECUSADO volta inteiro
+   (rtLiberarLote: o lote vira substituído e não sai mais); lote ACEITO com guias recusadas/glosadas: só essas guias saem do lote e ficam abertas para
+   corrigir e ir num lote NOVO pelo Exportar XML — o XML que o plano já recebeu nunca é reenviado. */
+async function rtLiberarPend(loteId){
+  const l = S.tiss.lotes.find(x=>x.id===loteId); if(!l) return;
+  if(l.ret_situacao==='recusado') { if(await rtLiberarLote(loteId)) render(); return; }
+  const pend = new Set((S.tiss.retornos||[]).filter(r=>r.lote_id===loteId && (r.situacao==='pendente'||r.situacao==='corrigida') && r.guia_id).map(r=>r.guia_id));
+  const gs = S.tiss.guias.filter(g=>g.lote_id===loteId && g.status==='no_lote' && pend.has(g.id)); if(!gs.length) return aviso('Nenhuma guia pendente dentro deste lote.','erro');
+  if(!confirm('Tirar '+gs.length+' guia(s) não liberada(s) do lote '+l.numero_lote+' para corrigir e enviar num lote NOVO?\nAs outras guias continuam no lote que o plano aceitou.')) return;
+  const b = await sb.from('tiss_guias').update({ status:'aberta', lote_id:null, atualizado_em:new Date().toISOString() }).in('id', gs.map(g=>g.id)).eq('lote_id', loteId).eq('status','no_lote').select();
+  if(b.error) return aviso('Não liberou: '+b.error.message,'erro');
+  (b.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
+  aviso('✔ '+(b.data||[]).length+' guia(s) liberada(s). Corrija e gere o lote novo em Exportar XML.'); render(); }
 async function rtIrErro(id){
   const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return;
   let g = x.guia_id ? S.tiss.guias.find(q=>q.id===x.guia_id) : null; const mots = String(x.motivo||'').split(' | ');
@@ -12905,7 +12940,9 @@ function rtConcHtml(){
       '<td style="text-align:right;color:'+(+l.ret_glosado>0?'#dc2626':'inherit')+'">'+(l.ret_glosado!=null?brl(+l.ret_glosado):'—')+'</td>'+
       '<td style="text-align:right;font-weight:800;color:#047857">'+(li!=null?brl(li):'—')+'</td>'+
       '<td style="text-align:right;font-weight:700;color:'+(dif<0?'#dc2626':'inherit')+'">'+(dif!=null?brl(dif):'—')+'</td>'+
-      '<td><button class="bt g mini" onclick="_rt.lote=_rt.lote===\''+l.id+'\'?null:\''+l.id+'\';render()">'+(aberto?'Fechar':'Ver guias')+'</button></td></tr>';
+      '<td style="white-space:nowrap"><button class="bt g mini" onclick="_rt.lote=_rt.lote===\''+l.id+'\'?null:\''+l.id+'\';render()">'+(aberto?'Fechar':'Ver guias')+'</button>'+
+        ((l.status==='gerado' && l.ret_situacao==='recusado') || (l.status==='gerado' && rr.some(q=>(q.situacao==='pendente'||q.situacao==='corrigida') && S.tiss.guias.some(g=>g.id===q.guia_id && g.lote_id===l.id))) ?
+          ' <button class="bt mini" onclick="rtLiberarPend(\''+l.id+'\')" title="O plano só aceita cada XML uma vez: as guias pendentes saem deste lote e vão num lote novo">↻ Pendentes para lote novo</button>' : '')+'</td></tr>';
     if(aberto){ const gs = S.tiss.guias.filter(g=>g.lote_id===l.id);
       r += '<tr><td colspan="9" style="background:rgba(0,0,0,.03);overflow-x:auto">'+(gs.length ? '<table><thead><tr><th>Guia</th><th>Paciente</th><th>Data</th><th style="text-align:right">Enviado</th><th style="text-align:right">Glosado</th><th style="text-align:right">Liberado</th><th>No plano</th><th>Erro informado pelo plano</th><th></th></tr></thead><tbody>'+
         gs.map(g=>{ const x = rr.find(q=>q.guia_id===g.id || q.numero_guia===g.numero_guia_prestador), rec = l.ret_situacao==='recusado', gl = rec ? +g.valor_total : x ? (x.valor!=null ? Math.min(+x.valor, +g.valor_total) : +g.valor_total) : (l.ret_situacao ? 0 : null);
