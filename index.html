@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v510">
-<meta name="rf-base" content="v509">
+<meta name="rf-versao" content="v511">
+<meta name="rf-base" content="v510">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v510',
+  versao : 'v511',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12754,39 +12754,89 @@ function rtLer(t){   // lê o relatório do plano: lote, situação e uma linha 
   const re = /(?:^|\s)(\d{1,3})\s+(\d{6,12})(?:\s(\d{1,3}))?\s+(?=[A-Za-zÀ-ú]|\d{3,5}\s*[–-])/g, ms = []; let m;
   while((m = re.exec(corpo))) ms.push({ i:m.index, fim:re.lastIndex, num:m[2]+(m[3]||'') });
   const itens = ms.map((x,k)=>{ const desc = corpo.slice(x.fim, k+1<ms.length ? ms[k+1].i : corpo.length).trim(); return { guia: (desc.match(/guia n[ºo°]\s*(\d+)/i)||[])[1] || x.num, desc }; });
-  return { lote, sit, tipo, itens };
+  const n = re => { const m = t.match(re); return m ? Number(String(m[1]).replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')) : null; };   // v511: protocolo de recebimento (PEG) do Planserv
+  const prot = { peg: (t.match(/Protocolo\s*\(PEG\):\s*(\d+)/i)||[])[1]||'', tipoGuia: (t.match(/Tipo de Guia:\s*([A-Za-z\/]+)/i)||[])[1]||'', informado: n(/Valor Informado:\s*R\$\s*([\d.,]+)/i), glosado: n(/Valor Glosado:\s*R\$\s*([\d.,]+)/i),
+    guias: n(/Guias apresentadas\s*(\d+)/i), guiasGlosa: n(/Guias com glosas\s*(\d+)/i) };
+  return { lote, sit, tipo: tipo || prot.tipoGuia, itens, prot: prot.peg ? prot : null };
 }
 function rtCurto(d){ d = String(d||'');
   if(/benefici[aá]ri.*n[aã]o foi encontrad/i.test(d)) return 'Carteirinha não encontrada';
   if(/guia.*n[aã]o foi encontrad/i.test(d)) return 'Nº da guia não encontrado no plano';
   if(/Procedimento n[aã]o autorizado/i.test(d)) return 'Procedimento diferente do autorizado';
   if(/biometria/i.test(d)) return 'Biometria'; return d.length>90 ? d.slice(0,90)+'…' : d; }
+/* v511 (Elma 14/12/2026: "não importou: o lote 1250341 não está no MR" — lote enviado ainda pelo Smart; "o plano também exporta XML"):
+   aceita lote que não foi gerado no MR (acha o paciente pela autorização do atendimento) e lê também o XML de retorno do plano
+   (demonstrativo de análise / glosa no padrão TISS: guia, valor informado, liberado, glosado e o motivo). */
+function rtLerXml(txt){
+  const doc = new DOMParser().parseFromString(txt, 'application/xml'); if(doc.getElementsByTagName('parsererror').length) throw new Error('o XML não abriu');
+  const todos = Array.from(doc.getElementsByTagName('*')), ln = e => e.localName || e.nodeName.split(':').pop(), tx = e => String((e && e.textContent)||'').trim();
+  const um = (raiz, re) => Array.from(raiz.getElementsByTagName('*')).find(e=>re.test(ln(e)));
+  const lote = tx(todos.find(e=>/^(numeroLote|numeroLotePrestador)$/i.test(ln(e)))), sit = tx(todos.find(e=>/^(situacaoProtocolo|statusProtocolo|situacao)$/i.test(ln(e))));
+  const nums = todos.filter(e=>/^numeroGuiaPrestador$/i.test(ln(e))), vistos = new Set(), itens = [];
+  nums.forEach(n=>{ let c = n.parentNode; while(c && c.parentNode && c.parentNode.nodeType===1 && !Array.from(c.getElementsByTagName('*')).some(e=>/valor|glosa|motivo|erro/i.test(ln(e)))) c = c.parentNode;
+    if(!c || vistos.has(c)) return; vistos.add(c);
+    const num = tx(n), dec = re => { const e = um(c, re); return e ? Number(tx(e).replace(',','.'))||0 : null; };
+    const inf = dec(/^valorInformado(Guia)?$/i), lib = dec(/^valorLiberado(Guia)?$/i), glo = dec(/^valorGlosa(Guia)?$/i);
+    const mot = Array.from(c.getElementsByTagName('*')).filter(e=>/^(descricaoGlosa|motivoGlosa|codigoGlosa|mensagemErro|descricaoErro|codigoErro|descricaoMotivo|tipoGlosa)$/i.test(ln(e))).map(tx).filter(Boolean);
+    const glosado = glo!=null ? glo : (inf!=null && lib!=null ? Math.max(0, inf-lib) : null);
+    if(!mot.length && !(glosado>0)) return;
+    itens.push({ guia:num, desc:(mot.length ? Array.from(new Set(mot)).join(' · ') : 'Glosa')+(glosado>0 ? ' — glosado R$ '+glosado.toFixed(2).replace('.',',')+(inf!=null?' de R$ '+inf.toFixed(2).replace('.',','):'') : ''), valor: glosado>0 ? glosado : null }); });
+  return { lote, sit, tipo:'', itens };
+}
 async function rtImportar(inp){
   const file = (inp.files||[])[0]; inp.value = ''; if(!file) return;
   _rt.importando = true; render();
   try{
-    const r = rtLer(await rtPdfTexto(file)); if(!r.lote) throw new Error('não achei o número do lote no arquivo');
-    let lt = S.tiss.lotes.find(l=>String(l.numero_lote)===r.lote); if(!lt) throw new Error('o lote '+r.lote+' não está no MR');
-    const doLote = S.tiss.guias.filter(g=>g.lote_id===lt.id), daOp = S.tiss.guias.filter(g=>g.operadora_id===lt.operadora_id && g.status!=='cancelada');
-    const acha = n => doLote.find(g=>g.numero_guia_prestador===n || ((g.dados||{}).modelo||{}).numeroGuiaOperadora===n) || daOp.find(g=>g.numero_guia_prestador===n || ((g.dados||{}).modelo||{}).numeroGuiaOperadora===n);
-    const fat = S.tiss.faturas.find(f=>ftLotes(f.id).some(l=>l.id===lt.id)) || S.tiss.faturas.find(f=>doLote.some(g=>ftGuias(f.id).some(x=>x.id===g.id))) || null;
+    const xml = /\.xml$/i.test(file.name) || /xml/i.test(file.type||'');
+    const r = xml ? rtLerXml(await file.text()) : rtLer(await rtPdfTexto(file));
+    if(r.prot && !r.itens.length) return await rtProtocolo(file, r);   // v511: protocolo de recebimento (PEG) — lote aceito
+    if(!r.itens.length) throw new Error(r.lote ? 'o lote '+r.lote+' não tem guia recusada ou glosada neste arquivo' : 'não achei guias recusadas ou glosadas neste arquivo');
+    const lt = r.lote ? S.tiss.lotes.find(l=>String(l.numero_lote)===r.lote) : null;   // v511: lote do Smart não existe no MR — segue assim mesmo
+    const doLote = lt ? S.tiss.guias.filter(g=>g.lote_id===lt.id) : [], daOp = S.tiss.guias.filter(g=>g.status!=='cancelada' && (!lt || g.operadora_id===lt.operadora_id));
+    const igual = n => g => g.numero_guia_prestador===n || ((g.dados||{}).modelo||{}).numeroGuiaOperadora===n;
+    const acha = n => doLote.find(igual(n)) || daOp.find(igual(n));
+    const grupos = {}, valores = {}; r.itens.forEach(x=>{ const k = x.guia; (grupos[k] = grupos[k]||[]); if(grupos[k].indexOf(x.desc)<0) grupos[k].push(x.desc); if(x.valor!=null) valores[k] = (valores[k]||0)+x.valor; });
+    const semGuia = Object.keys(grupos).filter(n=>!acha(n)), ag = {};
+    if(semGuia.length){ try{ const q = await sb.from('agenda').select('id,paciente_id,paciente_nome,tipo,aut_numero,os_numero,data').in('aut_numero', semGuia).limit(1000); (q.data||[]).forEach(a=>{ if(!ag[a.aut_numero]) ag[a.aut_numero] = a; }); }catch(e){} }
+    const fat = lt ? (S.tiss.faturas.find(f=>ftLotes(f.id).some(l=>l.id===lt.id)) || S.tiss.faturas.find(f=>doLote.some(g=>ftGuias(f.id).some(x=>x.id===g.id))) || null) : null;
     let path = null;
-    if(fat){ const limpo = file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]/g,'_'); path = 'tiss/faturas/'+fat.id+'/'+Date.now()+'-'+limpo;
-      const up = await sb.storage.from('notas').upload(path, file, { upsert:false, contentType:'application/pdf' });
+    if(fat){ const limpo = file.name.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\-]/g,'_'); path = 'tiss/faturas/'+fat.id+'/'+Date.now()+'-'+limpo;
+      const up = await sb.storage.from('notas').upload(path, file, { upsert:false, contentType: xml ? 'application/xml' : 'application/pdf' });
       if(!up.error){ const d = await sb.from('tiss_fatura_docs').insert({ fatura_id:fat.id, tipo:'glosa', nome:file.name, path, tamanho:file.size }).select().maybeSingle(); if(d.data) S.tiss.fdocs.unshift(d.data); } else path = null; }
-    const grupos = {}; r.itens.forEach(x=>{ const k = x.guia; (grupos[k] = grupos[k]||[]); if(grupos[k].indexOf(x.desc)<0) grupos[k].push(x.desc); });
-    const ja = new Set((S.tiss.retornos||[]).filter(x=>x.lote_numero===r.lote).map(x=>x.numero_guia)), novos = [];
-    Object.keys(grupos).forEach(n=>{ if(ja.has(n)) return; const g = acha(n);
-      novos.push({ fatura_id: fat ? fat.id : null, lote_id: lt.id, lote_numero: r.lote, lote_situacao: r.sit||null, guia_id: g ? g.id : null, numero_guia: n, paciente_nome: g ? g.paciente_nome : null,
-        tipo_guia: g ? g.tipo : (/consulta/i.test(r.tipo)?'consulta':null), valor: g ? +g.valor_total : null, motivo: grupos[n].join(' | '), arquivo_path: path }); });
+    const chave = x => (x.lote_numero||'')+'|'+x.numero_guia, ja = new Set((S.tiss.retornos||[]).map(chave)), novos = [];
+    Object.keys(grupos).forEach(n=>{ const g = acha(n), a = ag[n], ln = { lote_numero: r.lote||null, numero_guia: n }; if(ja.has(chave(ln))) return;
+      novos.push(Object.assign(ln, { fatura_id: fat ? fat.id : null, lote_id: lt ? lt.id : null, lote_situacao: r.sit||null, guia_id: g ? g.id : null,
+        paciente_nome: g ? g.paciente_nome : a ? a.paciente_nome : null, tipo_guia: g ? g.tipo : a ? (a.tipo==='consulta'?'consulta':'sadt') : (/consulta/i.test(r.tipo)?'consulta':null),
+        valor: valores[n]!=null ? tissN(valores[n]) : g ? +g.valor_total : null, motivo: grupos[n].join(' | '), arquivo_path: path })); });
     if(novos.length){ const ins = await sb.from('tiss_retornos').insert(novos).select(); if(ins.error) throw ins.error; S.tiss.retornos = (ins.data||[]).concat(S.tiss.retornos||[]); }
     _rt.fat = fat ? fat.id : ''; _rt.sit = 'abertos';
-    const semErro = doLote.length - Object.keys(grupos).length;
-    aviso('Lote '+r.lote+(r.sit?' · '+r.sit:'')+': '+Object.keys(grupos).length+' guia(s) não liberada(s)'+(novos.length<Object.keys(grupos).length?' ('+(Object.keys(grupos).length-novos.length)+' já estavam importadas)':'')+
-      (/RECUSAD/i.test(r.sit) && semErro>0 ? '. O lote inteiro foi recusado: as outras '+semErro+' guias voltam no "Refazer lote".' : '.'), novos.length ? 'ok' : 'erro');
-  }catch(e){ aviso('Não importou o relatório: '+(e.message||e),'erro'); }
+    const n = Object.keys(grupos).length, semErro = doLote.length - n;
+    aviso('Lote '+(r.lote||'?')+(lt?'':' (enviado pelo Smart)')+(r.sit?' · '+r.sit:'')+': '+n+' guia(s) não liberada(s)'+(novos.length<n?' ('+(n-novos.length)+' já estavam importadas)':'')+
+      (lt && /RECUSAD/i.test(r.sit) && semErro>0 ? '. O lote inteiro foi recusado: as outras '+semErro+' guias voltam no "Refazer lote".' : '.'), novos.length ? 'ok' : 'erro');
+  }catch(e){ aviso('Não importou o retorno: '+(e.message||e),'erro'); }
   _rt.importando = false; render();
 }
+/* v511 (Renato 14/12/2026: "esse é o PDF que o Planserv envia"): o "Envio de Lote Para Faturamento" traz o protocolo (PEG), o lote com o número
+   que o portal deu, o tipo, o valor informado e o glosado. O MR acha o lote pelo número ou, se o portal renumerou, pelo tipo + valor + quantidade de guias,
+   grava o protocolo na fatura e guarda o PDF na Pasta. Glosa no protocolo sem as guias → avisa para importar o demonstrativo. */
+async function rtProtocolo(file, r){
+  const p = r.prot, tp = /SADT/i.test(p.tipoGuia) ? 'sadt' : /CONSULT/i.test(p.tipoGuia) ? 'consulta' : /HONOR/i.test(p.tipoGuia) ? 'honorarios' : '';
+  let lt = r.lote ? S.tiss.lotes.find(l=>String(l.numero_lote)===r.lote) : null;
+  if(!lt && p.informado!=null){ const c = S.tiss.lotes.filter(l=>l.status!=='substituido' && (!tp || l.tipo_guia===tp) && Math.abs((+l.valor_total||0)-p.informado)<0.005 && (p.guias==null || +l.qtd_guias===p.guias)); if(c.length===1) lt = c[0]; }
+  const fat = lt ? S.tiss.faturas.find(f=>ftLotes(f.id).some(l=>l.id===lt.id)) : null;
+  if(fat){ const limpo = file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]/g,'_'), path = 'tiss/faturas/'+fat.id+'/'+Date.now()+'-'+limpo;
+    const up = await sb.storage.from('notas').upload(path, file, { upsert:false, contentType:'application/pdf' });
+    if(!up.error){ const d = await sb.from('tiss_fatura_docs').insert({ fatura_id:fat.id, tipo:'protocolo', nome:file.name, path, tamanho:file.size }).select().maybeSingle(); if(d.data) S.tiss.fdocs.unshift(d.data); }
+    ftProtocolo(fat.id, lt.id, p.peg); }
+  const val = v => v==null ? '—' : brl(v);
+  aviso('Protocolo '+p.peg+' · lote '+(r.lote||'?')+(lt && String(lt.numero_lote)!==r.lote ? ' (no MR: '+lt.numero_lote+')' : '')+' · '+(p.guias!=null?p.guias+' guia(s) · ':'')+val(p.informado)+
+    (p.glosado>0 ? ' · GLOSA '+val(p.glosado)+(p.guiasGlosa?' em '+p.guiasGlosa+' guia(s)':'')+': importe o demonstrativo do plano para ver guia por guia.' : ' · sem glosa.')+
+    (fat ? ' Protocolo gravado na fatura nº '+fat.numero+' e PDF guardado na Pasta.' : ' Não achei esse lote no MR (pode ter sido enviado pelo Smart).'), fat ? 'ok' : 'erro');
+  _rt.importando = false; render();
+}
+async function rtAbrir(num){   // v511: guia do Smart — acha o atendimento pela autorização
+  const q = await sb.from('agenda').select('id,paciente_id').eq('aut_numero', num).order('data',{ascending:false}).limit(1).maybeSingle();
+  if(q.error || !q.data) return aviso('Não achei o atendimento com a guia '+num+'. Procure o paciente pelo nome.','erro'); flAbrirOS(q.data.id, q.data.paciente_id); }
 async function rtSit(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return;
   const r = await sb.from('tiss_retornos').update({ situacao:v, atualizado_em:new Date().toISOString() }).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   Object.assign(x, r.data); render(); }
@@ -12797,8 +12847,8 @@ function rtTela(){
   const l = todos.filter(x=>(!_rt.fat || x.fatura_id===_rt.fat) && (_rt.sit==='todos' || (_rt.sit==='abertos' ? (x.situacao==='pendente'||x.situacao==='corrigida') : x.situacao===_rt.sit)) &&
     (!_rt.tipo || (_rt.tipo==='consulta' ? x.tipo_guia==='consulta' : x.tipo_guia!=='consulta')));
   const soma = a => a.reduce((s,x)=>s+(+x.valor||0),0), base = todos.filter(x=>!_rt.fat || x.fatura_id===_rt.fat), ab = base.filter(x=>x.situacao==='pendente'||x.situacao==='corrigida');
-  let h = '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="font-size:15px">↩ Retorno do plano</b><div style="font-size:12.5px;color:var(--fraco)">Importe o relatório que o portal devolve (PDF). O MR separa guia por guia o que não foi liberado, com o motivo.</div></div>'+
-    '<button class="bt" onclick="document.getElementById(\'rt-arq\').click()"'+(_rt.importando?' disabled':'')+'>'+(_rt.importando?'Lendo o relatório…':'📥 Importar relatório do plano (PDF)')+'</button><input id="rt-arq" type="file" accept="application/pdf,.pdf" style="display:none" onchange="rtImportar(this)"></div>'+
+  let h = '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="font-size:15px">↩ Retorno do plano</b><div style="font-size:12.5px;color:var(--fraco)">Importe o retorno que o plano devolve (PDF ou XML), de lote gerado no MR ou ainda no Smart. O MR separa guia por guia o que não foi liberado, com o motivo.</div></div>'+
+    '<button class="bt" onclick="document.getElementById(\'rt-arq\').click()"'+(_rt.importando?' disabled':'')+'>'+(_rt.importando?'Lendo o relatório…':'📥 Importar retorno do plano (PDF ou XML)')+'</button><input id="rt-arq" type="file" accept="application/pdf,.pdf,.xml,text/xml,application/xml" style="display:none" onchange="rtImportar(this)"></div>'+
     '<div class="kpis" style="margin-top:10px">'+kpi('Não liberadas em aberto', String(ab.length))+kpi('Valor em aberto', brl(soma(ab)))+kpi('Em recurso', String(base.filter(x=>x.situacao==='recurso').length))+kpi('Reenviadas', String(base.filter(x=>x.situacao==='reenviada').length))+kpi('Glosa aceita', brl(soma(base.filter(x=>x.situacao==='aceita'))))+'</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><select style="width:auto" onchange="_rt.fat=this.value;render()">'+opt('','Todas as faturas',_rt.fat)+fats.map(f=>opt(f.id,'Fatura nº '+f.numero+' · '+(tissOp(f.operadora_id).nome||''),_rt.fat)).join('')+'</select>'+
     '<select style="width:auto" onchange="_rt.sit=this.value;render()">'+opt('abertos','Em aberto (pendente + corrigida)',_rt.sit)+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],_rt.sit)).join('')+opt('todos','Todas',_rt.sit)+'</select>'+
@@ -12806,12 +12856,12 @@ function rtTela(){
   h += '<div class="card" style="overflow-x:auto;padding:6px 10px">'+(l.length ? '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Guia</th><th>Paciente</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Motivo</th><th>Situação</th><th>Obs.</th><th></th></tr></thead><tbody>'+
     l.map(x=>{ const f = S.tiss.faturas.find(q=>q.id===x.fatura_id), g = x.guia_id ? S.tiss.guias.find(q=>q.id===x.guia_id) : null, st = RT_SIT[x.situacao]||[x.situacao,'#666'];
       const mot = String(x.motivo||'').split(' | ');
-      return '<tr><td>'+(f?'nº '+f.numero:'—')+'</td><td>'+esc(x.lote_numero||'')+(x.lote_situacao?'<br><small style="color:var(--fraco)">'+esc(x.lote_situacao)+'</small>':'')+'</td><td><b>'+esc(x.numero_guia)+'</b></td><td>'+esc(x.paciente_nome||'(guia não achada no MR)')+'</td>'+
+      return '<tr><td>'+(f?'nº '+f.numero:'<small style="color:var(--fraco)">Smart</small>')+'</td><td>'+esc(x.lote_numero||'')+(x.lote_situacao?'<br><small style="color:var(--fraco)">'+esc(x.lote_situacao)+'</small>':'')+'</td><td><b>'+esc(x.numero_guia)+'</b></td><td>'+esc(x.paciente_nome||'(guia não achada no MR)')+'</td>'+
         '<td>'+(x.tipo_guia==='consulta'?'Consulta':x.tipo_guia?'Exame':'—')+'</td><td style="text-align:right">'+(x.valor!=null?brl(+x.valor):'—')+'</td>'+
         '<td style="min-width:200px">'+mot.map(d=>'<div title="'+esc(d)+'" style="font-size:12.5px">• '+esc(rtCurto(d))+'</div>').join('')+'</td>'+
         '<td><select style="width:auto;margin:0;padding:4px 6px;color:'+st[1]+';font-weight:700" onchange="rtSit(\''+x.id+'\',this.value)">'+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],x.situacao)).join('')+'</select></td>'+
         '<td><input value="'+esc(x.obs||'')+'" placeholder="recurso, protocolo…" style="width:150px;margin:0;padding:4px 6px" onchange="rtObs(\''+x.id+'\',this.value)"></td>'+
-        '<td style="white-space:nowrap">'+(g && g.agenda_id ? '<button class="bt g mini" onclick="flAbrirOS(\''+g.agenda_id+'\',\''+g.paciente_id+'\')">Abrir OS</button>' : '')+'</td></tr>'; }).join('')+'</tbody></table>'
+        '<td style="white-space:nowrap">'+(g && g.agenda_id ? '<button class="bt g mini" onclick="flAbrirOS(\''+g.agenda_id+'\',\''+g.paciente_id+'\')">Abrir OS</button>' : '<button class="bt g mini" onclick="rtAbrir(\''+esc(x.numero_guia)+'\')">Abrir OS</button>')+'</td></tr>'; }).join('')+'</tbody></table>'
     : '<div class="vazio">'+(todos.length ? 'Nada nesse filtro.' : 'Nenhum retorno importado ainda. Quando o plano devolver o relatório de erros ou de glosa, importe o PDF aqui.')+'</div>')+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px">Como resolver: <b>Abrir OS</b> e corrigir → marque <b>Corrigida — reenviar</b> → na aba Exportar XML use <b>Refazer lote</b> e envie de novo → marque <b>Reenviada</b>. Se o plano glosou e cabe recurso, marque <b>Em recurso</b> e anote o protocolo em Obs.</div></div>';
   return h;
