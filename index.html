@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v496">
-<meta name="rf-base" content="v495">
+<meta name="rf-versao" content="v497">
+<meta name="rf-base" content="v496">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v496',
+  versao : 'v497',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16209,11 +16209,25 @@ function exDoAg(b){ return exDe(String(b.fila_vai||'')) || exDe(String(capItens(
 /* v496 (Renato 14/12/2026: "as fotos da colonoscopia estão vindo juntas com a da endoscopia"): o laudo SALVO também encerra o exame.
    Caso real: endoscopia com laudo salvo às 11:20, mas ninguém concluiu o atendimento nem iniciou a colonoscopia — as fotos das 11:22 caíram na endoscopia.
    Agora, exame que já tem laudo salvo hoje (em qualquer agendamento do paciente) não recebe mais foto: ela vai para o outro exame ainda sem laudo. */
-async function exLaudados(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return null; const C = S.cm; C._lauOk = C._lauOk||{}; const k = a.paciente_id+'|'+a.data, c = C._lauOk[k];
-  if(c && Date.now()-c.t < 15000) return c.s;
+async function exLaudados(a, fresco){ const T = [a].concat(exIrmaos(a)); if(T.length<2 && exGrupos(a, 1).length<2) return null; const C = S.cm; C._lauOk = C._lauOk||{}; const k = a.paciente_id+'|'+a.data, c = C._lauOk[k];
+  if(c && !fresco && Date.now()-c.t < 5000) return c.s;
   const s = new Set(); try{ const r = await sb.from('idad_prontuario').select('titulo,texto,agenda_id').eq('tipo','laudo').in('agenda_id', T.map(b=>b.id));
     (r.data||[]).forEach(h=>{ const e = exDe(String(h.titulo||h.texto||'').slice(0,160)); if(e) s.add(e); }); }catch(e){ return c ? c.s : null; }
   C._lauOk[k] = { t:Date.now(), s }; return s; }
+/* v497 (Renato 14/12/2026: "o sistema proíbe entrar outro exame sem a conclusão do anterior e avisa na tela: conclua o laudo para iniciar o próximo exame"):
+   TRAVA EM SEQUÊNCIA para paciente com mais de um exame no dia. O exame que já tem foto e ainda não tem laudo salvo é o "exame em andamento":
+   toda foto vai para ele, e a tela não deixa abrir/escolher outro exame sem laudo até o laudo dele ser salvo. Exame já laudado pode ser aberto (consulta/impressão). */
+async function exTrava(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2 && exGrupos(a, 1).length<2) return null;
+  const feitos = await exLaudados(a, true) || new Set(); let curso = null;
+  try{ const r = await sb.from('idad_laudo_img').select('exame,agenda_id,criado_em,ativo').in('agenda_id', T.map(b=>b.id)).order('criado_em');
+    (r.data||[]).forEach(f=>{ if(!curso && f.ativo!==false && f.exame && !feitos.has(f.exame)) curso = f.exame; }); }catch(e){}
+  const ag = curso ? (T.find(b=>exDoAg(b)===curso) || a) : null;
+  return { feitos, curso, ag }; }
+function exTravaMsg(t, k){ const m = 'Conclua o laudo da '+exNome(t.curso).toUpperCase()+' para iniciar o próximo exame'+(k ? ' ('+exNome(k).toUpperCase()+')' : '')+'.';
+  if(S.tela==='idadcap') capMsg(m); else aviso(m,'erro'); return m; }
+/* bloqueia entrar no exame k (ou no agendamento b) enquanto outro exame está em andamento sem laudo */
+async function exPodeEntrar(a, k){ if(!a || a.virt) return true; let t = null; try{ t = await exTrava(a); }catch(e){ return true; }   // sem internet/erro: não trava a sala
+  if(!t || !t.curso || !k || k===t.curso || t.feitos.has(k)) return true; exTravaMsg(t, k); return false; }
 function exAlvo(a, feitos){ const T = [a].concat(exIrmaos(a)); if(T.length<2) return a; const aberto0 = b => !b.atend_fim && b.status!=='atendido';
   const aberto = b => aberto0(b) && !(feitos && T.some(x=>aberto0(x) && !feitos.has(exDoAg(x))) && feitos.has(exDoAg(b)));
   const and = T.filter(b=>aberto(b) && b.atend_inicio); if(and.length) return and.find(b=>b.id===a.id) || and[0];
@@ -16236,7 +16250,8 @@ function exFiltra(ag, L){ const s = exSel(ag, 1); return s ? (L||[]).filter(x=>!
 function exChips(a){ const G = exGrupos(a, 1); if(G.length<2) return ''; const s = exSel(a, 1), T = (S.cm.imgsAll||{})[a.id]||[], sem = T.filter(x=>!x.exame).length;
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><b style="font-size:13px">Exame:</b>'+G.map(k=>'<button type="button" class="bt mini'+(k===s?'':' g')+'" style="padding:8px 12px;font-size:14px" onclick="exEscolhe(\''+a.id+'\',\''+k+'\')">'+exNome(k)+' ('+T.filter(x=>x.exame===k).length+')</button>').join('')+
     (sem ? '<span style="background:#fef3c7;color:#92400e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700">'+sem+' foto(s) sem exame aparecem em todos — escolha o exame de cada uma</span>' : '')+'</div>'; }
-function exEscolhe(ag, k){ const C = S.cm; if(S.capt && S.capt.laudo) exlGuardar(); C.exSel = C.exSel||{}; C.exSel[ag] = k; if((C.imgsAll||{})[ag]) C.imgs[ag] = exFiltra(ag, C.imgsAll[ag]);
+async function exEscolhe(ag, k){ const C = S.cm; const a0 = (C.lista||[]).find(y=>y.id===ag); if(!(await exPodeEntrar(a0, k))) return;   // v497
+  if(S.capt && S.capt.laudo) exlGuardar(); C.exSel = C.exSel||{}; C.exSel[ag] = k; if((C.imgsAll||{})[ag]) C.imgs[ag] = exFiltra(ag, C.imgsAll[ag]);
   if(S.capt && S.capt.laudo && S.capt.exa===ag){ exlAbrir(); return; } cmImgsRedesenha(); const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); if(!document.getElementById('cm-imgs')) render(); }
 async function exFoto(id, k){ const C = S.cm, ag = C.sel, T = (C.imgsAll||{})[ag]||[], x = T.find(z=>z.id===id); if(!x) return; const r = await sb.from('idad_laudo_img').update({ exame:k||null }).eq('id', id).select('id').maybeSingle(); if(r.error || !r.data) return aviso('Não gravou o exame da foto.','erro');
   x.exame = k||null; C.imgs[ag] = exFiltra(ag, T); cmImgsRedesenha(); }
@@ -16281,8 +16296,9 @@ function cmImgsRedesenha(){ const a = cmAtual(), e = document.getElementById('cm
 async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob); } finally{ _capEnv--; } }
 function capMsg(t){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5;font-size:15px">'+esc(t)+'</b>'; return aviso(t,'erro'); }
 async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a, 1);
-  const feitos = exIrmaos(a).length ? await exLaudados(a) : null;   // v496
-  const alvo = exAlvo(a, feitos), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
+  const tv = await exTrava(a), feitos = tv ? tv.feitos : null;   // v496/v497
+  let alvo = exAlvo(a, feitos), exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex;   // v483: o sistema separa sozinho
+  if(tv && tv.curso){ if(exA!==tv.curso) exTravaMsg(tv, exA); alvo = tv.ag; exA = tv.curso; }   // v497: exame em andamento sem laudo recebe TODAS as fotos
   if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
   let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
@@ -16394,7 +16410,9 @@ function telaCaptura(){ const K = S.capt;
   return h; }
 /* ===== v345 (Renato 07/12/2026, foto do Smart "Reg. Clínicos" da sala): clicou no paciente da fila → TELA DO EXAME. À esquerda os registros
    do paciente por data (hoje no alto), à direita o exame escolhido: iniciar, fotografar, concluir. Não abre laudo, ficha, receita nem diagnóstico. ===== */
-async function exaAbrir(id){ const f = _fila.lista.find(x=>x.id===id); if(f && f.data!==hojeISO()) return aviso('A tela do exame abre só para os pacientes de hoje.','erro'); filaFechar(); S.capt.exa = id; S.capt.reg = null; S.capt.laudo = false; S.cm.sel = id; S.capt.ok = false; if(S.tela==='idadcap') render(); else irPara('idadcap'); }
+async function exaAbrir(id){ const f = _fila.lista.find(x=>x.id===id); if(f && f.data!==hojeISO()) return aviso('A tela do exame abre só para os pacientes de hoje.','erro');
+  { const b = (S.cm.lista||[]).find(x=>x.id===id) || f; if(b && b.tipo==='exame' && !(await exPodeEntrar(b, exDoAg(b)))) return; }   // v497
+  filaFechar(); S.capt.exa = id; S.capt.reg = null; S.capt.laudo = false; S.cm.sel = id; S.capt.ok = false; if(S.tela==='idadcap') render(); else irPara('idadcap'); }
 async function exaHist(a){ const K = S.capt, P = K.pac[a.paciente_id]||{}; K.reg = { id:a.paciente_id, L:null }; const L = [];
   if(P.prontuario){ const r = await sb.from('idad_historico').select('dthr,medico,procedimentos').eq('prontuario', P.prontuario).order('dthr',{ascending:false}).limit(300); (r.data||[]).forEach(h=>String(h.procedimentos||'ATENDIMENTO').split('; ').forEach(t=>L.push({ d:String(h.dthr).replace(' ','T'), t:t.toUpperCase(), m:String(h.medico||'') }))); }
   if(a.paciente_id){ const r = await sb.from('agenda').select('data,hora,tipo,obs,fila_vai,item_id,os,profissional_id,status').eq('paciente_id', a.paciente_id).lt('data', hojeISO()).eq('status','atendido'); await capItensCar(r.data||[]); (r.data||[]).forEach(g=>{ if(!L.some(x=>x.d.slice(0,10)===g.data)) L.push({ d:g.data+'T'+(agHM(g.hora)||'00:00'), t:(capProc(g)||(g.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(), m:agNome(g.profissional_id) }); }); }
@@ -16575,7 +16593,8 @@ function exlHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm
         : '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0">'+M.map(m=>'<button class="bt g mini" onclick="exlModelo(\''+m.id+'\')">'+esc(m.nome)+(m.prof_crm?' (seu)':'')+'</button>').join('')+bio+'</div>'+(E.cor ? '<div style="background:#eef6ff;color:#0b2a5b;border:1px solid #93c5fd;border-radius:8px;padding:7px 10px;margin-top:10px;font-size:13.5px">Ajuste o texto e toque em <b>Assinar correção</b>. Até assinar, continua valendo o laudo anterior. Se ele já foi entregue, troque o papel.</div>' : '')+(E.mod ? '<div style="background:#fff8eb;color:#7c2d12;border:1px solid #f0c27b;border-radius:8px;padding:7px 10px;margin-top:10px;font-size:13.5px">Modelo do Smart já preenchido. <b>Ajuste os achados e a conclusão</b> antes de assinar.</div>' : '')+'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">'+'<button type="button" class="bt g" id="undo-u" title="Desfazer (volta o texto como estava antes)" onclick="undoFaz(-1)">↶ Desfazer</button><button type="button" class="bt g" id="undo-r" title="Refazer" onclick="undoFaz(1)">↷ Refazer</button>'+'</div><textarea id="exl-tx" oninput="exlGuardar()" rows="17" style="width:100%;font-family:inherit;font-size:16px;line-height:1.5;margin:10px 0">'+esc(E.tx)+'</textarea>')+
       '<button type="button" class="bt g" style="padding:11px 16px" onclick="mdlAbrir(\'laudo\',1)">Salvar este texto como modelo do médico</button></div>'+
     '<div class="card" style="padding:14px"><div id="cm-imgs">'+cmImgsHtml(a)+'</div></div></div><style>@media(max-width:820px){.exa-g{grid-template-columns:1fr!important}}</style>'; }
-function exaSel(id){ if(id===S.capt.exa) return exlAbrir(); S.capt.exa = id; S.cm.sel = id; S.capt.laudo = false; render(); }   // v348: tocar no exame azul abre o laudo
+async function exaSel(id){ if(id===S.capt.exa) return exlAbrir(); { const b = (S.cm.lista||[]).find(x=>x.id===id); if(b && b.tipo==='exame' && !(await exPodeEntrar(b, exDoAg(b)))) return; }   // v497
+  S.capt.exa = id; S.cm.sel = id; S.capt.laudo = false; render(); }   // v348: tocar no exame azul abre o laudo
 function exaHtml(){ const K = S.capt, a = S.cm.lista.find(x=>x.id===K.exa); S.cm.sel = a.id; const P = K.pac[a.paciente_id]||{}; if(!K.reg || K.reg.id!==a.paciente_id) exaHist(a);
   const hoje = S.cm.lista.filter(x=>x.id===a.id || (a.paciente_id && x.paciente_id===a.paciente_id)), f = (r,v,w)=>'<div style="display:flex;gap:5px;align-items:center"><b style="font-size:12px;color:var(--fraco)">'+r+'</b><span style="border:1px solid var(--linha);border-radius:6px;padding:4px 8px;min-width:'+(w||50)+'px;min-height:19px;display:inline-block">'+esc(v||'')+'</span></div>';
   const dia = t => '<div style="background:#dbe7d9;color:#14532d;font-weight:700;font-size:12.5px;padding:4px 8px">'+t+'</div>', nm = x => (capProc(x)||(x.tipo==='exame'?'EXAME':'CONSULTA')).toUpperCase(); let ult = '', hs = '';
