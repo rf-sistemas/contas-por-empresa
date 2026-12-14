@@ -46,3 +46,5 @@ O GitHub Pages publica só pelo workflow `guarda-publicacao`. Uma versão só va
 
 ## Se o "publicar" falhar no deploy-pages (12/12/2026)
 Se a guarda aprovou mas o passo `deploy-pages` falhou (erro "Fetching artifact metadata failed"), **não use "Re-run failed jobs"**: a nova tentativa sobe um segundo artefato `github-pages` e falha de novo ("Multiple artifacts"). Faça um novo push no `main` que não mexa em `index.html` nem em `nafs/index.html` (ex.: uma nota neste arquivo); a guarda aprova e o site é publicado com o que já está no `main`.
+
+Ocorrência 14/12/2026: CPE v495 (987331e) — guarda aprovou, deploy-pages falhou ("No artifacts named github-pages"); republicado com este push.
