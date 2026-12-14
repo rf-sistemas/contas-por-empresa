@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v504">
-<meta name="rf-base" content="v503">
+<meta name="rf-versao" content="v505">
+<meta name="rf-base" content="v504">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v504',
+  versao : 'v505',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12300,7 +12300,7 @@ function pfProcessar(){
 async function pfSemGuia(){ const op = _pf.op, de = _pf.de, ate = _pf.ate; if(!op) return;
   try{ const r = await sb.from('agenda').select('*').eq('operadora_id', op).gte('data', de).lte('data', ate).is('guia_id', null).in('status', ['atendido','chegou']).in('tipo', ['consulta','exame']).order('data').order('hora');
     if(r.error) throw r.error; if(_pf.op!==op || _pf.de!==de || _pf.ate!==ate) return;
-    _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a))).map(a=>{ let falta = [];
+    _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a)) && !(a.os && a.os.semItens)).map(a=>{   // v505: OS esvaziada de propósito (itens tirados) não é cobrança pendente let falta = [];
       try{ const e = osDeAgenda(a, {}); if(!e.itens.some(x=>x.itemId)) falta.push('itens da OS'); else falta = falta.concat(osFaltaAut(e)); }catch(er){ falta = ['abrir a OS para conferir']; }
       return { id:a.id, pid:a.paciente_id, nome:a.paciente_nome||'', data:a.data, tipo:a.tipo, status:a.status, falta }; });
   }catch(e){ _pf.sem = []; aviso('Atendimentos sem guia: '+(e.message||e),'erro'); }
