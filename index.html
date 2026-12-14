@@ -6634,7 +6634,7 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId || e.execAg; if(m){ e.profId = m; osExecGuarda(e); } }   // v190; v464: médico de fora usa o executante da marcação: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
-  if(!convPP(e.conv) && convOpId(e.conv)){ e.matric = cartNorm(convOpId(e.conv), e.matric); const c = cartErro(convOpId(e.conv), e.matric, false); if(c) return aviso(c,'erro'), false; }   // v429
+  if(!convPP(e.conv) && convOpId(e.conv)){ const c = cartErro(convOpId(e.conv), e.matric, false); if(c) return aviso(c,'erro'), false; }   // v429
   await osTipoAuto();   // v379
   if(!e.tpAtd) e.tpAtd = e.tipo==='consulta' ? '04' : '23';   // v258
   e.itens = e.itens.filter(x=>x.itemId); // linha em branco (F3) não usada é descartada
@@ -11761,7 +11761,7 @@ function osGuiaRegra(e){ const id = convOpId((e||{}).conv), o = id ? (tissOp(id)
    guia_obrig = letra G de cnv_campos_obrig_os (Unimed, Coopase, Planserv, União Médica, Vitallis); nos outros, guia vazia sai com número automático.
    serie = contador do Smart (Bradesco e Mediservice): base + nº da OS, com guia_dig dígitos, longe do número em que o Smart parou.
    senha_regra / senha_sem = uso real das OS de 2026: SulAmérica e Saúde Caixa não usam senha; no Bradesco, reto, anuscopia e manometria anorretal não usam, colono, EDA, manometria esofágica e pHmetria usam. */
-function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig && (!osEhConsulta(e) || opPlanserv(id)); }   // v507: no Planserv a consulta também exige (lote 261130005 recusado sem o nº autorizado)   // v506 (Renato 14/12): consulta não exige o nº da guia — só exame
+function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig && !osEhConsulta(e); }   // v506 (Renato 14/12): consulta não exige o nº da guia — só exame
 function osGuiaNum(e, num){ const t = String(e.guia||'').trim(); if(t) return t; const r = osGuiaRegra(e), n = num || e.os_numero, o = tissOp(convOpId(e.conv))||{};
   const v = r==='goper' ? String(e.goper||'').trim() : r==='senha' ? String(((e.itens||[]).find(x=>String(x.senha||'').trim())||{}).senha||'').trim() : ''; if(v) return v; if(!n || osGuiaObrig(e)) return '';
   const b = r==='serie' ? +(osEhConsulta(e) ? (o.guia_base_cons||o.guia_base_exame) : o.guia_base_exame) : 0;
@@ -12110,12 +12110,8 @@ async function tissCtPedirNome(ctId, redesenha){
    cada convênio pode ter o nº de números da carteirinha (tiss_operadoras.cart_digitos, União Médica = 12, máscara ##.######.##-##).
    Errada não grava: agenda, OS, guia e cadastro do paciente. O banco também barra (gatilho cpe_cart_confere em agenda e tiss_guias).
    "Carteirinhas com erro" mostra o que já está errado: agendamentos de hoje em diante, guias abertas e fichas do cadastro. */
-/* v507 (Renato 14/12/2026: "amarrar o número de carteira"): Planserv recusou carteirinha que não tem 14 números. O Smart guardava muitas com "000" na frente
-   (17 números): o MR tira o "000" sozinho; qualquer outro tamanho não grava a OS nem a guia. */
-function opPlanserv(opId){ return /planserv/i.test(String((tissOp(opId)||{}).nome||'')); }
-function cartNorm(opId, cart){ const d = soDig(cart); if(opPlanserv(opId) && d.length===17 && d.slice(0,3)==='000') return d.slice(3); return cart; }
 function cartOp(opId){ const o = opId && tissOp(opId); return o && +o.cart_digitos>0 ? o : null; }
-function cartErro(opId, cart, obrig){ const o = cartOp(opId); if(!o && opPlanserv(opId)){ const d = soDig(cartNorm(opId, cart)); if(!d) return obrig ? 'Informe a carteirinha do Planserv (14 números).' : null; return d.length===14 ? null : 'Carteirinha do Planserv tem 14 números. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.'; } if(!o) return null; const d = soDig(cart);
+function cartErro(opId, cart, obrig){ const o = cartOp(opId); if(!o) return null; const d = soDig(cart);
   if(!d) return obrig ? 'Informe a carteirinha da '+o.nome+' ('+o.cart_digitos+' números'+(o.cart_mascara?', '+o.cart_mascara:'')+').' : null;
   return d.length===+o.cart_digitos ? null : 'Carteirinha da '+o.nome+' tem '+o.cart_digitos+' números'+(o.cart_mascara?' ('+o.cart_mascara+')':'')+'. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.'; }
 async function cartErrosAbrir(){ const ops = (S.tiss.ops||[]).filter(o=>+o.cart_digitos>0); if(!ops.length) return aviso('Nenhum convênio com regra de carteirinha.','erro');
@@ -12833,7 +12829,7 @@ async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
     const r = await sb.rpc('tiss_proximo', { p_chave:'sequencial_transacao' }); if(r.error) throw r.error;
     const seq = r.data, d = new Date(), data = hojeISO(), hora = tissHora();
     const guias = l.map(g=>{ const m = Object.assign({}, g.dados.modelo, { versao: op.versao });
-      if(g.tipo==='consulta') plConsCodigo(op, m); if(m.carteira) m.carteira = cartNorm(op.id, m.carteira);   // v507: carteira do Planserv com 14 números   // v507: Planserv — consulta com o código autorizado para a especialidade do médico
+      if(g.tipo==='consulta') plConsCodigo(op, m);   // v507: Planserv — consulta com o código autorizado para a especialidade do médico
       // v199 (Unimed SAW 30/11/2026: "Elementos esperados: ans:profissionalSolicitante"): guia SP/SADT sem o nome do contratado solicitante → completa pelo código
       if(g.tipo==='sadt' && m.solicitante && !m.solicitante.nomeContratado){ const nm = (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70); if(nm) m.solicitante = Object.assign({}, m.solicitante, { nomeContratado: nm }); } return g.tipo==='consulta' ? TISS.guiaConsulta(m) : g.tipo==='sadt' ? TISS.guiaSADT(m) : TISS.guiaHonorarios(m); });
     const origem = ct.origem==='cnpj' ? { cnpj: ct.cnpj || pr.cnpj } : { codigo: ct.codigo_operadora };
