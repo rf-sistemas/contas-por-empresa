@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v511">
-<meta name="rf-base" content="v510">
+<meta name="rf-versao" content="v512">
+<meta name="rf-base" content="v511">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v511',
+  versao : 'v512',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12742,9 +12742,11 @@ function exTela(){
    ou até reenviar"): RETORNO DO PLANO. A Sandra importa o PDF que o portal devolve (ex.: "Relatório de erros" do Planserv); o MR lê o lote e as guias,
    grava uma linha por guia não liberada (tiss_retornos) com o motivo, guarda o PDF na Pasta da fatura e mostra a lista para corrigir (Abrir OS),
    reenviar (Refazer lote), recorrer ou aceitar a glosa. Na lista de Faturas aparece "⚠ N não liberada(s)". */
-var _rt = { sit:'abertos', fat:'', tipo:'', importando:false };
+var _rt = { sit:'abertos', fat:'', tipo:'', importando:false, lote:null };
 const RT_SIT = { pendente:['Pendente','#dc2626'], corrigida:['Corrigida — reenviar','#d97706'], reenviada:['Reenviada','#0a6cf0'], recurso:['Em recurso','#7c3aed'], aceita:['Glosa aceita','#6b7280'] };
-async function rtCarregar(){ try{ const r = await sb.from('tiss_retornos').select('*').order('criado_em',{ascending:false}).limit(3000); if(!r.error){ S.tiss.retornos = r.data||[]; if(S.tiss.aba==='retorno' || S.tiss.aba==='fatura') render(); } }catch(e){} }
+async function rtCarregar(){ try{ const q = await sb.from('tiss_lotes').select('id,ret_lote_plano,ret_protocolo,ret_situacao,ret_informado,ret_glosado,ret_liberado,ret_guias,ret_em').limit(1000);   // v512
+    if(!q.error) (q.data||[]).forEach(x=>{ const l = S.tiss.lotes.find(y=>y.id===x.id); if(l) Object.assign(l, x); }); }catch(e){}
+  try{ const r = await sb.from('tiss_retornos').select('*').order('criado_em',{ascending:false}).limit(3000); if(!r.error){ S.tiss.retornos = r.data||[]; if(S.tiss.aba==='retorno' || S.tiss.aba==='fatura') render(); } }catch(e){} }
 function rtPend(fid){ return (S.tiss.retornos||[]).filter(x=>x.fatura_id===fid && (x.situacao==='pendente' || x.situacao==='corrigida')); }
 async function rtPdfTexto(file){ const pdf = await pdfjsLib.getDocument({ data:new Uint8Array(await file.arrayBuffer()) }).promise; let t = '';
   for(let p=1;p<=pdf.numPages;p++){ const c = await (await pdf.getPage(p)).getTextContent(); t += c.items.map(i=>i.str).join(' ')+' '; } return t.replace(/\s+/g,' '); }
@@ -12781,7 +12783,11 @@ function rtLerXml(txt){
     const glosado = glo!=null ? glo : (inf!=null && lib!=null ? Math.max(0, inf-lib) : null);
     if(!mot.length && !(glosado>0)) return;
     itens.push({ guia:num, desc:(mot.length ? Array.from(new Set(mot)).join(' · ') : 'Glosa')+(glosado>0 ? ' — glosado R$ '+glosado.toFixed(2).replace('.',',')+(inf!=null?' de R$ '+inf.toFixed(2).replace('.',','):'') : ''), valor: glosado>0 ? glosado : null }); });
-  return { lote, sit, tipo:'', itens };
+  const tot = { inf:0, lib:0, glo:0, n:0 }; let tem = false;   // v512: totais de todas as guias do retorno (com e sem glosa)
+  vistos.forEach(c=>{ const v = re => { const e = Array.from(c.getElementsByTagName('*')).find(x=>re.test(ln(x))); return e ? Number(tx(e).replace(',','.'))||0 : null; };
+    const i = v(/^valorInformadoGuia$/i) ?? v(/^valorInformado$/i), l = v(/^valorLiberadoGuia$/i) ?? v(/^valorLiberado$/i), g = v(/^valorGlosaGuia$/i) ?? v(/^valorGlosa$/i);
+    tot.n++; if(i!=null){ tot.inf += i; tem = true; } if(l!=null) tot.lib += l; if(g!=null) tot.glo += g; else if(i!=null && l!=null) tot.glo += Math.max(0, i-l); });
+  return { lote, sit, tipo:'', itens, tot: tem ? tot : null };
 }
 async function rtImportar(inp){
   const file = (inp.files||[])[0]; inp.value = ''; if(!file) return;
@@ -12809,6 +12815,10 @@ async function rtImportar(inp){
         paciente_nome: g ? g.paciente_nome : a ? a.paciente_nome : null, tipo_guia: g ? g.tipo : a ? (a.tipo==='consulta'?'consulta':'sadt') : (/consulta/i.test(r.tipo)?'consulta':null),
         valor: valores[n]!=null ? tissN(valores[n]) : g ? +g.valor_total : null, motivo: grupos[n].join(' | '), arquivo_path: path })); });
     if(novos.length){ const ins = await sb.from('tiss_retornos').insert(novos).select(); if(ins.error) throw ins.error; S.tiss.retornos = (ins.data||[]).concat(S.tiss.retornos||[]); }
+    if(lt){ const rec = /RECUSAD/i.test(r.sit||''), t = r.tot||{};   // v512: o que o plano devolveu fica no lote (conciliação enviado × plano)
+      await rtLoteRet(lt, { ret_lote_plano: r.lote||null, ret_situacao: rec ? 'recusado' : (t.glo>0 || Object.keys(grupos).length ? 'glosa' : 'aceito'),
+        ret_informado: t.inf!=null ? tissN(t.inf) : +lt.valor_total, ret_glosado: rec ? +lt.valor_total : t.glo!=null ? tissN(t.glo) : tissN(Object.keys(valores).reduce((a,k)=>a+valores[k],0)),
+        ret_liberado: rec ? 0 : t.lib!=null ? tissN(t.lib) : undefined, ret_guias: t.n || undefined }); }
     _rt.fat = fat ? fat.id : ''; _rt.sit = 'abertos';
     const n = Object.keys(grupos).length, semErro = doLote.length - n;
     aviso('Lote '+(r.lote||'?')+(lt?'':' (enviado pelo Smart)')+(r.sit?' · '+r.sit:'')+': '+n+' guia(s) não liberada(s)'+(novos.length<n?' ('+(n-novos.length)+' já estavam importadas)':'')+
@@ -12828,12 +12838,15 @@ async function rtProtocolo(file, r){
     const up = await sb.storage.from('notas').upload(path, file, { upsert:false, contentType:'application/pdf' });
     if(!up.error){ const d = await sb.from('tiss_fatura_docs').insert({ fatura_id:fat.id, tipo:'protocolo', nome:file.name, path, tamanho:file.size }).select().maybeSingle(); if(d.data) S.tiss.fdocs.unshift(d.data); }
     ftProtocolo(fat.id, lt.id, p.peg); }
+  if(lt) await rtLoteRet(lt, { ret_lote_plano: r.lote||null, ret_protocolo: p.peg, ret_situacao: p.glosado>0 ? 'glosa' : 'aceito', ret_informado: p.informado, ret_glosado: p.glosado, ret_liberado: p.informado!=null ? tissN(p.informado-(p.glosado||0)) : null, ret_guias: p.guias });
   const val = v => v==null ? '—' : brl(v);
   aviso('Protocolo '+p.peg+' · lote '+(r.lote||'?')+(lt && String(lt.numero_lote)!==r.lote ? ' (no MR: '+lt.numero_lote+')' : '')+' · '+(p.guias!=null?p.guias+' guia(s) · ':'')+val(p.informado)+
     (p.glosado>0 ? ' · GLOSA '+val(p.glosado)+(p.guiasGlosa?' em '+p.guiasGlosa+' guia(s)':'')+': importe o demonstrativo do plano para ver guia por guia.' : ' · sem glosa.')+
     (fat ? ' Protocolo gravado na fatura nº '+fat.numero+' e PDF guardado na Pasta.' : ' Não achei esse lote no MR (pode ter sido enviado pelo Smart).'), fat ? 'ok' : 'erro');
   _rt.importando = false; render();
 }
+async function rtLoteRet(lt, v){ if(!lt) return; v = Object.assign({ ret_em:new Date().toISOString() }, v); Object.keys(v).forEach(k=>{ if(v[k]===undefined) delete v[k]; });   // v512
+  try{ const r = await sb.from('tiss_lotes').update(v).eq('id', lt.id).select('id,ret_lote_plano,ret_protocolo,ret_situacao,ret_informado,ret_glosado,ret_liberado,ret_guias,ret_em').maybeSingle(); if(!r.error && r.data) Object.assign(lt, r.data); }catch(e){} }
 async function rtAbrir(num){   // v511: guia do Smart — acha o atendimento pela autorização
   const q = await sb.from('agenda').select('id,paciente_id').eq('aut_numero', num).order('data',{ascending:false}).limit(1).maybeSingle();
   if(q.error || !q.data) return aviso('Não achei o atendimento com a guia '+num+'. Procure o paciente pelo nome.','erro'); flAbrirOS(q.data.id, q.data.paciente_id); }
@@ -12841,6 +12854,39 @@ async function rtSit(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id);
   const r = await sb.from('tiss_retornos').update({ situacao:v, atualizado_em:new Date().toISOString() }).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   Object.assign(x, r.data); render(); }
 async function rtObs(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return; const r = await sb.from('tiss_retornos').update({ obs:v||null, atualizado_em:new Date().toISOString() }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); x.obs = v; }
+/* v512 (Renato 14/12/2026: "saber entre o que enviamos do XML nosso e o que o plano aceitou/descontou/glosou"): CONCILIAÇÃO por lote —
+   enviado pelo MR (guias e R$ do XML) × o que o plano devolveu (situação, protocolo, glosado, liberado) e a diferença. "Ver guias" abre guia por guia. */
+const RT_LS = { aceito:['Aceito','#047857'], glosa:['Aceito com glosa','#d97706'], recusado:['Recusado','#dc2626'] };
+function rtConcHtml(){
+  const lts = S.tiss.lotes.filter(l=>!l.teste || true).filter(l=>{ if(!_rt.fat) return true; const f = S.tiss.faturas.find(x=>x.id===_rt.fat); return f && (ftLotes(f.id).some(y=>y.id===l.id) || (S.tiss.retornos||[]).some(r=>r.lote_id===l.id && r.fatura_id===f.id)); })
+    .filter(l=>!_rt.tipo || (_rt.tipo==='consulta' ? l.tipo_guia==='consulta' : l.tipo_guia!=='consulta'));
+  if(!lts.length) return '';
+  const fatDe = l => S.tiss.faturas.find(f=>ftLotes(f.id).some(y=>y.id===l.id)), retDe = l => (S.tiss.retornos||[]).filter(r=>r.lote_id===l.id);
+  const lib = l => l.ret_liberado!=null ? +l.ret_liberado : l.ret_situacao==='recusado' ? 0 : l.ret_informado!=null ? (+l.ret_informado)-(+l.ret_glosado||0) : null;
+  const T = { env:0, gl:0, li:0, pend:0 };
+  const linhas = lts.map(l=>{ const f = fatDe(l), st = RT_LS[l.ret_situacao] || (l.status==='substituido' ? ['Substituído (refeito)','#6b7280'] : ['Aguardando retorno','#6b7280']), li = lib(l), rr = retDe(l), dif = li!=null ? tissN(li-(+l.valor_total||0)) : null;
+    if(l.status!=='substituido'){ T.env += +l.valor_total||0; if(l.ret_glosado!=null) T.gl += +l.ret_glosado; if(li!=null) T.li += li; else T.pend += +l.valor_total||0; }
+    const aberto = _rt.lote===l.id;
+    let r = '<tr'+(l.status==='substituido'?' style="opacity:.55"':'')+'><td>'+(f?'nº '+f.numero:'—')+'</td><td><b>'+esc(l.numero_lote)+'</b>'+(l.ret_lote_plano && l.ret_lote_plano!==String(l.numero_lote)?'<br><small style="color:var(--fraco)">no plano '+esc(l.ret_lote_plano)+'</small>':'')+'</td>'+
+      '<td>'+(TISS_TIPOS[l.tipo_guia]||l.tipo_guia)+'</td><td style="text-align:right">'+l.qtd_guias+' · <b>'+brl(+l.valor_total)+'</b></td>'+
+      '<td><b style="color:'+st[1]+'">'+st[0]+'</b>'+(l.ret_protocolo?'<br><small>PEG '+esc(l.ret_protocolo)+'</small>':'')+'</td>'+
+      '<td style="text-align:right;color:'+(+l.ret_glosado>0?'#dc2626':'inherit')+'">'+(l.ret_glosado!=null?brl(+l.ret_glosado):'—')+'</td>'+
+      '<td style="text-align:right;font-weight:800;color:#047857">'+(li!=null?brl(li):'—')+'</td>'+
+      '<td style="text-align:right;font-weight:700;color:'+(dif<0?'#dc2626':'inherit')+'">'+(dif!=null?brl(dif):'—')+'</td>'+
+      '<td><button class="bt g mini" onclick="_rt.lote=_rt.lote===\''+l.id+'\'?null:\''+l.id+'\';render()">'+(aberto?'Fechar':'Ver guias')+'</button></td></tr>';
+    if(aberto){ const gs = S.tiss.guias.filter(g=>g.lote_id===l.id);
+      r += '<tr><td colspan="9" style="background:rgba(0,0,0,.03)">'+(gs.length ? '<table><thead><tr><th>Guia</th><th>Paciente</th><th>Data</th><th style="text-align:right">Enviado</th><th style="text-align:right">Glosado</th><th style="text-align:right">Liberado</th><th>No plano</th></tr></thead><tbody>'+
+        gs.map(g=>{ const x = rr.find(q=>q.guia_id===g.id || q.numero_guia===g.numero_guia_prestador), rec = l.ret_situacao==='recusado', gl = rec ? +g.valor_total : x ? (x.valor!=null ? Math.min(+x.valor, +g.valor_total) : +g.valor_total) : (l.ret_situacao ? 0 : null);
+          const s2 = !l.ret_situacao ? ['Aguardando','#6b7280'] : rec || (x && gl>=+g.valor_total) ? ['Não liberada','#dc2626'] : x ? ['Glosa parcial','#d97706'] : ['Aceita','#047857'];
+          return '<tr><td>'+esc(g.numero_guia_prestador||'')+'</td><td>'+esc(g.paciente_nome||'')+'</td><td>'+dataBR(g.data_atendimento)+'</td><td style="text-align:right">'+brl(+g.valor_total)+'</td>'+
+            '<td style="text-align:right">'+(gl!=null?brl(gl):'—')+'</td><td style="text-align:right">'+(gl!=null?brl(+g.valor_total-gl):'—')+'</td><td><b style="color:'+s2[1]+'">'+s2[0]+'</b>'+(x?'<br><small title="'+esc(x.motivo)+'">'+esc(rtCurto(String(x.motivo).split(' | ')[0]))+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table>'
+        : '<div style="color:var(--fraco);font-size:13px">As guias deste lote foram para outro lote (lote refeito).</div>')+'</td></tr>'; }
+    return r; }).join('');
+  return '<div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:14px;display:block;margin:4px 0 2px">Conciliação: o que enviamos × o que o plano liberou</b>'+
+    '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:6px">Por lote. Enviado = o XML do MR. Glosado e liberado vêm do retorno do plano importado aqui (protocolo, relatório de erros ou demonstrativo).</div>'+
+    '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Tipo</th><th style="text-align:right">Enviado</th><th>Situação no plano</th><th style="text-align:right">Glosado</th><th style="text-align:right">Liberado</th><th style="text-align:right">Diferença</th><th></th></tr></thead><tbody>'+linhas+
+    '<tr style="border-top:2px solid var(--linha);font-weight:800"><td colspan="3">Total (sem os lotes refeitos)</td><td style="text-align:right">'+brl(T.env)+'</td><td>'+(T.pend?'<small style="font-weight:400;color:var(--fraco)">aguardando '+brl(T.pend)+'</small>':'')+'</td><td style="text-align:right;color:#dc2626">'+brl(T.gl)+'</td><td style="text-align:right;color:#047857">'+brl(T.li)+'</td><td></td><td></td></tr></tbody></table></div>';
+}
 function rtTela(){
   const todos = S.tiss.retornos||[], opt = (v, t, sel) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
   const fats = S.tiss.faturas.filter(f=>todos.some(x=>x.fatura_id===f.id));
@@ -12853,7 +12899,8 @@ function rtTela(){
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><select style="width:auto" onchange="_rt.fat=this.value;render()">'+opt('','Todas as faturas',_rt.fat)+fats.map(f=>opt(f.id,'Fatura nº '+f.numero+' · '+(tissOp(f.operadora_id).nome||''),_rt.fat)).join('')+'</select>'+
     '<select style="width:auto" onchange="_rt.sit=this.value;render()">'+opt('abertos','Em aberto (pendente + corrigida)',_rt.sit)+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],_rt.sit)).join('')+opt('todos','Todas',_rt.sit)+'</select>'+
     [['','Todas'],['consulta','Consulta'],['exame','Exame']].map(x=>'<button class="bt mini'+(_rt.tipo===x[0]?'':' g')+'" onclick="_rt.tipo=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div></div>';
-  h += '<div class="card" style="overflow-x:auto;padding:6px 10px">'+(l.length ? '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Guia</th><th>Paciente</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Motivo</th><th>Situação</th><th>Obs.</th><th></th></tr></thead><tbody>'+
+  h += rtConcHtml();   // v512
+  h += '<div class="card" style="overflow-x:auto;padding:6px 10px"><b style="font-size:14px;display:block;margin:4px 0 6px">Guias não liberadas</b>'+(l.length ? '<table><thead><tr><th>Fatura</th><th>Lote</th><th>Guia</th><th>Paciente</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Motivo</th><th>Situação</th><th>Obs.</th><th></th></tr></thead><tbody>'+
     l.map(x=>{ const f = S.tiss.faturas.find(q=>q.id===x.fatura_id), g = x.guia_id ? S.tiss.guias.find(q=>q.id===x.guia_id) : null, st = RT_SIT[x.situacao]||[x.situacao,'#666'];
       const mot = String(x.motivo||'').split(' | ');
       return '<tr><td>'+(f?'nº '+f.numero:'<small style="color:var(--fraco)">Smart</small>')+'</td><td>'+esc(x.lote_numero||'')+(x.lote_situacao?'<br><small style="color:var(--fraco)">'+esc(x.lote_situacao)+'</small>':'')+'</td><td><b>'+esc(x.numero_guia)+'</b></td><td>'+esc(x.paciente_nome||'(guia não achada no MR)')+'</td>'+
