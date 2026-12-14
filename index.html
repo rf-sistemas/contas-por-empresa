@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v506">
-<meta name="rf-base" content="v505">
+<meta name="rf-versao" content="v507">
+<meta name="rf-base" content="v506">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v506',
+  versao : 'v507',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12811,6 +12811,15 @@ async function tissBaixar(nome, xml){ const b = new Uint8Array(xml.length); for(
   }catch(e){ aviso('Não baixou o XML: '+(e.message||e),'erro'); }
 }
 function tissAbrirLink(){ const u = _tissLink; if(!u) return; const w = window.open(u,'_blank'); if(!w) location.href = u; setTimeout(fecharModal, 500); }
+/* v507 (Planserv recusou o lote 261130005 de consultas em 14/12/2026: "Procedimento não autorizado"): no Planserv o código da consulta muda
+   pela especialidade do médico, e o MR mandava 00014302 para todos. Códigos tirados do que o Smart cobrou em 2026 (PLANSERV IDAD):
+   Valdemir 11962, Karine 28482 e Ana Claudia 11132 → 00010410; Mabel 1916 → 00010110; Carolina 17778, Eugênio 11502 e Gabriela 35739 → 00014302.
+   Só troca entre os códigos de consulta do Planserv; médico fora da lista fica como está. */
+const PL_CONS = ['00014302','00010410','00010110','00010610'], PL_CONS_MED = { '11962':'00010410', '28482':'00010410', '11132':'00010410', '1916':'00010110', '17778':'00014302', '11502':'00014302', '35739':'00014302' };
+function plConsCodigo(op, m){ if(!op || !/^Planserv/i.test(op.nome||'') || !m || !m.procedimento) return m;
+  const crm = String((m.profissional||{}).numero||'').replace(/\D/g,''), novo = PL_CONS_MED[crm];
+  if(novo && PL_CONS.indexOf(String(m.procedimento.codigo||''))>=0 && m.procedimento.codigo!==novo) m.procedimento = Object.assign({}, m.procedimento, { codigo: novo, tabela: '22' });
+  return m; }
 async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
   const ct = tissCt(ctId), op = tissOp(ct.operadora_id), pr = ct.tiss_prestadores || {};
   const l = S.tiss.guias.filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id) && g.contrato_id===ctId && g.tipo===tipo && (!soIds || soIds.indexOf(g.id)>=0)).sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
@@ -12820,6 +12829,7 @@ async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
     const r = await sb.rpc('tiss_proximo', { p_chave:'sequencial_transacao' }); if(r.error) throw r.error;
     const seq = r.data, d = new Date(), data = hojeISO(), hora = tissHora();
     const guias = l.map(g=>{ const m = Object.assign({}, g.dados.modelo, { versao: op.versao });
+      if(g.tipo==='consulta') plConsCodigo(op, m);   // v507: Planserv — consulta com o código autorizado para a especialidade do médico
       // v199 (Unimed SAW 30/11/2026: "Elementos esperados: ans:profissionalSolicitante"): guia SP/SADT sem o nome do contratado solicitante → completa pelo código
       if(g.tipo==='sadt' && m.solicitante && !m.solicitante.nomeContratado){ const nm = (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70); if(nm) m.solicitante = Object.assign({}, m.solicitante, { nomeContratado: nm }); } return g.tipo==='consulta' ? TISS.guiaConsulta(m) : g.tipo==='sadt' ? TISS.guiaSADT(m) : TISS.guiaHonorarios(m); });
     const origem = ct.origem==='cnpj' ? { cnpj: ct.cnpj || pr.cnpj } : { codigo: ct.codigo_operadora };
