@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v505">
-<meta name="rf-base" content="v504">
+<meta name="rf-versao" content="v506">
+<meta name="rf-base" content="v505">
 <meta name="rf-afeta" content="vinicius">
 <meta name="rf-data" content="2026-12-14">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v505',
+  versao : 'v506',
   data   : '14/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11761,7 +11761,7 @@ function osGuiaRegra(e){ const id = convOpId((e||{}).conv), o = id ? (tissOp(id)
    guia_obrig = letra G de cnv_campos_obrig_os (Unimed, Coopase, Planserv, União Médica, Vitallis); nos outros, guia vazia sai com número automático.
    serie = contador do Smart (Bradesco e Mediservice): base + nº da OS, com guia_dig dígitos, longe do número em que o Smart parou.
    senha_regra / senha_sem = uso real das OS de 2026: SulAmérica e Saúde Caixa não usam senha; no Bradesco, reto, anuscopia e manometria anorretal não usam, colono, EDA, manometria esofágica e pHmetria usam. */
-function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig; }
+function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig && !osEhConsulta(e); }   // v506 (Renato 14/12): consulta não exige o nº da guia — só exame
 function osGuiaNum(e, num){ const t = String(e.guia||'').trim(); if(t) return t; const r = osGuiaRegra(e), n = num || e.os_numero, o = tissOp(convOpId(e.conv))||{};
   const v = r==='goper' ? String(e.goper||'').trim() : r==='senha' ? String(((e.itens||[]).find(x=>String(x.senha||'').trim())||{}).senha||'').trim() : ''; if(v) return v; if(!n || osGuiaObrig(e)) return '';
   const b = r==='serie' ? +(osEhConsulta(e) ? (o.guia_base_cons||o.guia_base_exame) : o.guia_base_exame) : 0;
@@ -12300,7 +12300,8 @@ function pfProcessar(){
 async function pfSemGuia(){ const op = _pf.op, de = _pf.de, ate = _pf.ate; if(!op) return;
   try{ const r = await sb.from('agenda').select('*').eq('operadora_id', op).gte('data', de).lte('data', ate).is('guia_id', null).in('status', ['atendido','chegou']).in('tipo', ['consulta','exame']).order('data').order('hora');
     if(r.error) throw r.error; if(_pf.op!==op || _pf.de!==de || _pf.ate!==ate) return;
-    _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a)) && !(a.os && a.os.semItens)).map(a=>{   // v505: OS esvaziada de propósito (itens tirados) não é cobrança pendente let falta = [];
+    _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a)) && !(a.os && a.os.semItens)).map(a=>{   // v505: OS esvaziada de propósito (itens tirados) não é cobrança pendente
+      let falta = [];   // v506: estava preso no comentário e acumulava entre as linhas
       try{ const e = osDeAgenda(a, {}); if(!e.itens.some(x=>x.itemId)) falta.push('itens da OS'); else falta = falta.concat(osFaltaAut(e)); }catch(er){ falta = ['abrir a OS para conferir']; }
       return { id:a.id, pid:a.paciente_id, nome:a.paciente_nome||'', data:a.data, tipo:a.tipo, status:a.status, falta }; });
   }catch(e){ _pf.sem = []; aviso('Atendimentos sem guia: '+(e.message||e),'erro'); }
@@ -16284,7 +16285,8 @@ function exDoAg(b){ return exDe(String(b.fila_vai||'')) || exDe(String(capItens(
 /* v496 (Renato 14/12/2026: "as fotos da colonoscopia estão vindo juntas com a da endoscopia"): o laudo SALVO também encerra o exame.
    Caso real: endoscopia com laudo salvo às 11:20, mas ninguém concluiu o atendimento nem iniciou a colonoscopia — as fotos das 11:22 caíram na endoscopia.
    Agora, exame que já tem laudo salvo hoje (em qualquer agendamento do paciente) não recebe mais foto: ela vai para o outro exame ainda sem laudo. */
-async function exLaudados(a, fresco){ const T = [a].concat(exIrmaos(a)); if(!a || a.virt || a.tipo!=='exame') return null;   // v499: vale também quando o 2º exame não foi agendado const C = S.cm; C._lauOk = C._lauOk||{}; const k = a.paciente_id+'|'+a.data, c = C._lauOk[k];
+async function exLaudados(a, fresco){ const T = [a].concat(exIrmaos(a)); if(!a || a.virt || a.tipo!=='exame') return null;   // v499: vale também quando o 2º exame não foi agendado
+  const C = S.cm; C._lauOk = C._lauOk||{}; const k = a.paciente_id+'|'+a.data, c = C._lauOk[k];   // v506: esta linha estava presa no comentário acima — causa da falha da captura de 14/12 (14h12–14h39)
   if(c && !fresco && Date.now()-c.t < 5000) return c.s;
   const s = new Set(); try{ const r = await sb.from('idad_prontuario').select('titulo,texto,agenda_id').eq('tipo','laudo').in('agenda_id', T.map(b=>b.id));
     (r.data||[]).forEach(h=>{ const e = exDe(String(h.titulo||h.texto||'').slice(0,160)); if(e) s.add(e); }); }catch(e){ return c ? c.s : null; }
