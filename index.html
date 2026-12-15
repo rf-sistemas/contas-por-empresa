@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v521">
-<meta name="rf-base" content="v520">
+<meta name="rf-versao" content="v522">
+<meta name="rf-base" content="v521">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v521',
+  versao : 'v522',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6233,6 +6233,7 @@ function pacOsHtml(id){
   if(p && p.prontuario && _pacCid.pront!==p.prontuario) setTimeout(()=>osCidCarregar(p.prontuario), 0);   // v200
   if(!_osEd || (_osEd._pid!==id)){ const a = _pacOS.lista.find(x=>x.id===_pacOS.sel); _osEd = a ? osDeAgenda(a, p) : osNovaEd(p); _osEd._pid = id; }
   osTrocaAuto(); osAuxAuto(); osValAuto();   // v395/v396/v397
+  if(_osEd && _osEd._fresh!==false){ _osEd._fresh = false; if(_osEd.id) osMarcaGravada(); }   // v522: o que o MR ajusta sozinho ao abrir a OS não conta como alteração não gravada (travava trocar de atendimento)
   if(_osEd && !_osEd.guia_id && convOpId(_osEd.conv)) _osEd.itens.forEach(x=>{ if(x.itemId && x.auto!==false && x.valor==null){ const v = tissPreco(convOpId(_osEd.conv), x.itemId, _osEd.data); if(v!=null) x.valor = v; } });   // v374: OS gravada sem o valor recebe o preço do convênio ao abrir
   const e = _osEd, gOS = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null;
   const ro = e.status==='atendido' && e.guia_id && !(gOS && gOS.status==='aberta') ? ' disabled' : '';   // v174: com a guia ainda ABERTA (fora de lote) a OS continua editável
