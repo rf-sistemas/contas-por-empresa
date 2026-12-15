@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v528">
-<meta name="rf-base" content="v527">
+<meta name="rf-versao" content="v529">
+<meta name="rf-base" content="v528">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v528',
+  versao : 'v529',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15733,7 +15733,8 @@ function rsmCaixaHtml(res){
   const totMed = soma(todosPart,'Parte médico'), totIdad = soma(todosPart,'Parte IDAD');
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
     (soConv ? '' : card('🧾','Recebido no caixa (particular)', totPart, ordem.reduce((s,k)=>s+res.formas[k].length,0)+' pagamento(s)', '#0e9f8a'))+
-    ordem.map(k=>card(RSM_CX[k][0], RSM_CX[k][1], soma(res.formas[k],'Valor'), res.formas[k].length+' pagamento(s)'+(k==='debito'||k==='credito' ? ' · taxa '+brl(soma(res.formas[k],'Taxa')) : ''), k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
+    ordem.map(k=>card(RSM_CX[k][0], RSM_CX[k][1], soma(res.formas[k],'Valor'), res.formas[k].length+' pagamento(s)'+(k==='debito'||k==='credito' ? ' · taxa '+brl(soma(res.formas[k],'Taxa')) : '')+
+      '<div style="margin-top:4px;font-size:12.5px;color:#111"><span style="color:#0369a1">Médico <b>'+brl(soma(res.formas[k],'Parte médico'))+'</b></span> · <span style="color:#0e7a6a">IDAD <b>'+brl(soma(res.formas[k],'Parte IDAD'))+'</b></span>'+(soma(res.formas[k],'Imposto')>0.009?' · Imposto '+brl(soma(res.formas[k],'Imposto')):'')+'</div>', k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
     (res.semValPl || soPart || (V.nafs && !pl.length) ? '' : card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb'))+'</div>';
   const totImpP = soma(todosPart,'Imposto');
   if(!soConv && todosPart.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+card('👨‍⚕️','Parte dos médicos (caixa)', totMed, 'pelas Regras de repasse', '#0369a1')+card('🏥','Parte do IDAD (caixa)', totIdad, 'pelas Regras de repasse'+(semDiv?' · <b style="color:#b45309">'+semDiv+' sem regra</b>':''), '#0e9f8a')+(totImpP>0.009?card('🧾','Imposto (caixa)', totImpP, 'pré-pagos e coparticipação', '#64748b'):'')+'</div>';
