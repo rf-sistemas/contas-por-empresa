@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v518">
-<meta name="rf-base" content="v517">
+<meta name="rf-versao" content="v519">
+<meta name="rf-base" content="v518">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v518',
+  versao : 'v519',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12121,7 +12121,8 @@ function cartAoDigitar(el){   // v516: mostra o erro embaixo do campo enquanto d
   const op = el.id==='os-f-matric' ? (typeof _osEd!=='undefined' && _osEd ? convOpId(_osEd.conv) : null) : (S.tiss && S.tiss.form ? S.tiss.form.opId : null);
   const m = op ? cartErro(op, el.value, false) : null; let b = document.getElementById(el.id+'-msg');
   if(!b){ b = document.createElement('div'); b.id = el.id+'-msg'; b.style.cssText = 'color:#dc2626;font-size:12px;font-weight:700;margin-top:2px;max-width:420px;line-height:1.3'; el.insertAdjacentElement('afterend', b); }
-  b.textContent = m ? '⛔ '+m : ''; el.style.borderColor = m ? '#dc2626' : ''; el.style.background = m ? '#fff1f1' : ''; }
+  const av = !m && op ? cartAviso(op, el.value) : null; b.style.color = m ? '#dc2626' : '#a16207';
+  b.textContent = m ? '⛔ '+m : av ? '⚠️ '+av : ''; el.style.borderColor = m ? '#dc2626' : av ? '#d97706' : ''; el.style.background = m ? '#fff1f1' : av ? '#fffbeb' : ''; }
 document.addEventListener('input', e=>{ const t = e.target; if(t && (t.id==='os-f-matric' || t.id==='tg-carteira')) cartAoDigitar(t); });
 document.addEventListener('focusin', e=>{ const t = e.target; if(t && (t.id==='os-f-matric' || t.id==='tg-carteira')) cartAoDigitar(t); });
 function cartOp(opId){ const o = opId && tissOp(opId); return o && +o.cart_digitos>0 ? o : null; }
@@ -12130,9 +12131,12 @@ function cartOp(opId){ const o = opId && tissOp(opId); return o && +o.cart_digit
    recusadas pelo plano em 14/12 (ex.: 117.801.076-93) não. Agora trava também quando os 11 primeiros não formam um CPF válido. */
 function cpfOk(c){ c = soDig(c); if(c.length!==11 || /^(\d)\1{10}$/.test(c)) return false; const n = c.split('').map(Number);
   const dv = k => { let t = 0; for(let i=0;i<k;i++) t += n[i]*(k+1-i); return (t*10)%11%10; }; return dv(9)===n[9] && dv(10)===n[10]; }
+/* v519 (Renato 15/12/2026, Marival 11780107693006): a guia do próprio Planserv traz carteirinha que não começa com CPF válido — os ~3% fora da regra
+   são carteirinhas reais. O CPF deixa de travar e vira só um aviso amarelo para conferir no papel. Continua travando: tamanho diferente de 14. */
+function cartAviso(opId, cart){ if(cartOp(opId) || !opPlanserv(opId)) return null; const d = soDig(cartNorm(opId, cart)); if(d.length!==14 || cpfOk(d.slice(0,11))) return null;
+  return 'Atenção: esta carteirinha não começa com um CPF válido ('+d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9,11)+'). Confira número por número com a guia ou a carteirinha do Planserv. Se estiver igual, pode seguir.'; }
 function cartErro(opId, cart, obrig){ const o = cartOp(opId); if(!o && opPlanserv(opId)){ const d = soDig(cartNorm(opId, cart)); if(!d) return obrig ? 'Informe a carteirinha do Planserv (14 números).' : null;
     if(d.length!==14) return 'Carteirinha do Planserv tem 14 números. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.';
-    if(!cpfOk(d.slice(0,11))) return 'Carteirinha do Planserv errada: ela começa com o CPF do titular ('+d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9,11)+' não é um CPF válido) e termina com 3 números. Confira número por número na carteirinha do paciente.';
     return null; } if(!o) return null; const d = soDig(cart);
   if(!d) return obrig ? 'Informe a carteirinha da '+o.nome+' ('+o.cart_digitos+' números'+(o.cart_mascara?', '+o.cart_mascara:'')+').' : null;
   return d.length===+o.cart_digitos ? null : 'Carteirinha da '+o.nome+' tem '+o.cart_digitos+' números'+(o.cart_mascara?' ('+o.cart_mascara+')':'')+'. Esta tem '+d.length+' ('+cart+'): confira na carteirinha do paciente.'; }
