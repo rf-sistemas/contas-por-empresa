@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v522">
-<meta name="rf-base" content="v521">
+<meta name="rf-versao" content="v523">
+<meta name="rf-base" content="v522">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v522',
+  versao : 'v523',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -13549,7 +13549,7 @@ async function rxExportar(){
    mais exceções por procedimento. Grava em prepago_divisao (operadora_id nulo = Particular) pela RPC rep_regras_salvar (troca tudo do convênio de uma vez).
    Só mestre, dono ou área Financeiro do IDAD edita (cpe_edita_repasse). O "medido no caixa" vem do relatório Repasse de Caixa do Pixeon (idad_conc_linhas). */
 const RG_PART = '__part';
-const RG = { op:RG_PART, div:null, med:null, car:false, erro:null, ed:null, inat:false, copiar:'' };
+const RG = { op:RG_PART, div:null, med:null, car:false, erro:null, ed:null, inat:false, copiar:'', passar:null };
 function repPodeEditar(){ return ['mestre','dono'].indexOf(papel())>=0 || idadArea('financeiro'); }
 function rgOpId(k){ return k===RG_PART ? null : k; }
 function rgOpNome(k){ return k===RG_PART ? 'Particular' : ((tissOp(k)||{}).nome||'?'); }
@@ -13574,7 +13574,7 @@ function rgMontar(k, origem){ const op = rgOpId(origem||k), L = (RG.div||[]).fil
     if(r.item_id) ed.exc.push({ item_id:r.item_id, profissional_id:r.profissional_id||'', perc:v });
     else { const c = cel(r.profissional_id); if(r.tipo==='consulta') c.c = v; else if(r.tipo==='proced') c.p = v; else { if(c.c==='') c.c = v; if(c.p==='') c.p = v; } } });
   return ed; }
-function rgEscolher(k){ if(RG.ed && RG.ed.sujo && !confirm('Há mudanças não salvas em '+rgOpNome(RG.op)+'. Descartar?')) return; RG.op = k; RG.ed = null; RG.copiar = ''; render(); }
+function rgEscolher(k){ if(RG.ed && RG.ed.sujo && !confirm('Há mudanças não salvas em '+rgOpNome(RG.op)+'. Descartar?')) return; RG.op = k; RG.ed = null; RG.copiar = ''; RG.passar = null; render(); }
 function rgSet(pid, campo, v){ const e = RG.ed; if(!e) return; const c = pid ? (e.meds[pid] = e.meds[pid] || {c:'',p:''}) : e.geral; v = String(v).replace(',','.').trim();
   if(v!=='' && (isNaN(+v) || +v<0 || +v>100)){ aviso('Use um número de 0 a 100.','erro'); render(); return; } c[campo] = v===''?'':String(+v); e.sujo = true; render(); }
 function rgImp(v){ const e = RG.ed; if(!e) return; v = String(v).replace(',','.').trim(); if(v==='' || isNaN(+v) || +v<0 || +v>=100){ aviso('Imposto: use um número de 0 a 99.','erro'); render(); return; } e.imp = String(+v); e.sujo = true; render(); }
@@ -13582,15 +13582,44 @@ function rgExc(i, campo, v){ const e = RG.ed; if(!e) return; if(campo==='perc'){
   e.exc[i][campo] = v; e.sujo = true; render(); }
 function rgCopiar(){ if(!RG.copiar) return; if(!confirm('Trocar as regras de '+rgOpNome(RG.op)+' pelas de '+rgOpNome(RG.copiar)+'? (só grava quando você clicar em Salvar)')) return;
   RG.ed = rgMontar(RG.op, RG.copiar); RG.copiar = ''; render(); }
-async function rgSalvar(){ const e = RG.ed; if(!e || !repPodeEditar()) return; const out = [];
+function rgSaida(e){ const out = [];
   const par = (pid, c) => { if(c.c!=='' && c.p!=='' && c.c===c.p) out.push({ profissional_id:pid||'', tipo:'', perc:c.c });
     else { if(c.c!=='') out.push({ profissional_id:pid||'', tipo:'consulta', perc:c.c }); if(c.p!=='') out.push({ profissional_id:pid||'', tipo:'proced', perc:c.p }); } };
   par('', e.geral); Object.keys(e.meds).forEach(pid=>par(pid, e.meds[pid]));
-  for(const x of e.exc){ if(!x.item_id && x.perc!=='') return aviso('Escolha o procedimento da exceção.','erro'); if(x.item_id && x.perc!=='') out.push({ item_id:x.item_id, profissional_id:x.profissional_id||'', tipo:'', perc:x.perc }); }
+  for(const x of e.exc){ if(!x.item_id && x.perc!=='') return null; if(x.item_id && x.perc!=='') out.push({ item_id:x.item_id, profissional_id:x.profissional_id||'', tipo:'', perc:x.perc }); }
+  out.forEach(x=>{ x.imposto = e.imp; }); return out; }
+async function rgSalvar(){ const e = RG.ed; if(!e || !repPodeEditar()) return; const out = rgSaida(e);
+  if(out==null) return aviso('Escolha o procedimento da exceção.','erro');
   if(!out.length && (RG.div||[]).every(r=>(r.operadora_id||null)!==rgOpId(e.op))) return aviso('Preencha pelo menos um % do médico. O imposto é gravado junto com as regras.','erro');
-  out.forEach(x=>{ x.imposto = e.imp; });
   const r = await sb.rpc('rep_regras_salvar', { p_op: rgOpId(e.op), p_regras: out }); if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
   aviso('✔ Regras de '+rgOpNome(e.op)+' salvas ('+r.data+').'); RG.ed = null; RX.dados = null; RX.chave = ''; await rgCarregar(); }
+/* v523 (Renato 15/12/2026: "preciso ter um filtro para passar a regra dos pré-pagos, criei um e vou replicar para os outros"):
+   o inverso do "Copiar regras de" — a regra do convênio aberto (imposto, regra geral, médicos e exceções) é gravada de uma vez em vários convênios escolhidos. */
+function rgPassarAbrir(){ if(RG.passar){ RG.passar = null; render(); return; }
+  const pre = !!(tissOp(RG.op)||{}).prepago; RG.passar = { grupo: RG.op===RG_PART ? 'tiss' : (pre ? 'pre' : 'tiss'), sel:{} }; render(); }
+function rgPassarLista(){ const P = RG.passar, ops = rgOps().filter(k=>k!==RG.op);
+  return ops.filter(k=>{ if(P.grupo==='todos') return true; if(k===RG_PART) return P.grupo==='part'; const pre = !!(tissOp(k)||{}).prepago; return P.grupo==='pre' ? pre : P.grupo==='tiss' ? !pre : false; }); }
+function rgPassarMarcar(modo){ const P = RG.passar; if(!P) return; rgPassarLista().forEach(k=>{ if(modo==='nada') delete P.sel[k]; else if(modo==='todos' || !rgTem(k)) P.sel[k] = true; }); render(); }
+async function rgPassarAplicar(){ const P = RG.passar, e = RG.ed; if(!P || !e || !repPodeEditar()) return;
+  if(e.sujo) return aviso('Salve primeiro as regras de '+rgOpNome(RG.op)+' e depois passe para os outros.','erro');
+  const alvo = Object.keys(P.sel).filter(k=>P.sel[k] && k!==RG.op); if(!alvo.length) return aviso('Marque pelo menos um convênio.','erro');
+  const out = rgSaida(e); if(!out || !out.length) return aviso(rgOpNome(RG.op)+' ainda não tem regra para passar.','erro');
+  const troca = alvo.filter(rgTem);
+  if(!confirm('Passar as regras de '+rgOpNome(RG.op)+' (imposto '+e.imp+'%, regra geral, médicos e exceções) para '+alvo.length+' convênio(s)?\n\n'+alvo.map(rgOpNome).join(', ')+
+    (troca.length ? '\n\nAtenção: '+troca.length+' já têm regra e ela será TROCADA: '+troca.map(rgOpNome).join(', ') : ''))) return;
+  P.gravando = true; render(); const ok = [], erro = [];
+  for(const k of alvo){ const r = await sb.rpc('rep_regras_salvar', { p_op: rgOpId(k), p_regras: out.map(x=>Object.assign({}, x)) }); (r.error ? erro : ok).push(rgOpNome(k)+(r.error?' ('+r.error.message+')':'')); }
+  RG.passar = null; RX.dados = null; RX.chave = ''; await rgCarregar();
+  aviso(erro.length ? 'Passou para '+ok.length+'; não gravou em: '+erro.join(', ') : '✔ Regras de '+rgOpNome(RG.op)+' passadas para '+ok.length+' convênio(s).', erro.length?'erro':undefined); }
+function rgPassarTela(){ const P = RG.passar; if(!P) return ''; const L = rgPassarLista(), n = Object.keys(P.sel).filter(k=>P.sel[k]).length;
+  const f = (g,t) => '<button class="bt mini'+(P.grupo===g?'':' g')+'" style="margin:2px" onclick="RG.passar.grupo=\''+g+'\';render()">'+t+'</button>';
+  return '<div style="border:1px solid #9ad7d0;background:#f0fbf9;border-radius:10px;padding:10px 12px;margin-top:10px">'+
+    '<b>Passar as regras de '+esc(rgOpNome(RG.op))+' para:</b> <span style="font-size:12.5px;color:var(--fraco)">grava imposto, regra geral, regras por médico e exceções em cada convênio marcado</span>'+
+    '<div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:2px"><span style="font-size:12px;color:var(--fraco);margin-right:4px">FILTRO</span>'+f('pre','Pré-pagos e outros')+f('tiss','Convênios (TISS)')+f('part','Particular')+f('todos','Todos')+
+    '<span style="flex:1"></span><button class="bt g mini" style="margin:2px" onclick="rgPassarMarcar(\'sem\')">Marcar os sem regra</button><button class="bt g mini" style="margin:2px" onclick="rgPassarMarcar(\'todos\')">Marcar todos</button><button class="bt g mini" style="margin:2px" onclick="rgPassarMarcar(\'nada\')">Limpar</button></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+(L.length ? L.map(k=>'<label style="display:flex;gap:6px;align-items:center;margin:0;padding:6px 10px;border:1px solid var(--borda,#d6dde6);border-radius:8px;background:#fff;font-size:13.5px;cursor:pointer;text-transform:none;letter-spacing:normal;font-weight:600;color:var(--texto,#0f172a)"><input type="checkbox" style="width:auto;margin:0"'+(P.sel[k]?' checked':'')+' onchange="RG.passar.sel[\''+k+'\']=this.checked;render()">'+(rgTem(k)?'✓ ':'<span style="color:#dc2626">●</span> ')+esc(rgOpNome(k))+'</label>').join('') : '<span style="color:var(--fraco)">Nenhum convênio neste filtro.</span>')+'</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:10px;flex-wrap:wrap">'+(RG.ed&&RG.ed.sujo?'<span style="font-size:12.5px;color:#b45309"><b>Salve '+esc(rgOpNome(RG.op))+' antes de passar.</b></span>':'')+
+    '<button class="bt g" onclick="RG.passar=null;render()">Fechar</button><button class="bt" onclick="rgPassarAplicar()"'+(n&&!P.gravando&&!(RG.ed&&RG.ed.sujo)?'':' disabled')+'>'+(P.gravando?'Gravando…':'⇢ Passar para '+n+' convênio(s)')+'</button></div></div>'; }
 function telaRegras(){
   if(!S.tiss.carregado){ if(!S.tiss.carregando) tissCarregar().then(()=>{ if(S.tela==='idadrel') render(); }); return '<div class="vazio">Carregando…</div>'; }
   if(RG.div==null && !RG.car && !RG.erro) setTimeout(rgCarregar,0);
@@ -13610,8 +13639,9 @@ function telaRegras(){
   const mg = rgMedido(RG.op, null);
   h += '<div class="card"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b style="font-size:16px">⚖ '+esc(rgOpNome(RG.op))+'</b>'+
     (RG.op===RG_PART?'<div style="font-size:12.5px;color:var(--fraco)">à vista, cartão e Pix</div>':'')+(E.sujo?'<div style="font-size:12.5px;color:#b45309"><b>Mudanças não salvas</b></div>':'')+'</div>'+
+    (ed && rgTem(RG.op) ? '<button class="bt'+(RG.passar?'':' g')+'" onclick="rgPassarAbrir()">⇢ Passar estas regras para…</button>' : '')+
     (ed ? '<label style="min-width:200px">Copiar regras de<select onchange="RG.copiar=this.value"><option value="">— escolha —</option>'+ops.filter(k=>k!==RG.op && rgTem(k)).map(k=>'<option value="'+k+'"'+(RG.copiar===k?' selected':'')+'>'+esc(rgOpNome(k))+'</option>').join('')+'</select></label><button class="bt g" onclick="rgCopiar()">Copiar</button>' : '')+
-    '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox"'+(RG.inat?' checked':'')+' onchange="RG.inat=this.checked;render()"> médicos inativos</label></div>';
+    '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox"'+(RG.inat?' checked':'')+' onchange="RG.inat=this.checked;render()"> médicos inativos</label></div>'+rgPassarTela();
   const inp = (pid, campo, v, ph) => '<input type="number" min="0" max="100" step="0.5" style="width:90px" value="'+fmt(v)+'" placeholder="'+esc(ph||'')+'" onchange="rgSet(\''+(pid||'')+'\',\''+campo+'\',this.value)"'+ro+'>';
   const hosp = v => v===''||v==null ? '—' : (Math.round((100-Number(v))*10)/10)+'%';
   const med = m => m ? '<span title="'+m.n+' atendimento(s) no caixa do Pixeon">'+m.pc+'% <small style="color:var(--fraco)">('+m.n+')</small></span>' : '<span style="color:var(--fraco)">—</span>';
