@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v524">
-<meta name="rf-base" content="v523">
+<meta name="rf-versao" content="v525">
+<meta name="rf-base" content="v524">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v524',
+  versao : 'v525',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6326,7 +6326,7 @@ function pacOsHtml(id){
       (ro?'':'<button class="bt g" id="os-gravar" onclick="osGravar()" title="Atalho: F5">Gravar OS (F5)</button>')+'<button class="bt g" onclick="osImprimirAbrir()">🖨 Imprimir (F8)</button>'+
       (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt g" onclick="osGuiaImprimir()" title="Imprime o papel da guia, sem gerar a guia do faturamento">🖨 Imprimir guia TISS</button><button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
       (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
-      (!convBalcao(e.conv) && !convPP(e.conv) && e.conv && !e.pago ? '<button class="bt g" onclick="osCopart()" title="Valor que o paciente paga na recepção (coparticipação), como no Smart. A guia vai cheia para a operadora.">💰 Coparticipação</button>' : '')+   // v524
+      (osCopartDe(e) && !e.pago ? '<button class="bt" onclick="osCopart()" title="Valor fixo que o paciente paga na recepção (coparticipação), como no Smart. A guia TISS sai com a consulta menos a coparticipação.">💰 Cobrar coparticipação '+brl(osCopartDe(e))+'</button>' : '')+   // v524
       ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
       (e.pago ? '<button class="bt g" onclick="rcbAbrir(\''+e.id+'\')">🧾 Recibo</button>' : '')+
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; if(agResta(ag)) return '<span style="align-self:center;background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;font-weight:800;border-radius:8px;padding:8px 12px">Recebido '+brl(+ag.valor_pago)+' · '+esc(ag.forma_pag||'')+' · FALTA '+brl(agResta(ag))+'</span>'; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ '+(!convBalcao(e.conv) && !convPP(e.conv) ? 'Coparticipação recebida' : 'Pago')+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
@@ -6716,10 +6716,11 @@ async function osGuiaImprimir(){ const e = _osEd, p = _pacReg; if(!e || !p) retu
   let g = e.guia_id ? S.tiss.guias.find(x=>x.id===e.guia_id) : null, f;
   if(g && g.status==='aberta' && !g.pre_fatura_id){ const a = await osGravar(true); if(!a) return; g = S.tiss.guias.find(x=>x.id===_osEd.guia_id) || g; }   // v455: a guia aberta sai com o valor real da OS
   if(g && g.dados && g.dados.form){ f = Object.assign({}, g.dados.form, { numeroGuia:g.numero_guia_prestador });
-    const tOs = tissN((_osEd||e).itens.filter(x=>x.itemId).reduce((t,x)=>t+(+x.valor||0)*(+x.qtd||1),0)), tG = tissN(+g.valor_total||0);
+    const tOs = tissN((_osEd||e).itens.filter(x=>x.itemId).reduce((t,x)=>t+(+x.valor||0)*(+x.qtd||1),0) - osCopartDe(_osEd||e)), tG = tissN(+g.valor_total||0);
     if(Math.abs(tOs-tG)>0.009) f._aviso = 'Atenção: a OS soma '+brl(tOs)+' e esta guia está com '+brl(tG)+'. '+(g.status!=='aberta'||g.pre_fatura_id ? 'A guia já está na Pré-Fatura/lote e não muda sozinha: tire da Pré-Fatura para corrigir.' : 'Confira os itens da OS e grave de novo.'); }
   else { await osTipoAuto(); const a = await osGravar(true); if(!a) return; const ct = S.tiss.contratos.find(c=>c.operadora_id===opId && c.principal) || S.tiss.contratos.find(c=>c.operadora_id===opId), procs = [], desps = [], cp = /^Planserv/i.test(tissOp(opId).nome||'') ? '00014302' : '10101012';
     e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId)||{}; let id = tissCobr(opId, x.itemId); if(tissSemCobr(it)) id = (S.tiss.itens.find(i=>i.codigo===cp && i.tabela==='22')||{ id }).id; (it.tipo!=='proc' ? desps : procs).push({ itemId:id, qtd:x.qtd||1, valor:x.valor, red:x.red||1 }); });
+    osCopartGuia(opId, procs);   // v525
     f = Object.assign({ opId, ctId:ct.id, tipo: procs.length===1 && !desps.length && osEhConsulta(e) ? 'consulta' : 'sadt' }, osFormDe(e, p, a.id, osGuiaNum(e, a.os_numero), procs, desps)); }
   f._cop = n; f._solData = e.solic||e.data; if(f.tipo==='consulta') tissGcImprimir(f); else tissSpImprimir(f); }
 function tissSpImprimir(f){ f = f || S.tiss.form; guiaVer('Guia SP/SADT '+(f.numeroGuia||''), '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Guia SP-SADT '+esc(f.numeroGuia||'')+'</title><style>'+tissSpCss()+'</style></head><body>'+Array(f._cop||1).fill(tissSpHtml(f)+tissOdHtml(f)).join('')+'</body></html>', f._aviso); }
@@ -6789,6 +6790,7 @@ async function osGuia(){
   const procs = [], desps = [];
   e.itens.forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(convOpId(e.conv), x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
   if(!procs.length) return aviso('A OS precisa de pelo menos um procedimento para gerar a guia.','erro');
+  osCopartGuia(convOpId(e.conv), procs);   // v525
   const cons = procs.length===1 && !desps.length && tissEhCons(tissIt(procs[0].itemId));
   S.tiss.filtro = e.conv; tissGuiaNova(cons ? 'consulta' : 'sadt');
   const f = S.tiss.form, p = _pacReg; let nGuia = osGuiaNum(e, a.os_numero); if(!String(e.guia||'').trim() && !osGuiaObrig(e) && nGuia!==String(e.goper||'').trim() && !e.itens.some(x=>String(x.senha||'').trim()===nGuia) && S.tiss.guias.some(g=>g.operadora_id===f.opId && String(g.numero_guia_prestador)===nGuia)) nGuia = '';   // v372: nº automático já usado em outra guia → segue a sequência
@@ -6804,10 +6806,18 @@ async function osDeposito(){ const e = _osEd;
 /* v524 (Renato 15/12/2026: "esse plano tem coparticipação, onde coloco? prefiro deixar como está no Smart"): no Smart a coparticipação (ex.: União Médica R$ 29,00)
    era recebida na recepção no próprio convênio, e a guia ia cheia para a operadora. Aqui: botão "💰 Coparticipação" na OS de convênio → mesma janela de receber,
    com o valor digitado. Só entra no caixa do dia; a guia TISS e o repasse do médico não mudam. */
+/* v525 (Renato 15/12/2026: "o valor de 29,00 tem que ficar parametrizado e não dar opção de mudar"): valor fixo por convênio em tiss_operadoras.copart_consulta
+   (União Médica R$ 29,00, como a tabela UM3 do Smart). Vale para a consulta (não para "Consulta sem coparticipação" nem consulta sem cobrança).
+   Como no Smart (linha COPARTIC −29), a guia TISS sai com o valor da consulta MENOS a coparticipação: R$ 90,00 − 29,00 = R$ 61,00 para a operadora. */
+function convCopart(opId){ const o = opId && tissOp(opId); return o && +o.copart_consulta>0 ? +o.copart_consulta : 0; }
+function osCopartItem(e){ return e.itens.findIndex(x=>{ const it = x.itemId && tissIt(x.itemId); return it && tissEhCons(it) && !tissSemCobr(it) && !/SEM CO-?PARTICIP/i.test((it.descricao||'')+' '+(it.rotulo||'')) && +x.valor>0; }); }
+function osCopartDe(e){ const c = e && !convBalcao(e.conv) && !convPP(e.conv) ? convCopart(convOpId(e.conv)) : 0; return c && osCopartItem(e)>=0 ? c : 0; }
+function osCopartGuia(opId, procs){ const c = convCopart(opId); if(!c) return procs; const x = procs.find(y=>{ const it = tissIt(y.itemId); return it && tissEhCons(it) && +y.valor>0; }); if(x) x.valor = tissN(Math.max(0, (+x.valor||0) - c/(+x.qtd||1))); return procs; }
 async function osCopart(){ const e = _osEd; if(!e || convBalcao(e.conv) || convPP(e.conv)) return;
-  if(!e.itens.some(x=>x.itemId)) return aviso('Lance o procedimento na OS antes de receber a coparticipação.','erro');
+  if(!convCopart(convOpId(e.conv))) return aviso('Este convênio não tem coparticipação cadastrada.','erro');
+  if(osCopartItem(e)<0) return aviso('Lance a consulta na OS antes de receber a coparticipação.','erro');
   const g = await osGravar(true); if(!g) return;
-  const a = S.ag.lista.find(x=>x.id===(g.id||e.id)); if(!a) return; if(a.pago) return rcAbrirAgenda(a.id); agReceber(a.id, false, false, true); }
+  const a = S.ag.lista.find(x=>x.id===(g.id||e.id)); if(!a) return; if(a.pago) return rcAbrirAgenda(a.id); agReceber(a.id, false, false, convCopart(a.operadora_id)); }
 function pacOsGuia(aid){ const a = S.ag.lista.find(x=>x.id===aid); if(!a) return; if(a.guia_id) return tissGuiaAbrir(a.guia_id); agAtender(aid); }
 function pacOsPagar(aid){ const a = S.ag.lista.find(x=>x.id===aid); if(!a) return; if(a.pago && !agResta(a)) return rcAbrirAgenda(aid); agReceber(aid); }
 function pacOsEditar(aid){ if(!S.ag.carregado && !S.ag.carregando) agCarregar(); agEditar(aid); }
@@ -17393,7 +17403,7 @@ let _agRec = null;
 function agReceber(id, agendando, fim, copart){
   const a = S.ag.lista.find(x=>x.id===id); if(!a) return;
   const resta = agResta(a); if(a.pago && !resta) return aviso('Pagamento já registrado: '+brl(+a.valor_pago)+' ('+(a.forma_pag||'')+').');
-  if(copart){ _agRec = { id, ja:0, quitar:true, total:null, copart:true, pags:[{ valor:'', forma:'Pix', parcelas:1, bandeira:'' }], lancar:true, agendando:false, fim:false }; return agReceberModal(); }   // v524
+  if(copart){ _agRec = { id, ja:0, quitar:true, total:+copart, copart:+copart, pags:[{ valor:(+copart).toFixed(2), forma:'Pix', parcelas:1, bandeira:'' }], lancar:true, agendando:false, fim:false }; return agReceberModal(); }   // v524/v525: valor fixo do convênio
   { const L = ((a.os||{}).itens||[]).some(x=>x && x.itemId) ? a.os.itens : osItensDe(a); if(honVazio(L, agConvCod(a))) return aviso('Abra a OS de '+a.paciente_nome+' e digite o valor do médico antes de receber (0 se não houver).','erro'); }   // v401
   /* v402: recebe em mais de uma forma no mesmo atendimento (ex.: R$ 1.000 em Pix + R$ 800 no cartão em 6x). Antes o segundo pagamento era recusado. */
   _agRec = { id, ja: resta ? +a.valor_pago : 0, quitar:false, total: resta || (a.valor!=null ? +a.valor : null), pags:[{ valor: resta || (a.valor!=null ? +a.valor : ''), forma: a.pagamento==='cartao' || (resta && !/crédito/.test(a.forma_pag||'')) ? 'Cartão de crédito' : 'Pix', parcelas: 1, bandeira: '' }], lancar: true, agendando: !!agendando, fim: !!fim };
@@ -17413,16 +17423,16 @@ function agReceberModal(){
     const prev = !pl.length ? '' : x.forma==='Dinheiro' ? 'Fica no <b>Caixa recepção IDAD</b> até o depósito no banco.' :
       '<b>Vai cair na conta: '+brl(liq)+'</b>'+(tx?' (taxa '+String(tx).replace('.',',')+'% · '+brl(v-liq)+')':'')+' · '+(pl.length===1 ? 'previsto '+dataBR(pl[0].previsto) : pl.length+' parcelas de '+brl(pl[0].liquido)+', a 1ª em '+dataBR(pl[0].previsto));
     return '<div'+(varios?' style="border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px"':'')+'>'+(x.parte?'<b style="display:block;margin-bottom:4px;color:#0a5bb5">'+DIV_N[x.parte]+'</b>':'')+'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;align-items:flex-end">'+
-      '<label style="flex:1;min-width:120px">Valor (R$)<input type="number" step="0.01" value="'+x.valor+'" onchange="'+P+'.valor=this.value;agReceberModal()"></label>'+
+      '<label style="flex:1;min-width:120px">Valor (R$)<input type="number" step="0.01" value="'+x.valor+'"'+(r.copart?' readonly style="background:var(--fundo2,#f1f5f9);font-weight:800" title="Valor fixo do convênio"':' onchange="'+P+'.valor=this.value;agReceberModal()"')+'></label>'+
       '<label style="flex:1;min-width:160px">Forma<select onchange="'+P+'.forma=this.value;'+P+'.bandeira=null;agReceberModal()">'+RC_FORMAS.map(f=>'<option'+(x.forma===f?' selected':'')+'>'+f+'</option>').join('')+'</select></label>'+   /* v218: formas do Smart, com a bandeira do cartão */
       (bands ? '<label style="flex:1;min-width:140px">Bandeira<select onchange="'+P+'.bandeira=this.value"><option value="">— escolha —</option>'+bands.map(b=>'<option'+(x.bandeira===b?' selected':'')+'>'+b+'</option>').join('')+'</select></label>' : '')+
       (x.forma==='Cartão de crédito' ? '<label style="flex:1;min-width:90px">Parcelas<select onchange="'+P+'.parcelas=Number(this.value);agReceberModal()">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>'<option value="'+n+'"'+(x.parcelas===n?' selected':'')+'>'+n+'x</option>').join('')+'</select></label>' : '')+
       (varios ? '<button type="button" class="bt g mini" title="Tirar esta forma" onclick="agRecTira('+i+')">✕</button>' : '')+'</div>'+(prev ? '<div class="rc-prev">'+prev+'</div>' : '')+'</div>'; };
   abrirModal('<h2>'+(r.copart?'Coparticipação · '+esc(tissOp(a.operadora_id).nome||'convênio')+' · receber':r.agendando?'✔ Agendado · receber agora':a.pagamento==='prepago'?'Pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' · receber':'Atendimento particular · receber')+'</h2>'+
     '<div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome)+'</b> · '+esc(agNome(a.profissional_id))+' · '+AG_TIPO[a.tipo]+(it?' · '+esc(it.descricao||''):'')+'<br><small style="color:var(--fraco)">'+dataBR(a.data)+' às '+agHM(a.hora)+'</small>'+
-      (r.copart ? '<div style="background:#f0f7ff;border:1px solid #bcd7ff;color:#0a3d7a;border-radius:8px;padding:8px 10px;margin-top:6px">Digite o valor da <b>coparticipação</b> que está na guia (campo 23, ex.: R$ 29,00). Entra só no <b>caixa do dia</b>, como no Smart. A guia TISS vai cheia para a operadora e o repasse do médico não muda.</div>' : D ? '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px"><b>Médico '+brl(D.med)+' + IDAD '+brl(D.idad)+' = '+brl(D.tot)+'</b>'+(!r.ja && D.med>0 && D.idad>0 && !r.pags.some(x=>x.parte) ? '<button type="button" class="bt g mini" onclick="agRecDiv()">Cobrar as partes separadas</button>' : '')+'</div>' : '<br><small style="color:#b45309">Divisão médico / IDAD deste procedimento ainda não definida.</small>')+(r.ja ? '<div style="background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-top:6px">Já recebido: <b>'+brl(r.ja)+' · '+esc(a.forma_pag||'')+'</b>. Falta <b>'+brl(r.total)+'</b>.</div>' : '')+'</div>'+
+      (r.copart ? '<div style="background:#f0f7ff;border:1px solid #bcd7ff;color:#0a3d7a;border-radius:8px;padding:8px 10px;margin-top:6px">Coparticipação fixa deste convênio: <b>'+brl(r.copart)+'</b>. Entra no <b>caixa do dia</b>, como no Smart. A guia TISS sai com a consulta <b>menos</b> esse valor (o resto é cobrado da operadora).</div>' : D ? '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px"><b>Médico '+brl(D.med)+' + IDAD '+brl(D.idad)+' = '+brl(D.tot)+'</b>'+(!r.ja && D.med>0 && D.idad>0 && !r.pags.some(x=>x.parte) ? '<button type="button" class="bt g mini" onclick="agRecDiv()">Cobrar as partes separadas</button>' : '')+'</div>' : '<br><small style="color:#b45309">Divisão médico / IDAD deste procedimento ainda não definida.</small>')+(r.ja ? '<div style="background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-top:6px">Já recebido: <b>'+brl(r.ja)+' · '+esc(a.forma_pag||'')+'</b>. Falta <b>'+brl(r.total)+'</b>.</div>' : '')+'</div>'+
     r.pags.map(lin).join('')+
-    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="bt g mini" onclick="agRecMais()">+ Outra forma de pagamento</button>'+(r.total!=null && (varios || dif) ? '<span style="font-size:14px">Total '+brl(r.total)+' · recebendo <b>'+brl(soma)+'</b>'+(dif ? ' · <b style="color:#b91c1c">'+(dif>0?'falta '+brl(dif):'passou '+brl(-dif))+'</b>' : ' <b style="color:#0e9f6e">✔</b>')+'</span>' : '')+'</div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'+(r.copart?'':'<button type="button" class="bt g mini" onclick="agRecMais()">+ Outra forma de pagamento</button>')+''+(r.total!=null && (varios || dif) ? '<span style="font-size:14px">Total '+brl(r.total)+' · recebendo <b>'+brl(soma)+'</b>'+(dif ? ' · <b style="color:#b91c1c">'+(dif>0?'falta '+brl(dif):'passou '+brl(-dif))+'</b>' : ' <b style="color:#0e9f6e">✔</b>')+'</span>' : '')+'</div>'+
     (r.total>0 && dif>0 && soma>0 ? '<div style="background:#fff8eb;border:1px solid #f0c27b;color:#7c2d12;border-radius:10px;padding:10px;margin-bottom:10px;font-size:14px"><b>Os '+brl(dif)+' que faltam ficam em aberto</b> e a OS não fecha como paga. Receba depois no mesmo botão.<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;text-transform:none;letter-spacing:0;color:#7c2d12;font-size:13.5px"><input type="checkbox"'+(r.quitar?' checked':'')+' onchange="_agRec.quitar=this.checked" style="width:auto;margin:0"> Foi desconto: fechar como pago mesmo assim</label></div>' : '')+
     '<label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox"'+(r.lancar?' checked':'')+' onchange="_agRec.lancar=this.checked" style="width:auto;margin:0"> Lançar a entrada no Financeiro do IDAD</label>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin-bottom:10px">O pagamento entra em <b>Dinheiro a caminho</b> e é acompanhado até chegar na conta.</div>'+
