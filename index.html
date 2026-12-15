@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v525">
-<meta name="rf-base" content="v524">
+<meta name="rf-versao" content="v526">
+<meta name="rf-base" content="v525">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v525',
+  versao : 'v526',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -5977,11 +5977,11 @@ async function pacCpfSaiu(v){ if(val('pc-id') || val('pc-cpf_proprio')==='T') re
 function pacDesenhar(id){
   setTimeout(()=>{ const n = document.getElementById('pc-nome'), t = document.getElementById('pc-titular'); _pacNomeAnt = n ? String(n.value||'').trim() : '';
     if(n && t && !t.disabled && !t.value.trim() && _pacNomeAnt){ t.value = _pacNomeAnt; if(_pacReg) _pacReg.titular = _pacNomeAnt; } pacCores(); }, 0);   // v223: Titular = nome
-  if(id && _pacTela==='hist' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'—')+'</small></h2>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacHistHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
-  if(id && _pacTela==='os' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:1180px}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'')+(p.convenio?' · '+esc(p.convenio)+(p.carteirinha?' · cart. '+esc(p.carteirinha):''):'')+'</small></h2>'+'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F8)" style="margin-right:6px">🕘 Histórico <small>F8</small></button><button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera" style="margin-right:6px">👥 Fila do dia</button>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacOsHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+  if(id && _pacTela==='hist' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:98vw;width:98vw}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'—')+'</small></h2>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacHistHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+  if(id && _pacTela==='os' && agPode()){ const p = _pacReg; return abrirModal('<style>.modal{max-width:98vw;width:98vw}</style><div style="display:flex;align-items:flex-start;gap:10px"><h2 style="flex:1;margin-top:0">'+esc(p.nome||'')+' <small style="font-size:13px;color:var(--fraco)">Reg. '+(p.prontuario||'')+(p.convenio?' · '+esc(p.convenio)+(p.carteirinha?' · cart. '+esc(p.carteirinha):''):'')+'</small></h2>'+'<button type="button" class="bt g mini" onclick="hxAbrir()" title="Histórico do paciente (F8)" style="margin-right:6px">🕘 Histórico <small>F8</small></button><button type="button" class="bt g mini" onclick="filaAbrir()" title="Pacientes do dia / fila de espera" style="margin-right:6px">👥 Fila do dia</button>'+pacBotaoX()+'</div>'+pacAbasHtml(id)+pacOsHtml(id)+'<div style="display:flex;gap:8px;margin-top:16px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
   const p = _pacReg, ro = podeEditar() ? '' : ' disabled';
   const linha = l => l==='linha' ? '<div class="pxsep"></div>' : '<div class="pxr">'+l.map(c=>pacCampo(c,p,ro)).join('')+'</div>';
-  abrirModal('<style>.modal{max-width:1180px}.pxr{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 8px}'+
+  abrirModal('<style>.modal{max-width:98vw;width:98vw}.pxr{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 8px}'+
     '.pxf{display:inline-flex;align-items:center;gap:6px;max-width:100%}.pxf input,.pxf select{margin:0;padding:7px 9px;max-width:100%}'+
     '.pxl{font-size:13px;font-weight:700;white-space:nowrap;color:var(--texto)}.pxc{font-size:13px;font-weight:700;text-transform:none;cursor:pointer;white-space:nowrap}.pxc input{width:auto}'+
     '.pxsep{border-top:1px solid var(--linha);margin:10px 0 12px}.pxbt{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}'+
@@ -6457,12 +6457,17 @@ function osMenuHtml(id, ro){
         '<td><input id="os-sen-'+i+'" value="'+esc(x.senha||'')+'" placeholder="senha" style="width:76px'+(exame && osSenhaPede(e, x) && !String(x.senha||'').trim()?';background:#fff4cc':'')+'" oninput="_osEd.itens['+i+'].senha=this.value" onchange="osSenhaSet('+i+',this.value)"'+ro+'></td>'+
         '<td style="white-space:nowrap">'+esc(stFat)+'</td>'+
         '<td>'+(ro?'':'<button class="bt g mini" onclick="osItemTirar('+i+')">✕</button>')+'</td></tr>'; }).join('')+
-    '</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
-    '<div style="text-align:right;margin-top:6px">Totais ('+e.itens.filter(x=>x.itemId).length+' ite'+(e.itens.filter(x=>x.itemId).length===1?'m':'ns')+'): <b>'+brl(tot)+'</b></div>'+(+e.comb>0 && Math.abs(e.comb-tot)>0.009 && !opIdTiss(e) ? '<div style="text-align:right;margin-top:4px;color:#92400e;font-weight:700">Combinado na marcação: '+brl(+e.comb)+'</div>' : '');
+    osCopartLinha(e)+'</tbody></table></div>'+(ro?'':'<button class="bt g mini" style="margin-top:6px" onclick="osNovoItem()">+ item <b>(F3)</b></button>')+
+    '<div style="text-align:right;margin-top:6px">Totais ('+e.itens.filter(x=>x.itemId).length+' ite'+(e.itens.filter(x=>x.itemId).length===1?'m':'ns')+'): <b>'+brl(tot)+'</b>'+(osCopartDe(e) ? ' · Coparticipação <b style="color:#b91c1c">−'+brl(osCopartDe(e))+'</b> · Operadora <b>'+brl(tissN(tot-osCopartDe(e)))+'</b>' : '')+'</div>'+(+e.comb>0 && Math.abs(e.comb-tot)>0.009 && !opIdTiss(e) ? '<div style="text-align:right;margin-top:4px;color:#92400e;font-weight:700">Combinado na marcação: '+brl(+e.comb)+'</div>' : '');
 }
 /* v457 (Renato 10/12/2026: "estou cancelando um procedimento e ele está voltando! cancelou não é para voltar"):
    tirar um item de OS já gravada grava na hora (como no Smart). Antes só saía da tela: ao trocar de aba ou reabrir a OS ele voltava,
    e OS sem nenhum item puxava de novo o procedimento da marcação. */
+/* v526 (Renato 15/12/2026: "quando gera a coparticipação tem que aparecer aqui"): linha COPARTIC nos Itens da OS, como no Smart (−R$ 29,00). Só mostra; não é item da guia. */
+function osCopartLinha(e){ const c = osCopartDe(e); if(!c) return ''; const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}, ok = !!e.pago;
+  return '<tr style="background:'+(ok?'#ecfdf5':'#fff8eb')+'"><td>S</td><td style="font-weight:700;white-space:nowrap">COPARTIC</td><td style="font-weight:600;font-size:12.5px;line-height:1.2">COPARTICIPAÇÃO<div style="font-weight:400;font-size:11.5px;color:var(--fraco)">paga pelo paciente na recepção</div></td><td>1</td><td></td><td></td><td></td><td></td><td></td>'+
+    '<td style="text-align:right;font-weight:800;color:#b91c1c;white-space:nowrap">−'+brl(c)+'</td><td></td><td></td><td></td>'+
+    '<td style="white-space:nowrap;font-weight:700;color:'+(ok?'#047857':'#b45309')+'">'+(ok?'✔ Recebida'+(ag.forma_pag?' · '+esc(ag.forma_pag):''):'A receber')+'</td><td></td></tr>'; }
 async function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; const it = x.itemId ? tissIt(x.itemId) : null;
   if(it && e.id && !confirm('Tirar da OS '+(e.os_numero||'')+':\n'+(it.codigo||'')+' · '+(it.descricao||'')+' ?')) return;
   e.itens.splice(i,1);
@@ -7088,7 +7093,7 @@ function filaDesenhar(){
   const sel = _fila.lista.find(a=>a.id===_fila.sel);
   const b0 = String(_fila.busca||'').trim(), rolo = (document.getElementById('fila-scr')||{}).scrollTop||0;   // v362: a lista não volta para o topo ao tocar no paciente
   w.innerHTML = '<div style="position:fixed;inset:0;background:rgba(15,23,42,.25);z-index:9998" onclick="filaFechar()"></div>'+
-    '<div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1400px,98vw);max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
+    '<div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:99vw;max-height:96vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">'+
     '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;color:#0a5bb5">Pacientes do dia</b><input type="date" value="'+(_fila.dia||hojeISO())+'" onchange="filaAbrir(this.value)" style="width:auto;margin:0;padding:4px 8px"><button class="bt g mini" onclick="filaAbrir(hojeISO())">Hoje</button><span style="flex:1"></span>'+
       '<button class="bt g mini" onclick="filaAbrir()" title="Atualizar">↻ Atualizar</button><button class="bt g mini" onclick="filaFechar()" title="Fechar (Esc)">✕</button></div>'+
     '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b>'+(_fila.trava ? '<select disabled style="margin:0;padding:5px 8px"><option>'+esc(agNome(_fila.trava))+'</option></select> <small title="Login ligado a este médico">🔒</small>' : '<select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select>')+'</label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
@@ -7227,9 +7232,9 @@ function filaTabelaEspera(){
       '<td style="'+td+';'+(atras?'color:#b91c1c;font-weight:700':'')+'">'+(a.chegou_em ? filaMin(a.chegou_em, a.atend_inicio)+' min' : '')+'</td>'+
       '<td style="'+td+'">'+filaHM(a.atend_inicio)+'</td><td style="'+td+'">'+(a.atend_inicio ? filaMin(a.atend_inicio, a.atend_fim)+' min' : '')+'</td>'+
       '<td style="'+td+';font-weight:800;color:#0a5bb5">'+(prev[a.id] ? '~'+filaHM(prev[a.id]) : '')+'</td>'+
-      '<td style="'+td+';font-weight:600;white-space:normal;min-width:200px">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="'+td+';white-space:normal;min-width:210px">'+filaVaiHtml(a)+'</td><td style="'+td+'">'+esc(filaConv(a))+'</td>'+
+      '<td style="'+td+';font-weight:600;white-space:normal;min-width:170px">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="'+td+';white-space:normal;min-width:170px">'+filaVaiHtml(a)+'</td><td style="'+td+';white-space:normal;min-width:90px">'+esc(filaConv(a))+'</td>'+
       '<td style="'+td+'">'+esc(String(p.prontuario||''))+'</td><td style="'+td+'">'+esc(p.sexo||'')+'</td><td style="'+td+'">'+idade+'</td>'+
-      '<td style="'+td+'">'+esc(agNome(a.profissional_id))+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 15) : ''); };
+      '<td style="'+td+';white-space:normal">'+esc(agNome(a.profissional_id))+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 15) : ''); };
   const bloco = (tit,L,k,cor)=>'<tr><td colspan="15" style="background:'+cor+';color:#fff;font-weight:800;font-size:12.5px;padding:5px 8px">'+tit+' — '+L.length+' paciente(s)</td></tr>'+
     (L.length ? L.map((a,i)=>linha(a,i,k)).join('') : '<tr><td colspan="15" style="padding:8px;color:var(--fraco);font-size:12.5px">—</td></tr>');
   return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Chegada','Status','Recepção','Marc.','Espera','Atd.','Tmp atd.','Previsão','Nome','O que vai fazer','Conv.','Pront.','Sx','Id','Médico'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
