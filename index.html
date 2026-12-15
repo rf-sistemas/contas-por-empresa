@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v519">
-<meta name="rf-base" content="v518">
+<meta name="rf-versao" content="v520">
+<meta name="rf-base" content="v519">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v519',
+  versao : 'v520',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -10605,9 +10605,9 @@ var _relLink = '';
 function relLib(src, teste){ if(teste()) return Promise.resolve(); return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = src; s.onload = ()=>ok(); s.onerror = ()=>nok(new Error('não carregou o gerador — verifique a internet')); document.head.appendChild(s); }); }
 async function relPdfLib(){ await relLib('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', ()=>!!window.jspdf); await relLib('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js', ()=>!!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable)); }
 const relSerie = d=>{ if(!d) return null; const p = String(d).slice(0,10).split('-').map(Number); return (Date.UTC(p[0],p[1]-1,p[2]) - Date.UTC(1899,11,30))/86400000; };
-async function relEntregar(nome, blob, ext, info){
+async function relEntregar(nome, blob, ext, info, pasta){
   const limpo = nome.normalize('NFD').replace(/[̀-ͯ]/g,''), arq = limpo.replace(/[^\w.\- ]/g,'').replace(/\s+/g,'_')+'.'+ext;
-  const path = 'relatorios/'+Date.now()+'-'+arq;
+  const path = (pasta||'relatorios/')+Date.now()+'-'+arq;   // v520: o faturamento grava em tiss/relatorios/ (a Sandra não tem acesso a relatorios/)
   const up = await sb.storage.from('notas').upload(path, blob, { upsert:false });
   if(up.error) throw new Error(up.error.message);
   const { data, error } = await sb.storage.from('notas').createSignedUrl(path, 3600, { download: limpo+'.'+ext });
@@ -13261,18 +13261,24 @@ async function tissLoteEnviado(id){ if(!confirm('Marcar este lote como enviado �
    → marca "entregue" → registra o recebimento (Pix ou espécie, com o recibo) que entra no Financeiro do IDAD.
    Divisão médico × hospital: regras em prepago_divisao — % do médico por convênio, por procedimento e/ou por médico
    (a mais específica vale). A equipe do IDAD preenche. */
-const PP = { op:'', mes:'', ag:null, fech:null, div:null, carregando:false, erro:null };
+const PP = { op:'', mes:'', ag:null, fech:null, div:null, carregando:false, erro:null, outro:0 };
 function ppMesAtual(){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return d.toISOString().slice(0,7); }
 function ppFim(m){ const [y,mm] = m.split('-').map(Number); return new Date(Date.UTC(y,mm,0)).toISOString().slice(0,10); }
-function ppMesBR(m){ const [y,mm] = String(m||'').split('-'); return mm+'/'+y; }
+/* v520 (Renato 15/12/2026: "a Sandra tem que gerar por período e não só mês"): PP.mes guarda 'AAAA-MM' (mês) ou 'AAAA-MM-DD_AAAA-MM-DD' (período). */
+function ppPer(m){ m = String(m||''); if(m.indexOf('_')>0){ const [a,b] = m.split('_'); return { ini:a, fim:b }; } return { ini:m+'-01', fim:ppFim(m) }; }
+function ppMesBR(m){ m = String(m||''); if(m.indexOf('_')>0){ const p = ppPer(m); return dataBR(p.ini)+' a '+dataBR(p.fim); } const [y,mm] = m.split('-'); return mm+'/'+y; }
+function ppModo(v){ if(v==='per'){ const h = hojeISO(); PP.mes = h.slice(0,8)+'01_'+h; } else PP.mes = ppMesAtual(); PP.ag = null; ppCarregar(); }
+function ppPerSet(i, v){ if(!v) return; const p = ppPer(PP.mes); if(i===0) p.ini = v; else p.fim = v; if(p.fim < p.ini) return aviso('A data final é antes da inicial.','erro'); PP.mes = p.ini+'_'+p.fim; PP.ag = null; ppCarregar(); }
 async function ppCarregar(){
   if(PP.carregando) return; PP.carregando = true; PP.erro = null;
   try{
     if(!PP.mes) PP.mes = ppMesAtual();
     const [f, d] = await Promise.all([ sb.from('prepago_fechamentos').select('*').order('competencia',{ascending:false}), sb.from('prepago_divisao').select('*') ]);
     if(f.error) throw f.error; if(d.error) throw d.error; PP.fech = f.data||[]; PP.div = d.data||[];
-    if(PP.op){ const r = await sb.from('agenda').select('*').eq('pagamento','prepago').eq('operadora_id', PP.op).gte('data', PP.mes+'-01').lte('data', ppFim(PP.mes)).order('data').order('hora');
-      if(r.error) throw r.error; PP.ag = (r.data||[]).filter(a=>a.status!=='cancelado' && a.status!=='faltou'); } else PP.ag = [];
+    if(PP.op){ const pe = ppPer(PP.mes), r = await sb.from('agenda').select('*').eq('pagamento','prepago').eq('operadora_id', PP.op).gte('data', pe.ini).lte('data', pe.fim).order('data').order('hora');
+      if(r.error) throw r.error; const fx = PP.fech.find(f=>f.operadora_id===PP.op && f.competencia===PP.mes);
+      const L = (r.data||[]).filter(a=>a.status!=='cancelado' && a.status!=='faltou');
+      PP.ag = L.filter(a=>!a.pp_fechamento_id || (fx && a.pp_fechamento_id===fx.id)); PP.outro = L.length - PP.ag.length; } else { PP.ag = []; PP.outro = 0; }   // v520: o que já foi entregue em outro fechamento não entra de novo
   }catch(e){ PP.erro = e.message||String(e); }
   PP.carregando = false; if(S.tela==='idadtiss') render();
 }
@@ -13301,7 +13307,10 @@ function ppTela(){
   const ops = tissOpsPP();
   let h = '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+
     '<label style="flex:2;min-width:200px">Convênio pré-pago<select onchange="PP.op=this.value;PP.ag=null;ppCarregar()"><option value="">— escolha —</option>'+ops.map(o=>'<option value="'+o.id+'"'+(PP.op===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select></label>'+
-    '<label style="flex:1;min-width:150px">Competência (mês)<input type="month" value="'+(PP.mes||ppMesAtual())+'" onchange="PP.mes=this.value;ppCarregar()"></label>'+
+    (function(){ const per = String(PP.mes||'').indexOf('_')>0, pe = ppPer(PP.mes||ppMesAtual());
+      return '<label style="flex:1;min-width:130px">Gerar por<select onchange="ppModo(this.value)"><option value="mes"'+(per?'':' selected')+'>Mês</option><option value="per"'+(per?' selected':'')+'>Período</option></select></label>'+
+        (per ? '<label style="flex:1;min-width:150px">De<input type="date" value="'+pe.ini+'" onchange="ppPerSet(0,this.value)"></label><label style="flex:1;min-width:150px">Até<input type="date" value="'+pe.fim+'" onchange="ppPerSet(1,this.value)"></label>'
+             : '<label style="flex:1;min-width:150px">Competência (mês)<input type="month" value="'+(PP.mes||ppMesAtual())+'" onchange="PP.mes=this.value;ppCarregar()"></label>'); })()+
     (PP.op?'<button class="bt g" onclick="ppDivisao()">⚖ Divisão médico × hospital</button>':'')+'</div>';
   if(PP.erro) return h+'<div class="card"><b style="color:var(--vermelho)">Não carregou: '+esc(PP.erro)+'</b></div>';
   if(PP.carregando || PP.fech===null) return h+'<div class="vazio">Carregando…</div>';
@@ -13313,6 +13322,7 @@ function ppTela(){
     const L = ppLinhas(), fx = (PP.fech||[]).find(f=>f.operadora_id===PP.op && f.competencia===PP.mes), op = tissOp(PP.op);
     const guias = new Set(L.map(x=>x.aid)).size, tot = L.reduce((s,x)=>s+x.vl,0), semPc = L.filter(x=>x.pc==null).length;
     h += '<div class="secao"><b>'+esc(op.nome||'')+' · '+ppMesBR(PP.mes)+'</b><span>'+guias+' guia'+(guias===1?'':'s')+' · '+brl(tot)+(fx?' · '+(fx.status==='pago'?'<b style="color:#0e9f6e">recebido em '+dataBR(fx.recebido_em)+' · '+brl(+fx.valor_recebido)+'</b>':'<b style="color:#B07A00">entregue em '+dataBR(fx.entregue_em)+' · aguardando pagamento</b>'):' · ainda não entregue')+'</span></div>';
+    if(PP.outro) h += '<div class="card" style="font-size:13px;color:#B07A00">'+PP.outro+' atendimento(s) deste período já estão em outro fechamento entregue e não entram de novo.</div>';
     if(!L.length) h += '<div class="vazio">Nenhum atendimento '+esc(op.nome||'')+' em '+ppMesBR(PP.mes)+'.</div>';
     else {
       const porProf = {}; L.forEach(x=>{ (porProf[x.prof||''] = porProf[x.prof||''] || []).push(x); });
@@ -13341,7 +13351,7 @@ async function ppPdf(){
   const L = ppLinhas(); if(!L.length) return aviso('Nada para imprimir.','erro');
   try{ await relPdfLib(); }catch(e){ return aviso('Não carregou o gerador de PDF.','erro'); }
   const op = tissOp(PP.op), fx = (PP.fech||[]).find(f=>f.operadora_id===PP.op && f.competencia===PP.mes), emp = idadEmpresa()||{};
-  const doc = relPdfNovo('RELATÓRIO ANALÍTICO', (emp.razao_social||'IDAD')+(emp.cnpj?' · CNPJ '+mascaraCNPJ(emp.cnpj):'')+' · Convênio: '+(op.nome||'')+' · Competência '+ppMesBR(PP.mes), true);
+  const doc = relPdfNovo('RELATÓRIO ANALÍTICO', (emp.razao_social||'IDAD')+(emp.cnpj?' · CNPJ '+mascaraCNPJ(emp.cnpj):'')+' · Convênio: '+(op.nome||'')+' · '+(String(PP.mes).indexOf('_')>0?'Período ':'Competência ')+ppMesBR(PP.mes), true);
   const porProf = {}; L.forEach(x=>{ (porProf[x.prof||''] = porProf[x.prof||''] || []).push(x); });
   let y = 26; const n = v => (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   Object.keys(porProf).sort((a,b)=>ppProfNome(a).localeCompare(ppProfNome(b))).forEach(pid=>{ const l = porProf[pid];
@@ -13354,7 +13364,7 @@ async function ppPdf(){
     if(y > doc.internal.pageSize.getHeight()-30){ doc.addPage(); y = 18; } });
   const tot = L.reduce((s,x)=>s+x.vl,0), des = fx ? (+fx.desconto||0) : 0;
   doc.setFontSize(11); doc.text('Nº TOTAL GUIAS: '+new Set(L.map(x=>x.aid)).size, 14, y); doc.text('TOTAL GERAL: R$ '+n(tot), 95, y); doc.text('VALOR DESCONTO: R$ '+n(des), 165, y); doc.text('VALOR RECEBIDO: R$ '+n(tot-des), doc.internal.pageSize.getWidth()-14, y, { align:'right' });
-  try{ await relEntregar('Relatorio Analitico '+(op.nome||'')+' '+PP.mes, doc.output('blob'), 'pdf', L.length+' procedimento(s)'); }catch(e){ aviso('Não gerou: '+e.message,'erro'); }
+  try{ await relEntregar('Relatorio Analitico '+(op.nome||'')+' '+PP.mes, doc.output('blob'), 'pdf', L.length+' procedimento(s)', 'tiss/relatorios/'); }catch(e){ aviso('Não gerou: '+e.message,'erro'); }
 }
 async function ppEntregar(){
   const L = ppLinhas(); if(!L.length) return; const fx = (PP.fech||[]).find(f=>f.operadora_id===PP.op && f.competencia===PP.mes);
