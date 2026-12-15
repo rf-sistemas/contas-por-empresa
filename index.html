@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v517">
-<meta name="rf-base" content="v516">
+<meta name="rf-versao" content="v518">
+<meta name="rf-base" content="v517">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v517',
+  versao : 'v518',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6214,7 +6214,7 @@ function consUltHtml(u, prof, bt, rev){ if(!u) return ''; const m = prof ? ' com
   const t = '<b>Já consultou'+m+'.</b> Última consulta: <b>'+dataBR(u.ultima)+'</b> (há '+u.dias+(u.dias===1?' dia':' dias')+').';
   return u.dias<=30 && prof ? cx(['#fff4cc','#f3d36b','#7a5a00'], '<span style="flex:1;min-width:220px">'+t+' '+(rev ? '<b>Lançada como revisão.</b>' : 'Até 30 dias, no Smart era lançada como <b>Consulta revisão</b>, sem cobrança.')+'</span>'+(rev ? '' : bt)) : cx(['#eef6ff','#9cc7ff','#0a4a94'], '<span>'+t+'</span>'); }
 async function osTipoAuto(){ const e = _osEd, p = _pacReg; if(!e || !p || !p.id) return; const prof = e.profId || (e.itens.find(x=>x.itemId && x.profId)||{}).profId || '', k = [p.id,prof,e.data,e.id||''].join('|'); if(e._cuK===k) return; const u = await consUlt(p.id, prof, e.data, e.id);
-  if(_osEd!==e || !u || e._cuK===k) return; e._cuK = k; e._cu = u; e._cuP = prof; if(!e.tipoConsM && !e.guia_id) e.tipoCons = u.ultima ? '2' : '1'; return true; }
+  if(_osEd!==e || !u || e._cuK===k) return; e._cuK = k; e._cu = u; e._cuP = prof; if(!e.tipoConsM && !e.guia_id) e.tipoCons = u.ultima && !plConsEh(e.conv) ? '2' : '1'; return true; }   // v518: Planserv sempre 1
 function osCuHtml(){ const e = _osEd; if(!e || !e._cu || e.tipo==='exame' || e.tipo==='cirurgia') return ''; return consUltHtml(e._cu, e._cuP, e.guia_id ? '' : '<button type="button" class="bt" onclick="osRevLanca()">Lançar Consulta revisão</button>', e.itens.some(x=>tissSemCobr(tissIt(x.itemId)))); }
 function osRevLanca(){ const e = _osEd, r = S.tiss.itens.find(i=>i.codigo==='CONSULTA' && i.tabela==='00'); if(!e || !r) return aviso('Consulta revisão não está na tabela.','erro'); let i = e.itens.findIndex(x=>x.itemId && tissEhCons(tissIt(x.itemId))); if(i<0) i = e.itens.findIndex(x=>!x.itemId); if(i<0){ osNovoItem(); i = _osEd.itens.length-1; } osItemSet(i, r.codigo); }
 function osNovaEd(p){ const d = new Date();
@@ -11878,6 +11878,7 @@ const TISS_GC = {
   tipo: [['1','Primeira consulta'],['2','Retorno'],['3','Pré-natal'],['4','Por encaminhamento']] };
 function tissGcV4(f){ return parseInt(String(tissOp(f.opId).versao||'4'),10) >= 4; }
 function tissGcDados(f){ // tudo o que aparece no papel, já resolvido
+  plConsAjusta(f);   // v518
   const op = tissOp(f.opId), ct = tissCt(f.ctId), pr = ct.tiss_prestadores || {}, prof = S.tiss.profs.find(p=>p.id===f.profId) || {};
   const x = f.procs[0] || {}, it = tissIt(x.itemId);
   const cod = ct.executante==='cnpj' ? mascaraCNPJ(ct.cnpj||pr.cnpj||'') : (ct.codigo_operadora||'');
@@ -12075,7 +12076,7 @@ function tissModelo(f, numeroGuia){
   const cnes = ct.cnes || pr.cnes, hora = f.hora || tissHora();
   const pf = p => ({ nome:p.nome, conselho:p.conselho||'06', numero:p.numero, uf:p.uf||'29', cbo:p.cbo });
   const base = { ans: op.ans, numeroGuiaPrestador: numeroGuia, carteira: soDig(f.carteira)||f.carteira, atendimentoRN: f.rn||'N', observacao: f.obs||undefined };
-  if(f.tipo==='consulta'){ const x = f.procs[0], it = tissIt(x.itemId);
+  if(f.tipo==='consulta'){ plConsAjusta(f); const x = f.procs[0], it = tissIt(x.itemId);   // v518
     return Object.assign(base, { numeroGuiaOperadora: f.numeroGuiaOperadora||undefined, contratado, cnes, profissional: pf(prof), indicacaoAcidente: f.acidente||'9',
       regimeAtendimento: f.regime||'01', coberturaEspecial: tissGcV4(f) ? (f.cobertura||undefined) : undefined, saudeOcupacional: tissGcV4(f) ? (f.saudeOcup||undefined) : undefined, data: f.data, tipoConsulta: f.tipoConsulta||'1', procedimento: { tabela: it.tabela, codigo: it.codigo, valor: tissN(+x.valor||0) } }); }
   const equipe = [{ grauPart: f.grauPart||undefined, codigoOperadora: f.codProfOp||undefined, cpf: f.codProfOp ? undefined : (prof.cpf||undefined), nome: prof.nome, conselho: prof.conselho||'06', numero: prof.numero, uf: prof.uf||'29', cbo: prof.cbo }];
@@ -13207,6 +13208,15 @@ function plConsCodigo(op, m){ if(!op || !/^Planserv/i.test(op.nome||'') || !m ||
   const crm = String((m.profissional||{}).numero||'').replace(/\D/g,''), novo = PL_CONS_MED[crm];
   if(novo && PL_CONS.indexOf(String(m.procedimento.codigo||''))>=0 && m.procedimento.codigo!==novo) m.procedimento = Object.assign({}, m.procedimento, { codigo: novo, tabela: '22' });
   return m; }
+/* v518 (Renato 15/12/2026, guia 25260526 da Walmeria): igual ao Smart no Planserv — consulta cobrada vai sempre como "1 - Primeira consulta"
+   (o Smart nunca faturou revisão no Planserv; revisão é sem cobrança) e o código da consulta segue o médico já na tela e na impressão, não só no XML. */
+function plConsEh(opId){ return /^Planserv/i.test((tissOp(opId)||{}).nome||''); }
+function plConsAjusta(f){ if(!f || f.tipo!=='consulta' || !plConsEh(f.opId)) return f;
+  f.tipoConsulta = '1';
+  const x = (f.procs||[])[0], it = x && tissIt(x.itemId), prof = S.tiss.profs.find(p=>p.id===f.profId) || {};
+  const novo = PL_CONS_MED[String(prof.numero||'').replace(/\D/g,'')];
+  if(it && novo && PL_CONS.indexOf(String(it.codigo||''))>=0 && it.codigo!==novo){ const ni = tissItCod('22', novo); if(ni) x.itemId = ni.id; }
+  return f; }
 async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
   const ct = tissCt(ctId), op = tissOp(ct.operadora_id), pr = ct.tiss_prestadores || {};
   const l = S.tiss.guias.filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id) && g.contrato_id===ctId && g.tipo===tipo && (!soIds || soIds.indexOf(g.id)>=0)).sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
@@ -13216,7 +13226,7 @@ async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
     const r = await sb.rpc('tiss_proximo', { p_chave:'sequencial_transacao' }); if(r.error) throw r.error;
     const seq = r.data, d = new Date(), data = hojeISO(), hora = tissHora();
     const guias = l.map(g=>{ const m = Object.assign({}, g.dados.modelo, { versao: op.versao });
-      if(g.tipo==='consulta') plConsCodigo(op, m); if(m.carteira) m.carteira = cartNorm(op.id, m.carteira);   // v508: carteira do Planserv com 14 números   // v507: Planserv — consulta com o código autorizado para a especialidade do médico
+      if(g.tipo==='consulta'){ plConsCodigo(op, m); if(/^Planserv/i.test(op.nome||'')) m.tipoConsulta = '1'; } if(m.carteira) m.carteira = cartNorm(op.id, m.carteira);   // v508: carteira do Planserv com 14 números   // v507: Planserv — consulta com o código autorizado para a especialidade do médico
       // v199 (Unimed SAW 30/11/2026: "Elementos esperados: ans:profissionalSolicitante"): guia SP/SADT sem o nome do contratado solicitante → completa pelo código
       if(g.tipo==='sadt' && m.solicitante && !m.solicitante.nomeContratado){ const nm = (tissCtNome(ct)||pr.nome||'').toUpperCase().slice(0,70); if(nm) m.solicitante = Object.assign({}, m.solicitante, { nomeContratado: nm }); } return g.tipo==='consulta' ? TISS.guiaConsulta(m) : g.tipo==='sadt' ? TISS.guiaSADT(m) : TISS.guiaHonorarios(m); });
     const origem = ct.origem==='cnpj' ? { cnpj: ct.cnpj || pr.cnpj } : { codigo: ct.codigo_operadora };
@@ -17231,7 +17241,7 @@ function agAtender(id){
   const f = S.tiss.form;
   Object.assign(f, { agendaId: a.id, paciente: a.paciente_nome, pacienteId: a.paciente_id, carteira: a.carteira||'', validadeCart: a.validade ? String(a.validade).slice(0,10) : '', telefone: a.telefone||'', data: a.data, profId: a.profissional_id,
     solProfId: tipo==='sadt' ? a.profissional_id : '', tipoAtend: tipo==='sadt' ? '23' : f.tipoAtend });
-  if(tipo==='consulta'){ tissFormConsultaPadrao(); f.tipoConsulta = (a.os||{}).tipoCons||'1'; if(!(a.os||{}).tipoConsM) consUlt(a.paciente_id, a.profissional_id, a.data, a.id).then(u=>{ if(!u || S.tiss.form!==f) return; const n = u.ultima ? '2' : '1'; if(f.tipoConsulta!==n){ f.tipoConsulta = n; tissGuiaModal(); } }); }   // v379
+  if(tipo==='consulta'){ tissFormConsultaPadrao(); f.tipoConsulta = (a.os||{}).tipoCons||'1'; if(!(a.os||{}).tipoConsM) consUlt(a.paciente_id, a.profissional_id, a.data, a.id).then(u=>{ if(!u || S.tiss.form!==f) return; const n = u.ultima && !plConsEh(f.opId) ? '2' : '1'; if(f.tipoConsulta!==n){ f.tipoConsulta = n; tissGuiaModal(); } }); }   // v379
   else if(a.item_id){ f.procs = [{ itemId:a.item_id, qtd:1, red:1, valor: tissPreco(a.operadora_id, a.item_id, a.data), auto:true }];
     const kit = S.tiss.kits.find(k=>k.operadora_id===a.operadora_id && k.item_id===a.item_id); if(kit){ tissGuiaModal(); tissUsarKit(kit.id); } }
   if(a.status==='agendado' || a.status==='confirmado') agStatus(a.id, 'chegou');
