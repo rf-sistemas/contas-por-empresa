@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v527">
-<meta name="rf-base" content="v526">
+<meta name="rf-versao" content="v528">
+<meta name="rf-base" content="v527">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v527',
+  versao : 'v528',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15348,7 +15348,8 @@ const RSM_SO_FIN = [5,14];
 /* v285 (Renato 04/12/2026: "libera o 14 para a Polyana, ela tem que fechar o caixa diário"): o 14 (caixa do dia) também abre para quem
    recebe no caixa (área Recepção ou Financeiro, a mesma da tela de Recebimentos). Para quem não é do financeiro, os valores dos PLANOS não aparecem
    (só a quantidade) — o caixa precisa só do dinheiro do particular. */
-function rsmCaixaSemPl(out){ if(rsmVeValor()) return out; out.semValPl = true; Object.keys(out.planos||{}).forEach(k=>out.planos[k].forEach(x=>{ delete x.Valor; })); out.rows = (out.rows||[]).filter(r=>!/^Plano: /.test(r.Forma||'')); return out; }
+/* v528 (Renato 15/12/2026: "pode liberar"): quem fecha o caixa (Polyana) passa a ver o 14 completo — valores, imposto e repasse dos planos também. */
+function rsmCaixaSemPl(out){ if(rsmVeValor() || rsmCaixaPode()) return out; out.semValPl = true; Object.keys(out.planos||{}).forEach(k=>out.planos[k].forEach(x=>{ delete x.Valor; })); out.rows = (out.rows||[]).filter(r=>!/^Plano: /.test(r.Forma||'')); return out; }
 function rsmCaixaPode(){ return rsmVeValor() || (agPode() && idadVeTela('idadreceb')); }
 function rsmPodeRel(n){ return rsmVeValor() || RSM_SO_FIN.indexOf(n)<0 || (n===14 && rsmCaixaPode()); }
 function rsmVeValor(){ return tissPode() && idadVeTela('idadrel'); }
