@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v520">
-<meta name="rf-base" content="v519">
+<meta name="rf-versao" content="v521">
+<meta name="rf-base" content="v520">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-15">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v520',
+  versao : 'v521',
   data   : '15/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6437,7 +6437,9 @@ function osMenuHtml(id, ro){
   const selProf = (k, i, x, vazio) => '<select style="width:112px" onchange="_osEd.itens['+i+'].'+k+'=this.value;'+(k==='auxId' ? '_osEd.itens['+i+'].auxM=true' : 'pacDesenhar(\''+id+'\')')+'"'+ro+'><option value="">'+vazio+'</option>'+profs.map(p=>'<option value="'+p.id+'"'+(x[k]===p.id?' selected':'')+'>'+pNome(p)+'</option>').join('')+'</select>';
   // v155: mesmas colunas e ordem do Smart: Tp · Código · Descrição · Qtd · Setor · St · Médico · Auxiliar · CH · Valor · Cód. Conv · Tab. · Senha · Status Fat.
   return '<div style="overflow-x:auto"><table class="ostb" style="font-size:13px"><thead><tr><th>Tp</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Setor</th><th>St</th><th>Médico</th><th>Auxiliar</th><th>CH</th><th style="text-align:right">Valor</th><th>Cód. Conv</th><th>Tab.</th><th>Senha</th><th>Status Fat.</th><th></th></tr></thead><tbody>'+
-    e.itens.map((x,i)=>{ const it = tissIt(x.itemId), itC = it && convOpId(e.conv) && !convPP(e.conv) ? tissIt(tissCobr(convOpId(e.conv), it.id)) : null;
+    e.itens.map((x,i)=>{ const it = tissIt(x.itemId); let itC = it && convOpId(e.conv) && !convPP(e.conv) ? tissIt(tissCobr(convOpId(e.conv), it.id)) : null;
+      if(itC && plConsEh(convOpId(e.conv))){ const pr = S.tiss.profs.find(p=>p.id===(x.profId||e.profId)) || {}, nv = PL_CONS_MED[String(pr.numero||'').replace(/\D/g,'')];   // v521: Cód. Conv da OS no Planserv segue o médico (igual à guia e ao XML)
+        if(nv && PL_CONS.indexOf(String(itC.codigo||''))>=0 && itC.codigo!==nv) itC = tissItCod('22', nv) || itC; }
       return '<tr'+(it?'':' style="background:#cfe6ff"')+'><td>'+(it ? (it.tipo==='proc'?'S':(it.codigo_despesa==='02'?'D':'M')) : 'S')+'</td>'+
         '<td style="white-space:nowrap"><input id="os-cod-'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(it?x.codDig||it.codigo:'')+'" placeholder="código+Enter" style="width:92px" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey||event.metaKey)){event.preventDefault();servAbrir('+i+',this.value);return;} if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="osItemSet('+i+',this.value)"'+ro+'>'+(ro?'':'<button type="button" class="bt g mini" title="Procurar procedimento (Ctrl+Enter)" style="padding:3px 6px;margin-left:2px" onclick="servAbrir('+i+',document.getElementById(\'os-cod-'+i+'\').value)">🔍</button>')+'</td>'+
         '<td style="min-width:130px;font-weight:600;line-height:1.2;font-size:12.5px">'+(x.pacDe && !ehTaxa(it)?'<span title="Pacote incluído automaticamente com o exame" style="color:#0e8a9a">📦 </span>':'')+esc(it?it.descricao||'':'')+'</td>'+
