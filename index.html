@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v532">
-<meta name="rf-base" content="v531">
+<meta name="rf-versao" content="v533">
+<meta name="rf-base" content="v532">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-16">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v532',
+  versao : 'v533',
   data   : '16/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11302,7 +11302,11 @@ function hospServTroca(){
     if (!c) return null;
     return nos(no('codigoPrestadorNaOperadora', c.codigo), no('cpfContratado', c.cpf), no('cnpjContratado', c.cnpj), no('nomeContratado', c.nome));
   }
-  function proc(p) { return nos(no('codigoTabela', p.tabela), no('codigoProcedimento', p.codigo), no('descricaoProcedimento', p.descricao)); }
+  /* v533 (Unimed/SAW 16/12/2026: "procedimento 40102068 não cadastrado na tabela 00 · a tabela do serviço (22) é diferente da tabela (00) do XML"): código TUSS de 8 dígitos
+     que veio do Smart como tabela 00 (pacote interno) sai no XML como tabela 22, com a descrição TUSS. Código próprio (sem item TUSS 22) continua 00. */
+  function tabTuss(tab, cod, desc) { const c = String(cod||''); if (String(tab||'') !== '00' || !/^\d{8}$/.test(c) || typeof S === 'undefined' || !S.tiss) return { tab, desc };
+    const t = (S.tiss.itens||[]).find(i => i.codigo === c && String(i.tabela) === '22'); return t ? { tab: '22', desc: t.descricao || desc } : { tab, desc }; }
+  function proc(p) { const t = tabTuss(p.tabela, p.codigo, p.descricao); return nos(no('codigoTabela', t.tab), no('codigoProcedimento', p.codigo), no('descricaoProcedimento', t.desc)); }
 
   // ---------- Guia de Consulta
   function guiaConsulta(g) {
@@ -11319,7 +11323,7 @@ function hospServTroca(){
         no('saudeOcupacional', g.saudeOcupacional),
         no('dataAtendimento', g.data),
         no('tipoConsulta', g.tipoConsulta || '1'),
-        no('procedimento', nos(no('codigoTabela', g.procedimento.tabela), no('codigoProcedimento', g.procedimento.codigo), no('valorProcedimento', dec(g.procedimento.valor)))))),
+        no('procedimento', nos(no('codigoTabela', tabTuss(g.procedimento.tabela, g.procedimento.codigo).tab), no('codigoProcedimento', g.procedimento.codigo), no('valorProcedimento', dec(g.procedimento.valor)))))),
       no('observacao', g.observacao))];
   }
 
