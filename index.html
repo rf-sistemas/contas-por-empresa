@@ -8,10 +8,10 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v529">
-<meta name="rf-base" content="v528">
+<meta name="rf-versao" content="v530">
+<meta name="rf-base" content="v529">
 <meta name="rf-afeta" content="idad">
-<meta name="rf-data" content="2026-12-15">
+<meta name="rf-data" content="2026-12-16">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -327,8 +327,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v529',
-  data   : '15/12/2026',
+  versao : 'v530',
+  data   : '16/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -15659,8 +15659,9 @@ function rsmEhNafs(a){ if(!a) return false; const nid = rsmNafsId(); if(a.profis
 /* v527 (Renato 15/12/2026: "tem que refletir o que é do médico e o que é do IDAD" — pelas Regras de repasse): divisão de cada atendimento pela regra do convênio
    (Particular = regra do Particular). Imposto sai antes; % do médico sobre o resto; IDAD fica com o resto. Por item: exceção do procedimento › regra do médico › regra geral.
    Item 100% médico (honorário/cirurgia) e taxa/material (0%) seguem o cadastro do item. Sem regra → null (sai "—" e conta como sem regra). */
-function rsmRep(dv, a){ if(!a) return null; const op = a.pagamento==='convenio' || a.pagamento==='prepago' ? (a.operadora_id||null) : null, P = (dv||[]).filter(r=>(r.operadora_id||null)===op);
-  if(!P.length) return null; const imp = repImp(dv, op), L = divItens(a).filter(x=>x && x.itemId); if(!L.length) return null; let med = 0, tot = 0;
+/* v530 (Renato 16/12/2026: "Pix e valor à vista não têm imposto e está cobrando"): pago no caixa em Pix ou dinheiro → imposto 0, e o % do médico vale sobre o valor cheio. */
+function rsmRep(dv, a, semImp){ if(!a) return null; const op = a.pagamento==='convenio' || a.pagamento==='prepago' ? (a.operadora_id||null) : null, P = (dv||[]).filter(r=>(r.operadora_id||null)===op);
+  if(!P.length) return null; const imp = semImp ? 0 : repImp(dv, op), L = divItens(a).filter(x=>x && x.itemId); if(!L.length) return null; let med = 0, tot = 0;
   for(const x of L){ const v = rc2((+x.valor||0)*(+x.qtd||1)); if(!v) continue; const it = tissIt(x.itemId)||{};
     const exc = P.find(r=>r.item_id===x.itemId && r.profissional_id===a.profissional_id) || P.find(r=>r.item_id===x.itemId && !r.profissional_id), pp = it.perc_part!=null && it.perc_part!=='' ? +it.perc_part : null;
     const pc = exc ? +exc.perc_medico : (pp===100 || pp===0) ? pp : (ehTaxa(it) || it.tipo!=='proc') ? 0 : repPerc(dv, op, x.itemId, a.profissional_id, tissEhCons(it));
@@ -15681,7 +15682,7 @@ async function rsmCaixaDia(F){
     // v475: divisão médico / IDAD do particular (pagamento já cobrado em partes usa a parte; senão a regra do item — consulta 70/30, exame 40/60)
     const nf = rsmEhNafs(a);
     let pm = null, pi = 0; if(nf) pm = b; else if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0;
-    else { const R = rsmRep(dv, a); if(R){ pm = rc2(b*R.med/R.tot); pi = rc2(b*R.im/R.tot); } else { const d = a && a.pagamento!=='convenio' && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); } }
+    else { const R = rsmRep(dv, a, k==='pix' || k==='dinheiro'); if(R){ pm = rc2(b*R.med/R.tot); pi = rc2(b*R.im/R.tot); } else { const d = a && a.pagamento!=='convenio' && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); } }
     (formas[k] = formas[k] || []).push({ 'Imposto': pm==null ? null : pi, 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm-pi), _profId: a ? a.profissional_id : null, _nafs:nf, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': nf ? 'NAFS (anestesia)' : a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') }); });
   const planos = {}, semRec = [];
@@ -15737,7 +15738,7 @@ function rsmCaixaHtml(res){
       '<div style="margin-top:4px;font-size:12.5px;color:#111"><span style="color:#0369a1">Médico <b>'+brl(soma(res.formas[k],'Parte médico'))+'</b></span> · <span style="color:#0e7a6a">IDAD <b>'+brl(soma(res.formas[k],'Parte IDAD'))+'</b></span>'+(soma(res.formas[k],'Imposto')>0.009?' · Imposto '+brl(soma(res.formas[k],'Imposto')):'')+'</div>', k==='dinheiro'?'#16a34a':k==='pix'?'#0891b2':k==='debito'?'#7c3aed':k==='credito'?'#db2777':'#64748b')).join('')+
     (res.semValPl || soPart || (V.nafs && !pl.length) ? '' : card('🏥','Planos (a faturar)', totPl, qPl+' atendimento(s) em '+pl.length+' plano(s)', '#2563eb'))+'</div>';
   const totImpP = soma(todosPart,'Imposto');
-  if(!soConv && todosPart.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+card('👨‍⚕️','Parte dos médicos (caixa)', totMed, 'pelas Regras de repasse', '#0369a1')+card('🏥','Parte do IDAD (caixa)', totIdad, 'pelas Regras de repasse'+(semDiv?' · <b style="color:#b45309">'+semDiv+' sem regra</b>':''), '#0e9f8a')+(totImpP>0.009?card('🧾','Imposto (caixa)', totImpP, 'pré-pagos e coparticipação', '#64748b'):'')+'</div>';
+  if(!soConv && todosPart.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+card('👨‍⚕️','Parte dos médicos (caixa)', totMed, 'pelas Regras de repasse', '#0369a1')+card('🏥','Parte do IDAD (caixa)', totIdad, 'pelas Regras de repasse'+(semDiv?' · <b style="color:#b45309">'+semDiv+' sem regra</b>':''), '#0e9f8a')+(totImpP>0.009?card('🧾','Imposto (caixa)', totImpP, 'só cartão (Pix e dinheiro sem imposto)', '#64748b'):'')+'</div>';
   const todosPl = [].concat(...pl.map(k=>res.planos[k])), semPl = todosPl.filter(x=>x['Parte médico']==null).length;
   if(!res.semValPl && !soPart && todosPl.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+card('👨‍⚕️','Parte dos médicos (planos)', soma(todosPl,'Parte médico'), 'a receber do convênio · pelas Regras de repasse', '#0369a1')+card('🏥','Parte do IDAD (planos)', soma(todosPl,'Parte IDAD'), semPl?'<b style="color:#b45309">'+semPl+' sem regra</b>':'pelas Regras de repasse', '#0e9f8a')+card('🧾','Imposto (planos)', soma(todosPl,'Imposto'), 'sai antes da divisão', '#64748b')+'</div>';
   if(!soConv) h += '<div style="margin-top:8px;font-size:13px"><b>Líquido particular</b> (o que fica depois das taxas das maquininhas): <b>'+brl(totLiq)+'</b> · taxas: '+brl(totTaxa)+' '+(res.semValPl || res.cxf ? '' : '· <b>Movimento total do dia</b> (particular + planos): <b>'+brl(totPart+totPl)+'</b>')+'</div>';
