@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v534">
-<meta name="rf-base" content="v533">
+<meta name="rf-versao" content="v535">
+<meta name="rf-base" content="v534">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-16">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v534',
+  versao : 'v535',
   data   : '16/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12827,7 +12827,7 @@ function exTela(){
 var _rt = { sit:'abertos', fat:'', tipo:'', op:'', importando:false, lote:null };
 /* v532 (Renato 16/12/2026: "teríamos que ter um filtro para saber cada convênio que estará nessa tela"): filtro por convênio no Retorno do plano */
 function rtOpDe(x){ const f = x && x.fatura_id ? S.tiss.faturas.find(q=>q.id===x.fatura_id) : null; if(f) return f.operadora_id; const l = x && x.lote_id ? S.tiss.lotes.find(q=>q.id===x.lote_id) : null; return l ? l.operadora_id : null; }
-const RT_SIT = { pendente:['Pendente','#dc2626'], corrigida:['Corrigida — reenviar','#d97706'], reenviada:['Reenviada','#0a6cf0'], recurso:['Em recurso','#7c3aed'], aceita:['Glosa aceita','#6b7280'] };
+const RT_SIT = { pendente:['Pendente','#dc2626'], corrigida:['Corrigida — reenviar','#d97706'], reenviada:['Reenviada','#0a6cf0'], recurso:['Em recurso','#7c3aed'], aceita:['Glosa aceita','#6b7280'], arquivada:['Arquivada','#6b7280'] };
 async function rtCarregar(){ try{ const q = await sb.from('tiss_lotes').select('id,ret_lote_plano,ret_protocolo,ret_situacao,ret_informado,ret_glosado,ret_liberado,ret_guias,ret_em').limit(1000);   // v512
     if(!q.error) (q.data||[]).forEach(x=>{ const l = S.tiss.lotes.find(y=>y.id===x.id); if(l) Object.assign(l, x); }); }catch(e){}
   try{ const r = await sb.from('tiss_retornos').select('*').order('criado_em',{ascending:false}).limit(3000); if(!r.error){ S.tiss.retornos = r.data||[]; if(S.tiss.aba==='retorno' || S.tiss.aba==='fatura') render(); } }catch(e){} }
@@ -12989,6 +12989,14 @@ async function rtAbrir(num){   // v511: guia do Smart — acha o atendimento pel
 async function rtSit(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return;
   const r = await sb.from('tiss_retornos').update({ situacao:v, atualizado_em:new Date().toISOString() }).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
   Object.assign(x, r.data); render(); }
+/* v535 (Renato 16/12/2026): guia criada errada ou anulada — não gera XML e não pode ser excluída. "Arquivar" (com a Obs. preenchida) tira da tela;
+   fica guardada no filtro "Arquivada", com quem e quando, e pode voltar para Pendente. */
+async function rtArquivar(id, volta){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return;
+  if(!volta && !String(x.obs||'').trim()) return aviso('Escreva na Obs. o motivo (ex.: guia anulada, criada errada) antes de arquivar.','erro');
+  if(!confirm(volta ? 'Voltar a guia '+x.numero_guia+' para Pendente?' : 'Arquivar a guia '+x.numero_guia+'? Ela sai da tela, não entra em lote novo e fica guardada no filtro "Arquivada".')) return;
+  const q = volta ? { situacao:'pendente', arquivado_em:null, arquivado_por:null } : { situacao:'arquivada', arquivado_em:new Date().toISOString(), arquivado_por:(S.user&&S.user.email)||null };
+  const r = await sb.from('tiss_retornos').update(Object.assign(q, { atualizado_em:new Date().toISOString() })).eq('id', id).select().maybeSingle(); if(r.error) return aviso('Não gravou: '+r.error.message,'erro');
+  Object.assign(x, r.data); aviso(volta ? 'Guia voltou para Pendente.' : 'Guia '+x.numero_guia+' arquivada.','ok'); render(); }
 async function rtObs(id, v){ const x = (S.tiss.retornos||[]).find(r=>r.id===id); if(!x) return; const r = await sb.from('tiss_retornos').update({ obs:v||null, atualizado_em:new Date().toISOString() }).eq('id', id); if(r.error) return aviso('Não gravou: '+r.error.message,'erro'); x.obs = v; }
 /* v512 (Renato 14/12/2026: "saber entre o que enviamos do XML nosso e o que o plano aceitou/descontou/glosou"): CONCILIAÇÃO por lote —
    enviado pelo MR (guias e R$ do XML) × o que o plano devolveu (situação, protocolo, glosado, liberado) e a diferença. "Ver guias" abre guia por guia. */
@@ -13033,9 +13041,9 @@ function rtConcHtml(){
    ou só com uma. Gera um lote por convênio/contrato + tipo de guia (regra do XML) e marca o retorno como "Reenviada". */
 var _rv = { marc:{}, gerando:false };
 function rvGuias(){ const R = S.tiss.retornos||[]; if(!R.length) return [];
-  const ids = new Set(R.filter(r=>r.guia_id && r.situacao!=='aceita' && r.situacao!=='reenviada').map(r=>r.guia_id));
+  const ids = new Set(R.filter(r=>r.guia_id && r.situacao!=='aceita' && r.situacao!=='reenviada' && r.situacao!=='arquivada').map(r=>r.guia_id));
   return S.tiss.guias.filter(g=>ids.has(g.id) && g.status==='aberta'); }
-function rvRet(g){ return (S.tiss.retornos||[]).filter(r=>r.guia_id===g.id && r.situacao!=='aceita' && r.situacao!=='reenviada'); }
+function rvRet(g){ return (S.tiss.retornos||[]).filter(r=>r.guia_id===g.id && r.situacao!=='aceita' && r.situacao!=='reenviada' && r.situacao!=='arquivada'); }
 async function rvGerar(soId){
   const l = rvGuias().filter(g=>soId ? g.id===soId : _rv.marc[g.id]); if(!l.length) return aviso('Marque as guias que vão no lote novo.','erro');
   const pend = l.filter(g=>rvRet(g).some(r=>r.situacao==='pendente'));
@@ -13110,7 +13118,7 @@ function rtTela(){
   const todos = S.tiss.retornos||[], opt = (v, t, sel) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>';
   const opsTela = [...new Set(S.tiss.lotes.map(x=>x.operadora_id).concat(todos.map(rtOpDe)).filter(Boolean))].sort((a,b)=>(tissOp(a).nome||'').localeCompare(tissOp(b).nome||''));
   const fats = S.tiss.faturas.filter(f=>todos.some(x=>x.fatura_id===f.id)).filter(f=>!_rt.op || f.operadora_id===_rt.op);
-  const l = todos.filter(x=>(!_rt.fat || x.fatura_id===_rt.fat) && (!_rt.op || rtOpDe(x)===_rt.op) && (_rt.sit==='todos' || (_rt.sit==='abertos' ? (x.situacao==='pendente'||x.situacao==='corrigida') : x.situacao===_rt.sit)) &&
+  const l = todos.filter(x=>(!_rt.fat || x.fatura_id===_rt.fat) && (!_rt.op || rtOpDe(x)===_rt.op) && ((_rt.sit==='todos' && x.situacao!=='arquivada') || (_rt.sit==='abertos' ? (x.situacao==='pendente'||x.situacao==='corrigida') : x.situacao===_rt.sit)) &&
     (!_rt.tipo || (_rt.tipo==='consulta' ? x.tipo_guia==='consulta' : x.tipo_guia!=='consulta')));
   const soma = a => a.reduce((s,x)=>s+(+x.valor||0),0), base = todos.filter(x=>(!_rt.fat || x.fatura_id===_rt.fat) && (!_rt.op || rtOpDe(x)===_rt.op)), ab = base.filter(x=>x.situacao==='pendente'||x.situacao==='corrigida');
   let h = '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="font-size:15px">↩ Retorno do plano</b><div style="font-size:12.5px;color:var(--fraco)">Importe o retorno que o plano devolve (PDF ou XML), de lote gerado no MR ou ainda no Smart. O MR separa guia por guia o que não foi liberado, com o motivo.</div></div>'+
@@ -13127,11 +13135,11 @@ function rtTela(){
       return '<tr><td>'+(f?'nº '+f.numero:'<small style="color:var(--fraco)">Smart</small>')+'</td><td>'+esc(x.lote_numero||'')+(x.lote_situacao?'<br><small style="color:var(--fraco)">'+esc(x.lote_situacao)+'</small>':'')+'</td><td><b>'+esc(x.numero_guia)+'</b></td><td>'+esc(x.paciente_nome||'(guia não achada no MR)')+'</td>'+
         '<td>'+(x.tipo_guia==='consulta'?'Consulta':x.tipo_guia?'Exame':'—')+'</td><td style="text-align:right">'+(x.valor!=null?brl(+x.valor):'—')+'</td>'+
         '<td style="min-width:200px">'+mot.map(d=>'<div title="'+esc(d)+'" style="font-size:12.5px">• '+esc(rtCurto(d))+'</div>').join('')+'</td>'+
-        '<td><select style="width:auto;margin:0;padding:4px 6px;color:'+st[1]+';font-weight:700" onchange="rtSit(\''+x.id+'\',this.value)">'+Object.keys(RT_SIT).map(k=>opt(k,RT_SIT[k][0],x.situacao)).join('')+'</select></td>'+
+        '<td><select style="width:auto;margin:0;padding:4px 6px;color:'+st[1]+';font-weight:700" onchange="rtSit(\''+x.id+'\',this.value)">'+Object.keys(RT_SIT).filter(k=>k!=='arquivada'||x.situacao==='arquivada').map(k=>opt(k,RT_SIT[k][0],x.situacao)).join('')+'</select></td>'+
         '<td><input value="'+esc(x.obs||'')+'" placeholder="recurso, protocolo…" style="width:150px;margin:0;padding:4px 6px" onchange="rtObs(\''+x.id+'\',this.value)"></td>'+
-        '<td style="white-space:nowrap"><button class="bt mini" onclick="rtIrErro(\''+x.id+'\')">Ir ao erro ➜</button></td></tr>'; }).join('')+'</tbody></table>'
+        '<td style="white-space:nowrap">'+(x.situacao==='arquivada' ? '<small style="color:var(--fraco)">'+esc(String(x.arquivado_por||'').split('@')[0])+(x.arquivado_em?' · '+new Date(x.arquivado_em).toLocaleDateString('pt-BR'):'')+'</small><br><button class="bt g mini" onclick="rtArquivar(\''+x.id+'\',true)">↩ Desarquivar</button>' : '<button class="bt mini" onclick="rtIrErro(\''+x.id+'\')">Ir ao erro ➜</button> <button class="bt g mini" title="Guia criada errada ou anulada: sai da tela e não gera XML" onclick="rtArquivar(\''+x.id+'\')">🗄 Arquivar</button>')+'</td></tr>'; }).join('')+'</tbody></table>'
     : '<div class="vazio">'+(todos.length ? 'Nada nesse filtro.' : 'Nenhum retorno importado ainda. Quando o plano devolver o relatório de erros ou de glosa, importe o PDF aqui.')+'</div>')+
-    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px">Como resolver: <b>Ir ao erro</b> (abre a OS no campo errado) e corrigir → marque <b>Corrigida — reenviar</b> → na aba Exportar XML use <b>Refazer lote</b> e envie de novo → marque <b>Reenviada</b>. Se o plano glosou e cabe recurso, marque <b>Em recurso</b> e anote o protocolo em Obs.</div></div>';
+    '<div style="font-size:12.5px;color:var(--fraco);margin-top:8px">Como resolver: <b>Ir ao erro</b> (abre a OS no campo errado) e corrigir → marque <b>Corrigida — reenviar</b> → na aba Exportar XML use <b>Refazer lote</b> e envie de novo → marque <b>Reenviada</b>. Se o plano glosou e cabe recurso, marque <b>Em recurso</b> e anote o protocolo em Obs. Guia criada errada ou anulada: escreva o motivo em Obs. e clique <b>🗄 Arquivar</b> (não exclui; fica no filtro Arquivada).</div></div>';
   return h;
 }
 /* ---------- v182 (Renato 30/11/2026): PASTA DE FATURAS — "no Smart ele abre a área de trabalho; devíamos ter um local dentro do
