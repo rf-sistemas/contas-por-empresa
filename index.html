@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v533">
-<meta name="rf-base" content="v532">
+<meta name="rf-versao" content="v534">
+<meta name="rf-base" content="v533">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-16">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v533',
+  versao : 'v534',
   data   : '16/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15693,6 +15693,7 @@ async function rsmCaixaDia(F){
     // v475: divisão médico / IDAD do particular (pagamento já cobrado em partes usa a parte; senão a regra do item — consulta 70/30, exame 40/60)
     const nf = rsmEhNafs(a);
     let pm = null, pi = 0; if(nf) pm = b; else if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0;
+    else if(a && a.pagamento==='convenio') pm = b;   // v534 (Renato 16/12/2026): coparticipação é sempre do médico, sem dividir com o IDAD e sem imposto
     else { const R = rsmRep(dv, a, k==='pix' || k==='dinheiro'); if(R){ pm = rc2(b*R.med/R.tot); pi = rc2(b*R.im/R.tot); } else { const d = a && a.pagamento!=='convenio' && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); } }
     (formas[k] = formas[k] || []).push({ 'Imposto': pm==null ? null : pi, 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm-pi), _profId: a ? a.profissional_id : null, _nafs:nf, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': nf ? 'NAFS (anestesia)' : a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') }); });
@@ -17520,7 +17521,7 @@ async function agReceberSalvar(){
 /* v475 (Renato 11/12/2026: "consulta é 70% do médico e 30% do hospital, exames 60% do hospital e 40% do médico — já tem que sair parametrizado nos relatórios"):
    regra padrão do particular. Item com % próprio em tiss_itens.perc_part continua valendo (cirurgia/anestesia/honorário 100, taxa/material 0); os exames que estavam em 50 passaram para 40 no banco.
    Item sem % definido: consulta → 70, demais procedimentos (exames) → 40. */
-const DIV_PADRAO = { consulta:70, exame:40 };
+const DIV_PADRAO = { consulta:70, exame:50 };   // v534: exame 50/50 (gerente do IDAD, 16/12/2026)
 function divPerc(id){ const it = tissIt(id); if(!it) return null; if(it.perc_part!=null && it.perc_part!=='') return +it.perc_part; if(ehTaxa(it) || it.tipo!=='proc') return 0; const r = it.part_item_id && tissIt(it.part_item_id); if(r && r.perc_part!=null) return +r.perc_part; return /^\s*CONSULTA/i.test(it.descricao||'') ? DIV_PADRAO.consulta : DIV_PADRAO.exame; }
 function divItens(a){ const L = ((a.os||{}).itens||[]).filter(x=>x && x.itemId); return L.length || (a.os||{}).semItens ? L : osItensDe(a); }
 function divAg(a){ if(!a || !a.pagamento || a.pagamento==='convenio') return null; let m = 0, t = 0; for(const x of divItens(a)){ const v = rc2((+x.valor||0)*(+x.qtd||1)); if(!v) continue; const p = divPerc(x.itemId); if(p==null) return null; m += v*p/100; t += v; }
@@ -17763,10 +17764,13 @@ async function rcbAbrir(agId){
   const dv = pt('medico').length && pt('idad').length, um = fm('medico')===fm('idad');
   _rcb = { a, L, P, resp:'', obs: !dv ? '' : um ? fm('idad')+' dividido: médico '+vl('medico')+' / IDAD '+vl('idad') : 'Médico: '+fm('medico')+' '+vl('medico')+' / IDAD: '+fm('idad')+' '+vl('idad') }; rcbModal(); }
 function rcbDados(){ const R = _rcb, a = R.a, n = v => (+v||0).toLocaleString('pt-BR',{ minimumFractionDigits:2, maximumFractionDigits:2 }), sm = f => rc2(R.L.filter(f).reduce((t,x)=>t+ +x.bruto,0)), car = x => /Cart/.test(x.forma);
-  const it = divItens(a).map(x=>{ const v = rc2((+x.valor||0)*(+x.qtd||1)), k = divPerc(x.itemId), m = k==null && v ? null : rc2(v*(k||0)/100); return { d:(tissIt(x.itemId)||{}).descricao||'', v, m, i: m==null ? null : rc2(v-m) }; });
-  const tot = it.length ? rc2(it.reduce((t,x)=>t+x.v,0)) : +a.valor||0, pago = sm(()=>true), ok = it.length && it.every(x=>x.m!=null), u = R.L[R.L.length-1];
-  return { n, it, tot, pago, esp:sm(x=>!car(x) && x.forma!=='Pix'), pix:sm(x=>x.forma==='Pix'), cart:sm(car), desc: !agResta(a) && tot>pago ? rc2(tot-pago) : 0, med: ok ? rc2(it.reduce((t,x)=>t+x.m,0)) : null, idad: ok ? rc2(it.reduce((t,x)=>t+x.i,0)) : null, em:new Date(u.recebido_em), por:String(u.recebido_por||'').replace('.','').toUpperCase().slice(0,14) }; }
-function rcbVia(tit, div){ const R = _rcb, a = R.a, D = rcbDados(), pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{}, cv = a.pagamento==='prepago' ? (tissOp(a.operadora_id).nome||'').toUpperCase() : 'PARTICULAR', $ = v => v==null ? '' : 'R$ '+D.n(v);
+  const cop = a.pagamento==='convenio', pago = sm(()=>true);   // v534 (Renato 16/12/2026): coparticipação é sempre do médico — o que foi pago vai todo para Vlr. Aux, IDAD 0
+  const it0 = divItens(a).map(x=>({ d:(tissIt(x.itemId)||{}).descricao||'', v: rc2((+x.valor||0)*(+x.qtd||1)), id:x.itemId })), t0 = it0.reduce((t,x)=>t+x.v,0);
+  const it = it0.map(x=>{ if(cop){ const m = t0>0 ? rc2(pago*x.v/t0) : 0; return { d:x.d, v:x.v, m, i:0 }; } const k = divPerc(x.id), m = k==null && x.v ? null : rc2(x.v*(k||0)/100); return { d:x.d, v:x.v, m, i: m==null ? null : rc2(x.v-m) }; });
+  const tot = it.length ? rc2(it.reduce((t,x)=>t+x.v,0)) : +a.valor||0, ok = it.length && it.every(x=>x.m!=null), u = R.L[R.L.length-1];
+  if(cop && ok){ const dif = rc2(pago - it.reduce((t,x)=>t+x.m,0)); if(dif) it[it.length-1].m = rc2(it[it.length-1].m + dif); }
+  return { n, it, tot, pago, cop, esp:sm(x=>!car(x) && x.forma!=='Pix'), pix:sm(x=>x.forma==='Pix'), cart:sm(car), desc: !cop && !agResta(a) && tot>pago ? rc2(tot-pago) : 0, med: ok ? rc2(it.reduce((t,x)=>t+x.m,0)) : null, idad: ok ? rc2(it.reduce((t,x)=>t+x.i,0)) : null, em:new Date(u.recebido_em), por:String(u.recebido_por||'').replace('.','').toUpperCase().slice(0,14) }; }
+function rcbVia(tit, div){ const R = _rcb, a = R.a, D = rcbDados(), pr = S.tiss.profs.find(x=>x.id===a.profissional_id)||{}, cv = a.pagamento==='prepago' ? (tissOp(a.operadora_id).nome||'').toUpperCase() : a.pagamento==='convenio' ? (tissOp(a.operadora_id).nome||'').toUpperCase()+' (COPARTICIPAÇÃO)' : 'PARTICULAR', $ = v => v==null ? '' : 'R$ '+D.n(v);
   const c = (l, v, w, x) => '<div class="c" style="flex:'+w+' 1 0;'+(x||'')+'"><i>'+l+'</i><span>'+(v||'&nbsp;')+'</span></div>', bx = (m, t, v) => '<span class="fp"><b class="q">'+(m?'X':'&nbsp;')+'</b><b>'+t+'</b>'+(m?' '+v:'')+'</span>', N = Math.max(5, D.it.length), rows = [];
   for(let k=0; k<N; k++){ const x = D.it[k]; rows.push('<tr><td>'+(x?esc(x.d):'&nbsp;')+'</td>'+(div ? '<td class="r">'+(x?D.n(x.v):'')+'</td><td class="r">'+(x?'0,00':'')+'</td><td class="r">'+(x&&x.i!=null?D.n(x.i):'')+'</td><td class="r">'+(x&&x.m!=null?D.n(x.m):'')+'</td>' : '<td class="r">'+(x?D.n(x.v):'')+'</td>')+'</tr>'); }
   const pag = bx(D.esp>0,'Espécie',$(D.esp))+bx(D.pix>0,'Pix',$(D.pix))+bx(false,'Cheque','')+bx(D.cart>0,'Cartão',$(D.cart));
