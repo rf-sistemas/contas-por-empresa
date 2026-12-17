@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v537">
-<meta name="rf-base" content="v536">
+<meta name="rf-versao" content="v538">
+<meta name="rf-base" content="v537">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="17/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v537',
+  versao : 'v538',
   data   : '17/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -17837,26 +17837,39 @@ function rcbGrupos(){ const G = {}, ord = []; (_rcb.L||[]).forEach(x=>{ const k 
 function rcbFormasHtml(){ const R = _rcb, gs = rcbGrupos(), ed = R.ed;
   return '<div id="rcb-fp" style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin-top:10px"><b style="font-size:13px">Forma de pagamento</b>'+gs.map(g=>{
     const tit = (RC_IC[g.forma]||'•')+' '+esc(g.forma)+(g.bandeira?' '+esc(g.bandeira):'')+(g.forma==='Cartão de crédito'?' '+g.parcelas+'x':'')+(g.parte?' <small style="color:var(--fraco)">('+esc(DIV_N[g.parte]||g.parte)+')</small>':'')+' · <b>'+brl(g.tot)+'</b>';
-    if(ed && ed.k===g.k){ const bands = RC_BAND[ed.forma];
-      return '<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--linha)"><span style="flex:1 1 100%;font-size:13px">De: '+tit+'</span>'+
-        '<label>Nova forma<select style="margin:0" onchange="_rcb.ed.forma=this.value;_rcb.ed.bandeira=(RC_BAND[this.value]||[])[0]||\'\';_rcb.ed.parcelas=1;rcbFpVer()">'+RC_FORMAS.map(f=>'<option'+(f===ed.forma?' selected':'')+'>'+f+'</option>').join('')+'</select></label>'+
-        (bands ? '<label>Bandeira<select style="margin:0" onchange="_rcb.ed.bandeira=this.value">'+bands.map(b=>'<option'+(b===ed.bandeira?' selected':'')+'>'+esc(b)+'</option>').join('')+'</select></label>' : '')+
-        (ed.forma==='Cartão de crédito' ? '<label>Parcelas<select style="margin:0" onchange="_rcb.ed.parcelas=+this.value">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>'<option value="'+n+'"'+(n===ed.parcelas?' selected':'')+'>'+n+'x</option>').join('')+'</select></label>' : '')+
-        '<span style="flex:1"></span><button class="bt g" onclick="_rcb.ed=null;rcbFpVer()">Cancelar</button><button class="bt" '+(ed.salvando?'disabled':'')+' onclick="rcbTrocar()">'+(ed.salvando?'Salvando…':'Salvar nova forma')+'</button></div>'; }
+    if(ed && ed.k===g.k){ const soma = rc2(ed.pags.reduce((t,x)=>t+(+x.valor||0),0)), dif = rc2(g.tot-soma), P = i => '_rcb.ed.pags['+i+']';
+      /* v538 (Polyana 17/12/2026: "o cliente pode pagar uma parte em dinheiro, uma parte em cartão, várias opções"): a alteração aceita várias formas; a soma tem que fechar com o pagamento */
+      return '<div style="padding:8px 0;border-top:1px solid var(--linha)"><div style="font-size:13px;margin-bottom:6px">De: '+tit+'</div>'+ed.pags.map((x,i)=>{ const bands = RC_BAND[x.forma];
+        return '<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:6px">'+
+          '<label style="width:120px">Valor (R$)<input type="number" step="0.01" style="margin:0" value="'+x.valor+'" onchange="'+P(i)+'.valor=this.value;rcbFpVer()"></label>'+
+          '<label>Forma<select style="margin:0" onchange="'+P(i)+'.forma=this.value;'+P(i)+'.bandeira=(RC_BAND[this.value]||[])[0]||\'\';'+P(i)+'.parcelas=1;rcbFpVer()">'+RC_FORMAS.map(f=>'<option'+(f===x.forma?' selected':'')+'>'+f+'</option>').join('')+'</select></label>'+
+          (bands ? '<label>Bandeira<select style="margin:0" onchange="'+P(i)+'.bandeira=this.value">'+bands.map(b=>'<option'+(b===x.bandeira?' selected':'')+'>'+esc(b)+'</option>').join('')+'</select></label>' : '')+
+          (x.forma==='Cartão de crédito' ? '<label>Parcelas<select style="margin:0" onchange="'+P(i)+'.parcelas=+this.value">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>'<option value="'+n+'"'+(n===+x.parcelas?' selected':'')+'>'+n+'x</option>').join('')+'</select></label>' : '')+
+          (ed.pags.length>1 ? '<button class="bt g mini" title="Tirar esta forma" onclick="_rcb.ed.pags.splice('+i+',1);rcbFpVer()">✕</button>' : '')+'</div>'; }).join('')+
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px">'+(ed.pags.length<6 ? '<button class="bt g mini" onclick="rcbFpMais()">+ Outra forma</button>' : '')+
+        '<span style="font-size:13.5px">Pagamento '+brl(g.tot)+' · nas formas <b>'+brl(soma)+'</b> '+(dif ? '<b style="color:#b91c1c">'+(dif>0?'falta '+brl(dif):'passou '+brl(-dif))+'</b>' : '<b style="color:#0e9f6e">✔</b>')+'</span>'+
+        '<span style="flex:1"></span><button class="bt g" onclick="_rcb.ed=null;rcbFpVer()">Cancelar</button><button class="bt" '+(ed.salvando||dif?'disabled':'')+' onclick="rcbTrocar()">'+(ed.salvando?'Salvando…':'Salvar')+'</button></div></div>'; }
     return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--linha);font-size:13.5px"><span style="flex:1">'+tit+'</span>'+
-      (g.trava ? '<small style="color:#b45309">caixa já fechado/depositado — o financeiro reabre para trocar</small>' : '<button class="bt g mini" onclick="_rcb.ed={k:\''+esc(g.k).replace(/'/g,"\\'")+'\',forma:\''+esc(g.forma)+'\',bandeira:\''+esc(g.bandeira)+'\',parcelas:'+(+g.parcelas||1)+'};rcbFpVer()">✏️ Alterar</button>')+'</div>'; }).join('')+'</div>'; }
+      (g.trava ? '<small style="color:#b45309">caixa já fechado/depositado — o financeiro reabre para trocar</small>' : '<button class="bt g mini" onclick="_rcb.ed={k:\''+esc(g.k).replace(/'/g,"\\'")+'\',pags:[{valor:'+g.tot+',forma:\''+esc(g.forma)+'\',bandeira:\''+esc(g.bandeira)+'\',parcelas:'+(+g.parcelas||1)+'}]};rcbFpVer()">✏️ Alterar / dividir</button>')+'</div>'; }).join('')+'</div>'; }
 function rcbFpVer(){ const e = document.getElementById('rcb-fp'); if(e) e.outerHTML = rcbFormasHtml(); }
+function rcbFpMais(){ const ed = _rcb.ed, g = rcbGrupos().find(x=>x.k===ed.k); if(!g) return; const f = rc2(g.tot-ed.pags.reduce((t,x)=>t+(+x.valor||0),0));
+  ed.pags.push({ valor: f>0 ? f : '', forma: ed.pags.some(x=>/Cart/.test(x.forma)) ? 'Pix' : 'Cartão de crédito', bandeira: '', parcelas: 1 }); const u = ed.pags[ed.pags.length-1]; u.bandeira = (RC_BAND[u.forma]||[])[0]||''; rcbFpVer(); }
 async function rcbTrocar(){ const R = _rcb, ed = R.ed, g = rcbGrupos().find(x=>x.k===ed.k); if(!g || ed.salvando) return;
-  if(ed.forma===g.forma && (ed.bandeira||'')===(g.bandeira||'') && (ed.forma!=='Cartão de crédito' || +ed.parcelas===+g.parcelas)){ R.ed = null; return rcbFpVer(); }
+  const P = ed.pags.map(x=>({ valor:rc2(+x.valor||0), forma:x.forma, bandeira: RC_BAND[x.forma] ? (x.bandeira||'') : '', parcelas: x.forma==='Cartão de crédito' ? (+x.parcelas||1) : 1 }));
+  if(P.some(x=>!(x.valor>0))) return aviso('Informe o valor de cada forma.','erro');
+  if(P.some(x=>RC_BAND[x.forma] && !x.bandeira)) return aviso('Escolha a bandeira do cartão.','erro');
+  if(Math.abs(rc2(P.reduce((t,x)=>t+x.valor,0))-g.tot)>0.009) return aviso('A soma das formas tem que ser '+brl(g.tot)+'.','erro');
+  if(P.length===1 && P[0].forma===g.forma && P[0].bandeira===(g.bandeira||'') && (P[0].forma!=='Cartão de crédito' || P[0].parcelas===+g.parcelas)){ R.ed = null; return rcbFpVer(); }
   ed.salvando = true; rcbFpVer();
-  try{ await rcCfgCarregar(); const pl = rcPlano(ed.forma, g.tot, ed.parcelas, hojeISO()), band = RC_BAND[ed.forma] ? ed.bandeira : null;
-    const obs = '[Agenda MR · '+agNome(R.a.profissional_id)+' · '+ed.forma+(band?' '+band:'')+(ed.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(g.tot)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+' · forma alterada de '+g.forma+' por '+rcQuem()+']';
-    const q = await sb.rpc('idad_receb_trocar_forma', { p_ids:g.ids, p_forma:ed.forma, p_bandeira:band, p_parcelas: ed.forma==='Cartão de crédito' ? +ed.parcelas : 1, p_linhas:pl, p_obs:obs });
+  try{ await rcCfgCarregar(); const hoje = hojeISO(), quem = rcQuem();
+    const pags = P.map(x=>{ const pl = rcPlano(x.forma, x.valor, x.parcelas, hoje), band = RC_BAND[x.forma] ? x.bandeira : null;
+      return { forma:x.forma, bandeira:band, parcelas:x.parcelas, linhas:pl, obs:'[Agenda MR · '+agNome(R.a.profissional_id)+' · '+x.forma+(band?' '+band:'')+(x.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(x.valor)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+(P.length>1?' · parte de '+brl(g.tot):'')+' · forma alterada de '+g.forma+' por '+quem+']' }; });
+    const q = await sb.rpc('idad_receb_trocar_formas', { p_ids:g.ids, p_pags:pags, p_obs:pags[0].obs });
     if(q.error) throw q.error;
     R.L = q.data.receb||[]; R.ed = null; const ag = q.data.agenda;
     if(ag){ R.a = ag; const i = (S.ag.lista||[]).findIndex(x=>x.id===ag.id); if(i>=0) S.ag.lista[i] = ag; }
     if(S.rc.carregado){ S.rc.lista = (S.rc.lista||[]).filter(x=>g.ids.indexOf(x.id)<0).concat(R.L.filter(x=>!(S.rc.lista||[]).some(y=>y.id===x.id))); }
-    rcbFpVer(); rcbVer(); aviso('✔ Forma de pagamento alterada para '+ed.forma+(ed.forma==='Cartão de crédito'?' '+ed.parcelas+'x':'')+'. O recibo já está atualizado — imprima de novo.');
+    rcbFpVer(); rcbVer(); aviso('✔ Forma de pagamento alterada: '+P.map(x=>(P.length>1?brl(x.valor)+' ':'')+x.forma+(x.forma==='Cartão de crédito'?' '+x.parcelas+'x':'')).join(' + ')+'. O recibo já está atualizado — imprima de novo.');
   }catch(e){ ed.salvando = false; rcbFpVer(); aviso('Não alterou: '+(e.message||e),'erro'); } }
 function rcbImprimir(){ osPrintHtml('Recibo OS '+(_rcb.a.os_numero||''), 'body{margin:0}'+RCB_CSS, rcbCorpo()); }
 
