@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v539">
-<meta name="rf-base" content="v538">
+<meta name="rf-versao" content="v540">
+<meta name="rf-base" content="v539">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="17/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v539',
+  versao : 'v540',
   data   : '17/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12018,12 +12018,19 @@ async function osGuiaSync(e, quieto){ try{
   if(!procs.length) return g;
   const sig = L => JSON.stringify((L||[]).map(x=>[x.itemId, +x.qtd||1, tissN(+x.valor||0)]));
   const sol = osSolDe(e), solMuda = (old.solProfId||'')!==(sol.solProfId||'') || (old.solNome||'')!==(sol.solNome||'') || (old.solCrm||'')!==(sol.solCrm||'');   // v465
-  if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps) && !solMuda) return g;
+  /* v540 (Renato 17/12/2026, OS 471/472 do Dioney: "colocam a senha na OS e na hora de imprimir a guia TISS muda o número"): a guia aberta só acompanhava
+     os itens da OS — a senha e os outros dados do cabeçalho ficavam os da hora em que a guia foi gerada. Agora acompanham também (só quando a OS tem o dado preenchido). */
+  const sen = (e.itens.find(x=>x.senha)||{}).senha||'';
+  const cab = { senha:sen, numeroAutorizacao:sen, numeroGuiaOperadora:e.goper||'', carteira:e.matric||'', dataAut:e.dataAut||'', validadeSenha:e.valSenha||'', validadeCart:e.valCart||'',
+    guiaPrincipal:e.guiaPrinc||'', tipoAtend:e.tpAtd||'', indicacao: e.indClin || (e.cid ? (e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid))).replace(/ - $/,'') : '') };
+  Object.keys(cab).forEach(k=>{ if(!String(cab[k]||'').trim() || String(cab[k])===String(old[k]||'')) delete cab[k]; });
+  const cabMuda = Object.keys(cab).length>0;
+  if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps) && !solMuda && !cabMuda) return g;
   if(old.tipo==='consulta' && (procs.length>1 || desps.length)) return g;   // consulta que virou exame: a guia é refeita na tela da guia
   const usa = (L, O) => { const ja = (O||[]).slice(); return L.map(x=>{ const k = ja.findIndex(y=>y.itemId===x.itemId); if(k<0) return x; const o = ja.splice(k,1)[0]; return Object.assign({}, o, { qtd:x.qtd, valor:x.valor }); }); };
-  const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) }, sol);
+  const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) }, sol, cab);   // v540: + cabeçalho (senha etc.)
   const bak = S.tiss.form; let tot, modelo; S.tiss.form = f; try{ tot = tissTotais().total; modelo = tissModelo(f, g.numero_guia_prestador); } finally{ S.tiss.form = bak; }
-  const r = await sb.from('tiss_guias').update({ valor_total:tot, dados:Object.assign({}, g.dados, { form:Object.assign({}, f, { id:undefined, status:undefined }), modelo }), atualizado_em:new Date().toISOString() })
+  const r = await sb.from('tiss_guias').update(Object.assign({ valor_total:tot, dados:Object.assign({}, g.dados, { form:Object.assign({}, f, { id:undefined, status:undefined }), modelo }), atualizado_em:new Date().toISOString() }, cab.carteira ? { carteira:cab.carteira } : {}))
     .eq('id', g.id).eq('status','aberta').select().maybeSingle();
   if(r.error || !r.data) return g;
   const i = S.tiss.guias.findIndex(x=>x.id===g.id); if(i>=0) S.tiss.guias[i] = r.data;
@@ -15530,15 +15537,19 @@ async function rsmGerar(n, F){
   if(n===25){   // v280 (Polyana/Renato 04/12/2026: "o 25 é o relatório geral de atendimento" — igual ao Smart "Relatório de Produção por Agendamento"):
     // uma linha por procedimento de cada OS do período, agrupado por Convênio (particular e pré-pago incluídos), com Sub Total por convênio.
     // Colunas do Smart: Dt. OS · Num · Paciente · Descrição · Qtde · Valor · Médico Executante · Médico Auxiliar · Responsável · Médico Marcação.
-    const l = (await rsmAgenda(F)).filter(a=>ativo(a) && a.os_numero && ((a.os||{}).itens||[]).some(x=>x.itemId));
+    /* v540 (Renato 17/12/2026: "Alcilene Pereira Pacheco não aparece na lista mas aparece no sistema"): atendimento sem OS gravada (OS vazia) sumia do 25.
+       Agora entra pelo procedimento do agendamento, marcado "OS não gravada" — para a recepção ver e gravar a OS. */
+    const temIt = a => ((a.os||{}).itens||[]).some(x=>x.itemId);
+    const l = (await rsmAgenda(F)).filter(a=>ativo(a) && ((a.os_numero && temIt(a)) || (a.item_id && ['chegou','atendido'].indexOf(a.status)>=0)));
     const resp = {}; try{ const ids = [...new Set(l.map(a=>a.criado_por).filter(Boolean))]; if(ids.length){ const pr = await sb.from('perfis').select('id,nome,email').in('id', ids); (pr.data||[]).forEach(p=>resp[p.id] = String(p.nome||p.email||'').toUpperCase()); } }catch(e){}
     const rows = [];
     l.forEach(a=>{ const o = a.os||{}, part = a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago';
       const conv = part ? 'PARTICULAR' : ((a.pagamento==='prepago'?'PRÉ-PAGO · ':'')+String(tissOp(a.operadora_id).nome||'Convênio não informado').toUpperCase());
-      (o.itens||[]).filter(x=>x.itemId && (tissIt(x.itemId)||{}).tipo!=='despesa').forEach((x,k)=>{ const it = tissIt(x.itemId)||{}, q = +x.qtd||1;   // como no Smart: só procedimentos (taxas, materiais e medicamentos ficam fora)
+      const semOS = !temIt(a), IT = semOS ? [{ itemId:a.item_id, qtd:1, valor: a.valor!=null && a.valor!=='' ? +a.valor : null }] : (o.itens||[]);
+      IT.filter(x=>x.itemId && (tissIt(x.itemId)||{}).tipo!=='despesa').forEach((x,k)=>{ const it = tissIt(x.itemId)||{}, q = +x.qtd||1;   // como no Smart: só procedimentos (taxas, materiais e medicamentos ficam fora)
         const v = x.valor!=null && x.valor!=='' ? +x.valor : (part ? null : tissPreco(a.operadora_id, x.itemId, a.data));
-        rows.push({ 'Convênio':'Convênio: '+conv, _ord:a.data+' '+String(a.os_numero).padStart(8,'0')+' '+k, 'Dt. OS': k?'':dataBR(a.data), 'Série': k?'':'MR', Num: k?'':a.os_numero, Paciente: k?'':(a.paciente_nome||''),
-          'Descrição': it.descricao||'', Qtde:q, Valor: v!=null ? tissN(v*q) : 0, 'Médico Executante': rsmMed(x.profId||a.profissional_id), 'Médico Auxiliar': x.auxId ? rsmMed(x.auxId) : '',
+        rows.push({ 'Convênio':'Convênio: '+conv, _ord:a.data+' '+String(a.os_numero).padStart(8,'0')+' '+k, 'Dt. OS': k?'':dataBR(a.data), 'Série': k?'':'MR', Num: k?'':(a.os_numero||''), Paciente: k?'':(a.paciente_nome||''),
+          'Descrição': (it.descricao||'')+(semOS?' · OS NÃO GRAVADA':''), Qtde:q, Valor: v!=null ? tissN(v*q) : 0, 'Médico Executante': rsmMed(x.profId||a.profissional_id), 'Médico Auxiliar': x.auxId ? rsmMed(x.auxId) : '',
           'Responsável': o.resp || resp[a.criado_por] || '', 'Médico Marcação': rsmMed(a.profissional_id) }); }); });
     // Atendimentos de convênio feitos no Smart (até a virada) — mesma linha, Num = OS do Smart. As OS abertas no MR saem como "MR nº".
     try{ const rr = await sb.rpc('idad_rel_guias', { p_de:F.de, p_ate:F.ate }); 
