@@ -8,10 +8,10 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v535">
-<meta name="rf-base" content="v534">
+<meta name="rf-versao" content="v536">
+<meta name="rf-base" content="v535">
 <meta name="rf-afeta" content="idad">
-<meta name="rf-data" content="2026-12-16">
+<meta name="rf-data" content="17/12/2026">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -327,8 +327,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v535',
-  data   : '16/12/2026',
+  versao : 'v536',
+  data   : '17/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -11796,7 +11796,7 @@ function osGuiaRegra(e){ const id = convOpId((e||{}).conv), o = id ? (tissOp(id)
    guia_obrig = letra G de cnv_campos_obrig_os (Unimed, Coopase, Planserv, União Médica, Vitallis); nos outros, guia vazia sai com número automático.
    serie = contador do Smart (Bradesco e Mediservice): base + nº da OS, com guia_dig dígitos, longe do número em que o Smart parou.
    senha_regra / senha_sem = uso real das OS de 2026: SulAmérica e Saúde Caixa não usam senha; no Bradesco, reto, anuscopia e manometria anorretal não usam, colono, EDA, manometria esofágica e pHmetria usam. */
-function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig && (!osEhConsulta(e) || opPlanserv(id)); }   // v508: no Planserv a consulta também exige (lote 261130005 recusado sem o nº autorizado)   // v506 (Renato 14/12): consulta não exige o nº da guia — só exame
+function osGuiaObrig(e){ const id = convOpId((e||{}).conv), r = osGuiaRegra(e); return !!id && !convPP(e.conv) && r!=='auto' && r!=='serie' && !!(tissOp(id)||{}).guia_obrig && (!osEhConsulta(e) || opPlanserv(id) || opUnimed(id)); }   // v536: na Unimed a consulta também exige (SAW recusou o 22600000233)   // v508: no Planserv a consulta também exige (lote 261130005 recusado sem o nº autorizado)   // v506 (Renato 14/12): consulta não exige o nº da guia — só exame
 function osGuiaNum(e, num){ const t = String(e.guia||'').trim(); if(t) return t; const r = osGuiaRegra(e), n = num || e.os_numero, o = tissOp(convOpId(e.conv))||{};
   const v = r==='goper' ? String(e.goper||'').trim() : r==='senha' ? String(((e.itens||[]).find(x=>String(x.senha||'').trim())||{}).senha||'').trim() : ''; if(v) return v; if(!n || osGuiaObrig(e)) return '';
   const b = r==='serie' ? +(osEhConsulta(e) ? (o.guia_base_cons||o.guia_base_exame) : o.guia_base_exame) : 0;
@@ -12149,6 +12149,13 @@ async function tissCtPedirNome(ctId, redesenha){
 /* v508 (Renato 14/12/2026: "amarrar o número de carteira"): Planserv recusou carteirinha que não tem 14 números. O Smart guardava muitas com "000" na frente
    (17 números): o MR tira o "000" sozinho; qualquer outro tamanho não grava a OS nem a guia. */
 function opPlanserv(opId){ return /planserv/i.test(String((tissOp(opId)||{}).nome||'')); }
+/* v536 (Renato 17/12/2026, SAW recusou a guia 22600000233: "não foi encontrada no SAW"): na Unimed (Local, Coopase e Intercâmbio) o nº da guia no prestador
+   é sempre o nº da guia da Unimed, digitado. A guia não grava vazia nem com número criado pelo MR (2 + ano + 8 dígitos) e o lote não sai com ela. */
+function opUnimed(opId){ return /^unimed/i.test(String((tissOp(opId)||{}).nome||'')); }
+function guiaNumMR(n){ return /^(2\d{10}|9000\d{5})$/.test(String(n||'').trim()); }   // 2+ano+OS (osGuiaNum) ou sequência tiss_proximo('numero_guia') 900000xxx
+function unimedGuiaErro(opId, n){ if(!opUnimed(opId)) return ''; const g = String(n||'').trim();
+  if(!g) return 'Unimed: digite o nº da guia da Unimed (campo 2 da guia impressa). Sem ele o SAW recusa.';
+  if(guiaNumMR(g)) return 'Unimed: o nº da guia '+g+' foi criado pelo MR e o SAW não acha. Digite o nº da guia da Unimed (campo 2 da guia impressa).'; return ''; }
 function cartNorm(opId, cart){ const d = soDig(cart); if(opPlanserv(opId) && d.length===17 && d.slice(0,3)==='000') return d.slice(3); return cart; }
 function cartAoDigitar(el){   // v516: mostra o erro embaixo do campo enquanto digita (OS e guia)
   const op = el.id==='os-f-matric' ? (typeof _osEd!=='undefined' && _osEd ? convOpId(_osEd.conv) : null) : (S.tiss && S.tiss.form ? S.tiss.form.opId : null);
@@ -12195,6 +12202,7 @@ function tissValidar(f){
   if(!soDig(f.carteira)) return 'Informe o número da carteirinha.';
   { const c = cartErro(f.opId, f.carteira, true); if(c) return c; }   // v429
   if(!f.data) return 'Informe a data.';
+  { const u = unimedGuiaErro(f.opId, f.numeroGuia); if(u) return u; }   // v536
   if(!f.profId) return 'Escolha o médico executante.';
   if(!f.procs.length || f.procs.some(x=>!x.itemId)) return 'Informe o procedimento.';
   if([...f.procs, ...f.desps].some(x=>!x.itemId || x.valor==null || !(x.qtd>0))) return 'Há item sem código, quantidade ou valor.';
@@ -12752,7 +12760,7 @@ function exFaturas(){
 function exGuias(fs){ let l = []; fs.forEach(f=>{ l = l.concat(ftGuias(f.id)); }); return _ex.guia==='todas' ? l : l.filter(g=>g.tipo===_ex.guia); }
 function exValidar(l){
   const err = [];
-  l.forEach(g=>{ const p = []; if(!g.carteira) p.push('sem carteirinha'); if(!g.numero_guia_prestador) p.push('sem número da guia'); if(!(+g.valor_total>0)) p.push('valor zerado');
+  l.forEach(g=>{ const p = []; if(!g.carteira) p.push('sem carteirinha'); if(!g.numero_guia_prestador) p.push('sem número da guia'); else if(opUnimed(g.operadora_id) && guiaNumMR(g.numero_guia_prestador)) p.push('nº da guia criado pelo MR — digite o nº da Unimed');   // v536 if(!(+g.valor_total>0)) p.push('valor zerado');
     if(!g.profissional_id) p.push('sem médico'); if(!g.dados || !g.dados.modelo) p.push('guia sem dados TISS');
     if(p.length) err.push(esc(g.paciente_nome||'(sem nome)')+' · guia '+esc(g.numero_guia_prestador||'—')+': '+p.join(', ')); });
   return err;
