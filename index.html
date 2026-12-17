@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v536">
-<meta name="rf-base" content="v535">
+<meta name="rf-versao" content="v537">
+<meta name="rf-base" content="v536">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="17/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v536',
+  versao : 'v537',
   data   : '17/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -11656,7 +11656,7 @@ function osPctFalta(){ const e = _osEd, opId = e && pctOp(e.conv), r = []; if(op
   return r; }
 /* v462 (Renato 10/12/2026: "essa aqui não está pegando a conta aberta… use o que está no Smart"): OS com guia ainda ABERTA (fora de pré-fatura/lote) também mostra
    o que falta do pacote/conta aberta do convênio e inclui com um toque — a guia acompanha a OS (v455). Antes, OS com guia gerada (ex.: vindas do Smart) não mostravam nada. */
-function osGuiaPresa(e){ if(!e || !e.guia_id) return false; const g = (S.tiss.guias||[]).find(x=>x.id===e.guia_id); return !g || g.status!=='aberta' || !!g.pre_fatura_id; }
+function osGuiaPresa(e){ if(!e || !e.guia_id) return false; const g = (S.tiss.guias||[]).find(x=>x.id===e.guia_id); return !g || g.status!=='aberta' || (!!g.pre_fatura_id && ftAtiva(((S.tiss.prefats||[]).find(p=>p.id===g.pre_fatura_id)||{}).fatura_id)); }   // v537
 function osPctHtml(){ const e = _osEd; if(!e || osGuiaPresa(e) || e._pctOk) return ''; const L = osPctFalta(), tr = osTrocas().map(r=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3a3a3;background:#fee2e2;color:#991b1b;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px"><b>'+esc(r.it.codigo)+'</b> está lançado duas vezes nesta OS (no convênio é <b>'+esc(r.para.codigo)+' · '+esc(r.para.descricao)+'</b>).</span><button type="button" class="bt" onclick="osTroca('+r.i+')">Tirar a linha repetida</button></div>').join(''); if(!L.length) return tr; const n = k => esc(tissIt(k.pacote_id).descricao)+(+k.qtd>1 ? ' ×'+(+k.qtd) : '');
   return tr+L.map((r,j)=>'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f3d36b;background:#fff4cc;color:#7a5a00;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px"><span style="flex:1;min-width:240px">'+
     (r.pai ? '<b>'+esc(r.de.descricao)+'</b> está sozinho. Fez também <b>'+esc(r.pai.descricao)+'</b>? Entram juntos: '+[esc(r.pai.codigo)].concat(r.f.map(n)).join(' · ') : (r.f.every(k=>ehTaxa(tissIt(k.pacote_id))) ? 'Falta a taxa de <b>' : 'Falta do pacote de <b>')+esc(r.de.descricao)+'</b>: '+r.f.map(n).join(' · '))+'</span>'+
@@ -12011,7 +12011,8 @@ function tissGcImprimir(ff){
    Guia ABERTA (fora de Pré-Fatura e lote) acompanha a OS: ao gravar a OS, imprimir a guia ou ir para a Pré-Fatura, os procedimentos,
    materiais, taxas e medicamentos da guia passam a ser os da OS, e o valor total também. Senha, datas e demais campos da guia ficam como estão. */
 async function osGuiaSync(e, quieto){ try{
-  const g = S.tiss.guias.find(x=>x.id===e.guia_id); if(!g || g.status!=='aberta' || g.pre_fatura_id || !g.dados || !g.dados.form) return g;
+  const g = S.tiss.guias.find(x=>x.id===e.guia_id); if(!g || g.status!=='aberta' || !g.dados || !g.dados.form) return g;
+  const pf = g.pre_fatura_id ? (S.tiss.prefats||[]).find(x=>x.id===g.pre_fatura_id) : null; if(pf && pf.status!=='cancelada' && ftAtiva(pf.fatura_id)) return g;   // v537: aberta na pré-fatura (lote reaberto) acompanha a OS; com fatura composta, não
   const opId = convOpId(e.conv), old = g.dados.form; if(!opId || opId!==g.operadora_id) return g;
   const procs = [], desps = []; e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(opId, x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
   if(!procs.length) return g;
@@ -12023,9 +12024,10 @@ async function osGuiaSync(e, quieto){ try{
   const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) }, sol);
   const bak = S.tiss.form; let tot, modelo; S.tiss.form = f; try{ tot = tissTotais().total; modelo = tissModelo(f, g.numero_guia_prestador); } finally{ S.tiss.form = bak; }
   const r = await sb.from('tiss_guias').update({ valor_total:tot, dados:Object.assign({}, g.dados, { form:Object.assign({}, f, { id:undefined, status:undefined }), modelo }), atualizado_em:new Date().toISOString() })
-    .eq('id', g.id).eq('status','aberta').is('pre_fatura_id', null).select().maybeSingle();
+    .eq('id', g.id).eq('status','aberta').select().maybeSingle();
   if(r.error || !r.data) return g;
   const i = S.tiss.guias.findIndex(x=>x.id===g.id); if(i>=0) S.tiss.guias[i] = r.data;
+  if(pf && pf.status!=='cancelada'){ const L = pfGuias(pf.id); const u = await sb.from('tiss_pre_faturas').update({ qtd_guias:L.length, valor_total:tissN(L.reduce((s,x)=>s+(+x.valor_total||0),0)), atualizado_em:new Date().toISOString() }).eq('id', pf.id).select().maybeSingle(); if(!u.error && u.data) Object.assign(pf, u.data); }   // v537
   aviso('✔ Guia '+g.numero_guia_prestador+' atualizada pela OS: '+brl(tot)+'.');
   return r.data; }catch(x){ console.warn('osGuiaSync', x); return null; } }
 /* ===== v454 (Renato 10/12/2026: "preciso ter acesso ou visualizar as guias para conferir se está ok") =====
@@ -12281,7 +12283,7 @@ function tissTelaLotes(){
     S.tiss.lotes.map(l=>'<tr><td>'+dataBR(l.criado_em)+'</td><td><b>'+esc(tissOp(l.operadora_id).nome||'')+'</b><br><small style="color:var(--fraco)">'+TISS_TIPOS[l.tipo_guia]+' · TISS '+esc(l.padrao)+'</small></td>'+
       '<td>'+esc(l.numero_lote)+'</td><td>'+l.qtd_guias+'</td><td style="text-align:right;font-weight:800">'+brl(+l.valor_total)+'</td><td><code style="font-size:11px">'+esc(l.hash)+'</code></td>'+
       '<td>'+(l.status==='enviado'?'<b style="color:#0e9f6e">Enviado</b>':l.status==='substituido'?'<span style="color:#6b7280">Substituído</span>':'Gerado')+(l.teste?'<br><small style="color:#d97706">teste</small>':'')+'</td>'+
-      '<td style="white-space:nowrap"><button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')">Baixar XML</button>'+(l.status==='gerado'?' <button class="bt g mini" onclick="tissLoteEnviado(\''+l.id+'\')">Marcar enviado</button> <button class="bt g mini" onclick="tissRefazerLote(\''+l.id+'\')">Refazer lote</button>':'')+'</td></tr>').join('')+'</tbody></table>';
+      '<td style="white-space:nowrap"><button class="bt mini" onclick="tissBaixarLote(\''+l.id+'\')">Baixar XML</button>'+(l.status==='gerado'?' <button class="bt g mini" onclick="tissLoteEnviado(\''+l.id+'\')">Marcar enviado</button> <button class="bt g mini" onclick="tissRefazerLote(\''+l.id+'\')">Refazer lote</button>':'')+(l.status==='gerado'||l.status==='enviado'?' <button class="bt g mini" onclick="tissReabrirLote(\''+l.id+'\')" title="Devolve as guias para abertas, para corrigir">↺ Reabrir lote</button>':'')+'</td></tr>').join('')+'</tbody></table>';
   return h+'</div>';
 }
 /* ---------- v179 (Renato 30/11/2026): PRÉ-FATURA — "depois desse passo elas precisam ir para a pré-fatura, como no Smart".
@@ -12823,7 +12825,7 @@ function exTela(){
         '<div style="flex:1;min-width:220px"><b>'+TISS_TIPOS[x.tipo_guia]+'</b> · lote '+esc(x.numero_lote)+' · '+x.qtd_guias+' guia(s) · '+brl(+x.valor_total)+'<br><code style="font-size:11px;word-break:break-all">'+esc(x.nome_arquivo||'')+'</code>'+
         (_ex.md5?'<br><small>Hash MD5: <code>'+esc(x.hash)+'</code></small>':'')+'</div>'+
         '<button class="bt mini" onclick="tissBaixarLote(\''+x.id+'\')">⬇ Baixar XML</button><button class="bt g mini" onclick="exVisualizar(\''+x.id+'\')">Visualizar</button>'+
-        (x.status==='gerado'?'<button class="bt g mini" onclick="tissRefazerLote(\''+x.id+'\',true)" title="Use se a operadora recusar: Lote já cadastrado">Refazer lote</button>':'')+'</div>').join('')+
+        (x.status==='gerado'?'<button class="bt g mini" onclick="tissRefazerLote(\''+x.id+'\',true)" title="Use se a operadora recusar: Lote já cadastrado">Refazer lote</button>':'')+(x.status==='gerado'||x.status==='enviado'?' <button class="bt g mini" onclick="tissReabrirLote(\''+x.id+'\')" title="Devolve as guias para abertas, para corrigir">↺ Reabrir lote</button>':'')+'</div>').join('')+
       '<div style="margin-top:6px"><button class="bt g mini" onclick="_ex.md5=!_ex.md5;render()">'+(_ex.md5?'Esconder':'Hash MD5')+'</button></div></div>';
   }
   return h+'</div>';
@@ -13218,6 +13220,26 @@ function psTela(){
 /* v186 (Renato 30/11/2026, teste real no SAW da Unimed: "Arquivo/Lote já cadastrado"): REFAZER LOTE.
    Gera o mesmo lote (mesmas guias) com um número novo e marca o antigo como "Substituído". Só para lote ainda não enviado.
    A numeração dos lotes passou para a faixa AAMMDD000 (ex.: 261130001), que nunca foi usada pelo IDAD. */
+/* v537 (Renato 17/12/2026: "existe algum botão reabrir lote? Sandra está se deparando com alguns erros e precisa consertá-los, porém se a OS estiver com lote gerado não conserta"):
+   REABRIR LOTE. O lote fica "Substituído" (o arquivo antigo não deve ser enviado) e as guias voltam para ABERTAS, na mesma pré-fatura.
+   Aí dá para corrigir na tela da guia (carteira, nº da guia, G. Oper., tipo de atendimento…) ou na OS (itens), e gerar o lote de novo em Exportar XML.
+   Lote marcado como enviado só reabre com confirmação digitada (só se a operadora recusou o arquivo). */
+async function tissReabrirLote(id){
+  const l = S.tiss.lotes.find(x=>x.id===id); if(!l) return;
+  if(l.status!=='gerado' && l.status!=='enviado') return aviso('Este lote já foi substituído — as guias dele já estão em outro lote ou abertas.','erro');
+  const gs = S.tiss.guias.filter(g=>g.lote_id===id);
+  if(!gs.length) return aviso('Não achei as guias deste lote. Aperte F5 e tente de novo.','erro');
+  if(l.status==='enviado'){ const t = prompt('O lote '+l.numero_lote+' está marcado como ENVIADO.\n\nSó reabra se a operadora RECUSOU o arquivo. Se ela aceitou, as guias vão em duplicidade.\n\nPara confirmar, digite: REABRIR'); if(String(t||'').trim().toUpperCase()!=='REABRIR') return; }
+  else if(!confirm('Reabrir o lote '+l.numero_lote+' ('+gs.length+' guia(s), '+brl(+l.valor_total)+')?\n\nAs guias voltam para "abertas" na mesma pré-fatura para você corrigir.\nO arquivo deste lote fica SUBSTITUÍDO — não envie o arquivo antigo.\nDepois de corrigir, gere o lote de novo em Exportar XML.')) return;
+  try{
+    const a = await sb.from('tiss_lotes').update({ status:'substituido' }).eq('id', id).eq('status', l.status).select().maybeSingle(); if(a.error) throw a.error; if(!a.data) throw new Error('o lote mudou de situação — aperte F5');
+    l.status = 'substituido';
+    const b = await sb.from('tiss_guias').update({ status:'aberta', lote_id:null, atualizado_em:new Date().toISOString() }).eq('lote_id', id).in('status',['no_lote','enviada']).select(); if(b.error) throw b.error;
+    (b.data||[]).forEach(nw=>{ const i = S.tiss.guias.findIndex(g=>g.id===nw.id); if(i>=0) S.tiss.guias[i] = nw; });
+    aviso('↺ Lote '+l.numero_lote+' reaberto: '+(b.data||[]).length+' guia(s) abertas para correção. Depois gere o lote de novo em Exportar XML.');
+  }catch(e){ aviso('Não reabriu: '+(e.message||e),'erro'); }
+  render();
+}
 async function tissRefazerLote(id, voltarExportar){
   const l = S.tiss.lotes.find(x=>x.id===id); if(!l) return;
   if(l.status!=='gerado') return aviso('Só dá para refazer lote que ainda não foi marcado como enviado.','erro');
