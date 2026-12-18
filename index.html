@@ -8,10 +8,10 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v540">
-<meta name="rf-base" content="v539">
+<meta name="rf-versao" content="v541">
+<meta name="rf-base" content="v540">
 <meta name="rf-afeta" content="idad">
-<meta name="rf-data" content="17/12/2026">
+<meta name="rf-data" content="18/12/2026">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v540',
+  versao : 'v541',
   data   : '17/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6663,9 +6663,13 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
   if(!e.id && !e._semAgenda){   // v259: OS nova de quem tem agendamento hoje → usa o agendamento. v391: só do MESMO médico; nunca por cima de OS já lançada; o horário e a observação do agendamento ficam
     const L = _pacOS.lista.filter(a=>a.data===e.data && ['agendado','confirmado','chegou'].indexOf(a.status)>=0 && !a.guia_id && (a.profissional_id===e.profId || a.profissional_id===exe)), tem = a => ((a.os||{}).itens||[]).some(x=>x && x.itemId), ag = L.find(a=>!tem(a)) || L[0];
     if(ag){ const k = await osAgPergunta(p, ag, tem(ag)); if(_osEd!==e || !k) return false;
-      if(k==='usar'){ e.id = ag.id; os.comb = (ag.os||{}).comb!=null ? ag.os.comb : +ag.valor>0 ? +ag.valor : null; if(ag.status!=='chegou'){ reg.status = 'chegou'; reg.chegou_em = reg.atualizado_em; } reg.hora = agHM(ag.hora); const o = String(ag.obs||'').trim(), n = String(e.obs||'').trim(); reg.obs = o && n && o.indexOf(n)<0 ? o+' · '+n : o || n || null; }
+      if(k==='usar'){ e.id = ag.id; os.comb = (ag.os||{}).comb!=null ? ag.os.comb : +ag.valor>0 ? +ag.valor : null; reg.hora = agHM(ag.hora); const o = String(ag.obs||'').trim(), n = String(e.obs||'').trim(); reg.obs = o && n && o.indexOf(n)<0 ? o+' · '+n : o || n || null; }
       else e._semAgenda = true; } }
-  if(!e.id){ reg.status = 'chegou'; reg.encaixe = true; reg.origem = 'recepcao'; reg.chegou_em = reg.atualizado_em; }
+  /* v541 (Polyana 18/12/2026: "toda vez que atualiza a guia do paciente ele volta para a fila — só vai para a fila quem as meninas da recepção colocam"):
+     gravar OS/guia NUNCA põe paciente na fila. OS de quem já passou hoje (já atendido ou já na fila) é complemento do mesmo atendimento: entra como atendido;
+     OS de quem ainda não veio hoje entra como agendado (encaixe) e a recepção usa "Colocar na fila de espera". */
+  if(!e.id){ const hj = _pacOS.lista.filter(a=>a.data===e.data && ['cancelado','faltou'].indexOf(a.status)<0), ja = hj.some(a=>a.status==='atendido' || a.status==='chegou' || a.atend_fim || a.atend_inicio);
+    reg.status = ja ? 'atendido' : 'agendado'; reg.encaixe = true; reg.origem = 'recepcao'; }
   const r = e.id ? await sb.from('agenda').update(reg).eq('id', e.id).select().maybeSingle() : await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error){ aviso('Não gravou a OS: '+r.error.message,'erro'); return false; }
   if(part && !pp){ // v156: preço particular digitado fica guardado para as próximas vezes
@@ -7231,7 +7235,7 @@ function filaTabelaEspera(){
   const linha = (a,i,bloco)=>{ const p = _fila.pac[a.paciente_id]||{}, idade = p.nascimento ? idadeDe(p.nascimento) : '', marc = agHM(a.hora)||'';
     const atras = bloco==='esp' && a.chegou_em && marc && new Date(hojeISO()+'T'+marc+':00') < new Date(Date.now()-15*60000);
     return '<tr onclick="_fila.sel=\''+a.id+'\';filaClique()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
-      '<td style="'+td+';font-weight:700">'+(bloco==='esp'?(i+1)+') ':'')+filaHM(a.chegou_em)+'</td><td style="'+td+'">'+filaStatusBadge(a)+filaFimBt(a)+'</td><td style="'+td+'">'+filaRec(a)+'</td><td style="'+td+'">'+esc(marc)+'</td>'+
+      '<td style="'+td+';font-weight:700">'+(bloco==='esp'?filaSetas(a)+(i+1)+') ':'')+filaHM(a.chegou_em)+'</td><td style="'+td+'">'+filaStatusBadge(a)+filaFimBt(a)+'</td><td style="'+td+'">'+filaRec(a)+'</td><td style="'+td+'">'+esc(marc)+'</td>'+
       '<td style="'+td+';'+(atras?'color:#b91c1c;font-weight:700':'')+'">'+(a.chegou_em ? filaMin(a.chegou_em, a.atend_inicio)+' min' : '')+'</td>'+
       '<td style="'+td+'">'+filaHM(a.atend_inicio)+'</td><td style="'+td+'">'+(a.atend_inicio ? filaMin(a.atend_inicio, a.atend_fim)+' min' : '')+'</td>'+
       '<td style="'+td+';font-weight:800;color:#0a5bb5">'+(prev[a.id] ? '~'+filaHM(prev[a.id]) : '')+'</td>'+
@@ -7342,7 +7346,7 @@ function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!
   const exc = B('filaExcAbrir()','Excluir da fila',1).replace('padding:12px 15px','padding:12px 15px;color:#dc2626;border-color:#dc2626');   // v467 (Renato 10/12/2026: "tenho que ter uma ferramenta para tirar da fila"): Excluir da fila em todo paciente que não entrou em atendimento
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'+filaReabrirBt(a)+(a.atend_inicio ? '' : exc)
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
-    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+(filaCat(a)==='proc'?' · exame: ordem de chegada':' · consulta: hora marcada')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','▲ Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','▼ Descer',1) : '')+
+    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+(filaCat(a)==='proc'?' · exame: ordem de chegada':' · consulta: hora marcada')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','▲ Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','▼ Descer',1) : '')+(E.length>1 ? B('filaMoverAbrir()','↕ Mudar posição',1) : '')+
       (filaCat(a)==='proc' ? (_fila.hora===a.id ? '<span style="display:inline-flex;gap:6px;align-items:center;padding:6px 8px;border:2px solid #7c3aed;border-radius:10px;background:#fff"><b>Chegou às</b><input id="fila-hora" type="time" value="'+filaHM(a.chegou_em)+'" style="margin:0;width:120px"><button type="button" class="bt" onclick="filaHoraGravar()">Salvar</button><button type="button" class="bt g mini" onclick="_fila.hora=null;filaDesenhar()">Cancelar</button></span>' : B('_fila.hora=\''+a.id+'\';filaDesenhar()','🕒 Alterar horário',1)) : '')+
       B('filaTirar()','Tirar da fila',1)+exc
     : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos')+exc;
@@ -7361,6 +7365,12 @@ async function filaSaiu(m){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(
 async function filaHoraGravar(){ const a = _fila.lista.find(x=>x.id===_fila.hora), v = val('fila-hora'); if(!a) return; if(!/^\d{2}:\d{2}$/.test(v||'')) return aviso('Informe a hora de chegada.','erro');
   const t = new Date((a.data||hojeISO())+'T'+v+':00'); if(isNaN(t) || t > new Date(Date.now()+60000)) return aviso('A hora de chegada não pode ser depois de agora.','erro');
   if(await filaUpd(a, { chegou_em: t.toISOString(), fila_ordem: null })){ _fila.hora = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': chegada às '+v+'. A fila de exames foi reordenada.','ok'); filaDesenhar(); } }
+/* v541 (Polyana 18/12/2026: "às vezes precisam mudar a ordem dos pacientes na fila e não tem o botão"): setas ▲▼ direto em cada linha do Aguardando
+   (sobe/desce dentro da fila do mesmo médico) e o botão "↕ Mudar posição" (colocar antes de quem quiser). A ordem fica gravada (fila_ordem) e vale para todos. */
+function filaSetas(a){ if(!filaMexe() || filaSala() || (_fila.dia||hojeISO())!==hojeISO()) return ''; const E = filaEsperando(a.profissional_id, null), k = E.findIndex(x=>x.id===a.id); if(k<0 || E.length<2) return '';
+  const s = (d, t, on) => '<button type="button" title="'+(d<0?'Subir':'Descer')+' na fila de '+esc(agNome(a.profissional_id))+'" '+(on?'':'disabled ')+'onclick="event.stopPropagation();filaSobeId(\''+a.id+'\','+d+',this)" ondblclick="event.stopPropagation()" style="width:30px;height:28px;padding:0;margin-right:3px;border:1px solid #b45309;border-radius:6px;background:'+(on?'#fff7ed':'#f1f5f9')+';color:'+(on?'#b45309':'#cbd5e1')+';font-size:14px;font-weight:900;cursor:'+(on?'pointer':'default')+'">'+t+'</button>';
+  return '<span style="display:inline-flex;vertical-align:middle;margin-right:4px">'+s(-1,'▲',k>0)+s(1,'▼',k<E.length-1)+'</span>'; }
+async function filaSobeId(id, d, b){ if(b) b.disabled = true; _fila.sel = id; await filaSobe(d); }
 async function filaSobe(d){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; const L = filaEsperando(a.profissional_id, null), i = L.findIndex(x=>x.id===a.id), z = L[i+d]; if(i<0 || !z) return filaDesenhar(); const alvo = d<0 ? z : L[i+2]; await filaUpd(a, { fila_ordem: alvo ? filaOrdemAntes(a.profissional_id, alvo.id, a.id) : filaKey(z)+1000 }); filaDesenhar(); }
 /* v420 (Renato 09/12/2026: "as meninas erraram e o sistema criou outra; tem que ter um botão de excluir da fila, para auditar"):
    Excluir da fila = apaga o encaixe/linha da agenda com motivo e justificativa obrigatória (RPC fila_excluir). A linha inteira fica em
@@ -17408,7 +17418,7 @@ function agAtender(id){
   if(tipo==='consulta'){ tissFormConsultaPadrao(); f.tipoConsulta = (a.os||{}).tipoCons||'1'; if(!(a.os||{}).tipoConsM) consUlt(a.paciente_id, a.profissional_id, a.data, a.id).then(u=>{ if(!u || S.tiss.form!==f) return; const n = u.ultima && !plConsEh(f.opId) ? '2' : '1'; if(f.tipoConsulta!==n){ f.tipoConsulta = n; tissGuiaModal(); } }); }   // v379
   else if(a.item_id){ f.procs = [{ itemId:a.item_id, qtd:1, red:1, valor: tissPreco(a.operadora_id, a.item_id, a.data), auto:true }];
     const kit = S.tiss.kits.find(k=>k.operadora_id===a.operadora_id && k.item_id===a.item_id); if(kit){ tissGuiaModal(); tissUsarKit(kit.id); } }
-  if(a.status==='agendado' || a.status==='confirmado') agStatus(a.id, 'chegou');
+  /* v541: fazer/atualizar a guia não põe o paciente na fila — só a recepção coloca */
   tissGuiaModal();
 }
 /* v142: leitura genérica de documento/carteirinha por foto (mesma IA da ficha do paciente) */
