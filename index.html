@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v541">
-<meta name="rf-base" content="v540">
+<meta name="rf-versao" content="v542">
+<meta name="rf-base" content="v541">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="18/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v541',
+  versao : 'v542',
   data   : '17/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12032,7 +12032,9 @@ async function osGuiaSync(e, quieto){ try{
      os itens da OS — a senha e os outros dados do cabeçalho ficavam os da hora em que a guia foi gerada. Agora acompanham também (só quando a OS tem o dado preenchido). */
   const sen = (e.itens.find(x=>x.senha)||{}).senha||'';
   const cab = { senha:sen, numeroAutorizacao:sen, numeroGuiaOperadora:e.goper||'', carteira:e.matric||'', dataAut:e.dataAut||'', validadeSenha:e.valSenha||'', validadeCart:e.valCart||'',
-    guiaPrincipal:e.guiaPrinc||'', tipoAtend:e.tpAtd||'', indicacao: e.indClin || (e.cid ? (e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid))).replace(/ - $/,'') : '') };
+    guiaPrincipal:e.guiaPrinc||'', tipoAtend:e.tpAtd||'', data:e.data||'', horaIni:e.hIni?osHms(e.hIni):'', horaFim:(e.hFim||e.hIni)?osHms(e.hFim||e.hIni):'', indicacao: e.indClin || (e.cid ? (e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid))).replace(/ - $/,'') : '') };
+  /* v542 (Renato 18/12/2026, OS 471 do Dioney: "os horários podem ser manipulados, as meninas precisam dessa independência; o horário que elas colocarem tem que sair nas guias"):
+     a guia aberta passa a acompanhar também a data e a hora inicial/final da OS (campos 36, 37 e 38). Antes ficava presa na hora em que a guia foi gerada. */
   Object.keys(cab).forEach(k=>{ if(!String(cab[k]||'').trim() || String(cab[k])===String(old[k]||'')) delete cab[k]; });
   const cabMuda = Object.keys(cab).length>0;
   if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps) && !solMuda && !cabMuda) return g;
