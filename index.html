@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v542">
-<meta name="rf-base" content="v541">
+<meta name="rf-versao" content="v543">
+<meta name="rf-base" content="v542">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="18/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,8 +327,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v542',
-  data   : '17/12/2026',
+  versao : 'v543',
+  data   : '18/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -14261,7 +14261,7 @@ function exPendDesenhar(){ const a = S.ag.lista.find(x=>x.id===_exp.id), it = a.
     '<label>Obs.</label><textarea id="ex-obs" rows="2" oninput="_exp.obs=this.value">'+esc(_exp.obs)+'</textarea>'+
     '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="bt" onclick="exPendSalvar()">Salvar</button>'+
       (link && ex && falta.length?'<a class="bt g" style="text-decoration:none" target="_blank" href="'+link+'">📱 Cobrar o paciente no WhatsApp</a>':'')+
-      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button>'+(agExcluiPode(a) ? '<button class="bt" style="background:#dc2626" onclick="agRetirar(\''+a.id+'\')">Retirar da agenda</button>' : '')+'<button class="bt g" onclick="fecharModal()">Fechar</button>'+
+      '<button class="bt g" onclick="agEditar(\''+a.id+'\')">Abrir a marcação</button>'+(agRemPode(a) ? '<button class="bt g" onclick="agRemAbrir(\'ag\',\''+a.id+'\')">📅 Remarcar</button>' : '')+(agExcluiPode(a) ? '<button class="bt" style="background:#dc2626" onclick="agRetirar(\''+a.id+'\')">Retirar da agenda</button>' : '')+'<button class="bt g" onclick="fecharModal()">Fechar</button>'+
       (a.tipo!=='consulta'?'<button class="bt" style="background:#25d366" onclick="exPrepToggle()">📋 Enviar preparo por WhatsApp</button>':'')+'</div>'+
     (a.tipo!=='consulta' && _exp.prepOn ? exPrepHtml(a) : '')+
     (ex?'<div style="font-size:12px;color:var(--fraco);margin-top:8px">O nº da autorização, a senha e a validade vão sozinhos para a OS e a guia no atendimento.</div>':'')); }
@@ -14773,7 +14773,7 @@ async function agNascBusca(a){ a._nascDe = a.paciente_id; let p = (S.ag.pacs||[]
 /* v370 (Renato 07/12/2026: "um botão para retirar da agenda e justificar por que está retirando"): antes de chegar e sem pagamento sai da agenda com motivo (agenda_retirados guarda a linha inteira).
    Quem já chegou ou já pagou vai pelo Cancelar atendimento, que também pede justificativa e gera o recibo. */
 function agExcluiPode(a){ return !!(a && a.id && (a.status==='agendado' || a.status==='confirmado') && !a.pago && !a.guia_id && !a.atend_inicio && agPode() && podeEditar()); }
-function agRetBt(a){ return !agPode() || !podeEditar() || a.status==='atendido' || a.status==='cancelado' || a.atend_fim ? '' : '<button type="button" class="bt g mini" style="color:#dc2626;border-color:#fca5a5;padding:7px 11px" onclick="event.stopPropagation();agRetirar(\''+a.id+'\')" ondblclick="event.stopPropagation()">Retirar</button>'; }
+function agRetBt(a){ return !agPode() || !podeEditar() || a.status==='atendido' || a.status==='cancelado' || a.atend_fim ? '' : '<button type="button" class="bt g mini" style="color:#dc2626;border-color:#fca5a5;padding:7px 11px" onclick="event.stopPropagation();agRetirar(\''+a.id+'\')" ondblclick="event.stopPropagation()">Retirar</button>'+(agRemPode(a)?' <button type="button" class="bt g mini" style="padding:7px 11px" onclick="event.stopPropagation();agRemAbrir(\'ag\',\''+a.id+'\')" ondblclick="event.stopPropagation()">📅 Remarcar</button>':''); }
 var _ret = null;
 function agRetirar(id){ const a = (S.ag.lista||[]).find(x=>x.id===id); if(!a) return; if(!agExcluiPode(a)) return agCancelar(id); _ret = { id, motivo:'', just:'' }; agRetModal(); }
 function agRetModal(){ const r = _ret, a = (S.ag.lista||[]).find(x=>x.id===r.id); if(!a) return;
@@ -14785,9 +14785,42 @@ async function agRetSalvar(bt){ const r = _ret, a = (S.ag.lista||[]).find(x=>x.i
   if(!r.motivo) return er('Escolha o motivo.'); if(r.motivo==='Outro' && r.just.trim().length<5) return er('Escreva por que está retirando o paciente.');
   bt.disabled = true; const x = await sb.rpc('agenda_retirar', { p_id:r.id, p_motivo:r.motivo, p_just:r.just }); if(x.error) return er(x.error.message);
   S.ag.lista = S.ag.lista.filter(y=>y.id!==r.id); S.modal = null; aviso('✔ Retirado da agenda: '+a.paciente_nome+' · '+dataBR(a.data)+' às '+agHM(a.hora)+' · '+r.motivo+'.'); }
-async function agRetLista(){ const d = S.ag.dia, q = await sb.from('agenda_retirados').select('hora,paciente_nome,profissional_id,motivo,justificativa,retirado_nome,retirado_em').eq('data', d).order('hora'); if(q.error) return aviso(q.error.message,'erro');
-  abrirModal('<h2 style="margin:0 0 8px">Retirados da agenda · '+dataBR(d)+'</h2>'+((q.data||[]).map(x=>'<div style="border-top:1px solid var(--linha);padding:9px 0"><b>'+agHM(x.hora)+' · '+esc(x.paciente_nome||'')+'</b> · '+esc(agNome(x.profissional_id))+'<br><span style="color:#dc2626;font-weight:700">'+esc(x.motivo)+'</span>'+(x.justificativa?' — '+esc(x.justificativa):'')+'<br><small style="color:var(--fraco)">Retirado por '+esc(x.retirado_nome||'—')+' em '+new Date(x.retirado_em).toLocaleDateString('pt-BR')+' às '+new Date(x.retirado_em).toTimeString().slice(0,5)+'</small></div>').join('') || '<div class="vazio">Ninguém foi retirado da agenda deste dia.</div>')+
+async function agRetLista(){ const d = S.ag.dia, q = await sb.from('agenda_retirados').select('id,hora,paciente_nome,profissional_id,motivo,justificativa,retirado_nome,retirado_em,remarcado_para').eq('data', d).order('hora'); if(q.error) return aviso(q.error.message,'erro'); _agRetL = q.data||[];
+  abrirModal('<h2 style="margin:0 0 8px">Retirados da agenda · '+dataBR(d)+'</h2>'+((q.data||[]).map(x=>'<div style="border-top:1px solid var(--linha);padding:9px 0"><b>'+agHM(x.hora)+' · '+esc(x.paciente_nome||'')+'</b> · '+esc(agNome(x.profissional_id))+'<br><span style="color:#dc2626;font-weight:700">'+esc(x.motivo)+'</span>'+(x.justificativa?' — '+esc(x.justificativa):'')+'<br><small style="color:var(--fraco)">Retirado por '+esc(x.retirado_nome||'—')+' em '+new Date(x.retirado_em).toLocaleDateString('pt-BR')+' às '+new Date(x.retirado_em).toTimeString().slice(0,5)+'</small>'+
+      (x.remarcado_para ? '<div style="margin-top:5px;color:#0e9f6e;font-weight:700">✔ Remarcado para '+dataBR(x.remarcado_para)+'</div>' : (agPode() && podeEditar() ? '<div style="margin-top:6px"><button class="bt mini" onclick="agRemAbrir(\'ret\',\''+x.id+'\')">📅 Remarcar para outro dia</button></div>' : ''))+'</div>').join('') || '<div class="vazio">Ninguém foi retirado da agenda deste dia.</div>')+
     '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="bt g" onclick="fecharModal()">Fechar</button></div>'); }
+/* v543 (Renato 18/12/2026: "Sandra Perazzo marcou pacientes que não compareceram no dia 17/12 e remarcaram para 07/01/2027, mas ela não tem a opção de mudar a data"):
+   📅 REMARCAR — muda a data e a hora de um agendamento (antes de o paciente chegar e sem guia) ou volta para a agenda, em outro dia, um paciente RETIRADO.
+   Mostra os horários livres da grade do médico no dia escolhido; fora da grade, vai como encaixe. Fica registrado em agenda_remarcacoes e na Obs. */
+var _rem = null, _agRetL = [];
+function agRemPode(a){ return !!(a && a.id && (a.status==='agendado' || a.status==='confirmado') && !a.chegou_em && !a.atend_inicio && !a.guia_id && agPode() && podeEditar()); }
+function agRemAbrir(modo, id){ const a = modo==='ag' ? (S.ag.lista||[]).find(x=>x.id===id) : _agRetL.find(x=>x.id===id); if(!a) return aviso('Não achei o paciente. Atualize a tela.','erro');
+  _rem = { modo, id, pid:a.profissional_id, nome:a.paciente_nome||'', de:a.data||S.ag.dia, deHora:agHM(a.hora), data:'', hora:'', encaixe:false, motivo: modo==='ret' ? (a.motivo||'') : 'Paciente remarcou', just:'', livres:null, ocup:[], carregando:false };
+  agRemModal(); }
+async function agRemDia(d){ const R = _rem; R.data = d; R.hora = ''; R.encaixe = false; R.livres = null; if(!d) return agRemModal(); R.carregando = true; agRemModal();
+  const r = await sb.from('agenda').select('id,hora,encaixe,status,paciente_nome').eq('profissional_id', R.pid).eq('data', d).neq('status','cancelado');
+  R.ocup = (r.data||[]).filter(x=>x.id!==R.id); R.livres = agTemGradeSmart(R.pid) ? agOcupacao(R.pid, d, R.ocup).livres : []; R.carregando = false; agRemModal(); }
+function agRemModal(){ const R = _rem, hoje = hojeISO(), L = R.livres;
+  abrirModal('<h2 style="margin:0 0 4px">📅 Remarcar</h2><div style="font-size:15px;margin-bottom:12px"><b>'+esc(R.nome)+'</b><br>'+esc(agNome(R.pid))+' · estava em '+dataBR(R.de)+' às '+R.deHora+(R.modo==='ret'?' <span style="color:#dc2626">(retirado da agenda)</span>':'')+'</div>'+
+    '<label>Nova data<input type="date" min="'+hoje+'" value="'+R.data+'" onchange="agRemDia(this.value)" style="width:auto"></label>'+
+    (!R.data ? '' : R.carregando ? '<div style="margin:10px 0">Vendo os horários…</div>' :
+      '<div style="margin:10px 0 4px;font-weight:700">Horários livres de '+esc(agNome(R.pid))+' em '+dataBR(R.data)+'</div>'+
+      (L && L.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+L.map(m=>{ const h = agHora(m).slice(0,5); return '<button type="button" class="bt'+(R.hora===h && !R.encaixe?'':' g')+' mini" onclick="_rem.hora=\''+h+'\';_rem.encaixe=false;agRemModal()">'+h+'</button>'; }).join('')+'</div>'
+        : '<div style="font-size:13px;color:#b45309">'+(agTemGradeSmart(R.pid) ? 'Sem horário livre na grade deste dia.' : 'Este médico não tem grade de horários cadastrada.')+' Informe a hora abaixo — vai como encaixe.</div>')+
+      '<div style="display:flex;gap:8px;align-items:end;margin-top:8px"><label style="margin:0">Ou outra hora (encaixe)<input type="time" value="'+(R.encaixe?R.hora:'')+'" onchange="_rem.hora=this.value;_rem.encaixe=true;agRemModal()" style="width:auto;margin:0"></label>'+
+      (R.ocup.length ? '<span style="font-size:12px;color:var(--fraco)">'+R.ocup.length+' paciente(s) já marcado(s) neste dia</span>' : '')+'</div>')+
+    (R.modo==='ag' ? '<div style="margin-top:12px"><b>Motivo</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+['Paciente remarcou','Paciente não pôde comparecer','Médico não pôde atender','Convênio não autorizou','Outro'].map(m=>'<button type="button" class="bt'+(R.motivo===m?'':' g')+' mini" onclick="_rem.motivo=\''+m+'\';agRemModal()">'+m+'</button>').join('')+'</div>'+
+      '<label style="margin-top:8px">Detalhe'+(R.motivo==='Outro'?' (obrigatório)':' (se precisar)')+'<input value="'+esc(R.just)+'" oninput="_rem.just=this.value"></label></div>' : '')+
+    '<div id="rem-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin:6px 0"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="bt g" onclick="'+(R.modo==='ret'?'agRetLista()':'fecharModal()')+'">Voltar</button><button class="bt" '+(R.data&&R.hora?'':'disabled')+' onclick="agRemSalvar(this)">Remarcar para '+(R.data?dataBR(R.data):'…')+(R.hora?' às '+R.hora:'')+(R.encaixe?' (encaixe)':'')+'</button></div>'); }
+async function agRemSalvar(bt){ const R = _rem, er = t => { const e = document.getElementById('rem-erro'); if(e) e.textContent = '⚠ '+t; bt.disabled = false; };
+  if(!R.data || !R.hora) return er('Escolha a nova data e a hora.'); if(R.modo==='ag' && R.motivo==='Outro' && R.just.trim().length<5) return er('Escreva o motivo.');
+  bt.disabled = true;
+  const x = R.modo==='ag' ? await sb.rpc('agenda_remarcar', { p_id:R.id, p_data:R.data, p_hora:R.hora, p_encaixe:R.encaixe, p_motivo:R.motivo, p_just:R.just })
+                          : await sb.rpc('agenda_remarcar_retirado', { p_ret:R.id, p_data:R.data, p_hora:R.hora, p_encaixe:R.encaixe });
+  if(x.error) return er(x.error.message);
+  S.modal = null; fecharModal(); S.ag.carregado = false; await agCarregar(); render();
+  aviso('✔ '+R.nome+' remarcado(a) para '+dataBR(R.data)+' às '+R.hora+(R.encaixe?' (encaixe)':'')+' — '+agNome(R.pid)+'.'); }
 function agMedSel(v){ const a = _agEd, vazio = !a.profissional_id; a.profissional_id = v;
   if(!a.id && vazio && v){ a.duracao = agGrade(v).duracao||20; if(!a.hora && !a.encaixe && a.data===S.ag.dia) a.hora = agProxLivre(v, a.data); }
   agModal(); }
@@ -14849,7 +14882,7 @@ function agModal(){
   h += '<div id="ag-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin-bottom:6px"></div>';
   if(a.id) h += '<div style="font-size:13px;margin-bottom:8px">Situação: <b style="color:'+(AG_ST[a.status]||[])[1]+'">'+(AG_ST[a.status]||[''])[0]+'</b></div>';
   h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+
-    (agExcluiPode(a) ? '<button class="bt" style="background:#dc2626;margin-right:auto" onclick="agRetirar(\''+a.id+'\')">Retirar da agenda</button>' : '')+
+    (agRemPode(a) ? '<button class="bt g" onclick="agRemAbrir(\'ag\',\''+a.id+'\')">📅 Remarcar</button>' : '')+(agExcluiPode(a) ? '<button class="bt" style="background:#dc2626;margin-right:auto" onclick="agRetirar(\''+a.id+'\')">Retirar da agenda</button>' : '')+
     (a.id && !ro ? '<button class="bt g" style="color:#dc2626" onclick="agCancelar(\''+a.id+'\')">Cancelar agendamento</button>' : '')+
     '<button class="bt g" onclick="fecharModal()">Fechar</button>'+
     (ro ? '' : agPagaNaHora(a) ? '<button class="bt" onclick="agSalvar(\'receber\')">💰 Agendar e receber agora</button>' : '<button class="bt" onclick="agSalvar()">Salvar</button>')+
