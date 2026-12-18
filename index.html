@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v543">
-<meta name="rf-base" content="v542">
+<meta name="rf-versao" content="v544">
+<meta name="rf-base" content="v543">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="18/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v543',
+  versao : 'v544',
   data   : '18/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6991,6 +6991,7 @@ async function filaAbrir(dia, med){
   const r = await sb.from('agenda').select('*').eq('data', _fila.dia||hojeISO()).neq('status','cancelado').order('hora');
   if(r.error){ _fila.erro = r.error.message; _fila.carregando = false; return filaDesenhar(); }
   _fila.lista = r.data||[];
+  { const q = [...new Set(_fila.lista.map(a=>a.criado_por).filter(x=>x && !(_fila.quem||{})[x]))]; if(q.length){ const w = await sb.rpc('agenda_quem_marcou', { p_ids:q }); if(!w.error){ _fila.quem = _fila.quem||{}; (w.data||[]).forEach(x=>_fila.quem[x.id] = x); } } }   // v544
   const ids = [...new Set(_fila.lista.map(a=>a.paciente_id).filter(Boolean))];
   for(let i=0;i<ids.length;i+=200){ const q = await sb.from('idad_pacientes').select('*').in('id', ids.slice(i,i+200)); if(!q.error){ (q.data||[]).forEach(p=>_fila.pac[p.id]=p); pacGuardar(q.data||[]); } }
   _fila.carregando = false; filaDesenhar(); filaItens();
@@ -7104,7 +7105,7 @@ function filaDesenhar(){
     '<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--linha)"><b style="font-size:17px;color:#0a5bb5">Pacientes do dia</b><input type="date" value="'+(_fila.dia||hojeISO())+'" onchange="filaAbrir(this.value)" style="width:auto;margin:0;padding:4px 8px"><button class="bt g mini" onclick="filaAbrir(hojeISO())">Hoje</button><span style="flex:1"></span>'+
       '<button class="bt g mini" onclick="filaAbrir()" title="Atualizar">↻ Atualizar</button><button class="bt g mini" onclick="filaFechar()" title="Fechar (Esc)">✕</button></div>'+
     '<div style="display:flex;gap:4px;padding:8px 16px 0;align-items:center;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0 10px 0 0"><b style="font-size:13px">Fila:</b>'+(_fila.trava ? '<select disabled style="margin:0;padding:5px 8px"><option>'+esc(agNome(_fila.trava))+'</option></select> <small title="Login ligado a este médico">🔒</small>' : '<select onchange="_fila.med=this.value;_fila.sel=null;filaDesenhar()" style="margin:0;padding:5px 8px"><option value="">Todos os médicos</option>'+[...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].map(id=>'<option value="'+id+'"'+(_fila.med===id?' selected':'')+'>'+esc(agNome(id))+'</option>').join('')+'</select>')+'</label>'+[['agenda','Agenda'],['fila','Fila de espera'],['atendidos','Atendidos']].map(([k,r])=>
-      '<button class="bt mini '+(_fila.aba===k?'':'g')+'" onclick="_fila.aba=\''+k+'\';_fila.sel=null;filaDesenhar()">'+r+' ('+n(k)+')</button>').join('')+filaCatBts(_fila.lista.filter(a=>(!_fila.med || a.profissional_id===_fila.med) && (!_fila.soAg || !a.encaixe) && (_fila.aba==='fila' ? a.status==='chegou' && !a.atend_fim : _fila.aba==='atendidos' ? (a.status==='atendido' || !!a.atend_fim) : true)))+'</div>'+filaMedBts()+
+      '<button class="bt mini '+(_fila.aba===k?'':'g')+'" onclick="_fila.aba=\''+k+'\';_fila.sel=null;filaDesenhar()">'+r+' ('+n(k)+')</button>').join('')+filaCatBts(_fila.lista.filter(a=>(!_fila.med || a.profissional_id===_fila.med) && filaSoAgOk(a) && (_fila.aba==='fila' ? a.status==='chegou' && !a.atend_fim : _fila.aba==='atendidos' ? (a.status==='atendido' || !!a.atend_fim) : true)))+'</div>'+filaMedBts()+
     '<div style="display:flex;gap:12px;padding:10px 16px;min-height:0;flex:1">'+
       '<div id="fila-scr" style="flex:1;overflow:auto;border:1px solid var(--linha);border-radius:8px;min-height:'+(_fila.novo || _fila.bd || _fila.vai || _fila.mover ? 90 : 300)+'px">'+
       (_fila.carregando ? '<div style="padding:16px;color:var(--fraco)">Carregando…</div>' : _fila.aba==='fila' && !_fila.erro ? filaTabelaEspera() : _fila.erro ? '<div style="padding:16px;color:var(--vermelho)">'+esc(_fila.erro)+'</div>' :
@@ -7113,7 +7114,7 @@ function filaDesenhar(){
         return '<tr onclick="_fila.sel=\''+a.id+'\';filaClique()" ondblclick="_fila.sel=\''+a.id+'\';filaFicha()" style="cursor:pointer;border-top:1px solid var(--linha);'+(_fila.sel===a.id?'background:#dbeafe':'')+'">'+
           '<td style="padding:5px 8px">'+esc(agHM(a.hora)||'')+'</td><td style="padding:5px 8px">'+esc(String(p.prontuario||''))+'</td><td style="padding:5px 8px;font-weight:600">'+esc(String(a.paciente_nome||p.nome||'').toUpperCase())+filaNota(a)+'</td><td style="padding:5px 8px;min-width:190px">'+filaVaiHtml(a)+'</td>'+
           '<td style="padding:5px 8px">'+esc(filaConv(a))+'</td><td style="padding:5px 8px">'+(i===''?'':i)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(p.celular||a.telefone||p.telefone||'')+'</td>'+
-          '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+filaFimBt(a)+'</td><td style="padding:5px 8px">'+filaRec(a)+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 10) : ''); }).join('')
+          '<td style="padding:5px 8px">'+esc(agNome(a.profissional_id))+'</td><td style="padding:5px 8px">'+filaStatusBadge(a)+filaMarcPor(a)+(a.status==='chegou'&&a.chegou_em&&!a.atend_inicio?' <small style="color:var(--fraco)">'+filaHM(a.chegou_em)+'</small>':'')+filaFimBt(a)+'</td><td style="padding:5px 8px">'+filaRec(a)+'</td></tr>'+(_fila.sel===a.id ? filaAcao(a, 10) : ''); }).join('')
         : '<tr><td colspan="10" style="padding:14px;color:var(--fraco)">'+(b0 ? (_fila.soAg ? 'Não está na agenda de hoje. Para procurar em todos os pacientes, desligue o 📅 Só agenda.' : 'Não está na lista de hoje.') : 'Nenhum paciente ')+(b0 ? '' : _fila.aba==='fila'?'na fila de espera':_fila.aba==='atendidos'?'atendido ainda':'marcado para hoje')+(b0 ? '' : '.')+'</td></tr>')+'</tbody></table>')+
       '</div>'+
       '<div style="width:190px;display:flex;flex-direction:column;gap:6px"><b style="font-size:12.5px;color:var(--fraco)">Filtro · Convênio</b>'+
@@ -7188,7 +7189,11 @@ function filaCat(a){ if(!a) return 'cons'; if(agAdm(a)) return 'cons';
   return 'cons'; }
 function filaCatOk(a){ return !_filaCat || filaCat(a)===_filaCat; }
 /* v441 (Renato 09/12/2026: "às vezes querem filtrar só o paciente da agenda/médico"): botões de médico (um toque) e "📅 Só agenda" (esconde os encaixes sem horário) */
-function filaOk(a){ return filaCatOk(a) && (!_fila.soAg || !a.encaixe); }
+function filaSoAgOk(a){ return !_fila.soAg || !a.encaixe || ((a.status==='agendado' || a.status==='confirmado') && !a.chegou_em); }   // v544: encaixe marcado e ainda não chegou também é "da agenda"
+/* v544: marcação feita fora da recepção (ex.: Sandra Perazzo, marcação de exames) aparece destacada para a recepção pôr na fila quando o paciente chegar */
+function filaMarcExt(a){ const q = ((_fila.quem||{})[a.criado_por]); return !!(q && q.recepcao===false && (a.status==='agendado' || a.status==='confirmado') && !a.chegou_em); }
+function filaMarcPor(a){ return filaMarcExt(a) ? '<div style="margin-top:3px;font-size:11.5px;font-weight:700;color:#7a5a00;background:#fff4cc;border:1px solid #f3d36b;border-radius:6px;padding:2px 6px;display:inline-block">📋 Marcado por '+esc(((_fila.quem||{})[a.criado_por]||{}).nome||'')+' · aguarda a recepção</div>' : ''; }
+function filaOk(a){ return filaCatOk(a) && filaSoAgOk(a); }
 function filaMedBts(){ if(_fila.trava) return ''; const ids = [...new Set(_fila.lista.map(a=>a.profissional_id).filter(Boolean))].sort((x,y)=>agNome(x).localeCompare(agNome(y))); if(ids.length<2) return '';
   const n = id => _fila.lista.filter(a=>(!id || a.profissional_id===id) && filaOk(a)).length, bt = (id, r) => '<button type="button" class="bt mini'+(_fila.med===id?'':' g')+'" style="white-space:nowrap" onclick="_fila.med=\''+id+'\';_fila.sel=null;filaDesenhar()">'+esc(r)+' ('+n(id)+')</button>';
   return '<div style="display:flex;gap:4px;padding:6px 16px 0;align-items:center;flex-wrap:wrap"><b style="font-size:12.5px;color:var(--fraco);margin-right:4px">Agenda do médico:</b>'+bt('','Todos')+ids.map(id=>bt(id, agNome(id))).join('')+'</div>'; }
@@ -7273,7 +7278,7 @@ var _fbT = null;
    onde estou agendado e já seleciona o botão"): a busca acha o paciente na lista do dia e marca sozinha a aba (Agenda / Fila de espera / Atendidos), Consultas ou
    Procedimentos, e solta o filtro de médico/convênio se ele estiver em outro. Um só paciente achado → a linha já fica selecionada. */
 function filaAutoSel(t){ const b = String(t||'').trim().toUpperCase(); if(b.length<3) return;
-  const M = _fila.lista.filter(a=>(!_fila.soAg || !a.encaixe) && (String(a.paciente_nome||(_fila.pac[a.paciente_id]||{}).nome||'').toUpperCase().indexOf(b)>=0 || String((_fila.pac[a.paciente_id]||{}).prontuario||'')===b));
+  const M = _fila.lista.filter(a=>filaSoAgOk(a) && (String(a.paciente_nome||(_fila.pac[a.paciente_id]||{}).nome||'').toUpperCase().indexOf(b)>=0 || String((_fila.pac[a.paciente_id]||{}).prontuario||'')===b));
   if(!M.length) return; const pr = a => a.status==='chegou' ? 0 : a.status==='atendido' ? 2 : 1, m = M.slice().sort((x,y)=>pr(x)-pr(y))[0];
   _fila.aba = m.status==='chegou' ? 'fila' : m.status==='atendido' ? 'atendidos' : 'agenda'; _filaCat = filaCat(m);
   if(_fila.med && m.profissional_id!==_fila.med) _fila.med = ''; if(_fila.conv && filaConv(m)!==_fila.conv) _fila.conv = '';
@@ -7337,7 +7342,8 @@ async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if
 function filaMexe(){ const ab = (S.perfil||{}).abas; return ['mestre','dono'].indexOf(papel())>=0 || (Array.isArray(ab) && ab.indexOf('idad')>=0 && ab.indexOf('idad:recepcao')>=0); }
 /* v382/v385 (Renato 08/12/2026): quem marca exame (Sandra Perazzo: área Exames com a Agenda de exames) também COLOCA na fila: qualquer paciente do dia, encaixe sem horário
    e o "O que vai fazer" escrito livre (revalidar guia, verificar prontuário, atestado de comparecimento…). Chamar, posição, observação, juntar e tirar continuam só com a recepção (v367). */
-function filaPoe(){ return filaMexe() || (!ehMedicoRestrito() && !filaSala() && podeEditar() && idadArea('exames') && idadVeTela('idadexames')); }
+/* v544 (Renato 18/12/2026: "todas as vezes que Sandra Perazzo marca não pode ir para a fila — quem coloca na fila é a recepção"): só a recepção põe na fila (a marcação de exames não). */
+function filaPoe(){ return filaMexe(); }
 function filaAcaoVer(a, cols){ const fim = a.status==='atendido' || a.atend_fim, emat = !fim && a.atend_inicio, esp = !fim && !emat && a.status==='chegou', med = ehMedicoRestrito();
   return '<tr id="fila-acao"><td colspan="'+(cols||8)+'" style="padding:10px 12px;background:#eefbf6;border-bottom:3px solid #13b981;white-space:normal"><div style="position:sticky;left:12px;width:'+(((document.getElementById('fila-scr')||{}).clientWidth||840)-30)+'px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+(fim ? 'Já atendido' : emat ? 'Em atendimento desde '+filaHM(a.atend_inicio) : esp ? 'Aguardando desde '+filaHM(a.chegou_em) : filaStatus(a)[0])+'</b>'+
     (fim ? filaReabrirBt(a) : '')+(esp && med ? '<button type="button" class="bt" style="padding:12px 18px" onclick="filaChamar(_fila.sel)">Chamar</button>' : '')+(!fim && !emat && !esp && filaPoe() ? '<button type="button" class="bt" style="font-size:18px;padding:13px 24px" onclick="this.disabled=true;filaNaFila()">Colocar na fila de espera</button>' : '')+'<button type="button" class="bt g" style="padding:12px 16px" onclick="filaFicha()">'+(med?'Abrir prontuário':'Abrir ficha')+'</button></div></td></tr>'; }
