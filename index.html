@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v473">
-<meta name="rf-afeta" content="nafs">
+<meta name="rf-versao" content="v474">
+<meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="2026-12-11">
 <meta name="rf-cliente" content="Vinicius">
 
@@ -326,7 +326,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v473',
+  versao : 'v474',
   data   : '11/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7619,7 +7619,7 @@ function telaIdadJoana(){
   const P = S.jna.pend, pend = P.filter(p=>p.status==='pendente'), hj = new Date(Date.now()-3600e3).toISOString(), nh = S.jna.log.filter(l=>l.quando>=hj).length, ativo = S.jna.ac.some(a=>a.ativo);
   h += '<div class="card"><div class="kpis">'+kpi('Esperando sua aprovação', '<span style="color:'+(pend.length?'#d97706':'var(--verde)')+'">'+pend.length+'</span>')+kpi('Chamadas na última hora', nh+' de 60')+
     kpi('Acesso da Joana', ativo ? '<span style="color:var(--verde)">ligado</span>' : '<span style="color:var(--vermelho)">desligado</span>')+kpi('Aprovadas', P.filter(p=>p.status==='aprovado').length)+'</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+['pend','hist','log','como'].map(k=>'<button class="bt '+(S.jna.aba===k?'':'g ')+'mini" onclick="S.jna.aba=\''+k+'\';render()">'+({pend:'⏳ Para aprovar',hist:'📜 Histórico',log:'🛡 Registro de chamadas',como:'🔌 Como conectar'})[k]+'</button>').join('')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+['pend','hist','log','equipe','como'].map(k=>'<button class="bt '+(S.jna.aba===k?'':'g ')+'mini" onclick="S.jna.aba=\''+k+'\';render()">'+({pend:'⏳ Para aprovar',hist:'📜 Histórico',log:'🛡 Registro de chamadas',equipe:'👥 Equipe do Estúdio',como:'🔌 Como conectar'})[k]+'</button>').join('')+
     '<span style="flex:1"></span>'+S.jna.ac.map(a=>'<button class="bt g mini" style="color:'+(a.ativo?'var(--vermelho)':'var(--verde)')+'" onclick="jnaLigar(\''+a.user_id+'\','+(!a.ativo)+')">'+(a.ativo?'⏻ Desligar a Joana':'⏻ Ligar a Joana')+'</button>').join('')+
     '<button class="bt g mini" onclick="S.jna.pend=null;render()">⟳</button></div></div>';
   const lin = (p, botoes) => '<tr><td>'+new Date(p.criado_em).toLocaleString('pt-BR').slice(0,17)+'</td><td><b>'+esc(p.resumo)+'</b>'+
@@ -7635,6 +7635,7 @@ function telaIdadJoana(){
     (P.filter(p=>p.status!=='pendente').map(p=>lin(p,false)).join('') || '<tr><td colspan="4" class="vazio">Nada decidido ainda.</td></tr>')+'</tbody></table></div>';
   else if(S.jna.aba==='log') h += '<div class="card" style="overflow-x:auto"><table class="tab" style="min-width:760px"><thead><tr><th>Quando</th><th>Ferramenta</th><th>Pedido</th><th>Resultado</th><th>Tempo</th></tr></thead><tbody>'+
     (S.jna.log.map(l=>'<tr><td>'+new Date(l.quando).toLocaleString('pt-BR').slice(0,19)+'</td><td><b>'+esc(l.ferramenta)+'</b></td><td><small>'+esc(JSON.stringify(l.args||{})).slice(0,140)+'</small></td><td>'+(l.ok?'<span style="color:var(--verde)">ok</span>':'<span style="color:var(--vermelho)">'+esc(l.erro||'erro')+'</span>')+'</td><td>'+(l.ms||0)+' ms</td></tr>').join('') || '<tr><td colspan="5" class="vazio">A Joana ainda não chamou o MR.</td></tr>')+'</tbody></table></div>';
+  else if(S.jna.aba==='equipe') h += jnaEquipeHtml();
   else h += '<div class="card" style="line-height:1.6;font-size:14px"><b>Conectar a Joana (ChatGPT)</b><ol style="margin:6px 0 0 18px;padding:0">'+
     '<li>No ChatGPT pelo navegador: <b>Configurações › Aplicativos e conectores (ou Plugins) › Adicionar › servidor MCP personalizado</b>.</li>'+
     '<li>Nome: <b>Sistema MR</b> (diferente do "Estúdio Oficial" da RF). URL: <code style="background:#f1f5f9;padding:2px 6px;border-radius:6px">'+JNA_URL+'</code> <button class="bt g mini" onclick="navigator.clipboard.writeText(JNA_URL);aviso(\'Endereço copiado.\',\'ok\')">copiar</button></li>'+
@@ -7642,6 +7643,40 @@ function telaIdadJoana(){
     '<div style="margin-top:10px"><b>O que ela pode:</b> ler resultado do mês, caixa por dia, convênios, cancelamentos, dívidas fixas, contas a pagar, pendências dos fiscais, agenda em números, desempenho e lucro por serviço; '+
     'e <b>propor</b> conta a pagar, dívida fixa, baixa de pagamento, pendência, <b>ícone de cartão</b> (aprovado, entra no cartão na hora) e <b>melhoria de tela com a imagem que ela desenhou</b> — só vale depois de você aprovar aqui (a melhoria aprovada vai para o desenvolvimento, que manda a prévia antes de publicar). Nome, CPF e ficha de paciente <b>nunca</b> saem pelo MCP. Limite de 60 chamadas por hora.</div></div>';
   return h; }
+/* v474 (Renato 11/12/2026: "painel de acompanhamento dos oito desenvolvedores do Solutions Estúdio — dados reais; sem dado, 'Sem informação disponível'"):
+   PRÉVIA para aprovação. O MR só registra a atividade da Joana (mcp_log e mcp_pendentes); dos outros sete não há nenhum registro neste sistema,
+   então os campos deles mostram "Sem informação disponível" (nada é inventado). Quando existir uma fonte real, é só preencher o item na lista EQUIPE_ESTUDIO. */
+const EQUIPE_ESTUDIO = [ { fonte:'joana', nome:'Joana', resp:'Assistente de IA (ChatGPT) ligada ao MR: lê os números e propõe contas, pendências, ícones e melhorias de tela' },
+  {}, {}, {}, {}, {}, {}, {} ];
+function eqTempo(ms){ const m = Math.max(0, Math.floor(ms/60000)); if(m<1) return 'menos de 1 minuto'; if(m<60) return m+' min';
+  const h = Math.floor(m/60); if(h<24) return h+' h '+(m%60)+' min'; const d = Math.floor(h/24); return d+(d===1?' dia':' dias')+' '+(h%24)+' h'; }
+function jnaEquipeHtml(){
+  const SEM = '<span style="color:var(--fraco)">Sem informação disponível</span>';
+  const lg = S.jna.log||[], P = S.jna.pend||[], agora = Date.now();
+  const lin = (r, v) => '<div style="padding:6px 0;border-top:1px solid var(--linha2);font-size:13px;line-height:1.4"><div style="font-size:11px;font-weight:700;color:var(--fraco);text-transform:uppercase;letter-spacing:.3px">'+r+'</div>'+v+'</div>';
+  const card = (d, i) => {
+    let nome = SEM, resp = SEM, atv = SEM, ult = SEM, pen = SEM, con = SEM, imp = SEM, sem = SEM;
+    if(d.fonte==='joana'){
+      nome = '<b>'+esc(d.nome)+'</b>'; resp = esc(d.resp);
+      const u = lg.reduce((a,l)=> !a || l.quando>a.quando ? l : a, null);
+      if(u){ const t = new Date(u.quando).getTime();
+        atv = 'Última ação registrada: <b>'+esc(u.ferramenta)+'</b>'+(u.ok?'':' <span style="color:var(--vermelho)">(com erro)</span>');
+        ult = new Date(t).toLocaleString('pt-BR').slice(0,17); sem = '<b>'+eqTempo(agora-t)+'</b>'; }
+      else { atv = 'Nenhuma chamada registrada ainda'; }
+      const np = P.filter(p=>p.status==='pendente').length, nc = P.filter(p=>p.status==='aprovado').length;
+      pen = '<b style="color:'+(np?'#d97706':'var(--verde)')+'">'+np+'</b> <small style="color:var(--fraco)">proposta(s) esperando sua aprovação</small>';
+      con = '<b style="color:var(--verde)">'+nc+'</b> <small style="color:var(--fraco)">proposta(s) aprovada(s)</small>';
+      const h24 = new Date(agora-86400e3).toISOString(), er = lg.filter(l=>!l.ok && l.quando>=h24), pe = P.filter(p=>p.status==='erro').length, off = S.jna.ac.length>0 && !S.jna.ac.some(a=>a.ativo), im = [];
+      if(off) im.push('Acesso da Joana desligado');
+      if(er.length) im.push(er.length+' chamada(s) com erro nas últimas 24 h'+(er[0].erro ? ': '+esc(String(er[0].erro).slice(0,90)) : ''));
+      if(pe) im.push(pe+' proposta(s) que deu(ram) erro ao aplicar');
+      imp = im.length ? '<span style="color:var(--vermelho)">'+im.join('<br>')+'</span>' : '<span style="color:var(--verde)">Nenhum impedimento registrado</span>';
+    }
+    return '<div class="card" style="margin:0"><div style="font-size:11px;font-weight:800;color:var(--ouro);margin-bottom:4px">DESENVOLVEDOR '+(i+1)+' DE 8</div>'+
+      '<div style="font-size:15px">'+nome+'</div><div style="font-size:12.5px;margin:2px 0 6px">'+resp+'</div>'+
+      lin('Atividade atual', atv)+lin('Horário da última atividade', ult)+lin('Demandas pendentes', pen)+lin('Demandas concluídas', con)+lin('Impedimentos', imp)+lin('Tempo sem atividade', sem)+'</div>'; };
+  return '<div class="card" style="font-size:13px;line-height:1.5;background:var(--av-bg);border-color:var(--av-bd);color:var(--av-tx)"><b>Prévia para aprovação.</b> Mostra só o que o MR realmente registra. Onde não há registro, aparece “Sem informação disponível”. Nada foi publicado para a equipe.</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">'+EQUIPE_ESTUDIO.map(card).join('')+'</div>'; }
 /* v338 (Renato 06/12: "a Joana faz as imagens e eu aprovo"): propostas de MELHORIA DE TELA (propor_melhoria) com a imagem que ela desenhou.
    Aprovar não muda o sistema: vai para a fila do desenvolvimento (implementa → prévia → publica com o OK do Renato). */
 S.jna.img = S.jna.img || {};
