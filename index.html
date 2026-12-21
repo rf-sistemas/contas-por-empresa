@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v545">
-<meta name="rf-base" content="v544">
+<meta name="rf-versao" content="v546">
+<meta name="rf-base" content="v545">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="21/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v545',
+  versao : 'v546',
   data   : '21/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6410,12 +6410,12 @@ async function osCrmDigitado(v){ const e = _osEd, crm = String(v||'').replace(/\
   const p = S.tiss.profs.find(x=>String(x.numero||'').replace(/\D/g,'')===crm && (x.conselho||'06')==='06');   // v469: o número digitado é CRM; psicólogo (CRP) etc. se escolhe pelo nome
   let nome = null;
   if(p){ e.profId = p.id; e.medTxt = ''; nome = p.nome; osProfMudou(); }
-  else { try{ const r = await sb.from('idad_medicos_sol').select('nome,uf').eq('crm', crm).limit(1); if(!r.error && r.data && r.data[0]) nome = r.data[0].nome; }catch(er){}
+  else { try{ const r = await sb.from('idad_medicos_sol').select('nome,uf').eq('crm', crm.replace(/^0+/,'')).limit(1); if(!r.error && r.data && r.data[0]) nome = r.data[0].nome; }catch(er){}
     osExecGuarda(e); e.profId = ''; if(nome) e.medTxt = nome; }
   const a = document.getElementById('os-f-crm'), b = document.getElementById('os-f-med'); if(a) a.value = crm;
   if(b){ b.value = p ? p.nome : (nome || e.medTxt || ''); if(!nome && !p){ b.focus(); aviso('CRM '+crm+' sem cadastro — digite o nome do médico; ele fica gravado para as próximas vezes.'); } } }
 async function osMedSolGuardar(e){ const crm = String(e.medCrm||'').replace(/\D/g,''), nome = String(e.medTxt||'').trim(); if(!crm || !nome || e.profId) return;
-  try{ await sb.from('idad_medicos_sol').upsert({ crm, uf:'BA', nome:nome.toUpperCase() }, { onConflict:'crm,uf', ignoreDuplicates:true }); }catch(er){} }
+  try{ await sb.rpc('medico_sol_salvar', { p_crm:crm.replace(/^0+/,''), p_uf:'BA', p_nome:nome.toUpperCase(), p_corrige:false }); }catch(er){} }   // v546: pela RPC (o upsert direto era recusado pelo banco)
 /* v464 (Renato 10/12/2026: "médico de fora tem que deixar imprimir a guia"): ao trocar o Méd. por um médico de fora, o médico do IDAD que estava na OS
    passa para as linhas dos itens (executante) — antes a linha só mostrava o nome dele como "o da OS" e, ao gravar/imprimir, pedia o médico de novo. */
 function osExecGuarda(e){ const ant = e.profId || e.execAg; if(ant) (e.itens||[]).forEach(x=>{ if(x.itemId && !x.profId) x.profId = ant; }); }
@@ -15175,7 +15175,7 @@ function hmProfs(){ const ids = new Set((S.ag.gdia||[]).map(g=>g.profissional_id
 function hmModal(){
   const E = S.hm, p = S.tiss.profs.find(x=>x.id===E.pid);
   const sel = '<select onchange="hmTrocar(this.value)" style="margin:0;min-width:240px"><option value="">— escolha o médico —</option>'+hmProfs().map(x=>'<option value="'+x.id+'"'+(x.id===E.pid?' selected':'')+'>'+esc(agApelido(x))+(x.ativo?'':' (inativo)')+'</option>').join('')+'</select>';
-  let h = '<h2>⚙ Horários dos médicos</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>Médico:</b>'+sel+'<button class="bt g mini" onclick="hmNovoMed()">+ Médico novo</button></div>';
+  let h = '<h2>⚙ Horários dos médicos</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>Médico:</b>'+sel+'<button class="bt g mini" onclick="hmNovoMed()">+ Médico novo</button><button class="bt g mini" onclick="msAbrir()">+ Médico solicitante (de fora)</button></div>';
   if(E.novo) return abrirModal(h+hmNovoHtml());
   if(!p) return abrirModal(h+'<div class="vazio">Escolha o médico ou cadastre um médico novo.</div><div style="text-align:right"><button class="bt g" onclick="fecharModal()">Fechar</button></div>');
   h += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--fraco);margin-bottom:8px"><span>'+esc(p.nome)+' · '+conSigla(p.conselho)+' '+esc(p.numero||'—')+(p.especialidade?' · '+esc(p.especialidade):'')+'</span>'+
@@ -15286,6 +15286,35 @@ function hmMostraFora(l, tit){
     '<tr><td>'+dataBR(a.data)+'</td><td>'+agHM(a.hora)+'</td><td>'+esc(a.paciente_nome)+'</td><td><button class="bt mini" onclick="fecharModal();agIrDia(\''+a.data+'\')">Abrir o dia</button></td></tr>').join('')+
     '</tbody></table><div style="text-align:right;margin-top:8px"><button class="bt g" onclick="hmModal()">Voltar aos horários</button> <button class="bt" onclick="fecharModal()">Fechar</button></div>');
 }
+
+/* v546 (Renato 21/12/2026: "ela quer cadastrar esse médico em nosso banco como solicitante"): cadastro dos médicos SOLICITANTES de fora (idad_medicos_sol).
+   São os que pedem o exame mas não atendem no IDAD. Ao digitar o CRM na OS, o nome aparece sozinho. Grava pela RPC medico_sol_salvar (corrige também a gravação pela OS,
+   que era recusada pelo banco). Em 21/12 a tabela estava vazia: foram carregados os 13.016 médicos do Smart (smart_psv). */
+let _ms = null;
+function msAbrir(){ if(!hmPode()) return aviso('Só quem tem permissão de edição cadastra médico.','erro'); _ms = { busca:'', res:[], buscando:false, novo:{ crm:'', uf:'BA', nome:'' }, ed:null }; msModal(); }
+var _msT = null;
+function msBuscar(v){ _ms.busca = v; clearTimeout(_msT); _msT = setTimeout(async ()=>{ const t = String(v||'').trim().toUpperCase(); if(t.length<3){ _ms.res = []; return msLista(); }
+  const dg = t.replace(/\D/g,''), q = dg && dg.length===t.replace(/\s/g,'').length ? sb.from('idad_medicos_sol').select('crm,uf,nome,origem').eq('crm', dg.replace(/^0+/,'')) : sb.from('idad_medicos_sol').select('crm,uf,nome,origem').ilike('nome', '%'+t.replace(/[%_]/g,'')+'%').order('nome').limit(30);
+  const r = await q; if(_ms.busca!==v) return; _ms.res = r.data||[]; _ms.er = !!r.error; msLista(); }, 300); }
+function msLista(){ const e = document.getElementById('ms-res'); if(!e) return; const t = String(_ms.busca||'').trim();
+  e.innerHTML = _ms.er ? '<div style="padding:8px;color:#b91c1c;font-weight:700">A busca não respondeu. Digite de novo.</div>' : _ms.res.length ? _ms.res.map(m=>'<div style="display:flex;gap:8px;align-items:center;padding:7px 8px;border-top:1px solid var(--linha);font-size:14px"><span style="flex:1"><b>'+esc(m.nome)+'</b> · CRM '+esc(m.crm)+'/'+esc(m.uf)+'</span><button class="bt g mini" onclick="msEditar(\''+esc(m.crm)+'\',\''+esc(m.uf)+'\')">Corrigir</button></div>').join('') :
+    t.length>=3 ? '<div style="padding:8px;color:var(--fraco)">Nenhum médico encontrado. Cadastre abaixo.</div>' : ''; }
+function msEditar(crm, uf){ const m = _ms.res.find(x=>x.crm===crm && x.uf===uf); if(!m) return; _ms.novo = { crm:m.crm, uf:m.uf, nome:m.nome }; _ms.ed = true; msModal(); }
+function msModal(){ const N = _ms.novo;
+  abrirModal('<h2>👨‍⚕️ Médicos solicitantes (de fora)</h2><div style="font-size:13px;color:var(--fraco);margin-bottom:8px">Médico que pede o exame mas não atende no IDAD. Depois de cadastrado, ao digitar o CRM na OS o nome aparece sozinho.</div>'+
+    '<div class="card" style="padding:10px"><b>Procurar</b><input placeholder="CRM ou nome do médico" value="'+esc(_ms.busca)+'" oninput="msBuscar(this.value)" style="margin:6px 0 4px;width:100%"><div id="ms-res" style="max-height:220px;overflow:auto"></div></div>'+
+    '<div class="card" style="padding:10px"><b>'+(_ms.ed?'Corrigir médico solicitante':'Cadastrar médico solicitante')+'</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+
+      '<label style="min-width:150px">CRM<input value="'+esc(N.crm)+'" inputmode="numeric" oninput="_ms.novo.crm=this.value"'+(_ms.ed?' disabled':'')+' placeholder="só o número"></label>'+
+      '<label style="min-width:90px">UF<select onchange="_ms.novo.uf=this.value"'+(_ms.ed?' disabled':'')+'>'+UFS.map(u=>'<option'+(u===N.uf?' selected':'')+'>'+u+'</option>').join('')+'</select></label>'+
+      '<label style="flex:1;min-width:260px">Nome completo<input value="'+esc(N.nome)+'" oninput="_ms.novo.nome=this.value" placeholder="como no conselho"></label></div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">'+(_ms.ed?'<button class="bt g" onclick="_ms.ed=null;_ms.novo={crm:\'\',uf:\'BA\',nome:\'\'};msModal()">Cadastrar outro</button>':'')+'<button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt" onclick="msSalvar()">'+(_ms.ed?'Salvar correção':'Salvar médico solicitante')+'</button></div></div>');
+  msLista(); }
+async function msSalvar(){ const N = _ms.novo, crm = soDig(N.crm).replace(/^0+/,''), nome = String(N.nome||'').trim().replace(/\s+/g,' ').toUpperCase();
+  if(!crm) return aviso('Informe o CRM.','erro'); if(nome.split(' ').length<2) return aviso('Informe o nome completo do médico.','erro');
+  if(S.tiss.profs.some(p=>soDig(p.numero)===crm && (p.conselho||'06')==='06')) return aviso('CRM '+crm+' é de um médico do IDAD — ele já serve como solicitante.','erro');
+  const r = await sb.rpc('medico_sol_salvar', { p_crm:crm, p_uf:N.uf||'BA', p_nome:nome, p_corrige:!!_ms.ed });
+  if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
+  aviso('✔ '+nome+' (CRM '+crm+'/'+(N.uf||'BA')+') '+(_ms.ed?'corrigido.':'cadastrado como solicitante.'),'ok'); _ms.ed = null; _ms.novo = { crm:'', uf:'BA', nome:'' }; _ms.busca = crm; msModal(); msBuscar(crm); }
 /* médico novo */
 /* v469 (Renato 10/12/2026: "para psicóloga não é CRM, é CRP; como isso está no Smart"): no Smart cada profissional tem o seu conselho (psv_conselho: CRM, CRP, CRN, COREN, CRFA…).
    Tabela TISS 26 (conselho profissional): o código vai na guia (campos 16 e 52) e a sigla aparece na tela e nas assinaturas. */
