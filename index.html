@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v547">
-<meta name="rf-base" content="v546">
+<meta name="rf-versao" content="v548">
+<meta name="rf-base" content="v547">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="21/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v547',
+  versao : 'v548',
   data   : '21/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -15839,18 +15839,20 @@ async function rsmCaixaDia(F){
     const k = rsmFormaCx(x.forma), b = +x.bruto||0, l = x.liquido!=null ? +x.liquido : b;
     // v475: divisão médico / IDAD do particular (pagamento já cobrado em partes usa a parte; senão a regra do item — consulta 70/30, exame 40/60)
     const nf = rsmEhNafs(a);
-    let pm = null, pi = 0; if(nf) pm = b; else if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0;
+    let pm = null, pi = 0, pr = null; if(nf) pm = b; else if(x.parte==='medico') pm = b; else if(x.parte==='idad') pm = 0;
     else if(a && a.pagamento==='convenio') pm = b;   // v534 (Renato 16/12/2026): coparticipação é sempre do médico, sem dividir com o IDAD e sem imposto
-    else { const R = rsmRep(dv, a, k==='pix' || k==='dinheiro'); if(R){ pm = rc2(b*R.med/R.tot); pi = rc2(b*R.im/R.tot); } else { const d = a && a.pagamento!=='convenio' && divAg(a); if(d && d.tot>0) pm = rc2(b*d.med/d.tot); } }
+    else { const R = rsmRep(dv, a, k==='pix' || k==='dinheiro'); if(R){ pr = b*R.med/R.tot; pm = rc2(pr); pi = rc2(b*R.im/R.tot); } else { const d = a && a.pagamento!=='convenio' && divAg(a); if(d && d.tot>0){ pr = b*d.med/d.tot; pm = rc2(pr); } } }
     (formas[k] = formas[k] || []).push({ 'Imposto': pm==null ? null : pi, 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm-pi), _profId: a ? a.profissional_id : null, _nafs:nf, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': nf ? 'NAFS (anestesia)' : a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') });
-    if(!nf && !x.parte && a && a.pagamento!=='convenio' && pm!=null){ const L = formas[k]; (grpCx[a.id] = grpCx[a.id] || []).push({ o:L[L.length-1], k, b, pi }); } });
+    if(!nf && !x.parte && a && a.pagamento!=='convenio' && pm!=null){ const L = formas[k]; (grpCx[a.id] = grpCx[a.id] || []).push({ o:L[L.length-1], k, b, pi, pr }); } });
   /* v539 (Renato 17/12/2026: "nos casos que temos pagamento em espécie e outra forma de pagamento, o valor de espécie sempre vai para o médico"):
      a parte do médico no atendimento continua a mesma (Regras de repasse), mas é paga PRIMEIRO pelo dinheiro; o que faltar vem do Pix, depois débito e crédito.
      O IDAD fica com o resto de cada pagamento. Só muda quando há dinheiro junto com outra forma. */
   { const ORD = { dinheiro:0, pix:1, debito:2, credito:3 };
     Object.keys(grpCx).forEach(id=>{ const G = grpCx[id]; if(!G.some(g=>g.k==='dinheiro') || !G.some(g=>g.k!=='dinheiro')) return;
-      let resta = rc2(G.reduce((t,g)=>t+(+g.o['Parte médico']||0),0));
+      /* v548 (Renato 21/12/2026: "essa divisão tem algo errado" — OS 813: R$ 600 em dinheiro saía médico R$ 250,02 / IDAD R$ 349,98):
+         a parte do médico do atendimento passa a ser somada SEM arredondar cada parcela (antes 6 parcelas do cartão × R$ 29,17 sobravam R$ 0,02). */
+      let resta = rc2(G.reduce((t,g)=>t+(g.pr!=null ? g.pr : (+g.o['Parte médico']||0)),0));
       G.slice().sort((x,y)=>((ORD[x.k]!=null?ORD[x.k]:4)-(ORD[y.k]!=null?ORD[y.k]:4))).forEach(g=>{ const m = rc2(Math.max(0, Math.min(rc2(g.b-g.pi), resta))); resta = rc2(resta-m); g.o['Parte médico'] = m; g.o['Parte IDAD'] = rc2(g.b-m-g.pi); }); }); }
   const planos = {}, semRec = [];
   ag.filter(a=>['chegou','atendido'].indexOf(a.status)>=0).forEach(a=>{
