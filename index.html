@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v548">
-<meta name="rf-base" content="v547">
+<meta name="rf-versao" content="v549">
+<meta name="rf-base" content="v548">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="21/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v548',
+  versao : 'v549',
   data   : '21/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7187,7 +7187,9 @@ function filaCat(a){ if(!a) return 'cons'; if(agAdm(a)) return 'cons';
   if(its.length) return its.every(i=>!tissEhCons(i)) ? 'proc' : 'cons';
   if(t && FILA_EXAME_RX.test(t) && !/SOLICIT|GUIA|REVALID|PEDIDO|RESULTADO|RECEITA|ATESTADO|APAC/.test(t)) return 'proc';
   return 'cons'; }
-function filaCatOk(a){ return !_filaCat || filaCat(a)===_filaCat; }
+/* v549 (Renato 21/12/2026: "tem que aparecer para o médico independente se o médico só atende no dia consulta ou exame ... é uma revalidação"):
+   revalidar guia / sem cobrança (ADMIDAD) aparece em 🩺 Consultas, 🔬 Procedimentos e Todos — antes contava só como consulta e sumia no botão Procedimentos. */
+function filaCatOk(a){ return !_filaCat || agAdm(a) || filaCat(a)===_filaCat; }
 /* v441 (Renato 09/12/2026: "às vezes querem filtrar só o paciente da agenda/médico"): botões de médico (um toque) e "📅 Só agenda" (esconde os encaixes sem horário) */
 function filaSoAgOk(a){ return !_fila.soAg || !a.encaixe || ((a.status==='agendado' || a.status==='confirmado') && !a.chegou_em); }   // v544: encaixe marcado e ainda não chegou também é "da agenda"
 /* v544: marcação feita fora da recepção (ex.: Sandra Perazzo, marcação de exames) aparece destacada para a recepção pôr na fila quando o paciente chegar */
@@ -7199,7 +7201,7 @@ function filaMedBts(){ if(_fila.trava) return ''; const ids = [...new Set(_fila.
   const n = id => _fila.lista.filter(a=>(!id || a.profissional_id===id) && filaOk(a)).length, bt = (id, r) => '<button type="button" class="bt mini'+(_fila.med===id?'':' g')+'" style="white-space:nowrap" onclick="_fila.med=\''+id+'\';_fila.sel=null;filaDesenhar()">'+esc(r)+' ('+n(id)+')</button>';
   return '<div style="display:flex;gap:4px;padding:6px 16px 0;align-items:center;flex-wrap:wrap"><b style="font-size:12.5px;color:var(--fraco);margin-right:4px">Agenda do médico:</b>'+bt('','Todos')+ids.map(id=>bt(id, agNome(id))).join('')+'</div>'; }
 function filaCatSet(c, cm){ _filaCat = c; try{ localStorage.setItem('cpe_fila_cat', c); }catch(e){} if(cm) render(); else { _fila.sel = null; filaDesenhar(); } }
-function filaCatBts(L, cm){ const n = c => L.filter(a=>!c || filaCat(a)===c).length, bt = (c, r, cor) => '<button type="button" class="bt mini'+(_filaCat===c?'':' g')+'" style="'+(_filaCat===c?'background:'+cor+';border-color:'+cor+';':'color:'+cor+';')+'font-weight:800" onclick="filaCatSet(\''+c+'\','+(cm?1:0)+')">'+r+' ('+n(c)+')</button>';
+function filaCatBts(L, cm){ const n = c => L.filter(a=>!c || agAdm(a) || filaCat(a)===c).length, bt = (c, r, cor) => '<button type="button" class="bt mini'+(_filaCat===c?'':' g')+'" style="'+(_filaCat===c?'background:'+cor+';border-color:'+cor+';':'color:'+cor+';')+'font-weight:800" onclick="filaCatSet(\''+c+'\','+(cm?1:0)+')">'+r+' ('+n(c)+')</button>';
   return '<span style="display:inline-flex;gap:4px;align-items:center;margin-left:'+(cm?'0':'14px')+';padding:3px 6px;border:1px dashed #94a3b8;border-radius:10px">'+bt('cons','🩺 Consultas','#0a6cf0')+bt('proc','🔬 Procedimentos','#7c3aed')+bt('','Todos','#475569')+'</span>'; }
 function filaEsperando(med, foraId){ return _fila.lista.filter(x=>x.status==='chegou' && !x.atend_inicio && x.id!==foraId && (!med || x.profissional_id===med)).sort(filaCmp); }
 function filaOrdemAntes(med, antesId, foraId){ const L = filaEsperando(med, foraId), i = L.findIndex(x=>x.id===antesId); if(i<0) return null;
