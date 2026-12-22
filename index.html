@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v551">
-<meta name="rf-base" content="v550">
+<meta name="rf-versao" content="v552">
+<meta name="rf-base" content="v551">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v551',
+  versao : 'v552',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6329,6 +6329,7 @@ function pacOsHtml(id){
       (osCopartDe(e) && !e.pago ? '<button class="bt" onclick="osCopart()" title="Valor fixo que o paciente paga na recepção (coparticipação), como no Smart. A guia TISS sai com a consulta menos a coparticipação.">💰 Cobrar coparticipação '+brl(osCopartDe(e))+'</button>' : '')+   // v524
       ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) && !(e.conv==='pp:'+cortId() && !e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
       (e.pago ? '<button class="bt g" onclick="rcbAbrir(\''+e.id+'\')">🧾 Recibo</button>' : '')+
+      (e.pago && e.id && !ro && pgcPode(e) ? '<button class="bt g" style="color:#b91c1c;border-color:#fca5a5" onclick="pgcAbrir()">🚫 Cancelar procedimento / pagamento</button>' : '')+   // v552
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; if(agResta(ag)) return '<span style="align-self:center;background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;font-weight:800;border-radius:8px;padding:8px 12px">Recebido '+brl(+ag.valor_pago)+' · '+esc(ag.forma_pag||'')+' · FALTA '+brl(agResta(ag))+'</span>'; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ '+(!convBalcao(e.conv) && !convPP(e.conv) ? 'Coparticipação recebida' : 'Pago')+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
 }
@@ -6468,7 +6469,9 @@ function osCopartLinha(e){ const c = osCopartDe(e); if(!c) return ''; const ag =
   return '<tr style="background:'+(ok?'#ecfdf5':'#fff8eb')+'"><td>S</td><td style="font-weight:700;white-space:nowrap">COPARTIC</td><td style="font-weight:600;font-size:12.5px;line-height:1.2">COPARTICIPAÇÃO<div style="font-weight:400;font-size:11.5px;color:var(--fraco)">paga pelo paciente na recepção</div></td><td>1</td><td></td><td></td><td></td><td></td><td></td>'+
     '<td style="text-align:right;font-weight:800;color:#b91c1c;white-space:nowrap">−'+brl(c)+'</td><td></td><td></td><td></td>'+
     '<td style="white-space:nowrap;font-weight:700;color:'+(ok?'#047857':'#b45309')+'">'+(ok?'✔ Recebida'+(ag.forma_pag?' · '+esc(ag.forma_pag):''):'A receber')+'</td><td></td></tr>'; }
-async function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return; const it = x.itemId ? tissIt(x.itemId) : null;
+async function osItemTirar(i){ const e = _osEd, x = e.itens[i]; if(!x) return;
+  if(e.id && e.pago && x.itemId && pgcPode(e) && pgcItens(pgcAg(e.id)).some(y=>y.itemId===x.itemId)) return pgcAbrir(x.itemId);   // v552: item já pago só sai com justificativa
+  const it = x.itemId ? tissIt(x.itemId) : null;
   if(it && e.id && !confirm('Tirar da OS '+(e.os_numero||'')+':\n'+(it.codigo||'')+' · '+(it.descricao||'')+' ?')) return;
   e.itens.splice(i,1);
   if(x.itemId && !x.pacDe){ const l = e.itens.filter(y=>y.pacDe===x.itemId); if(l.length && confirm('Tirar também o pacote que entrou junto com este exame?')) e.itens = e.itens.filter(y=>y.pacDe!==x.itemId); }
@@ -6653,6 +6656,8 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
   osTrocaAuto(); osAuxAuto(); osValAuto();   // v395/v396/v397
   await osAprenderPacotes();   // v189: pacote lançado à mão junto com o exame → pergunta se é para incluir sempre
   const pp = convPP(e.conv), part = convBalcao(e.conv), tot = e.itens.reduce((s,x)=>s+tissN((+x.valor||0)*(+x.qtd||0)),0);
+  if(e.id && e.pago && (part || pp)){ const ag = pgcAg(e.id)||{}, era = pgcItens(ag).reduce((t,x)=>t+tissN((+x.valor||0)*(+x.qtd||0)),0);   // v552: OS paga não diminui de valor sem o cancelamento justificado
+    if(tot < era-0.009 && tot < (+ag.valor_pago||0)-0.009){ aviso('Esta OS já foi paga ('+brl(+ag.valor_pago)+'). Para tirar procedimento ou diminuir o valor, use Cancelar procedimento / pagamento.','erro'); return false; } }
   const os = {}; ['solicHora','urg','atend','goper','dataAut','valSenha','rn','tipoCons','tipoConsM','solProfId','valCart','hIni','hIniMan','hFim','grauPart','codProfOp','plano','origem','setor','guia','guiaPrinc','solic','cpf','cid','cidDesc','tempo','tempoUn','indClin','acidente','obsTiss','entrega','lotacao','externo','tpAtd','saida','regime','saudeOcup','cobertura','ocorrencias','itens','medTxt','medCrm','medCbo','comb'].forEach(k=>os[k]=e[k]);
   os.resp = e.resp || (S.perfil&&(S.perfil.nome||S.perfil.email)) || '';
   os.semItens = !e.itens.length;   // v457: OS gravada sem item fica sem item (não puxa de novo o procedimento da marcação)
@@ -15063,7 +15068,7 @@ async function agStatus(id, st){
    - O banco recusa cancelar agendamento do MR sem o recibo (gatilho agenda_cancel_exige_recibo); reabrir só a gestão.
    - Sai o Recibo de cancelamento (PDF) para o paciente e o responsável assinarem; tudo aparece no Fechamento do mês › Cancelamentos. */
 const CN_MOTIVOS = ['Paciente desistiu','Paciente remarcou','Paciente não pôde comparecer','Médico não pôde atender','Convênio não autorizou','Erro de cadastro ou de lançamento','Agendado em duplicidade','Outro'];
-const CN_DEST = { sem_pagamento:'Não havia pagamento', devolvido:'Devolvido ao paciente', credito:'Ficou de crédito para o próximo atendimento' };
+const CN_DEST = { sem_pagamento:'Não havia pagamento', devolvido:'Devolvido ao paciente', credito:'Ficou de crédito para o próximo atendimento', refazer:'Pagamento cancelado para receber de novo' };
 let _cn = null;
 function agCancelar(id){ const a = (S.ag.lista||[]).find(x=>x.id===id); if(!a) return;
   if(a.status==='cancelado') return aviso('Este atendimento já está cancelado.','erro');
@@ -15114,6 +15119,64 @@ async function cnSalvar(){
     cnPdf(c.data);
   }catch(e){ r._salvando = false; erro('Não cancelou: '+(e.message||e)); }
 }
+/* ===== v552 (Polyana via Renato, 22/12/2026: "às vezes o cliente muda a forma de pagamento, às vezes o próprio paciente cancela um procedimento; ela tem que ter como cancelar, mesmo que tenha que justificar"):
+   OS paga → 🚫 Cancelar procedimento / pagamento. Três caminhos, sempre com motivo + justificativa + recibo de cancelamento numerado:
+   1) um ou mais procedimentos: saem da OS e o valor é devolvido pela mesma forma em que entrou (inclusive o que ficou pago a mais);
+   2) só o pagamento: o procedimento fica e a OS volta para "Receber";
+   3) o atendimento inteiro: o cancelamento de sempre (agCancelar). Trocar só a forma continua no Recibo › Alterar / dividir.
+   O banco (idad_pag_cancelar) faz tudo de uma vez, guarda como era (receb_antes) e recusa pagamento de caixa fechado, depositado, conciliado ou conferido. */
+let _pgc = null;
+const PGC_MOT = ['Paciente desistiu do procedimento','Médico não realizou o procedimento','Material não foi usado','Lançado errado','Valor cobrado errado','Paciente mudou a forma de pagamento','Outro'];
+const pgcAg = id => (((_pacOS||{}).lista||[]).find(x=>x.id===id)) || ((S.ag||{}).lista||[]).find(x=>x.id===id);
+const pgcItens = a => (((a||{}).os||{}).itens||[]);
+function pgcPode(e){ const ab = (S.perfil||{}).abas; return podeEditar() && (convBalcao(e.conv) || convPP(e.conv)) && (['mestre','dono'].indexOf(papel())>=0 || (Array.isArray(ab) && ab.indexOf('idad:recepcao')>=0)); }
+const pgcVal = x => rc2((+x.valor||0)*(+x.qtd||1));
+async function pgcAbrir(itemId){ const e = _osEd; if(!e || !e.id) return;
+  const [g, q] = await Promise.all([sb.from('agenda').select('*').eq('id', e.id).maybeSingle(), sb.from('idad_receb').select('*').eq('agenda_id', e.id).is('cancel_id', null).order('recebido_em').order('parcela')]);
+  if(g.error || q.error || !g.data) return aviso('Não abriu: '+(((g.error||q.error)||{}).message||'atendimento não encontrado'),'erro'); const a = g.data;
+  if(!a.pago) return aviso('Esta OS não tem pagamento registrado. Pode tirar o procedimento normalmente.','erro');
+  if(!(q.data||[]).length) return aviso('Este pagamento foi feito no Smart e não pode ser cancelado por aqui.','erro');
+  const s0 = _rcb; let gs; _rcb = { L:q.data }; try{ gs = rcbGrupos(); } finally{ _rcb = s0; } gs.forEach(x=>{ x.dia = new Date((q.data.find(y=>y.id===x.ids[0])||{}).recebido_em||Date.now()).toLocaleDateString('en-CA', { timeZone:'America/Bahia' }); });
+  _pgc = { a, gs, modo:'item', sel:{}, dev:{}, motivo:'', just:'' }; if(itemId) pgcItens(a).forEach((x,i)=>{ if(x.itemId===itemId || x.pacDe===itemId) _pgc.sel[i] = true; }); pgcSugere(); pgcDes(); }
+function pgcConta(){ const r = _pgc, its = pgcItens(r.a), novo = rc2(its.reduce((t,x,i)=>t+(r.sel[i]?0:pgcVal(x)),0)), pago = +r.a.valor_pago||0, canc = rc2(its.reduce((t,x,i)=>t+(r.sel[i]?pgcVal(x):0),0));
+  return { its, novo, pago, canc, sobra: Math.max(0, rc2(pago-novo)), dev: rc2(Object.values(r.dev).reduce((t,v)=>t+(+v||0),0)), todos: its.length>0 && its.every((x,i)=>r.sel[i]) }; }
+function pgcSugere(){ const r = _pgc; let f = pgcConta().sobra; r.dev = {}; if(!(f>0)) return; const ex = r.gs.find(g=>!g.trava && Math.abs(g.tot-f)<0.01);   // a forma com o valor exato primeiro; depois cartão, Pix e dinheiro
+  (ex ? [ex] : r.gs.filter(g=>!g.trava).sort((x,y)=>(/Cart/.test(y.forma)-/Cart/.test(x.forma)) || ((y.forma==='Pix')-(x.forma==='Pix')))).forEach(g=>{ if(f<=0) return; const v = Math.min(f, g.tot); r.dev[g.k] = rc2(v); f = rc2(f-v); }); }
+function pgcGrava(){ const m = document.getElementById('pgc-mot'), j = document.getElementById('pgc-just'); if(m) _pgc.motivo = m.value; if(j) _pgc.just = j.value; }
+function pgcSet(f){ pgcGrava(); f(_pgc); pgcDes(); }
+function pgcDes(){ const r = _pgc, a = r.a, C = pgcConta();
+  const op = (k,t,d) => '<button type="button" class="bt'+(r.modo===k?'':' g')+'" style="flex:1;min-width:190px;text-align:left;padding:11px 13px" onclick="pgcSet(r=>{r.modo=\''+k+'\'})"><b>'+t+'</b><span style="display:block;font-size:12.5px;font-weight:500;opacity:.9">'+d+'</span></button>';
+  const cx = (t,h) => '<div style="border:1px solid var(--linha);border-radius:10px;padding:10px 12px;margin-top:10px"><b style="font-size:14px">'+t+'</b>'+h+'</div>', gt = g => (RC_IC[g.forma]||'•')+' '+esc(g.forma)+(g.bandeira?' '+esc(g.bandeira):'')+(g.forma==='Cartão de crédito'?' '+g.parcelas+'x':'')+(g.parte?' ('+esc(DIV_N[g.parte]||g.parte)+')':'');
+  let h = '<style>.modal{max-width:760px}</style><h2 style="margin:0 0 2px">Cancelar procedimento ou pagamento</h2><div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome||'')+'</b> · OS '+esc(String(a.os_numero||''))+' · '+dataBR(a.data)+' · pago <b>'+brl(C.pago)+'</b></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+op('item','Um procedimento','Sai da OS e o valor é devolvido')+op('pagamento','Só o pagamento','O procedimento fica, para receber de novo')+op('tudo','O atendimento inteiro','Paciente não vai fazer nada')+'</div>';
+  if(r.modo==='tudo') h += cx('Cancelar o atendimento inteiro','<div style="font-size:14px;margin:6px 0">Abre o cancelamento com recibo, que já existe: motivo, justificativa e o que foi feito com o dinheiro.</div>');
+  if(r.modo==='item'){
+    h += cx('Qual procedimento foi cancelado?', C.its.map((x,i)=>'<label style="display:flex;gap:10px;align-items:center;margin:0;padding:8px 0;border-top:1px solid var(--linha);font-size:14.5px"><input type="checkbox" style="width:20px;height:20px;margin:0"'+(r.sel[i]?' checked':'')+' onchange="pgcSet(r=>{r.sel['+i+']='+(r.sel[i]?'false':'true')+';pgcSugere()})"><span style="flex:1;'+(r.sel[i]?'text-decoration:line-through;color:#b91c1c':'')+'">'+esc((tissIt(x.itemId)||{}).descricao||'Item')+'</span><b>'+brl(pgcVal(x))+'</b></label>').join('')+
+      (!C.canc && C.sobra>0 ? '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:13.5px">⚠ Foi pago <b>'+brl(C.sobra)+' a mais</b> do que está na OS. Pode devolver sem marcar procedimento; explique na justificativa.</div>' : ''));
+    h += C.todos ? '<div style="color:#b91c1c;font-weight:700;margin-top:8px">Marcou todos: use "O atendimento inteiro".</div>' : cx('Quanto devolver ao paciente?', r.gs.map(g=>'<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--linha);font-size:14px"><span style="flex:1">'+gt(g)+' · pago '+brl(g.tot)+'</span>'+(g.trava ? '<small style="color:#b45309">caixa fechado ou depositado: o financeiro reabre</small>' : '<label style="margin:0;display:flex;gap:6px;align-items:center">'+(/Cart/.test(g.forma)?'Estornar':'Devolver')+' R$<input type="number" step="0.01" min="0" max="'+g.tot+'" style="width:120px;margin:0" value="'+(r.dev[g.k]||'')+'" onchange="pgcSet(r=>{r.dev['+esc(JSON.stringify(g.k))+']=rc2(+this.value||0)})"></label>')+'</div>').join('')+
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:14px"><span>OS fica em <b>'+brl(C.novo)+'</b></span><span>Devolver <b style="color:#b91c1c">'+brl(C.dev)+'</b></span><span>Continua pago <b style="color:#0e9f6e">'+brl(rc2(C.pago-C.dev))+'</b></span></div>'+(Math.abs(rc2(C.pago-C.dev)-C.novo)>0.009 ? '<div style="color:#b45309;font-weight:700;font-size:13px;margin-top:4px">⚠ O que continua pago é diferente do valor da OS. Confira.</div>' : '')); }
+  if(r.modo==='pagamento') h += cx('O pagamento inteiro será cancelado', r.gs.map(g=>'<div style="display:flex;padding:7px 0;border-top:1px solid var(--linha);font-size:14px"><span style="flex:1">'+gt(g)+'</span><b>'+brl(g.tot)+'</b></div>').join('')+'<div style="font-size:13.5px;margin-top:6px">A OS volta para <b>Falta pagar</b> e o botão Receber aparece. No cartão, faça também o estorno na maquininha. Só mudou a forma? É mais rápido em <b>Recibo › Alterar / dividir</b>.</div>');
+  if(r.modo!=='tudo') h += '<label style="margin-top:10px;display:block">Motivo<select id="pgc-mot"><option value="">— escolha —</option>'+PGC_MOT.map(m=>'<option'+(r.motivo===m?' selected':'')+'>'+m+'</option>').join('')+'</select></label><label style="display:block">Justificativa (o que aconteceu)<textarea id="pgc-just" rows="2" style="width:100%" oninput="document.getElementById(\'pgc-er\').textContent=\'\'" placeholder="Ex.: o clip não precisou ser usado no exame; valor estornado na maquininha.">'+esc(r.just)+'</textarea></label><div style="font-size:12.5px;color:var(--fraco)">Sai o <b>recibo de cancelamento</b> numerado, com o nome de quem cancelou. Aparece no Fechamento do mês e não pode ser apagado.</div>';
+  h += '<div id="pgc-er" style="color:#dc2626;font-weight:700;font-size:14px;margin:6px 0;min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt g" onclick="pgcVoltar()">Voltar</button>'+(r.modo==='tudo' ? '<button class="bt" style="background:#dc2626" onclick="pgcTudo()">Continuar</button>' : '<button class="bt" id="pgc-ok" style="background:#dc2626" onclick="pgcSalvar()"'+(r.modo==='item' && C.todos?' disabled':'')+'>Confirmar cancelamento</button>')+'</div>';
+  let w = document.getElementById('pgc-win'); if(!w){ w = document.createElement('div'); w.id = 'pgc-win'; w.style.cssText = 'position:fixed;inset:0;z-index:10010;background:rgba(15,23,42,.5);overflow:auto;padding:16px'; document.body.appendChild(w); } const y = w.scrollTop;
+  w.innerHTML = '<div style="max-width:760px;margin:0 auto;background:var(--card,#fff);color:var(--txt,#0f172a);border-radius:14px;padding:18px 20px">'+h.replace(/^<style>.*?<\/style>/,'')+'</div>'; w.scrollTop = y; }
+function pgcVoltar(){ _pgc = null; const w = document.getElementById('pgc-win'); if(w) w.remove(); }
+function pgcTudo(){ const a = _pgc.a; pgcVoltar(); const L = S.ag.lista = S.ag.lista||[], i = L.findIndex(x=>x.id===a.id); if(i>=0) L[i] = a; else L.push(a); agCancelar(a.id); }
+async function pgcSalvar(){ pgcGrava(); const r = _pgc, a = r.a, C = pgcConta(), er = t => { const e = document.getElementById('pgc-er'), b = document.getElementById('pgc-ok'); if(e) e.textContent = '⚠ '+t; if(b) b.disabled = false; r._s = false; }; if(r._s) return;
+  const idx = r.modo==='item' ? C.its.map((x,i)=>i).filter(i=>r.sel[i]) : [];
+  if(r.modo==='item' && !idx.length && !(C.dev>0)) return er('Marque o procedimento cancelado.');
+  if(!r.motivo) return er('Escolha o motivo.'); if(String(r.just).trim().length<10) return er('Escreva a justificativa (o que aconteceu).');
+  if(r.modo==='pagamento' && r.gs.some(g=>g.trava)) return er('Há pagamento em caixa fechado ou depositado. Peça ao financeiro para reabrir.');
+  if(r.modo==='item' && r.gs.some(g=>(+r.dev[g.k]||0)<0 || (+r.dev[g.k]||0)>g.tot+0.009)) return er('Não dá para devolver mais do que foi pago em cada forma.');
+  if(r.modo==='item' && C.novo>0 && rc2(C.pago-C.dev)<=0) return er('Vai devolver tudo? Use "Só o pagamento" ou "O atendimento inteiro".');
+  if(r.modo==='item' && Math.abs(rc2(C.pago-C.dev)-C.novo)>0.009 && !confirm('A OS fica em '+brl(C.novo)+', mas continua pago '+brl(rc2(C.pago-C.dev))+'.\n\nConfirma assim mesmo?')) return;
+  r._s = true; const b = document.getElementById('pgc-ok'); if(b) b.disabled = true;
+  try{ await rcCfgCarregar(); const gs = r.gs.map(g=>{ const t = r.modo==='pagamento' ? g.tot : rc2(+r.dev[g.k]||0), f = rc2(g.tot-t); return { ids:g.ids, tirar:t, linhas: f>0 && t>0 ? rcPlano(g.forma, f, +g.parcelas||1, g.dia) : [] }; }).filter(g=>g.tirar>0);
+    const q = await sb.rpc('idad_pag_cancelar', { p_agenda:a.id, p_modo:r.modo, p_itens:idx, p_refs:idx.map(i=>C.its[i].itemId||''), p_motivo:r.motivo, p_just:String(r.just).trim(), p_grupos:gs, p_pago_antes:+a.valor_pago||0 }); if(q.error) throw q.error;
+    const n = q.data.agenda, tro = L => { const i = (L||[]).findIndex(x=>x.id===n.id); if(i>=0) L[i] = n; }; tro((_pacOS||{}).lista); tro(S.ag.lista); tro(_fila.lista); if(S.rc && S.rc.carregado) S.rc.lista = (S.rc.lista||[]).filter(x=>x.agenda_id!==n.id).concat(q.data.receb||[]);
+    pgcVoltar(); if(_osEd && _osEd.id===n.id && _pacReg){ _osEd = osDeAgenda(n, _pacReg); _osEd._pid = _pacReg.id; osMarcaGravada(); pacDesenhar(_pacReg.id); }
+    aviso('✔ Cancelado · recibo nº '+q.data.cancel.numero+(r.modo==='pagamento' ? '. A OS voltou para receber.' : C.dev>0 ? '. Devolver '+brl(C.dev)+' ao paciente.' : '.')); cnPdf(q.data.cancel);
+  }catch(e){ er('Não cancelou: '+(e.message||e)); } }
 async function cnPdf(c){
   try{ await relPdfLib(); }catch(e){ return aviso('Não carregou o gerador de PDF.','erro'); }
   const doc = new window.jspdf.jsPDF({ unit:'mm', format:'a4' }), W = doc.internal.pageSize.getWidth(); let y = 18;
@@ -15125,8 +15188,9 @@ async function cnPdf(c){
     const t = doc.splitTextToSize(String(v||'—'), W-70); doc.text(t, 62, y); y += 6*t.length; };
   const conv = c.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(c.operadora_id).nome||'') : (c.pagamento && c.pagamento!=='convenio' ? (AG_PAG[c.pagamento]||'Particular') : (tissOp(c.operadora_id).nome||'Convênio'));
   lin('Paciente:', c.paciente_nome); lin('Atendimento:', dataBR(c.data_atend)+' '+(c.hora||'')+' · '+(AG_TIPO[c.tipo]||c.tipo||'')); lin('Médico:', agNome(c.profissional_id)); lin('Convênio / pagamento:', conv);
+  if(c.escopo==='item' && (c.itens||[]).length) lin('Cancelado:', c.itens.map(x=>(x.descricao||'Item')+' — R$ '+n((+x.valor||0)*(+x.qtd||1))).join('\n')); if(c.escopo==='pagamento') lin('Cancelado:', 'Somente o pagamento (o procedimento continua)');
   y += 3; lin('Motivo:', c.motivo); lin('Justificativa:', c.justificativa); y += 3;
-  if(+c.valor_pago>0){ lin('Valor pago:', 'R$ '+n(c.valor_pago)+(c.forma_pag?' · '+c.forma_pag:'')); lin('O que foi feito:', CN_DEST[c.destino]+(c.destino==='devolvido'?' · R$ '+n(c.devolucao_valor)+' em '+(c.devolucao_forma||''):'')); }
+  if(+c.valor_pago>0){ lin('Valor pago:', 'R$ '+n(c.valor_pago)+(c.forma_pag?' · '+c.forma_pag:'')); lin('O que foi feito:', CN_DEST[c.destino]+(c.destino==='devolvido'?' · R$ '+n(c.devolucao_valor)+' em '+(c.devolucao_forma||''):'')); if(c.escopo==='item') lin('Continua pago:', 'R$ '+n(c.valor_restante)); }
   else lin('Pagamento:', 'Não havia pagamento');
   lin('Cancelado por:', c.cancelado_por); y += 22;
   doc.setDrawColor(90); doc.line(18, y, 92, y); doc.line(W-92, y, W-18, y); y += 5; doc.setFontSize(9.5);
@@ -15144,7 +15208,7 @@ function fchCnMR(){ if(S.fch.cnK!==S.fch.ini+'|'+S.fch.fim){ setTimeout(fchCnCar
     (L.length ? '<div style="font-size:12.5px;margin-top:8px">'+Object.keys(mot).sort((a,b)=>mot[b]-mot[a]).map(m=>'<span class="tag" style="margin-right:6px">'+esc(m)+' · '+mot[m]+'</span>').join('')+'</div>' : '')+
     '<div style="overflow-x:auto"><table class="tab" style="margin-top:8px;min-width:900px"><thead><tr><th>Nº</th><th>Cancelado em</th><th>Paciente</th><th>Atendimento</th><th style="text-align:right">Pago</th><th>Dinheiro</th><th>Motivo</th><th>Justificativa</th><th>Quem</th><th></th></tr></thead><tbody>'+
     (L.map(x=>'<tr><td>'+x.numero+'</td><td>'+new Date(x.criado_em).toLocaleString('pt-BR').slice(0,17)+'</td><td>'+esc(x.paciente_nome||'')+'</td><td>'+dataBR(x.data_atend)+' · '+(AG_TIPO[x.tipo]||x.tipo||'')+'</td><td style="text-align:right">'+(+x.valor_pago>0?brl(+x.valor_pago):'—')+'</td>'+
-      '<td>'+(x.destino==='devolvido'?'Devolvido '+brl(+x.devolucao_valor)+' · '+esc(x.devolucao_forma||''):x.destino==='credito'?'<b style="color:#b45309">Crédito</b>':'—')+'</td><td>'+esc(x.motivo)+'</td><td style="max-width:280px">'+esc(x.justificativa)+'</td><td>'+esc(x.cancelado_por||'')+'</td>'+
+      '<td>'+(x.destino==='devolvido'?'Devolvido '+brl(+x.devolucao_valor)+' · '+esc(x.devolucao_forma||''):x.destino==='credito'?'<b style="color:#b45309">Crédito</b>':x.destino==='refazer'?'Pagamento cancelado para receber de novo':'—')+(x.escopo==='item'?'<br><small>Só: '+esc((x.itens||[]).map(z=>z.descricao||'').join(', ')||'valor pago a mais')+'</small>':'')+'</td><td>'+esc(x.motivo)+'</td><td style="max-width:280px">'+esc(x.justificativa)+'</td><td>'+esc(x.cancelado_por||'')+'</td>'+
       '<td><button class="bt g mini" onclick="cnPdf((S.fch.cn||[]).find(z=>z.id===\''+x.id+'\'))">PDF</button></td></tr>').join('') || '<tr><td colspan="10" class="vazio">Nenhum cancelamento no MR neste período.</td></tr>')+'</tbody></table></div></div>'; }
 /* ---------- horários do médico ---------- */
 function agGradeAbrir(pid){
