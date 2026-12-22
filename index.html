@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v557">
-<meta name="rf-base" content="v556">
+<meta name="rf-versao" content="v558">
+<meta name="rf-base" content="v557">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v557',
+  versao : 'v558',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -17269,7 +17269,7 @@ async function cmCapAbrir(){ if(!navigator.mediaDevices || !navigator.mediaDevic
       '<div id="cap-msg" style="font-size:12px;opacity:.75;text-align:center">Pedal, tecla Espaço ou botão</div><div id="cap-ex" style="color:#0f172a;background:#fff;border-radius:8px;padding:0 6px">'+exChips(cmAtual()||{})+'</div><div id="cap-prox"></div><div style="flex:1"></div>'+srcBt('width:100%;padding:12px 6px;font-size:14px;white-space:normal')+
       '<select id="cap-dev" style="margin:0;width:100%;font-size:12px;padding:6px" title="Placa de vídeo" onchange="try{localStorage.setItem(\'mr_cam_laudo\',this.value)}catch(e){};this.blur();cmCapLigar()"></select>'+
       '<button class="bt g mini" style="width:100%" onclick="this.blur();cmCapPedal()">Tecla do pedal: <span id="cap-tk">'+esc(cmCapTecla()||'Espaço')+'</span></button>'+
-      (S.tela==='idadcap' ? '<button class="bt" style="width:100%;padding:14px 6px;font-size:16px" onclick="cmCapFechar();S.capt.exa=S.cm.sel;exlAbrir()">Ir para o laudo ›</button>' : '')+
+      '<button class="bt" id="cap-laudo" style="width:100%;padding:14px 6px;font-size:16px" onclick="this.blur();capIrLaudo()">Ir para o laudo ›</button>'+
       '<button class="bt g mini" style="width:100%" onclick="this.blur();cmCapTelaCheia()">Tela cheia</button>'+
       '<button class="bt g" style="width:100%;padding:12px 6px" onclick="cmCapFechar()">✕ Fechar</button></div>'+
     '<div style="position:relative;min-width:0;min-height:0;height:calc(100vh - 8px)"><video id="cap-v" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain;background:#000;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div></div>'+
@@ -17346,6 +17346,9 @@ function capPendHtml(){ return _fotoPend.filter(x=>(x.sel===S.cm.sel || x.agenda
 function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
   s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="width:100%;box-sizing:border-box;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('')+capPendHtml();
   const n = document.getElementById('cap-n'); if(n) n.textContent = (exSel(S.cm.sel, 1) ? exNome(exSel(S.cm.sel, 1))+': ' : '')+L.length+(L.length===1?' foto':' fotos'); s.scrollTop = s.scrollHeight; const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); }
+/* v558 (Renato 22/12/2026): o botão "Ir para o laudo" só aparecia em Captura de imagens. Aberta pelo Consultório (login do médico), a captura ficava sem ele. */
+function capIrLaudo(){ if(S.tela==='idadcap'){ cmCapFechar(); S.capt.exa = S.cm.sel; return exlAbrir(); }
+  cmCapFechar(); if(S.cm.aba!=='laudo') cmAba('laudo'); const t = document.getElementById('cm-txt'); if(t){ t.scrollIntoView({ block:'center' }); t.focus({ preventScroll:true }); } }
 function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d && document.fullscreenElement===d){ try{ document.exitFullscreen(); }catch(e){} } if(d) d.remove(); cmImgsRedesenha(); if(d && S.tela==='idadcap') render(); }
 /* ===== v342 (Renato 07/12/2026, sala de endoscopia/Rafaela): CAPTURA DE IMAGENS DO EXAME — no Smart a técnica abre o paciente, escolhe o
    exame e fotografa em "Imagem Edição"; o médico lauda depois. Aqui: lista dos exames de hoje → Capturar. Sem prontuário, laudo ou valores.
