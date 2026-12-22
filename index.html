@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v558">
-<meta name="rf-base" content="v557">
+<meta name="rf-versao" content="v559">
+<meta name="rf-base" content="v558">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v558',
+  versao : 'v559',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -16966,10 +16966,12 @@ async function cmSalvar(tipo, imprimir){
   /* v372: clicar de novo em Salvar não grava o mesmo documento outra vez (a Dra. Mabel ficou com fichas repetidas); se pediu para imprimir, imprime o que já está salvo */
   const ja = !cor && (C.hist||[]).find(x=>x.origem==='mr' && x.tipo===tipo && x.texto===texto && String(x.prof_crm)===String(p.numero) && (!x.agenda_id || x.agenda_id===a.id) && !(x.dados||{}).substituido_por && Date.now()-new Date(x.data).getTime()<30*60000);
   if(ja){ aviso((CM_NOME[tipo]||'Documento')+' já está salvo.'); if(imprimir) cmImprimir(ja.texto, ja.tipo, ja.prof_crm); return; }
+  if(tipo==='laudo' && !cor && !(await exAcertaFotos(a, texto))) return;   // v559
   const titulo = texto.split('\n').map(x=>x.trim()).filter(Boolean)[0]||CM_NOME[tipo];
   const reg = { paciente_id:a.paciente_id||null, paciente_reg:(C.pac&&C.pac.prontuario)||null, agenda_id: cor ? cor.agenda_id : a.virt?null:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo, titulo:titulo.slice(0,120), texto, dados, procedimento:rsmProc(a)||null, origem:'mr' };
   const r = await sb.from('idad_prontuario').insert(reg).select('id,tipo,titulo,texto,data,prof_crm,procedimento,origem,agenda_id,dados').maybeSingle();
   if(r.error) return aviso('Não salvou: '+r.error.message,'erro');
+  if(tipo==='laudo') exLaudoNovo();   // v559
   if((C._a||{}).id===a.id){ C._sv = C._sv||{}; if(_t0==='ficha') C._sv.ficha = _f0; else C._sv['t:'+_t0] = _x0; C._rec = null; }   // v410
   if(cor){ cor.dados = Object.assign({}, cor.dados, { substituido_por:r.data.id }); cor.titulo = 'SUBSTITUÍDO · '+(cor.titulo||'LAUDO'); C.corrige = null; C.txt.laudo = r.data.texto; C._sv['t:laudo'] = r.data.texto; }
   (C.hist = C.hist||[]).unshift(r.data); aviso((CM_NOME[tipo]||'Documento')+(cor?' corrigido e salvo.':' salvo.'));
@@ -17118,19 +17120,29 @@ function exDoAg(b){ return exDe(String(b.fila_vai||'')) || exDe(String(capItens(
 /* v496 (Renato 14/12/2026: "as fotos da colonoscopia estão vindo juntas com a da endoscopia"): o laudo SALVO também encerra o exame.
    Caso real: endoscopia com laudo salvo às 11:20, mas ninguém concluiu o atendimento nem iniciou a colonoscopia — as fotos das 11:22 caíram na endoscopia.
    Agora, exame que já tem laudo salvo hoje (em qualquer agendamento do paciente) não recebe mais foto: ela vai para o outro exame ainda sem laudo. */
+/* v559 (Dr. Valdemir 22/12/2026: "ainda está misturando fotos e perdeu fotos"). Casos de 21/12:
+   (1) Lourdes: a internet da sala parou das 13:25 às 13:32; a conferência dos laudos voltou com erro, o MR leu como "endoscopia sem laudo" e 7 fotos da colonoscopia foram para ela.
+       Agora erro ou demora (6 s) usa o último estado conhecido, nunca "nenhum laudo".
+   (2) Jorge: o botão "Iniciar COLONOSCOPIA" chamava outra função de mesmo nome (capIniciar) e abria a captura SEM paciente: as fotos sumiam sem aviso. Agora é capIniciarEx.
+   (3) Cintia: endoscopia fotografada com a colonoscopia aberta; escolher o exame no botão não valia quando eram dois agendamentos. Agora vale, e ao salvar o laudo o MR passa as fotos para o exame dele. */
+function exLaudoNovo(){ const m = (S.cm||{})._lauOk||{}; Object.keys(m).forEach(k=>{ m[k].t = 0; }); }   // laudo acabou de ser salvo: a próxima foto confere de novo
+function exPrazo(q, ms){ return Promise.race([Promise.resolve(q), new Promise((_, no)=>setTimeout(()=>no(new Error('sem resposta')), ms||6000))]); }
 async function exLaudados(a, fresco){ const T = [a].concat(exIrmaos(a)); if(!a || a.virt || a.tipo!=='exame') return null;   // v499: vale também quando o 2º exame não foi agendado
   const C = S.cm; C._lauOk = C._lauOk||{}; const k = a.paciente_id+'|'+a.data, c = C._lauOk[k];   // v506: esta linha estava presa no comentário acima — causa da falha da captura de 14/12 (14h12–14h39)
   if(c && !fresco && Date.now()-c.t < 5000) return c.s;
-  const s = new Set(); try{ const r = await sb.from('idad_prontuario').select('titulo,texto,agenda_id').eq('tipo','laudo').in('agenda_id', T.map(b=>b.id));
+  const s = new Set(); try{ const r = await exPrazo(sb.from('idad_prontuario').select('titulo,texto,agenda_id').eq('tipo','laudo').in('agenda_id', T.map(b=>b.id)));
+    if(r.error) throw r.error;   // v559: sem resposta do banco = vale o que já se sabia (antes virava "nenhum laudo" e a foto voltava para o 1º exame)
     (r.data||[]).forEach(h=>{ const e = exDe(String(h.titulo||h.texto||'').slice(0,160)); if(e) s.add(e); }); }catch(e){ return c ? c.s : null; }
   C._lauOk[k] = { t:Date.now(), s }; return s; }
 /* v497 (Renato 14/12/2026: "o sistema proíbe entrar outro exame sem a conclusão do anterior e avisa na tela: conclua o laudo para iniciar o próximo exame"):
    TRAVA EM SEQUÊNCIA para paciente com mais de um exame no dia. O exame que já tem foto e ainda não tem laudo salvo é o "exame em andamento":
    toda foto vai para ele, e a tela não deixa abrir/escolher outro exame sem laudo até o laudo dele ser salvo. Exame já laudado pode ser aberto (consulta/impressão). */
 async function exTrava(a){ const T = [a].concat(exIrmaos(a)); if(T.length<2 && exGrupos(a, 1).length<2) return null;
-  const feitos = await exLaudados(a, true) || new Set(); let curso = null;
-  try{ const r = await sb.from('idad_laudo_img').select('exame,agenda_id,criado_em,ativo').in('agenda_id', T.map(b=>b.id)).order('criado_em');
-    (r.data||[]).forEach(f=>{ if(!curso && f.ativo!==false && f.exame && !feitos.has(f.exame)) curso = f.exame; }); }catch(e){}
+  const feitos = await exLaudados(a, true) || new Set(), C = S.cm, pk = a.paciente_id+'|'+a.data; let curso = null; C._curso = C._curso||{};
+  try{ const r = await exPrazo(sb.from('idad_laudo_img').select('exame,agenda_id,criado_em,ativo').in('agenda_id', T.map(b=>b.id)).order('criado_em')); if(r.error) throw r.error;
+    (r.data||[]).forEach(f=>{ if(!curso && f.ativo!==false && f.exame && !feitos.has(f.exame)) curso = f.exame; }); C._curso[pk] = curso; }
+  catch(e){ const u = C._curso[pk]; curso = u && !feitos.has(u) ? u : null;   // v559: sem internet, continua no exame em andamento
+    if(!curso){ const f = ((C.imgsAll||{})[a.id]||[]).find(x=>x.exame && !feitos.has(x.exame)); if(f) curso = f.exame; } }
   const ag = curso ? (T.find(b=>exDoAg(b)===curso) || a) : null;
   return { feitos, curso, ag }; }
 function exTravaMsg(t, k){ const m = 'Conclua o laudo da '+exNome(t.curso).toUpperCase()+' para iniciar o próximo exame'+(k ? ' ('+exNome(k).toUpperCase()+')' : '')+'.';
@@ -17161,8 +17173,18 @@ function exChips(a){ const G = exGrupos(a, 1); if(G.length<2) return ''; const s
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><b style="font-size:13px">Exame:</b>'+G.map(k=>'<button type="button" class="bt mini'+(k===s?'':' g')+'" style="padding:8px 12px;font-size:14px" onclick="exEscolhe(\''+a.id+'\',\''+k+'\')">'+exNome(k)+' ('+T.filter(x=>x.exame===k).length+')</button>').join('')+
     (sem ? '<span style="background:#fef3c7;color:#92400e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700">'+sem+' foto(s) sem exame aparecem em todos — escolha o exame de cada uma</span>' : '')+'</div>'; }
 async function exEscolhe(ag, k){ const C = S.cm; const a0 = (C.lista||[]).find(y=>y.id===ag); if(!(await exPodeEntrar(a0, k))) return;   // v497
+  if(a0){ C.exProx = C.exProx||{}; C.exProx[a0.paciente_id+'|'+a0.data] = k; }   // v559: a escolha vale também quando os exames são agendamentos separados
   if(S.capt && S.capt.laudo) exlGuardar(); C.exSel = C.exSel||{}; C.exSel[ag] = k; if((C.imgsAll||{})[ag]) C.imgs[ag] = exFiltra(ag, C.imgsAll[ag]);
   if(S.capt && S.capt.laudo && S.capt.exa===ag){ exlAbrir(); return; } cmImgsRedesenha(); const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); if(!document.getElementById('cm-imgs')) render(); }
+/* v559: o laudo diz qual exame foi feito. Se o exame dele está sem nenhuma foto e as fotos ainda sem laudo estão todas em outro, passa todas de uma vez (com uma confirmação). */
+async function exAcertaFotos(a, texto){ if(!a || a.virt || a.tipo!=='exame') return true; const C = S.cm, k = exDe(String(texto||'').slice(0,160)); if(!k) return true; const T = [a].concat(exIrmaos(a));
+  try{ const q = await exPrazo(sb.from('idad_laudo_img').select('id,exame,agenda_id').in('agenda_id', T.map(b=>b.id)).eq('ativo', true)); if(q.error) throw q.error; const L = q.data||[], efe = x=>x.exame||exDoAg(T.find(b=>b.id===x.agenda_id)||{});
+    if(!L.length || L.some(x=>efe(x)===k)) return true; const fe = await exLaudados(a, true); if(!fe || fe.has(k)) return true;
+    const M = L.filter(x=>efe(x) && !fe.has(efe(x))), de = Array.from(new Set(M.map(efe))); if(!M.length || de.length!==1) return true;
+    if(!confirm('Este laudo é de '+exNome(k).toUpperCase()+', mas '+(M.length===1?'a foto está':'as '+M.length+' fotos estão')+' em '+exNome(de[0]).toUpperCase()+'.\n\nOK = passar '+(M.length===1?'a foto':'as '+M.length+' fotos')+' para '+exNome(k).toUpperCase()+' e salvar\nCancelar = salvar sem mexer nas fotos')) return true;
+    const u = await sb.from('idad_laudo_img').update({ exame:k }).in('id', M.map(x=>x.id)).select('id'); if(u.error || (u.data||[]).length!==M.length){ alert('As fotos não mudaram de exame. O laudo NÃO foi salvo. Tente de novo.'); return false; }
+    C._curso = {}; C.exSel = C.exSel||{}; C.exSel[a.id] = k; await cmImgsCarregar(a.id); cmImgsRedesenha(); return true; }
+  catch(e){ console.warn('MR acerta fotos', e); return true; } }
 async function exFoto(id, k){ const C = S.cm, ag = C.sel, T = (C.imgsAll||{})[ag]||[], x = T.find(z=>z.id===id); if(!x) return; const r = await sb.from('idad_laudo_img').update({ exame:k||null }).eq('id', id).select('id').maybeSingle(); if(r.error || !r.data) return aviso('Não gravou o exame da foto.','erro');
   x.exame = k||null; C.imgs[ag] = exFiltra(ag, T); cmImgsRedesenha(); }
 /* v498 (Renato 14/12/2026: "as fotos ficarão amarradas ao seu exame — o que é colonoscopia sai no laudo dela e o que é endoscopia sai no seu, assim para todos os exames"):
@@ -17214,19 +17236,21 @@ async function cmImgEnviar(blob){ _capEnv++; try{ return await cmImgEnviar2(blob
 /* v499: botões "Iniciar <exame>" na captura — aparecem só quando o exame atual já tem laudo salvo e nenhum outro está em andamento */
 function capProxDesenha(a, fe){ const box = document.getElementById('cap-prox'); if(!box || !a) return; const ks = EXG.map(g=>g[0]).filter(k=>!fe.has(k));
   box.innerHTML = '<div style="background:#052e16;border:2px solid #22c55e;border-radius:8px;padding:6px;margin-top:4px"><div style="font-size:12px;font-weight:800;color:#86efac;margin-bottom:4px">Próximo exame:</div>'+
-    ks.map(k=>'<button class="bt" style="width:100%;margin:2px 0;padding:10px 4px;font-size:14px;background:#16a34a" onclick="this.blur();capIniciar(\''+k+'\')">Iniciar '+esc(exNome(k).toUpperCase())+'</button>').join('')+'</div>'; }
+    ks.map(k=>'<button class="bt" style="width:100%;margin:2px 0;padding:10px 2px;font-size:12px;letter-spacing:-.2px;white-space:normal;background:#16a34a" onclick="this.blur();capIniciarEx(\''+k+'\')">Iniciar '+esc(exNome(k).toUpperCase())+'</button>').join('')+'</div>'; }
 async function capProxAtualiza(){ const a = cmAtual(); const box = document.getElementById('cap-prox'); if(!a || !box || a.virt || a.tipo!=='exame') return;
   try{ const tv = await exTrava(a), fe = (tv && tv.feitos) || await exLaudados(a, true) || new Set(); if(tv && tv.curso){ box.innerHTML = ''; return; }
     const px = (S.cm.exProx||{})[a.paciente_id+'|'+a.data], k = px && !fe.has(px) ? px : (exSel(a, 1) || exDoAg(a));
     if(k && fe.has(k)) capProxDesenha(a, fe); else box.innerHTML = ''; }catch(e){} }
-async function capIniciar(k){ const a = cmAtual(); if(!a) return; let tv = null; try{ tv = await exTrava(a); }catch(e){}
+async function capIniciarEx(k){ const a = cmAtual(); if(!a) return; let tv = null; try{ tv = await exTrava(a); }catch(e){}
   if(tv && tv.curso && tv.curso!==k) return exTravaMsg(tv, k);
   S.cm.exProx = S.cm.exProx||{}; S.cm.exProx[a.paciente_id+'|'+a.data] = k; S.cm.exSel = S.cm.exSel||{}; S.cm.exSel[a.id] = k;
   const box = document.getElementById('cap-prox'); if(box) box.innerHTML = '';
   const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#86efac;font-size:15px">'+esc(exNome(k).toUpperCase())+' iniciada — pode capturar.</b>';
-  const ce = document.getElementById('cap-ex'); if(ce) ce.innerHTML = exChips(a); }
+  if((S.cm.imgsAll||{})[a.id]) S.cm.imgs[a.id] = exFiltra(a.id, S.cm.imgsAll[a.id]);
+  const ce = document.getElementById('cap-ex'); if(ce) ce.innerHTML = exChips(a); cmCapStrip();
+  const W = S.cm.exEspera; S.cm.exEspera = null; if(W && W.pk===a.paciente_id+'|'+a.data) for(const b of W.L) await cmImgEnviar(b); }   // v559: as fotos que esperavam entram no exame iniciado
 function capMsg(t){ const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#fca5a5;font-size:15px">'+esc(t)+'</b>'; return aviso(t,'erro'); }
-async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return; if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a, 1);
+async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return capMsg('FOTO NÃO GRAVADA: a captura está sem paciente. Feche e abra o paciente de novo.'); if(a.virt) return aviso('Imagens do laudo vão no atendimento agendado do paciente (abra pela fila).','erro'); C.imgs = C.imgs||{}; const L = C.imgs[a.id] = C.imgs[a.id]||[]; C.imgsAll = C.imgsAll||{}; const T = C.imgsAll[a.id] = C.imgsAll[a.id]||L.slice(), ex = exSel(a, 1);
   let tv = null; try{ tv = await exTrava(a); }catch(e){ tv = null; }   // v501: se a conferência falhar, a foto é gravada assim mesmo
   const feitos = tv ? tv.feitos : null;   // v496/v497
   let alvo = a, exA = ex; try{ alvo = exAlvo(a, feitos); exA = alvo.id!==a.id || exIrmaos(a).length ? (exDoAg(alvo) || ex) : ex; }catch(e){ alvo = a; exA = ex; }   // v483: o sistema separa sozinho
@@ -17238,7 +17262,7 @@ async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return;
      e só então as fotos voltam, amarradas a ele. Com um exame em andamento sem laudo, o botão não aparece (trava da v497). */
   try{ const fe = feitos || await exLaudados(a) || new Set(), pk = a.paciente_id+'|'+a.data, px = (C.exProx||{})[pk];
     const k = (tv && tv.curso) ? exA : (px && !fe.has(px) ? px : exA);
-    if(k && fe.has(k)){ capMsg('Laudo da '+exNome(k).toUpperCase()+' já saiu — esta foto NÃO foi gravada. Toque em INICIAR o próximo exame para continuar.'); capProxDesenha(a, fe); return; }
+    if(k && fe.has(k)){ const W = C.exEspera = C.exEspera && C.exEspera.pk===pk ? C.exEspera : { pk, L:[] }; W.L.push(blob); capMsg('Laudo da '+exNome(k).toUpperCase()+' já saiu. '+W.L.length+(W.L.length===1?' foto esperando':' fotos esperando')+': toque em INICIAR o próximo exame e '+(W.L.length===1?'ela entra':'elas entram')+' nele.'); capProxDesenha(a, fe); return; }
     if(k && k!==exA){ exA = k; alvo = exIrmaos(a).find(b=>exDoAg(b)===k) || a; } }catch(e){ if(e && e.trava) return; }
   if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
@@ -17509,9 +17533,10 @@ async function exlGravar(){ const a = cmAtual(), E = EXL[exlK(a)], meu = ehMedic
     const v = await c.from('idad_medico_login').select('profissional_id').eq('perfil_id', l.data.user.id).maybeSingle(), p = v.data && S.tiss.profs.find(x=>x.id===v.data.profissional_id); if(!p) return er('Este login não é de médico.');
     if(p.id!==a.profissional_id) return er('Este exame está marcado para '+agNome(a.profissional_id)+'. Só ele assina; se mudou o médico, a recepção troca na agenda.');
     const tx = E.cor ? lauCorrigido(E.tx, E.cor.data) : E.tx.trim(), P = S.capt.pac[a.paciente_id]||{};
+    if(!E.cor && !(await exAcertaFotos(a, tx))) return er('As fotos não mudaram de exame. Tente de novo.');   // v559
     const r = await c.from('idad_prontuario').insert({ paciente_id:a.paciente_id||null, paciente_reg:P.prontuario||null, agenda_id:a.id, profissional_id:p.id, prof_crm:String(p.numero), tipo:'laudo', titulo:(tx.split('\n').map(x=>x.trim()).filter(Boolean)[0]||'LAUDO').slice(0,120), texto:tx, dados: Object.assign(E.cor ? { sala:true, corrige:E.cor.id } : { sala:true }, exSel(a) ? { exame:exSel(a) } : {}), procedimento:exProc(a)||null, origem:'mr' }).select('id,data').maybeSingle();
     if(r.error || !r.data) return er('Não gravou: '+((r.error&&r.error.message)||'sem retorno'));
-    rsSalaFim(exlK(a)); const cor = !!E.cor; E.cor = null; E.ass = { id:r.data.id, texto:tx, crm:String(p.numero), nome:p.nome, data:r.data.data }; exlFechar(); aviso((cor?'Correção assinada por ':'Laudo assinado por ')+p.nome+' e gravado.','ok');
+    exLaudoNovo(); rsSalaFim(exlK(a)); const cor = !!E.cor; E.cor = null; E.ass = { id:r.data.id, texto:tx, crm:String(p.numero), nome:p.nome, data:r.data.data }; exlFechar(); aviso((cor?'Correção assinada por ':'Laudo assinado por ')+p.nome+' e gravado.','ok');
     try{ await lauAutoModelo(c, a, p, tx); }catch(x){ console.warn('modelo automático', x); }   /* v485 */
     if(!a.atend_fim && a.status!=='atendido'){ const now = new Date().toISOString(), up = { atend_fim:now, atualizado_em:now }; if(!a.atend_inicio) up.atend_inicio = now; if(a.status!=='chegou'){ up.status = 'chegou'; up.chegou_em = a.chegou_em||now; } const u = await sb.from('agenda').update(up).eq('id', a.id).select('id').maybeSingle(); if(!u.error && u.data) Object.assign(a, up); }
     render();
