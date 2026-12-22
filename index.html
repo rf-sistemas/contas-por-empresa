@@ -8,10 +8,10 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v549">
-<meta name="rf-base" content="v548">
+<meta name="rf-versao" content="v550">
+<meta name="rf-base" content="v549">
 <meta name="rf-afeta" content="idad">
-<meta name="rf-data" content="21/12/2026">
+<meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -327,8 +327,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v549',
-  data   : '21/12/2026',
+  versao : 'v550',
+  data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -470,7 +470,7 @@ function segTravar(){ _segTrava = true; let w = document.getElementById('seg-tra
   setTimeout(()=>{ const i = document.getElementById('seg-se'); if(i) i.focus(); }, 50); }
 async function segDestravar(){ const se = (document.getElementById('seg-se')||{}).value||'', b = document.getElementById('seg-ok'), er = t => { const e = document.getElementById('seg-er'); if(e) e.textContent = t; if(b) b.disabled = false; }; if(!se) return er('Digite a senha.'); if(b) b.disabled = true;
   const lg = await segLogin((S.user||{}).email||'', se); if(!lg.ok) return er(lg.msg); _segTrava = false; _segAt = Date.now(); const w = document.getElementById('seg-trava'); if(w) w.remove(); }
-async function segSairTrava(){ _segTrava = false; const w = document.getElementById('seg-trava'); if(w) w.remove(); try{ await sb.auth.signOut(); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); }
+async function segSairTrava(){ _segTrava = false; const w = document.getElementById('seg-trava'); if(w) w.remove(); try{ await sb.auth.signOut({ scope:'local' }); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); }
 var _seg = null;
 async function segPainel(){ if(papel()!=='mestre') return; const [b, a] = await Promise.all([sb.from('cpe_login_falhas').select('*').order('ultima',{ascending:false, nullsFirst:false}).limit(200), sb.from('cpe_seg_alertas').select('*').order('em',{ascending:false}).limit(100)]);
   if(b.error) return aviso('Não abriu: '+b.error.message,'erro'); _seg = { B:b.data||[], A:a.data||[] }; segDesenhar(); }
@@ -870,7 +870,7 @@ async function dispChecar(){ try{ const r = await sb.rpc('cpe_disp_check', { p_t
     S.disp = r.data||{}; if(r.data && r.data.ok===false){ S.mfa = { fase:'disp', nome:r.data.nome, res:r.data.resultado }; return false; } return true; }
   catch(e){ console.warn('computador autorizado', e); return true; } }
 setInterval(async ()=>{ if(!S.user || S.mfa || S.anesTok || ['mestre','dono'].indexOf(papel())>=0) return; if(!(await dispChecar())) render(); }, 10*60000);
-async function dispSair(){ try{ await sb.auth.signOut(); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); }
+async function dispSair(){ try{ await sb.auth.signOut({ scope:'local' }); }catch(e){} S.user = null; S.mfa = null; S.perfil = null; render(); }
 async function mfaChecar(){
   try{
     const { data:pp } = await sb.rpc('cpe_meu_papel');
@@ -15691,19 +15691,36 @@ function rsmTabela(cols, rows, soma){
    Convênio › Nome do Paciente · Descrição · Data · Qtd · Matrícula › SubTotal › Total. Uma linha por marcação, só endoscopia e colonoscopia sob anestesia
    (lista do Smart: 50 e 402026A). Status E = paciente que veio (chegou/atendido); "Todos os marcados" mostra também quem ainda vai fazer. */
 const rsmSmTx = a => { const t = String(a.obs||''); return /^Smart \d+\/\d+:\s*/.test(t) ? t.replace(/^Smart \d+\/\d+:\s*/,'').split(' · ') : []; };
-function rsmSobDesc(a){ if(a.tipo==='consulta') return ''; const c = [(rsmSmTx(a)[1]||'').trim(), a.fila_vai, (tissIt(a.item_id)||{}).descricao].concat(((a.os||{}).itens||[]).map(x=>(tissIt(x.itemId)||{}).descricao));
-  return c.filter(Boolean).map(x=>String(x).toUpperCase().replace(/\s+/g,' ')).find(x=>/ANEST/.test(x) && /ENDOSC|COLONO/.test(x)) || ''; }
+/* v550 (Sandra Perazzo 22/12/2026: "faltam vários pacientes que fizeram o exame"): a recepção troca, na OS, o exame "SOB ANESTESIA" da marcação pelo código do convênio
+   (ex.: PACOTE COLONOSCOPIA COM BIOPSIA) e o relatório perdia o paciente. Agora entra toda endoscopia/colonoscopia, com qualquer código. SUS só com anestesia escrita.
+   Polipectomia lançada à parte (82302917) é cobrança, não exame novo. Quem chegou sem exame informado na marcação aparece no aviso, para completar.
+   Uma linha por paciente + dia + exame. Segundo exame do mesmo paciente no dia conta como realizado, mesmo se a recepção só deu chegada no primeiro. */
+const RSM_SOB_NOME = { C:'COLONOSCOPIA COM BIÓPSIA E/ OU CITOLOGIA SOB ANESTESIA', E:'ENDOSCOPIA DIGESTIVA ALTA SOB ANESTESIA' };
+function rsmSobExames(a){ if(a.tipo==='consulta') return []; const its = [(tissIt(a.item_id)||{}).descricao].concat(((a.os||{}).itens||[]).map(x=>(tissIt(x.itemId)||{}).descricao)), sm = rsmSmTx(a);
+  let c = [(sm[1]||'').trim(), a.fila_vai].concat(its).filter(Boolean).map(x=>String(x).toUpperCase().replace(/\s+/g,' ')); if(!c.length) c = [String(a.obs||'').toUpperCase()];
+  const out = {}; c.filter(x=>!/TAXA|^TX |ALUGUEL|AGULHA|MATMED|MAT ?MED|APARELHO|VIDEOCOLONOSCOPIO|SALA DE|POLIPECTOMIA IND NUMER/.test(x)).forEach(x=>{ const an = /ANEST|SEDA/.test(x);
+    if(/COLONOSC|\bCOLONO\b/.test(x)) out.C = (/ANEST/.test(x) && !/ENDOSC/.test(x) && x) || out.C || RSM_SOB_NOME.C;
+    if(/ENDOSCOPIA ?(DIG|SOB|\+)|ENDOSCOPIA$|\bEDA\b/.test(x)) out.E = (/ANEST/.test(x) && !/COLONO/.test(x) && x) || out.E || RSM_SOB_NOME.E;
+    if(an) out._an = 1; });
+  if(/ANEST|SEDA/i.test(a.obs||'')) out._an = 1; return ['C','E'].filter(k=>out[k]).map(k=>({ k, d:out[k], an:!!out._an })); }
+const rsmSobSus = a => (a.operadora_id ? /^SUS$/i.test(String(tissOp(a.operadora_id).nome||'').trim()) : /^SUS$/i.test((rsmSmTx(a)[0]||'').trim()));
 function rsmSobConv(a, cart){ const part = a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago', sm = (rsmSmTx(a)[0]||'').trim().toUpperCase(), fi = String((a._p||{}).convenio||'').trim().toUpperCase();
   if(part) return sm==='SUS' ? 'SUS' : 'PARTICULAR'; const op = String(tissOp(a.operadora_id).nome||'').toUpperCase(); if(/PLANSERV/.test(op)) return 'PLANSERV IDAD';
   if(/UNIMED/.test(op) && !/COOPASE/.test(op)) return /^0865/.test(cart) ? 'UNIMED-LOCAL CNU' : cart ? 'UNIMED INTERCÂMB CNU' : [sm,fi].find(x=>/^UNIMED.*CNU/.test(x)) || 'UNIMED INTERCÂMB CNU';
   return [sm,fi].find(x=>x && (pacOpDoConv(x)||{}).id===a.operadora_id) || op || '—'; }
-function rsmSobGerar(l, F){ const rows = l.map(a=>{ const d = rsmSobDesc(a), m = soDig(a.carteira||(a._p||{}).carteirinha||''); return d && { 'Convênio':rsmSobConv(a, m), 'Nome do Paciente':a.paciente_nome||'', 'Descrição':d, 'Data/Hora':dataBR(a.data), Qtd:1, 'Matrícula':m, _o:a.data+pacNm(a.paciente_nome)+a.hora, _e:['chegou','atendido'].indexOf(a.status)>=0 }; }).filter(Boolean).sort((x,y)=>x._o.localeCompare(y._o));
-  return rsmSobAgrupa({ sob:true, todas:rows, st: F.de>hojeISO() ? '' : 'E', cols:['Convênio','Nome do Paciente','Descrição','Data/Hora','Qtd','Matrícula'] }); }
+function rsmSobGerar(l, F){ const pk = a => a.data+'|'+(a.paciente_id||pacNm(a.paciente_nome)), OKs = ['chegou','atendido'], veio = new Set(), M = new Map(), sus = new Set();
+  l.forEach(a=>{ if(OKs.indexOf(a.status)>=0 && rsmSobExames(a).length) veio.add(pk(a)); });
+  l.forEach(a=>{ if(a.status==='faltou') return; rsmSobExames(a).forEach(x=>{ if(rsmSobSus(a) && !x.an){ sus.add(pk(a)+x.k); return; }
+    const k = pk(a)+'|'+x.k, m = soDig(a.carteira||(a._p||{}).carteirinha||''), e = OKs.indexOf(a.status)>=0, ja = M.get(k); if(ja && (ja._r || !e)) return;
+    M.set(k, { 'Convênio':rsmSobConv(a, m), 'Nome do Paciente':a.paciente_nome||'', 'Descrição':x.d, 'Data/Hora':dataBR(a.data), Qtd:1, 'Matrícula':m, _o:a.data+pacNm(a.paciente_nome)+a.hora+x.k, _r:e, _e:veio.has(pk(a)) }); }); });
+  const sem = l.filter(a=>a.tipo==='exame' && OKs.indexOf(a.status)>=0 && !a.item_id && !((a.os||{}).itens||[]).some(x=>x.itemId) && !rsmSobExames(a).length && !(rsmSmTx(a)[1]||'').trim() && !veio.has(pk(a))).map(a=>(a.paciente_nome||'')+' ('+dataBR(a.data).slice(0,5)+')');
+  const rows = [...M.values()].sort((x,y)=>x._o.localeCompare(y._o));
+  return rsmSobAgrupa({ sob:true, todas:rows, susFora:sus.size, semEx:[...new Set(sem)], st: F.de>hojeISO() ? '' : 'E', cols:['Convênio','Nome do Paciente','Descrição','Data/Hora','Qtd','Matrícula'] }); }
 function rsmSobAgrupa(res){ res.grupos = rsmAgrupa(res.todas.filter(x=>!res.st || x._e), 'Convênio'); if(res.gsel && !res.grupos.some(g=>g.titulo===res.gsel)) res.gsel = ''; return res; }
 function rsmSobSt(v){ const r = S.rsm.res; if(!r) return; r.st = v; rsmSobAgrupa(r); rsmMostrar(r); }
 function rsmSobHtml(res){ const F = res.F, G = rsmGrpVis(res).grupos, op = rsmGrpOpts(res), C = res.cols.slice(1), W = ['30%','40%','10%','5%','15%'], o = (v,t,s) => '<option value="'+esc(v)+'"'+(s?' selected':'')+'>'+esc(t)+'</option>';
   const td = (v,i,x) => '<td style="border:0;padding:2px 6px;white-space:nowrap;text-align:'+(i>1?'center':'left')+';'+(x||'')+'">'+esc(String(v))+'</td>', tot = (t,n) => '<tr><td colspan="3" style="border:0;padding:3px 6px 9px">'+t+'</td>'+td(n,3,'padding-bottom:9px')+'<td style="border:0"></td></tr>', q = g => g.rows.reduce((s,r)=>s+r.Qtd,0);
-  return '<div class="rsm-nopr" style="display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap"><b style="font-size:13px">Situação:</b><select onchange="rsmSobSt(this.value)" style="margin:0;width:auto;min-width:220px">'+o('E','Realizados (E)',res.st==='E')+o('','Todos os marcados',!res.st)+'</select><b style="font-size:13px">Convênio:</b><select onchange="rsmGrpFiltro(this.value)" style="margin:0;width:auto;min-width:220px">'+o('','Todos juntos',!res.gsel)+op.map(x=>o(x,'Só '+x,res.gsel===x)).join('')+'</select></div>'+
+  return '<div class="rsm-nopr" style="display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap"><b style="font-size:13px">Situação:</b><select onchange="rsmSobSt(this.value)" style="margin:0;width:auto;min-width:220px">'+o('E','Realizados (E)',res.st==='E')+o('','Todos os marcados',!res.st)+'</select><b style="font-size:13px">Convênio:</b><select onchange="rsmGrpFiltro(this.value)" style="margin:0;width:auto;min-width:220px">'+o('','Todos juntos',!res.gsel)+op.map(x=>o(x,'Só '+x,res.gsel===x)).join('')+'</select></div>'+(res.susFora ? '<div class="rsm-nopr aviso" style="margin:0 0 12px">'+res.susFora+' exame(s) do SUS sem anestesia informada no período não entram nesta lista.</div>' : '')+((res.semEx||[]).length ? '<div class="rsm-nopr aviso" style="margin:0 0 12px;background:#fef3c7;border-color:#f59e0b;color:#78350f"><b>Chegaram para exame, mas a marcação não diz qual exame:</b> '+esc(res.semEx.join(' · '))+'. Complete a OS para entrar na lista.</div>' : '')+
     '<style>@media print{@page{size:A4 landscape;margin:10mm}.rsm-cab-geral{display:none!important}}</style><div class="rsm-sob" style="font-family:Arial,sans-serif;font-size:12.5px;color:#111;background:#fff;border:1px solid #64748b;padding:12px;overflow:auto"><b>IDAD HOSPITAL DAY</b><div style="margin-top:8px">'+esc(res.nome)+'</div><div style="margin:8px 0 22px">Data/Hora do Atendimento: '+dataBR(F.de)+' a '+dataBR(F.ate)+' &nbsp;&nbsp; Serviço - Código: (lista) 50,402026A &nbsp;&nbsp; Status da Marcação: '+(res.st?'(lista) E':'todos')+(F.med?' &nbsp;&nbsp; Médico: '+esc(rsmMed(F.med)):'')+'</div>'+
     (G.length ? '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>'+C.map((c,i)=>'<th style="width:'+W[i]+';background:none;color:#111;font-weight:400;text-transform:none;letter-spacing:0;border:0;border-top:1px solid #111;border-bottom:1px solid #111;padding:6px;text-align:'+(i>1?'center':'left')+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
       G.map(g=>'<tr><td colspan="5" style="border:0;padding:6px 6px 2px">Convênio: '+esc(g.titulo)+'</td></tr>'+g.rows.map(r=>'<tr>'+C.map((c,i)=>td(r[c],i)).join('')+'</tr>').join('')+tot('SubTotal da Quebra 1:', q(g))).join('')+tot('<span style="padding-left:34px">Total:</span>', G.reduce((s,g)=>s+q(g),0))+'</tbody></table>' : '<div style="padding:14px 0">Nenhum exame sob anestesia '+(res.st?'realizado':'marcado')+' no período.</div>')+
@@ -17081,13 +17098,15 @@ async function cmImgEnviar2(blob){ const C = S.cm, a = cmAtual(); if(!a) return;
     if(k && k!==exA){ exA = k; alvo = exIrmaos(a).find(b=>exDoAg(b)===k) || a; } }catch(e){ if(e && e.trava) return; }
   if(exA && exA!==ex){ C.exSel = C.exSel||{}; C.exSel[a.id] = exA; }
   const tmp = { id:'tmp'+Date.now()+Math.random(), imprimir:true, exame:exA, agenda_id:alvo.id, url:URL.createObjectURL(blob), ordem:L.reduce((m,x)=>Math.max(m, +x.ordem||0), 0)+1 }; L.push(tmp); if(T!==L) T.push(tmp); cmImgsRedesenha();
-  let path, up; for(let k=0;k<3;k++){ path = 'laudo/'+a.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg';   // v342: tenta 3 vezes — foto de exame ao vivo não se repete
-    try{ up = await sb.storage.from('laudo-img').upload(path, blob, { contentType: blob.type||'image/jpeg', upsert:false }); }catch(e){ up = { error:e }; }
-    if(!up.error) break; if(k<2) await new Promise(r=>setTimeout(r,1500)); }
-  const tira = ()=>{ L.splice(L.indexOf(tmp),1); if(T!==L && T.indexOf(tmp)>=0) T.splice(T.indexOf(tmp),1); cmImgsRedesenha(); };
-  if(up.error){ tira(); return capMsg('Imagem não enviada: '+up.error.message); }
-  const r = await sb.from('idad_laudo_img').insert({ agenda_id:alvo.id, paciente_id:a.paciente_id||null, path, ordem:tmp.ordem, imprimir:true, exame:exA||null }).select('id,agenda_id,path,ordem,imprimir,legenda,exame').maybeSingle();
-  if(r.error){ tira(); return capMsg('Imagem não gravada: '+r.error.message); }
+  /* v550: a foto é guardada NESTE PC antes de subir e só sai daqui depois de gravada no banco */
+  const F = { id:crypto.randomUUID(), agenda_id:alvo.id, sel:a.id, paciente_id:a.paciente_id||null, exame:exA||null, quando:Date.now(), blob,
+    ordem:Math.max(tmp.ordem, 1+_fotoPend.filter(x=>x.agenda_id===alvo.id).reduce((m,x)=>Math.max(m, +x.ordem||0), 0)), path:'laudo/'+alvo.id+'/'+Date.now()+'-'+Math.floor(Math.random()*1e4)+'.jpg' };
+  tmp.ordem = F.ordem; _fotoVoo.add(F.id); const guardou = await fotoGuarda(F); let r;
+  try{ r = await fotoSobe(F, _capLogin===false ? 1 : 3); } finally{ _fotoVoo.delete(F.id); }
+  const tira = ()=>{ const i = L.indexOf(tmp); if(i>=0) L.splice(i,1); const j = T.indexOf(tmp); if(T!==L && j>=0) T.splice(j,1); cmImgsRedesenha(); };
+  if(r.error){ tira(); fotoFaixa();
+    if(r.login) capLoginCaiu(); if(!guardou){ capMsg('FOTO PERDIDA: este computador não conseguiu guardar a imagem. PARE e chame o suporte.'); return; }
+    return r.login ? undefined : capMsg('Sem envio agora: a foto ficou GUARDADA neste computador e sobe sozinha. ('+(r.error.message||r.error)+')'); }
   Object.assign(tmp, r.data); if(T!==L) C.imgs[a.id] = exFiltra(a.id, T); cmImgsRedesenha(); }
 async function cmImgArquivos(fs){ for(const f of Array.from(fs||[])){ if(!/^image\//.test(f.type)) continue; await cmImgEnviar(await cmImgReduz(f)); } }
 function cmImgReduz(f){ return new Promise(ok=>{ const i = new Image(); i.onload = ()=>{ const k = Math.min(1, 1280/Math.max(i.width,i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width*k); c.height = Math.round(i.height*k); c.getContext('2d').drawImage(i,0,0,c.width,c.height); c.toBlob(b=>ok(b||f),'image/jpeg',.9); URL.revokeObjectURL(i.src); }; i.onerror = ()=>ok(f); i.src = URL.createObjectURL(f); }); }
@@ -17111,9 +17130,53 @@ async function cmCapAbrir(){ if(!navigator.mediaDevices || !navigator.mediaDevic
       '<button class="bt g" style="width:100%;padding:12px 6px" onclick="cmCapFechar()">✕ Fechar</button></div>'+
     '<div style="position:relative;min-width:0;min-height:0;height:calc(100vh - 8px)"><video id="cap-v" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain;background:#000;display:block"></video><div id="cap-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div></div>'+
     '<div id="cap-strip" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;height:calc(100vh - 8px)"></div>';
-  document.body.appendChild(d); _cap = { stream:null }; setTimeout(capProxAtualiza, 400);   // v499
+  document.body.appendChild(d); _cap = { stream:null }; _capLogin = null; capLoginConfere(); setTimeout(capProxAtualiza, 400);   // v499
   document.addEventListener('keydown', cmCapKey, true); try{ if(!document.fullscreenElement && d.requestFullscreen) await d.requestFullscreen(); }catch(e){} await cmCapLigar(); }
 var _capEnv = 0;   // fotos ainda subindo
+/* ===== v550 (Renato 21/12/2026: o login do médico foi encerrado em outro computador e a sala perdeu as fotos de um exame inteiro):
+   1) toda foto é guardada no próprio PC (IndexedDB mr_fotos) ANTES de subir; só é apagada daqui depois de gravada no banco;
+   2) o que não subiu tenta de novo a cada 20 s e logo depois do login (id e caminho fixos: repetir não duplica);
+   3) login caído na captura = aviso vermelho grande, com a senha ali mesmo. As fotos tiradas nesse meio tempo ficam guardadas. ===== */
+var _fotoPend = [], _fotoVoo = new Set(), _fotoMud = new Set(), _fotoDb = null, _fotoRod = false, _capLogin = null;
+function fotoDb(){ return _fotoDb || (_fotoDb = new Promise((ok, no)=>{ const q = indexedDB.open('mr_fotos', 1); q.onupgradeneeded = ()=>q.result.createObjectStore('f', { keyPath:'id' }); q.onsuccess = ()=>ok(q.result); q.onerror = ()=>{ _fotoDb = null; no(q.error); }; })); }
+async function fotoTx(modo, fn){ const d = await fotoDb(); return new Promise((ok, no)=>{ const t = d.transaction('f', modo), q = fn(t.objectStore('f')); t.oncomplete = ()=>ok(q.result); t.onerror = t.onabort = ()=>no(t.error); }); }
+async function fotoGuarda(F){ _fotoPend.push(F); try{ await fotoTx('readwrite', o=>o.put(F)); return true; }catch(e){ console.error('MR foto', e); _fotoPend = _fotoPend.filter(x=>x.id!==F.id); return false; } }
+async function fotoSolta(F){ _fotoPend = _fotoPend.filter(x=>x.id!==F.id); try{ await fotoTx('readwrite', o=>o.delete(F.id)); }catch(e){} fotoFaixa(); }
+function fotoErroLogin(e){ return /jwt|"?exp"? claim|row-level security|unauthorized|not authenticated|permission denied/i.test((e && e.message)||String(e||'')); }
+async function fotoSobe(F, vezes){ let e = null;
+  for(let k=0;k<(vezes||1);k++){ if(k) await new Promise(x=>setTimeout(x,1500));
+    try{ const up = await sb.storage.from('laudo-img').upload(F.path, F.blob, { contentType:F.blob.type||'image/jpeg', upsert:false });
+      if(up.error && !/already exists|duplicate/i.test(up.error.message||'')) throw up.error;
+      let r = await sb.from('idad_laudo_img').insert({ id:F.id, agenda_id:F.agenda_id, paciente_id:F.paciente_id, path:F.path, ordem:F.ordem, imprimir:true, exame:F.exame }).select('id,agenda_id,path,ordem,imprimir,legenda,exame').maybeSingle();
+      if(r.error && r.error.code==='23505') r = await sb.from('idad_laudo_img').select('id,agenda_id,path,ordem,imprimir,legenda,exame').eq('id', F.id).maybeSingle();
+      if(r.error || !r.data) throw (r.error || new Error('sem confirmação do banco'));
+      await fotoSolta(F); return { data:r.data }; }
+    catch(x){ e = x; if(k===0 && fotoErroLogin(x)){ try{ await sb.auth.refreshSession(); }catch(y){} } } }
+  return { error:e, login:fotoErroLogin(e) && (await capLoginVivo())===false }; }
+/* true = pode gravar · false = login caiu ou sem permissão · null = não deu para saber (internet) */
+async function capLoginVivo(){ try{ const { data } = await sb.auth.getSession(); if(!data || !data.session) return false;
+    const [a, b] = await Promise.all([sb.rpc('cpe_ve_prontuario'), sb.rpc('cpe_captura_exame')]); if(a.data===true || b.data===true) return true;
+    if(a.error && !fotoErroLogin(a.error)) return null; return false; }catch(e){ return null; } }
+async function fotoRodar(){ if(_fotoRod || !S.user || !(_fotoPend.length || _fotoMud.size)) return; _fotoRod = true; const mud = _fotoMud;
+  try{ for(const F of _fotoPend.slice()){ if(_fotoVoo.has(F.id)) continue; _fotoVoo.add(F.id); let r; try{ r = await fotoSobe(F, 1); } finally{ _fotoVoo.delete(F.id); }
+      if(r.error){ if(_cap && r.login) capLoginCaiu(); if(r.login || !navigator.onLine) break; continue; } mud.add(F.sel); mud.add(F.agenda_id); }
+    if(mud.size && _capEnv===0){ const re = S.cm && mud.has(S.cm.sel); mud.clear(); if(re){ await cmImgsCarregar(S.cm.sel); cmImgsRedesenha(); } } }
+  catch(e){ console.warn('MR fotos', e); } finally{ _fotoRod = false; fotoFaixa(); } }
+/* faixa fixa enquanto houver foto guardada no PC (aparece também na tela de login; sem nome de paciente) */
+function fotoFaixa(){ const n = _fotoPend.filter(x=>!_fotoVoo.has(x.id)).length; let w = document.getElementById('foto-faixa'); if(!n){ if(w) w.remove(); cmCapStrip(); return; }
+  if(!w){ w = document.createElement('div'); w.id = 'foto-faixa'; w.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:10015;background:#b45309;color:#fff;font-weight:800;font-size:15px;text-align:center;padding:10px'; document.body.appendChild(w); }
+  w.textContent = '⚠ '+n+(n===1?' foto de exame guardada':' fotos de exame guardadas')+' neste computador, ainda fora do laudo. '+(S.user && _capLogin!==false ? 'Enviando sozinho — não limpe o navegador.' : 'Entre no sistema para enviar.'); cmCapStrip(); }
+function capLoginCaiu(){ _capLogin = false; setTimeout(fotoFaixa, 0); if(!_cap || document.getElementById('cap-login')) return; const d = document.getElementById('cap-win'); if(!d) return;
+  const w = document.createElement('div'); w.id = 'cap-login'; w.style.cssText = 'position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;width:min(620px,70vw);background:#b91c1c;color:#fff;border:4px solid #fff;border-radius:14px;padding:16px 20px;text-align:center';
+  w.innerHTML = '<div style="font-size:26px;font-weight:900">⚠ O LOGIN CAIU</div><div style="font-size:16px;font-weight:700;margin:6px 0 10px">As fotos não estão entrando no laudo. Elas ficam guardadas neste computador e sobem quando você entrar.</div>'+
+    '<form onsubmit="event.preventDefault();capReentrar()" autocomplete="off" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap"><b style="font-size:14px">'+esc((S.user||{}).email||'')+'</b><input id="cap-se" type="password" autocomplete="current-password" placeholder="senha" style="margin:0;width:190px;font-size:16px;color:#0f172a;background:#fff"><button class="bt" id="cap-ok" style="background:#16a34a;color:#fff;font-size:16px;padding:10px 18px">Entrar</button></form><div id="cap-er" style="font-weight:800;min-height:18px;margin-top:6px"></div>';
+  d.appendChild(w); }
+async function capReentrar(){ const se = (document.getElementById('cap-se')||{}).value||'', b = document.getElementById('cap-ok'), er = t=>{ const e = document.getElementById('cap-er'); if(e) e.textContent = t; if(b) b.disabled = false; }; if(!se) return er('Digite a senha.'); if(b) b.disabled = true;
+  const lg = await segLogin((S.user||{}).email||'', se); if(!lg.ok) return er(lg.msg); if((await capLoginVivo())===false) return er('Entrou, mas este login não pode gravar fotos. Chame o suporte.'); capLoginVoltou(); await fotoRodar(); }
+function capLoginVoltou(){ _capLogin = true; const w = document.getElementById('cap-login'); if(w) w.remove(); const m = document.getElementById('cap-msg'); if(m) m.innerHTML = '<b style="color:#86efac;font-size:15px">Login ativo — pode capturar.</b>'; }
+async function capLoginConfere(){ if(!_cap) return; const v = await capLoginVivo(); if(!_cap) return; if(v===false) capLoginCaiu(); else if(v===true){ if(_capLogin===false) capLoginVoltou(); _capLogin = true; } }
+setInterval(()=>{ capLoginConfere(); fotoRodar(); }, 20000); window.addEventListener('online', ()=>fotoRodar());
+(async ()=>{ try{ const L = await fotoTx('readonly', o=>o.getAll()); L.forEach(F=>{ if(!_fotoPend.some(x=>x.id===F.id)) _fotoPend.push(F); }); _fotoPend.sort((a,b)=>a.quando-b.quando); fotoFaixa(); setTimeout(fotoRodar, 4000); }catch(e){ console.warn('MR fotos', e); } })();
 function cmCapTelaCheia(){ const d = document.getElementById('cap-win'); try{ if(document.fullscreenElement) document.exitFullscreen(); else if(d) d.requestFullscreen(); }catch(e){} }
 async function cmCapLigar(){ if(!_cap) return; if(_cap.stream){ _cap.stream.getTracks().forEach(t=>t.stop()); _cap.stream = null; }
   const sel = document.getElementById('cap-dev'); let id = sel && sel.value; if(!id){ try{ id = localStorage.getItem('mr_cam_laudo')||''; }catch(e){} }
@@ -17134,8 +17197,10 @@ function cmCapFoto(){ const v = document.getElementById('cap-v'); if(!v || !v.vi
   if(capAzul(c)) return capMsg('Tela azul = sem sinal da torre. A foto não foi gravada.');   // v343
   const f = document.getElementById('cap-flash'); if(f){ f.style.opacity = '.7'; setTimeout(()=>f.style.opacity='0', 120); }
   c.toBlob(b=>{ if(b) cmImgEnviar(b); }, 'image/jpeg', .9); }
+var _fotoUrl = {};
+function capPendHtml(){ return _fotoPend.filter(x=>(x.sel===S.cm.sel || x.agenda_id===S.cm.sel) && !_fotoVoo.has(x.id)).map(x=>'<div style="position:relative"><img src="'+(_fotoUrl[x.id] = _fotoUrl[x.id] || URL.createObjectURL(x.blob))+'" style="width:100%;box-sizing:border-box;border-radius:5px;border:3px solid #f59e0b;display:block"><b style="position:absolute;left:3px;right:3px;bottom:3px;background:#b45309;color:#fff;font-size:10px;text-align:center;border-radius:0 0 3px 3px">GUARDADA NO PC</b></div>').join(''); }
 function cmCapStrip(){ const s = document.getElementById('cap-strip'); if(!s) return; const L = (S.cm.imgs||{})[S.cm.sel]||[];
-  s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="width:100%;box-sizing:border-box;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('');
+  s.innerHTML = L.map((x,i)=>x.url?'<img src="'+x.url+'" title="'+(i+1)+'" style="width:100%;box-sizing:border-box;border-radius:5px;border:2px solid '+(x.imprimir?'#0a6cf0':'#555')+'">':'').join('')+capPendHtml();
   const n = document.getElementById('cap-n'); if(n) n.textContent = (exSel(S.cm.sel, 1) ? exNome(exSel(S.cm.sel, 1))+': ' : '')+L.length+(L.length===1?' foto':' fotos'); s.scrollTop = s.scrollHeight; const ce = document.getElementById('cap-ex'), a = cmAtual(); if(ce && a) ce.innerHTML = exChips(a); }
 function cmCapFechar(){ document.removeEventListener('keydown', cmCapKey, true); if(_cap && _cap.stream) _cap.stream.getTracks().forEach(t=>t.stop()); _cap = null; const d = document.getElementById('cap-win'); if(d && document.fullscreenElement===d){ try{ document.exitFullscreen(); }catch(e){} } if(d) d.remove(); cmImgsRedesenha(); if(d && S.tela==='idadcap') render(); }
 /* ===== v342 (Renato 07/12/2026, sala de endoscopia/Rafaela): CAPTURA DE IMAGENS DO EXAME — no Smart a técnica abre o paciente, escolhe o
