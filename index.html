@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v552">
-<meta name="rf-base" content="v551">
+<meta name="rf-versao" content="v553">
+<meta name="rf-base" content="v552">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v552',
+  versao : 'v553',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6329,7 +6329,7 @@ function pacOsHtml(id){
       (osCopartDe(e) && !e.pago ? '<button class="bt" onclick="osCopart()" title="Valor fixo que o paciente paga na recepção (coparticipação), como no Smart. A guia TISS sai com a consulta menos a coparticipação.">💰 Cobrar coparticipação '+brl(osCopartDe(e))+'</button>' : '')+   // v524
       ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) && !(e.conv==='pp:'+cortId() && !e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
       (e.pago ? '<button class="bt g" onclick="rcbAbrir(\''+e.id+'\')">🧾 Recibo</button>' : '')+
-      (e.pago && e.id && !ro && pgcPode(e) ? '<button class="bt g" style="color:#b91c1c;border-color:#fca5a5" onclick="pgcAbrir()">🚫 Cancelar procedimento / pagamento</button>' : '')+   // v552
+      (e.pago && e.id && !ro && pgcPode(e)  ? '<button class="bt g" style="color:#b91c1c;border-color:#fca5a5" onclick="pgcAbrir()">🚫 Cancelar procedimento / pagamento</button>' : '')+   // v552
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; if(agResta(ag)) return '<span style="align-self:center;background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;font-weight:800;border-radius:8px;padding:8px 12px">Recebido '+brl(+ag.valor_pago)+' · '+esc(ag.forma_pag||'')+' · FALTA '+brl(agResta(ag))+'</span>'; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ '+(!convBalcao(e.conv) && !convPP(e.conv) ? 'Coparticipação recebida' : 'Pago')+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
 }
@@ -15068,7 +15068,7 @@ async function agStatus(id, st){
    - O banco recusa cancelar agendamento do MR sem o recibo (gatilho agenda_cancel_exige_recibo); reabrir só a gestão.
    - Sai o Recibo de cancelamento (PDF) para o paciente e o responsável assinarem; tudo aparece no Fechamento do mês › Cancelamentos. */
 const CN_MOTIVOS = ['Paciente desistiu','Paciente remarcou','Paciente não pôde comparecer','Médico não pôde atender','Convênio não autorizou','Erro de cadastro ou de lançamento','Agendado em duplicidade','Outro'];
-const CN_DEST = { sem_pagamento:'Não havia pagamento', devolvido:'Devolvido ao paciente', credito:'Ficou de crédito para o próximo atendimento', refazer:'Pagamento cancelado para receber de novo' };
+const CN_DEST = { sem_pagamento:'Não havia pagamento', devolvido:'Devolvido ao paciente', credito:'Ficou de crédito para o próximo atendimento', refazer:'Pagamento cancelado para receber de novo (na mesma OS ou em outra)' };
 let _cn = null;
 function agCancelar(id){ const a = (S.ag.lista||[]).find(x=>x.id===id); if(!a) return;
   if(a.status==='cancelado') return aviso('Este atendimento já está cancelado.','erro');
@@ -15085,6 +15085,7 @@ function cnModal(){ const r = _cn, a = (S.ag.lista||[]).find(x=>x.id===r.id); if
         rad('devolvido','Devolvido ao paciente')+
         (r.destino==='devolvido' ? '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 6px 26px"><label style="min-width:170px">Devolvido em<select onchange="_cn.devForma=this.value"><option value="">— escolha —</option>'+['Dinheiro','Pix','Estorno no cartão','Transferência'].map(f=>'<option'+(r.devForma===f?' selected':'')+'>'+f+'</option>').join('')+'</select></label>'+
           '<label style="width:140px">Valor devolvido<input type="number" step="0.01" value="'+esc(r.devValor)+'" oninput="_cn.devValor=this.value"></label></div>' : '')+
+        rad('refazer','<span><b>Vou refazer em outra OS</b> — o pagamento sai do caixa e do Financeiro e é recebido de novo na OS nova</span>')+   // v553
         rad('credito','Ficou de crédito para o próximo atendimento')+'</div>' : '')+
     '<div style="font-size:12.5px;color:var(--fraco);margin-top:10px">Ao confirmar, sai o <b>Recibo de cancelamento</b> numerado para o paciente e você assinarem. Ele não pode ser apagado e aparece no <b>Fechamento do mês</b>.</div>'+
     '<div id="cn-erro" style="color:#dc2626;font-weight:700;font-size:13.5px;margin:6px 0"></div>'+
@@ -15098,6 +15099,7 @@ async function cnSalvar(){
   if(just.length<10) return erro('Escreva a justificativa (o que aconteceu).');
   if(a.pago && !r.destino) return erro('Diga o que foi feito com o dinheiro pago.');
   if(r.destino==='devolvido'){ if(!r.devForma) return erro('Diga como foi devolvido.'); if(!(dv>0)) return erro('Informe o valor devolvido.'); if(dv > (+a.valor_pago||0)+0.001) return erro('O valor devolvido é maior que o pago.'); }
+  if(r.destino==='refazer'){ r._salvando = true; const k = await cnRefazer(a, r.motivo, just); r._salvando = false; if(k!==true) erro(k); return; }   // v553
   r._salvando = true; let movId = null;
   try{
     const quem = rcQuem(), hoje = hojeISO();
@@ -15134,10 +15136,37 @@ const pgcVal = x => rc2((+x.valor||0)*(+x.qtd||1));
 async function pgcAbrir(itemId){ const e = _osEd; if(!e || !e.id) return;
   const [g, q] = await Promise.all([sb.from('agenda').select('*').eq('id', e.id).maybeSingle(), sb.from('idad_receb').select('*').eq('agenda_id', e.id).is('cancel_id', null).order('recebido_em').order('parcela')]);
   if(g.error || q.error || !g.data) return aviso('Não abriu: '+(((g.error||q.error)||{}).message||'atendimento não encontrado'),'erro'); const a = g.data;
+  if(a.status==='cancelado') return pgcJaCanc(a);   // v553
   if(!a.pago) return aviso('Esta OS não tem pagamento registrado. Pode tirar o procedimento normalmente.','erro');
   if(!(q.data||[]).length) return aviso('Este pagamento foi feito no Smart e não pode ser cancelado por aqui.','erro');
   const s0 = _rcb; let gs; _rcb = { L:q.data }; try{ gs = rcbGrupos(); } finally{ _rcb = s0; } gs.forEach(x=>{ x.dia = new Date((q.data.find(y=>y.id===x.ids[0])||{}).recebido_em||Date.now()).toLocaleDateString('en-CA', { timeZone:'America/Bahia' }); });
   _pgc = { a, gs, modo:'item', sel:{}, dev:{}, motivo:'', just:'' }; if(itemId) pgcItens(a).forEach((x,i)=>{ if(x.itemId===itemId || x.pacDe===itemId) _pgc.sel[i] = true; }); pgcSugere(); pgcDes(); }
+/* v553 (Renato 22/12/2026: "devemos cancelar e criar outra; ela tem que ter autonomia"): cancela a OS e tira o pagamento antigo do caixa e do Financeiro numa vez só (RPC idad_cancel_refazer);
+   serve também para a OS já cancelada que ficou "de crédito". Depois oferece a OS nova com os mesmos procedimentos. */
+async function cnRefazer(a, motivo, just){ let q; try{ q = await sb.rpc('idad_cancel_refazer', { p_agenda:a.id, p_motivo:motivo||null, p_just:just||null }); }catch(e){ q = { error:e }; }
+  if(q.error) return 'Não cancelou: '+(q.error.message||q.error); const ag = q.data.agenda, c = q.data.cancel;
+  [(S.ag||{}).lista, (_pacOS||{}).lista].forEach(L=>{ const i = (L||[]).findIndex(x=>x.id===ag.id); if(i>=0) L[i] = ag; });
+  if(_fila && Array.isArray(_fila.lista)) _fila.lista = _fila.lista.filter(x=>x.id!==ag.id);
+  _refAg = ag; _refC = c; _osEd = null;
+  abrirModal('<h2 style="margin:0 0 6px">✔ OS '+esc(String(ag.os_numero||''))+' cancelada</h2><div style="font-size:14.5px;line-height:1.6"><b>'+esc(ag.paciente_nome||'')+'</b><br>Recibo de cancelamento nº <b>'+esc(String(c.numero))+'</b><br>O pagamento de <b>'+brl(+c.valor_pago||0)+'</b> saiu do caixa e do Financeiro.</div>'+
+    '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:14px">Na OS nova, registre o pagamento em <b>Receber</b>. Se o paciente já pagou, é só registrar: <b>não cobre de novo</b>.</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="bt g" onclick="fecharModal()">Fechar</button><button class="bt g" onclick="cnPdf(_refC)">🧾 Recibo de cancelamento</button>'+(ag.paciente_id?'<button class="bt" onclick="refNova()">Criar a OS nova</button>':'')+'</div>'); return true; }
+let _refAg = null, _refC = null;
+async function refNova(){ const a = _refAg; if(!a) return; S.modal = null;
+  try{ if(!(S.idad.pac||[]).find(x=>x.id===a.paciente_id)){ const q = await sb.from('idad_pacientes').select('*').eq('id', a.paciente_id).maybeSingle(); if(q.data) pacGuardar([q.data]); }
+    await idadPacAbrir(a.paciente_id); _pacTela = 'os'; await pacOsCarregar(a.paciente_id);
+    const e = osDeAgenda(JSON.parse(JSON.stringify(a)), _pacReg); Object.assign(e, { id:null, os_numero:null, guia_id:null, guia:'', pago:false, resta:0, comb:null, ppFech:null, status:'chegou', _semAgenda:true, _pid:a.paciente_id }); e.itens = e.itens.map(x=>Object.assign({}, x));
+    _osEd = e; _osMenu = 'itens'; pacDesenhar(a.paciente_id); aviso('OS nova com os mesmos procedimentos. Corrija o que precisar, grave e registre o pagamento.');
+  }catch(e){ aviso('Não abriu a OS nova: '+(e.message||e),'erro'); } }
+async function jaCancRefazer(b){ if(!confirm('O pagamento desta OS vai sair do caixa e do Financeiro, para você registrar na OS nova.\n\nConfirma?')) return; b.disabled = true; const k = await cnRefazer(_refAg); if(k!==true){ b.disabled = false; aviso(k,'erro'); } }
+/* v553 (Renato 22/12/2026, OS 1122): OS cancelada inteira dizia "pagamento feito no Smart". Agora diz a verdade: quando, por quem, recibo e o que houve com o dinheiro. */
+async function pgcJaCanc(a){ const q = a.cancel_id ? await sb.from('idad_cancelamentos').select('*').eq('id', a.cancel_id).maybeSingle() : {}, c = q.data || {};
+  const i = (S.ag.lista||[]).findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = a;
+  const qd = c.criado_em ? new Date(c.criado_em).toLocaleString('en-GB', { timeZone:'America/Bahia', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }).replace(',', ' às') : '';
+  _refAg = a; abrirModal('<h2 style="margin:0 0 6px">Esta OS já está cancelada</h2><div style="font-size:14.5px"><b>'+esc(a.paciente_nome||'')+'</b> · OS '+esc(String(a.os_numero||''))+' · '+dataBR(a.data)+'</div>'+
+    (c.id ? '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:11px 13px;margin:12px 0;font-size:14.5px;line-height:1.6">Atendimento inteiro cancelado em <b>'+esc(qd)+'</b> por <b>'+esc(c.cancelado_por||'')+'</b><br>Recibo de cancelamento nº <b>'+esc(String(c.numero||''))+'</b><br>Motivo: '+esc(c.motivo||'')+' — '+esc(c.justificativa||'')+(+c.valor_pago>0?'<br>Pagamento de <b>'+brl(+c.valor_pago)+'</b> ('+esc(c.forma_pag||'')+'): <b>'+esc((CN_DEST[c.destino]||c.destino||''))+'</b>':'')+'</div>' : '')+
+    (c.destino==='credito' ? '<div style="font-size:14px">Vai receber em outra OS? Tire este pagamento do Financeiro, senão ele conta duas vezes.</div>' : '<div style="font-size:14px">Não há mais nada para cancelar aqui.</div>')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px"><button class="bt g" onclick="fecharModal()">Fechar</button>'+(c.destino==='credito' ? '<button class="bt" onclick="jaCancRefazer(this)">Tirar o pagamento e refazer em outra OS</button>' : '')+'</div>'); }
 function pgcConta(){ const r = _pgc, its = pgcItens(r.a), novo = rc2(its.reduce((t,x,i)=>t+(r.sel[i]?0:pgcVal(x)),0)), pago = +r.a.valor_pago||0, canc = rc2(its.reduce((t,x,i)=>t+(r.sel[i]?pgcVal(x):0),0));
   return { its, novo, pago, canc, sobra: Math.max(0, rc2(pago-novo)), dev: rc2(Object.values(r.dev).reduce((t,v)=>t+(+v||0),0)), todos: its.length>0 && its.every((x,i)=>r.sel[i]) }; }
 function pgcSugere(){ const r = _pgc; let f = pgcConta().sobra; r.dev = {}; if(!(f>0)) return; const ex = r.gs.find(g=>!g.trava && Math.abs(g.tot-f)<0.01);   // a forma com o valor exato primeiro; depois cartão, Pix e dinheiro
