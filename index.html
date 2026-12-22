@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v553">
-<meta name="rf-base" content="v552">
+<meta name="rf-versao" content="v554">
+<meta name="rf-base" content="v553">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v553',
+  versao : 'v554',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6275,7 +6275,7 @@ function pacOsHtml(id){
   if(vis==='rec') h += osRecHtml(e, ro, profs, convs, exame, senOS);
   else {
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
-  h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'), F('Data:', In('data',150,'date')+In('hora',100,'time')), F('Atend.:', Se('atend',OS_ATEND,140)),
+  h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'), F('Data:', In('data',150,'date',';osDataMudou(this)')+In('hora',100,'time')), F('Atend.:', Se('atend',OS_ATEND,140)),
     F('Conv.:', Se('conv',convs,230,';osConvMudou()')), '<button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button>', F('Plano:', '<select id="os-plano" style="width:200px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>'));
   h += R(F('Tipo:', Se('tipo',[['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']],120)), F('Setor:', In('setor',150)), F('Origem:', In('origem',120)), F('CPF:', In('cpf',140)), F('Lotação:', In('lotacao',120)),
     F('Entrega:', In('entrega',150,'date')), F('Externo:', In('externo',90)), F('Tempo:', In('tempo',55,'number')+Se('tempoUn',[['D','dias'],['M','meses'],['A','anos']],80)));
@@ -6376,7 +6376,7 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
   h += '<div class="rcpac"><span>Reg.: <b>'+esc(p.prontuario||'—')+'</b></span><span>Nome: <b>'+esc(String(p.nome||'').toUpperCase())+'</b></span><span>Sexo: <b>'+esc(p.sexo||'—')+'</b></span></div>';
   const vz = k => !String(e[k]||'').trim();
   h += '<div class="rcg"><div class="rcc">'+
-    L('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'+' <b style="font-size:12px">Data:</b> '+In('data',140,'date')+In('hora',96,'time')+' <b style="font-size:12px">Urg.:</b> '+Se('urg',[['N','N'],['S','S']],56)+' <b style="font-size:12px">Atend.:</b> '+Se('atend',OS_ATEND,130))+
+    L('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'+' <b style="font-size:12px">Data:</b> '+In('data',140,'date',';osDataMudou(this)')+In('hora',96,'time')+' <b style="font-size:12px">Urg.:</b> '+Se('urg',[['N','N'],['S','S']],56)+' <b style="font-size:12px">Atend.:</b> '+Se('atend',OS_ATEND,130))+
     L('Conv.:', Se('conv',convs,250,';osConvMudou()')+' <button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button> <b style="font-size:12px">Plano:</b> <select id="os-plano" style="width:170px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>')+
     L('Setor:', In('setor',170)+' <b style="font-size:12px">Guia:</b> '+osGuiaInput(150, ro)+' <b style="font-size:12px">Guia Principal:</b> '+In('guiaPrinc',110))+
     L('Méd.:', '<input id="os-f-crm" inputmode="numeric" autocomplete="off" value="'+esc(osMedCrm(e))+'" placeholder="CRM" title="Digite o CRM e Enter: se o médico já tem cadastro, o nome aparece sozinho" style="width:80px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="osCrmDigitado(this.value)"'+ro+'>'+
@@ -6510,6 +6510,8 @@ document.addEventListener('keydown', e=>{ if(e.key!=='F3' || !document.getElemen
    ou recarregar a página com algo não gravado, o MR pergunta antes. O F5 é pego antes do navegador (nunca recarrega com a OS aberta). */
 function osSig(e){ if(!e) return ''; return JSON.stringify(['conv','goper','guia','cid','indClin','dataAut','valSenha','profId','medTxt','obs','data','hora'].map(k=>String(e[k]==null?'':e[k]))
   .concat((e.itens||[]).filter(x=>x && x.itemId).map(x=>[x.itemId, x.qtd, x.valor, x.senha||''].join('|')))); }
+/* v554 (Renato 22/12/2026: "as alterações que a Poli fizer nas datas têm que obedecer"): mudou a data da OS → a data da solicitação que era igual vai junto. */
+function osDataMudou(el){ const e = _osEd, era = el.defaultValue, n = el.value; if(!e || !n || n===era) return; if((e.solic||'')===era){ e.solic = n; const s = document.getElementById('os-f-solic'); if(s) s.value = n; } el.defaultValue = n; }
 function osMarcaGravada(){ if(typeof _osEd!=='undefined' && _osEd) _osEd._sig = osSig(_osEd); }
 function osSujo(){ const e = typeof _osEd!=='undefined' ? _osEd : null; if(!e || e.guia_id || !document.getElementById('pc-tabs') || _pacTela!=='os' || !document.getElementById('os-gravar')) return false;
   if(e._sig == null) return !e.id && (e.itens||[]).some(x=>x && x.itemId); return osSig(e)!==e._sig; }
@@ -6675,6 +6677,7 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
      OS de quem ainda não veio hoje entra como agendado (encaixe) e a recepção usa "Colocar na fila de espera". */
   if(!e.id){ const hj = _pacOS.lista.filter(a=>a.data===e.data && ['cancelado','faltou'].indexOf(a.status)<0), ja = hj.some(a=>a.status==='atendido' || a.status==='chegou' || a.atend_fim || a.atend_inicio);
     reg.status = ja ? 'atendido' : 'agendado'; reg.encaixe = true; reg.origem = 'recepcao'; }
+  const _d0 = e.id && e.pago && (part || pp) ? (pgcAg(e.id)||{}).data : null;   // v554
   const r = e.id ? await sb.from('agenda').update(reg).eq('id', e.id).select().maybeSingle() : await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error){ aviso('Não gravou a OS: '+r.error.message,'erro'); return false; }
   if(part && !pp){ // v156: preço particular digitado fica guardado para as próximas vezes
@@ -6687,6 +6690,7 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
   osMedSolGuardar(e);   // v210: médico de fora digitado com CRM fica cadastrado
   osBaixaKit(a.id);   // v207: exame executado → saída do kit da farmácia (uma vez por OS)
   if(_osEd.guia_id) await osGuiaSync(_osEd, quieto);   // v455: guia aberta acompanha a OS
+  if(_d0 && _d0!==a.data) await pagDataSegue(a, _d0);   // v554
   pacDesenhar(p.id); return a;
 }
 /* v207 (Renato 01/12/2026: "o certo é juntar as duas partes"): como no Smart, a farmácia sabe pelo código do exame qual kit usar.
@@ -15147,6 +15151,7 @@ async function cnRefazer(a, motivo, just){ let q; try{ q = await sb.rpc('idad_ca
   if(q.error) return 'Não cancelou: '+(q.error.message||q.error); const ag = q.data.agenda, c = q.data.cancel;
   [(S.ag||{}).lista, (_pacOS||{}).lista].forEach(L=>{ const i = (L||[]).findIndex(x=>x.id===ag.id); if(i>=0) L[i] = ag; });
   if(_fila && Array.isArray(_fila.lista)) _fila.lista = _fila.lista.filter(x=>x.id!==ag.id);
+  if(S.rc && S.rc.carregado) S.rc.lista = (S.rc.lista||[]).filter(x=>x.agenda_id!==ag.id);   // v554
   _refAg = ag; _refC = c; _osEd = null;
   abrirModal('<h2 style="margin:0 0 6px">✔ OS '+esc(String(ag.os_numero||''))+' cancelada</h2><div style="font-size:14.5px;line-height:1.6"><b>'+esc(ag.paciente_nome||'')+'</b><br>Recibo de cancelamento nº <b>'+esc(String(c.numero))+'</b><br>O pagamento de <b>'+brl(+c.valor_pago||0)+'</b> saiu do caixa e do Financeiro.</div>'+
     '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:14px">Na OS nova, registre o pagamento em <b>Receber</b>. Se o paciente já pagou, é só registrar: <b>não cobre de novo</b>.</div>'+
@@ -17792,10 +17797,20 @@ const agRecSoma = r => rc2(r.pags.reduce((t,x)=>t+(+x.valor||0),0));
 function agRecMais(){ const r = _agRec, f = r.total!=null ? rc2(r.total-agRecSoma(r)) : 0; r.pags.push({ valor: f>0 ? f : '', forma: r.pags.some(x=>x.forma==='Cartão de crédito') ? 'Pix' : 'Cartão de crédito', parcelas:1, bandeira:'' }); agReceberModal(); }
 function agRecTira(i){ _agRec.pags.splice(i,1); agReceberModal(); }
 /* v144: a janela de receber mostra quanto vai cair na conta, com a taxa da maquininha e as datas previstas */
+/* v554 (Renato 22/12/2026: correção de ontem entrou no caixa de hoje): DATA DO PAGAMENTO. OS de dia anterior já abre com a data da OS; a recepção pode mudar. É ela que define em que caixa o dinheiro entra. */
+const pagDia = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone:'America/Bahia' }) : hojeISO();
+async function pagDataGravar(rows, nova){ await rcCfgCarregar(); const G = {}, prev = {}; rows.forEach(x=>{ const k = [x.recibo,x.parte||'',x.forma,x.bandeira||''].join('|'); (G[k]=G[k]||[]).push(x); });
+  Object.values(G).forEach(l=>{ const pl = rcPlano(l[0].forma, l.reduce((t,x)=>t+ +x.bruto,0), l[0].parcelas||1, nova); l.forEach(x=>{ const p = pl.find(y=>y.parcela===(x.parcela||1)); prev[x.id] = p ? p.previsto : null; }); });
+  const q = await sb.rpc('idad_pag_data', { p_ids:rows.map(x=>x.id), p_data:nova, p_prev:prev }); if(q.error) throw q.error;
+  const ag = q.data.agenda; [(S.ag||{}).lista, (_pacOS||{}).lista].forEach(L=>{ const i = (L||[]).findIndex(x=>x.id===ag.id); if(i>=0) L[i] = ag; });
+  if(S.rc.carregado){ const ids = q.data.receb.map(x=>x.id); S.rc.lista = (S.rc.lista||[]).filter(x=>ids.indexOf(x.id)<0).concat(q.data.receb); } return q.data; }
+async function pagDataSegue(a, era){ if(a.data>hojeISO()) return; const q = await sb.from('idad_receb').select('*').eq('agenda_id', a.id).is('cancel_id', null), L = (q.data||[]).filter(x=>pagDia(x.recebido_em)===era); if(!L.length) return;
+  if(!confirm('A data da OS mudou de '+dataBR(era)+' para '+dataBR(a.data)+'.\n\nLevar o pagamento de '+brl(L.reduce((t,x)=>t+ +x.bruto,0))+' para o caixa de '+dataBR(a.data)+' também?\n\nOK = leva o pagamento junto\nCancelar = o pagamento fica no caixa de '+dataBR(era))) return;
+  try{ await pagDataGravar(L, a.data); aviso('✔ OS e pagamento na data '+dataBR(a.data)+'.'); }catch(e){ aviso('A OS mudou, mas o pagamento não: '+(e.message||e),'erro'); } }
 function agReceberModal(){
   const r = _agRec, a = S.ag.lista.find(x=>x.id===r.id), it = a.item_id ? tissIt(a.item_id) : null, varios = r.pags.length>1, soma = agRecSoma(r), dif = r.total!=null ? rc2(r.total-soma) : 0;
-  const D = divAg(a);
-  const lin = (x, i) => { const bands = RC_BAND[x.forma] || null, v = rc2(x.valor), pl = v>0 ? rcPlano(x.forma, v, x.parcelas, hojeISO()) : [], liq = pl.reduce((t,y)=>t+y.liquido,0), tx = pl.length ? pl[0].taxa_pct : 0, P = '_agRec.pags['+i+']';
+  const D = divAg(a), H = hojeISO(); if(!r.data) r.data = !r.ja && a.data<H ? a.data : H;
+  const lin = (x, i) => { const bands = RC_BAND[x.forma] || null, v = rc2(x.valor), pl = v>0 ? rcPlano(x.forma, v, x.parcelas, r.data) : [], liq = pl.reduce((t,y)=>t+y.liquido,0), tx = pl.length ? pl[0].taxa_pct : 0, P = '_agRec.pags['+i+']';
     const prev = !pl.length ? '' : x.forma==='Dinheiro' ? 'Fica no <b>Caixa recepção IDAD</b> até o depósito no banco.' :
       '<b>Vai cair na conta: '+brl(liq)+'</b>'+(tx?' (taxa '+String(tx).replace('.',',')+'% · '+brl(v-liq)+')':'')+' · '+(pl.length===1 ? 'previsto '+dataBR(pl[0].previsto) : pl.length+' parcelas de '+brl(pl[0].liquido)+', a 1ª em '+dataBR(pl[0].previsto));
     return '<div'+(varios?' style="border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px"':'')+'>'+(x.parte?'<b style="display:block;margin-bottom:4px;color:#0a5bb5">'+DIV_N[x.parte]+'</b>':'')+'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;align-items:flex-end">'+
@@ -17807,6 +17822,7 @@ function agReceberModal(){
   abrirModal('<h2>'+(r.copart?'Coparticipação · '+esc(tissOp(a.operadora_id).nome||'convênio')+' · receber':r.agendando?'✔ Agendado · receber agora':a.pagamento==='prepago'?'Pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' · receber':'Atendimento particular · receber')+'</h2>'+
     '<div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome)+'</b> · '+esc(agNome(a.profissional_id))+' · '+AG_TIPO[a.tipo]+(it?' · '+esc(it.descricao||''):'')+'<br><small style="color:var(--fraco)">'+dataBR(a.data)+' às '+agHM(a.hora)+'</small>'+
       (r.copart ? '<div style="background:#f0f7ff;border:1px solid #bcd7ff;color:#0a3d7a;border-radius:8px;padding:8px 10px;margin-top:6px">Coparticipação fixa deste convênio: <b>'+brl(r.copart)+'</b>. Entra no <b>caixa do dia</b>, como no Smart. A guia TISS sai com a consulta <b>menos</b> esse valor (o resto é cobrado da operadora).</div>' : D ? '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px"><b>Médico '+brl(D.med)+' + IDAD '+brl(D.idad)+' = '+brl(D.tot)+'</b>'+(!r.ja && D.med>0 && D.idad>0 && !r.pags.some(x=>x.parte) ? '<button type="button" class="bt g mini" onclick="agRecDiv()">Cobrar as partes separadas</button>' : '')+'</div>' : '<br><small style="color:#b45309">Divisão médico / IDAD deste procedimento ainda não definida.</small>')+(r.ja ? '<div style="background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-top:6px">Já recebido: <b>'+brl(r.ja)+' · '+esc(a.forma_pag||'')+'</b>. Falta <b>'+brl(r.total)+'</b>.</div>' : '')+'</div>'+
+    '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px"><label style="width:170px">Data do pagamento<input type="date" max="'+H+'" value="'+r.data+'" onchange="_agRec.data=this.value||hojeISO();agReceberModal()"></label>'+(r.data!==H ? '<div style="flex:1;min-width:220px;background:#fff8eb;border:1px solid #f0c27b;color:#7c2d12;border-radius:8px;padding:8px 10px;font-size:13.5px">Entra no caixa de <b>'+dataBR(r.data)+'</b>. Se o paciente está pagando hoje, <a href="javascript:void 0" style="color:#0a5bb5;font-weight:700" onclick="_agRec.data=hojeISO();agReceberModal()">mude para hoje</a>.</div>' : '')+'</div>'+   // v554
     r.pags.map(lin).join('')+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'+(r.copart?'':'<button type="button" class="bt g mini" onclick="agRecMais()">+ Outra forma de pagamento</button>')+''+(r.total!=null && (varios || dif) ? '<span style="font-size:14px">Total '+brl(r.total)+' · recebendo <b>'+brl(soma)+'</b>'+(dif ? ' · <b style="color:#b91c1c">'+(dif>0?'falta '+brl(dif):'passou '+brl(-dif))+'</b>' : ' <b style="color:#0e9f6e">✔</b>')+'</span>' : '')+'</div>'+
     (r.total>0 && dif>0 && soma>0 ? '<div style="background:#fff8eb;border:1px solid #f0c27b;color:#7c2d12;border-radius:10px;padding:10px;margin-bottom:10px;font-size:14px"><b>Os '+brl(dif)+' que faltam ficam em aberto</b> e a OS não fecha como paga. Receba depois no mesmo botão.<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;text-transform:none;letter-spacing:0;color:#7c2d12;font-size:13.5px"><input type="checkbox"'+(r.quitar?' checked':'')+' onchange="_agRec.quitar=this.checked" style="width:auto;margin:0"> Foi desconto: fechar como pago mesmo assim</label></div>' : '')+
@@ -17821,6 +17837,7 @@ async function agReceberSalvar(){
   if(r.pags.some(x=>!(rc2(x.valor)>0))) return erro('Informe o valor recebido'+(r.pags.length>1?' em cada forma de pagamento.':'.'));
   if(r.pags.some(x=>RC_BAND[x.forma] && !x.bandeira)) return erro('Escolha a bandeira do cartão.');
   if(r._salvando) return;
+  if(!r.data || r.data>hojeISO()) return erro('Confira a data do pagamento.');
   if(r.ja && v>rc2(r.total)) return erro('Falta só '+brl(r.total)+'. Confira o valor.');
   if(r.total>0 && v>rc2(r.total) && !confirm('O total é '+brl(r.total)+' e você está recebendo '+brl(v)+'.\n\nRegistrar assim mesmo?')) return;
   const quita = !(r.total>0) || v>=rc2(r.total) || r.quitar;   // v404
@@ -17829,11 +17846,11 @@ async function agReceberSalvar(){
     const ja = await sb.from('agenda').select('pago,pago_parcial,valor,valor_pago,forma_pag').eq('id', a.id).maybeSingle();   // v220: confere no banco antes de lançar (evita pagamento em dobro)
     if(ja.data && ja.data.pago && (!agResta(ja.data) || rc2(ja.data.valor_pago)!==rc2(r.ja))){ r._salvando = false; return erro('Este atendimento já foi pago ('+brl(+ja.data.valor_pago||0)+' · '+(ja.data.forma_pag||'')+'). Não lancei de novo.'); }
     await rcCfgCarregar();
-    const hoje = hojeISO(), it = a.item_id ? tissIt(a.item_id) : null;
+    const hoje = r.data, it = a.item_id ? tissIt(a.item_id) : null;
     const stNovo = r.fim && quita ? 'atendido' : a.status==='agendado' ? 'confirmado' : a.status;   // v399: pagar na recepção não tira o paciente da fila do médico
     const pags = r.pags.map(x=>{ const b = rc2(x.valor), pl = rcPlano(x.forma, b, x.parcelas, hoje); return { parte:x.parte||null, forma:x.forma, bandeira: RC_BAND[x.forma] ? x.bandeira : null, parcelas: x.forma==='Cartão de crédito' ? x.parcelas : 1, linhas:pl,
       obs: '[Agenda MR · '+agNome(a.profissional_id)+' · '+x.forma+(RC_BAND[x.forma]&&x.bandeira?' '+x.bandeira:'')+(x.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(b)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+(r.pags.length>1?' · parte de '+brl(v):'')+']' }; });
-    const q = await sb.rpc('agenda_receber_formas', { p_agenda:a.id, p_pags:pags, p_lancar:!!r.lancar, p_status:stNovo, p_quitar:quita, p_ja:r.ja||0,
+    const q = await sb.rpc('agenda_receber_data', { p_data:r.data, p_agenda:a.id, p_pags:pags, p_lancar:!!r.lancar, p_status:stNovo, p_quitar:quita, p_ja:r.ja||0,
       p_descricao: (r.copart ? 'Coparticipação '+(tissOp(a.operadora_id).nome||'')+' · ' : a.pagamento==='prepago' ? 'Pré-pago '+(tissOp(a.operadora_id).nome||'')+' · ' : 'Particular · ')+AG_TIPO[a.tipo]+(it?' ('+(it.descricao||'')+')':'')+' · '+a.paciente_nome });
     if(q.error) throw q.error;
     const up = { data:q.data.agenda }, ins = { data:q.data.receb||[] }, movs = q.data.lancado ? [1] : [];
@@ -18131,8 +18148,15 @@ function rcbVer(){ const e = document.getElementById('rcb-v'); if(e) e.firstChil
    Trava: pagamento de caixa fechado, depositado, conciliado ou com lançamento conferido não troca aqui (o financeiro reabre antes). */
 function rcbGrupos(){ const G = {}, ord = []; (_rcb.L||[]).forEach(x=>{ const k = [x.recibo, x.parte||'', x.forma, x.bandeira||''].join('|'); if(!G[k]){ G[k] = { k, forma:x.forma, bandeira:x.bandeira||'', parcelas:x.parcelas||1, parte:x.parte||'', ids:[], tot:0, trava: false }; ord.push(k); }
   const g = G[k]; g.ids.push(x.id); g.tot = rc2(g.tot + +x.bruto); if(x.fechamento_id || x.conciliado_em || x.depositado_em) g.trava = true; }); return ord.map(k=>G[k]); }
+/* v554: data do pagamento no recibo — a recepção corrige sozinha e o pagamento muda de caixa. */
+function rcbDatasHtml(){ const R = _rcb, G = {}; R.L.forEach(x=>{ const k = x.recibo||0; (G[k]=G[k]||[]).push(x); }); const ks = Object.keys(G);
+  return ks.map(k=>{ const l = G[k], d = pagDia(l[0].recebido_em), trava = l.some(x=>x.fechamento_id||x.conciliado_em||x.depositado_em);
+    return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--linha);font-size:13.5px"><b>Data do pagamento'+(ks.length>1?' (recibo '+k+')':'')+'</b><input type="date" id="rcb-dt-'+k+'" style="margin:0;width:155px" max="'+hojeISO()+'" value="'+d+'"'+(trava?' disabled':'')+'>'+(trava ? '<small style="color:#b45309">caixa já fechado/depositado</small>' : '<button class="bt g mini" onclick="rcbData(\''+k+'\',this)">Mudar a data</button>')+'<small style="color:var(--fraco)">é o caixa em que o dinheiro entra</small></div>'; }).join(''); }
+async function rcbData(k, b){ const R = _rcb, l = R.L.filter(x=>String(x.recibo||0)===String(k)), n = val('rcb-dt-'+k), era = pagDia(l[0].recebido_em); if(!n || n===era) return aviso('Escolha a data nova.','erro'); if(n>hojeISO()) return aviso('A data do pagamento não pode ser depois de hoje.','erro');
+  if(!confirm('Passar o pagamento de '+brl(l.reduce((t,x)=>t+ +x.bruto,0))+' do caixa de '+dataBR(era)+' para o caixa de '+dataBR(n)+'?')) return; b.disabled = true;
+  try{ const q = await pagDataGravar(l, n); R.L = q.receb; R.a = q.agenda; rcbFpVer(); rcbVer(); aviso('✔ Pagamento no caixa de '+dataBR(n)+'. Imprima o recibo de novo.'); }catch(e){ b.disabled = false; aviso('Não mudou: '+(e.message||e),'erro'); } }
 function rcbFormasHtml(){ const R = _rcb, gs = rcbGrupos(), ed = R.ed;
-  return '<div id="rcb-fp" style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin-top:10px"><b style="font-size:13px">Forma de pagamento</b>'+gs.map(g=>{
+  return '<div id="rcb-fp" style="border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin-top:10px">'+rcbDatasHtml()+'<b style="font-size:13px">Forma de pagamento</b>'+gs.map(g=>{
     const tit = (RC_IC[g.forma]||'•')+' '+esc(g.forma)+(g.bandeira?' '+esc(g.bandeira):'')+(g.forma==='Cartão de crédito'?' '+g.parcelas+'x':'')+(g.parte?' <small style="color:var(--fraco)">('+esc(DIV_N[g.parte]||g.parte)+')</small>':'')+' · <b>'+brl(g.tot)+'</b>';
     if(ed && ed.k===g.k){ const soma = rc2(ed.pags.reduce((t,x)=>t+(+x.valor||0),0)), dif = rc2(g.tot-soma), P = i => '_rcb.ed.pags['+i+']';
       /* v538 (Polyana 17/12/2026: "o cliente pode pagar uma parte em dinheiro, uma parte em cartão, várias opções"): a alteração aceita várias formas; a soma tem que fechar com o pagamento */
@@ -18158,7 +18182,7 @@ async function rcbTrocar(){ const R = _rcb, ed = R.ed, g = rcbGrupos().find(x=>x
   if(Math.abs(rc2(P.reduce((t,x)=>t+x.valor,0))-g.tot)>0.009) return aviso('A soma das formas tem que ser '+brl(g.tot)+'.','erro');
   if(P.length===1 && P[0].forma===g.forma && P[0].bandeira===(g.bandeira||'') && (P[0].forma!=='Cartão de crédito' || P[0].parcelas===+g.parcelas)){ R.ed = null; return rcbFpVer(); }
   ed.salvando = true; rcbFpVer();
-  try{ await rcCfgCarregar(); const hoje = hojeISO(), quem = rcQuem();
+  try{ await rcCfgCarregar(); const hoje = pagDia((R.L.find(x=>x.id===g.ids[0])||{}).recebido_em), quem = rcQuem();
     const pags = P.map(x=>{ const pl = rcPlano(x.forma, x.valor, x.parcelas, hoje), band = RC_BAND[x.forma] ? x.bandeira : null;
       return { forma:x.forma, bandeira:band, parcelas:x.parcelas, linhas:pl, obs:'[Agenda MR · '+agNome(R.a.profissional_id)+' · '+x.forma+(band?' '+band:'')+(x.forma==='Cartão de crédito'?' '+pl.length+'x':'')+' · bruto '+brl(x.valor)+(pl[0].taxa_pct?' · taxa '+pl[0].taxa_pct+'%':'')+(P.length>1?' · parte de '+brl(g.tot):'')+' · forma alterada de '+g.forma+' por '+quem+']' }; });
     const q = await sb.rpc('idad_receb_trocar_formas', { p_ids:g.ids, p_pags:pags, p_obs:pags[0].obs });
