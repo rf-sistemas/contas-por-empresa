@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v554">
-<meta name="rf-base" content="v553">
+<meta name="rf-versao" content="v555">
+<meta name="rf-base" content="v554">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v554',
+  versao : 'v555',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -7193,10 +7193,10 @@ function filaMedia(med){ const f = _fila.lista.filter(a=>a.profissional_id===med
 /* v479 (Renato 11/12/2026: "consulta e exames têm regras diferentes para ir à fila: consulta respeita a hora agendada / agenda médica; exame é por ordem de chegada
    no hospital, definida pela recepção — exame tem que ter um botão de alterar a ordem ou o horário"): procedimento/exame entra pela HORA DE CHEGADA (não pela hora marcada).
    Na barra do paciente: Subir/Descer, Mudar posição e "🕒 Alterar horário" (a recepção acerta a hora de chegada; a ordem segue a hora). */
-function filaKey(a){ if(a.fila_ordem!=null) return +a.fila_ordem;
-  if(filaCat(a)==='proc') return a.chegou_em ? Date.parse(a.chegou_em) : 9e15;
-  if(!a.encaixe && a.data && a.hora){ const t = Date.parse(a.data+'T'+String(a.hora).slice(0,5)+':00'); if(!isNaN(t)) return t; }
-  return a.chegou_em ? Date.parse(a.chegou_em) : 9e15; }
+/* v555 (Renato 22/12/2026: "todos os pacientes colocados na fila têm que ir por ordem de chegada, sempre atrás dos que já estão na fila, 1,2,3,4…; se tiver que mudar, as meninas mudam"):
+   acaba a regra da v441 (consulta pela hora marcada). Consulta, exame e encaixe: ORDEM DE CHEGADA. Só a recepção muda (setas, Mudar posição, Alterar horário). */
+function filaKey(a){ if(a.fila_ordem!=null) return +a.fila_ordem; return a.chegou_em ? Date.parse(a.chegou_em) : 9e15; }
+function filaFimOrdem(med, foraId){ const L = filaEsperando(med, foraId), k = L.length ? filaKey(L[L.length-1]) : 0; return k>=Date.now() && k<9e15 ? k+1000 : null; }   // relógio de outro computador adiantado: ainda assim entra no fim
 function filaCmp(x,y){ return filaKey(x)-filaKey(y); }
 /* v438 (médicos do IDAD, 09/12/2026: "segregar o que é exame de consulta, está misturando"): a recepção põe todos na mesma fila e o sistema separa.
    Botões 🩺 Consultas · 🔬 Procedimentos · Todos na Fila de espera e no Consultório (o aparelho lembra a escolha). Chamar próximo respeita o botão. */
@@ -7278,7 +7278,7 @@ function filaTabelaEspera(){
     (L.length ? L.map((a,i)=>linha(a,i,k)).join('') : '<tr><td colspan="15" style="padding:8px;color:var(--fraco);font-size:12.5px">—</td></tr>');
   return '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+['Chegada','Status','Recepção','Marc.','Espera','Atd.','Tmp atd.','Previsão','Nome','O que vai fazer','Conv.','Pront.','Sx','Id','Médico'].map(c=>'<th style="'+th+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+
     bloco('Aguardando', esp, 'esp', '#b45309')+bloco('Em atendimento', em, 'em', '#0a6cf0')+bloco('Atendido', ok, 'ok', '#0e9f6e')+'</tbody></table>'+
-    '<div style="padding:6px 8px;font-size:11.5px;color:var(--fraco)">Espera em vermelho: chegou e já passou 15 min do horário marcado. Previsão = tempo médio real do médico hoje (ou a duração marcada) × quem está na frente.</div>';
+    '<div style="padding:6px 8px;font-size:11.5px;color:var(--fraco)">Ordem de chegada: quem entra na fila vai para o fim; só a recepção muda (▲▼). Espera em vermelho: chegou e já passou 15 min do horário marcado. Previsão = tempo médio real do médico hoje (ou a duração marcada) × quem está na frente.</div>';
 }
 async function filaUpd(a, up){ up.atualizado_em = new Date().toISOString();
   const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
@@ -7354,14 +7354,14 @@ async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; 
   const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo: adm ? 'consulta' : rep ? 'exame' : n.tipo||'consulta', item_id: adm ? admId : null, fila_vai: !vai ? null : !adm && n.tipo==='consulta' ? 'CONSULTA · '+vai : vai, encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
     paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone:soDig(p.celular||p.telefone)||null, carteira:p.carteirinha||null,
     operadora_id: rep ? cortId() : part ? null : op.id, pagamento: rep ? 'prepago' : part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs: vai||null, atualizado_em:agora.toISOString() };
-  { const ant = val('fn-pos'); if(ant) reg.fila_ordem = filaOrdemAntes(n.med, ant, null); }   // v245: colocar antes de
+  { const ant = val('fn-pos'); reg.fila_ordem = ant ? filaOrdemAntes(n.med, ant, null) : filaFimOrdem(n.med, null); }   // v245: colocar antes de
   const r = await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
   _fila.lista.push(r.data); (S.ag.lista = S.ag.lista||[]).push(r.data); _fila.novo = null; _fila.aba = 'fila'; _fila.sel = r.data.id;
   aviso('✔ '+reg.paciente_nome+' na fila de '+agNome(n.med)+'.','ok'); filaDesenhar(); }
 async function filaNaFila(){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(!filaPoe()) return aviso('Só a recepção coloca este paciente na fila.','erro');
   const up = { status:'chegou', atualizado_em:new Date().toISOString() }; up.chegou_em = up.atualizado_em;
-  { const ant = val('fa-pos'); if(ant) up.fila_ordem = filaOrdemAntes(a.profissional_id, ant, a.id); }   // v245
+  { const ant = val('fa-pos'); up.fila_ordem = ant ? filaOrdemAntes(a.profissional_id, ant, a.id) : filaFimOrdem(a.profissional_id, a.id); }   // v245
   const r = await sb.from('agenda').update(up).eq('id', a.id).select().maybeSingle();
   if(r.error || !r.data){ aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro'); return filaDesenhar(); }
   Object.assign(a, r.data); const i = (S.ag.lista||[]).findIndex(x=>x.id===a.id); if(i>=0) S.ag.lista[i] = r.data;
@@ -7386,8 +7386,8 @@ function filaAcao(a, cols){ if(filaSala()) return ''; if((_fila.dia||hojeISO())!
   const exc = B('filaExcAbrir()','Excluir da fila',1).replace('padding:12px 15px','padding:12px 15px;color:#dc2626;border-color:#dc2626');   // v467 (Renato 10/12/2026: "tenho que ter uma ferramenta para tirar da fila"): Excluir da fila em todo paciente que não entrou em atendimento
   const c = fim ? '<b>Já atendido'+(a.atend_fim?' às '+filaHM(a.atend_fim):'')+'.</b>'+filaReabrirBt(a)+(a.atend_inicio ? '' : exc)
     : emat ? '<b style="color:#0a5bb5">Em atendimento desde '+filaHM(a.atend_inicio)+'.</b>'+B('this.disabled=true;filaVoltar()','Voltar para a fila de espera',1)+B('filaEncerrar()','Encerrar atendimento',1)
-    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+(filaCat(a)==='proc'?' · exame: ordem de chegada':' · consulta: hora marcada')+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','▲ Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','▼ Descer',1) : '')+(E.length>1 ? B('filaMoverAbrir()','↕ Mudar posição',1) : '')+
-      (filaCat(a)==='proc' ? (_fila.hora===a.id ? '<span style="display:inline-flex;gap:6px;align-items:center;padding:6px 8px;border:2px solid #7c3aed;border-radius:10px;background:#fff"><b>Chegou às</b><input id="fila-hora" type="time" value="'+filaHM(a.chegou_em)+'" style="margin:0;width:120px"><button type="button" class="bt" onclick="filaHoraGravar()">Salvar</button><button type="button" class="bt g mini" onclick="_fila.hora=null;filaDesenhar()">Cancelar</button></span>' : B('_fila.hora=\''+a.id+'\';filaDesenhar()','🕒 Alterar horário',1)) : '')+
+    : esp ? '<b style="color:#b45309">'+(k+1)+'º da fila'+(a.chegou_em?' · chegou '+filaHM(a.chegou_em):'')+' · ordem de chegada'+'</b>'+B('filaChamar(_fila.sel)','Chamar',2)+(k>0 ? B('this.disabled=true;filaSobe(-1)','▲ Subir',1) : '')+(k<E.length-1 ? B('this.disabled=true;filaSobe(1)','▼ Descer',1) : '')+(E.length>1 ? B('filaMoverAbrir()','↕ Mudar posição',1) : '')+
+      ((_fila.hora===a.id ? '<span style="display:inline-flex;gap:6px;align-items:center;padding:6px 8px;border:2px solid #7c3aed;border-radius:10px;background:#fff"><b>Chegou às</b><input id="fila-hora" type="time" value="'+filaHM(a.chegou_em)+'" style="margin:0;width:120px"><button type="button" class="bt" onclick="filaHoraGravar()">Salvar</button><button type="button" class="bt g mini" onclick="_fila.hora=null;filaDesenhar()">Cancelar</button></span>' : B('_fila.hora=\''+a.id+'\';filaDesenhar()','🕒 Alterar horário',1)))+
       B('filaTirar()','Tirar da fila',1)+exc
     : B('this.disabled=true;filaNaFila()','Colocar na fila de espera')+filaPosSel(a.profissional_id, a.id, 'fa-pos')+exc;
   if(_fila.exc && _fila.exc.id===a.id && !emat && !a.atend_inicio) return filaExcHtml(a, cols);   // v467: também agendado e encerrado sem atendimento   // v420
@@ -7404,7 +7404,7 @@ async function filaNotaGravar(){ const a = _fila.lista.find(x=>x.id===_fila.sel)
 async function filaSaiu(m){ const a = _fila.lista.find(x=>x.id===_fila.sel); if(!a) return; if(await filaUpd(a, { fila_volta: m ? new Date(Date.now()+m*60000).toISOString() : null })){ aviso(m ? '✔ '+(a.paciente_nome||'Paciente')+' volta às '+filaHM(a.fila_volta)+'. O médico vê na fila dele.' : '✔ '+(a.paciente_nome||'Paciente')+' voltou.','ok'); filaDesenhar(); } }
 async function filaHoraGravar(){ const a = _fila.lista.find(x=>x.id===_fila.hora), v = val('fila-hora'); if(!a) return; if(!/^\d{2}:\d{2}$/.test(v||'')) return aviso('Informe a hora de chegada.','erro');
   const t = new Date((a.data||hojeISO())+'T'+v+':00'); if(isNaN(t) || t > new Date(Date.now()+60000)) return aviso('A hora de chegada não pode ser depois de agora.','erro');
-  if(await filaUpd(a, { chegou_em: t.toISOString(), fila_ordem: null })){ _fila.hora = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': chegada às '+v+'. A fila de exames foi reordenada.','ok'); filaDesenhar(); } }
+  if(await filaUpd(a, { chegou_em: t.toISOString(), fila_ordem: null })){ _fila.hora = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': chegada às '+v+'. A fila foi reordenada.','ok'); filaDesenhar(); } }
 /* v541 (Polyana 18/12/2026: "às vezes precisam mudar a ordem dos pacientes na fila e não tem o botão"): setas ▲▼ direto em cada linha do Aguardando
    (sobe/desce dentro da fila do mesmo médico) e o botão "↕ Mudar posição" (colocar antes de quem quiser). A ordem fica gravada (fila_ordem) e vale para todos. */
 function filaSetas(a){ if(!filaMexe() || filaSala() || (_fila.dia||hojeISO())!==hojeISO()) return ''; const E = filaEsperando(a.profissional_id, null), k = E.findIndex(x=>x.id===a.id); if(k<0 || E.length<2) return '';
@@ -15058,7 +15058,7 @@ async function agSalvar(atender){
 }
 async function agStatus(id, st){
   const up = { status: st, atualizado_em: new Date().toISOString() };
-  if(st==='confirmado') up.confirmado_em = up.atualizado_em; if(st==='chegou') up.chegou_em = up.atualizado_em;
+  if(st==='confirmado') up.confirmado_em = up.atualizado_em; if(st==='chegou'){ up.chegou_em = up.atualizado_em; up.fila_ordem = null; }
   const r = await sb.from('agenda').update(up).eq('id', id).select().maybeSingle();
   if(r.error) return aviso('Não mudou: '+r.error.message,'erro');
   const i = S.ag.lista.findIndex(x=>x.id===id); if(i>=0) S.ag.lista[i] = r.data; render();
@@ -17338,7 +17338,7 @@ function capCabec(){ const a = cmAtual(); if(!a) return ''; const p = S.capt.pac
 async function capItensCar(L){ const f = [...new Set([].concat(...L.map(filaItIds)))].filter(id=>!filaItNome(id)); if(!f.length) return; try{ const r = await sb.from('tiss_itens').select('id,codigo,descricao,tipo').in('id', f.slice(0,150)); (r.data||[]).forEach(i=>_filaIt[i.id]=i); }catch(e){} }
 async function capCarregar(){ const K = S.capt; if(K.car) return; K.car = true; K.erro = null;
   try{ if(!S.tiss.profs.length){ const q = await sb.from('tiss_profissionais').select('*').order('nome'); if(!q.error) S.tiss.profs = q.data||[]; }
-    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,fila_vai,item_id,os,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
+    const r = await sb.from('agenda').select('id,data,hora,tipo,status,obs,fila_vai,item_id,os,operadora_id,pagamento,paciente_id,paciente_nome,profissional_id,chegou_em,fila_ordem,atend_inicio,atend_fim').eq('data', hojeISO()).not('status','in','(cancelado,faltou)').order('hora'); if(r.error) throw r.error;
     if(ehMedicoRestrito()){ if(!S.mi.pid){ const v = await sb.from('idad_medico_login').select('profissional_id').eq('perfil_id', S.user.id).maybeSingle(); S.mi.pid = (v.data||{}).profissional_id||null; } r.data = (r.data||[]).filter(x=>S.mi.pid && x.profissional_id===S.mi.pid); }   // v356: só os exames dele
     await capItensCar(r.data||[]);   // v401
     S.cm.lista = r.data||[]; S.cm.virt = null; S.cm.imgs = {}; S.cm.carregado = false; if(!S.cm.lista.some(a=>a.id===S.cm.sel)) S.cm.sel = null;
@@ -17353,7 +17353,7 @@ function telaCaptura(){ const K = S.capt;
   if(K.exa && S.cm.lista.some(a=>a.id===K.exa)) return K.laudo ? exlHtml() : exaHtml();   // v345
   const b = K.busca.trim().toUpperCase(), reg = a => String((K.pac[a.paciente_id]||{}).prontuario||''), dia = S.cm.lista.filter(a=>K.todos || a.tipo==='exame');
   const ord = a => a.atend_inicio && !a.atend_fim && a.status!=='atendido' ? 0 : a.status==='chegou' && !a.atend_fim ? 1 : a.status==='atendido' || a.atend_fim ? 3 : 2;
-  const L = dia.filter(a=>(!K.med || a.profissional_id===K.med) && (!b || String(a.paciente_nome||'').toUpperCase().indexOf(b)>=0 || reg(a)===b)).sort((x,y)=>ord(x)-ord(y) || String(x.hora||'').localeCompare(String(y.hora||'')));
+  const L = dia.filter(a=>(!K.med || a.profissional_id===K.med) && (!b || String(a.paciente_nome||'').toUpperCase().indexOf(b)>=0 || reg(a)===b)).sort((x,y)=>ord(x)-ord(y) || (ord(x)===1 ? filaKey(x)-filaKey(y) : 0) || String(x.hora||'').localeCompare(String(y.hora||'')));
   const s = cmAtual(), qt = a => (S.cm.imgs||{})[a.id] ? S.cm.imgs[a.id].length : (K.n[a.id]||0);
   let h = '<div class="secao"><b>CAPTURA DE IMAGENS DO EXAME</b><span>toque em Capturar no paciente que está na sala · o médico vê as fotos no laudo</span></div>';
   h += '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px"><input id="capt-b" value="'+esc(K.busca)+'" placeholder="nome ou registro do paciente" oninput="S.capt.busca=this.value;render();const e=document.getElementById(\'capt-b\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="margin:0;flex:1;min-width:220px">'+
