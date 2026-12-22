@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v550">
-<meta name="rf-base" content="v549">
+<meta name="rf-versao" content="v551">
+<meta name="rf-base" content="v550">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v550',
+  versao : 'v551',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6327,7 +6327,7 @@ function pacOsHtml(id){
       (convBalcao(e.conv) || convPP(e.conv) ? '' : '<button class="bt g" onclick="osGuiaImprimir()" title="Imprime o papel da guia, sem gerar a guia do faturamento">🖨 Imprimir guia TISS</button><button class="bt'+(e.guia_id?' g':'')+'" onclick="osGuia()">'+(e.guia_id?'Ver guia TISS':'Gravar e gerar guia TISS')+'</button>')+
       (e.guia_id && tissPode() ? '<button class="bt" onclick="osIrPreFatura()" title="Leva a guia desta OS para a Pré-Fatura do convênio">Pré-Fatura ➜</button>' : '')+
       (osCopartDe(e) && !e.pago ? '<button class="bt" onclick="osCopart()" title="Valor fixo que o paciente paga na recepção (coparticipação), como no Smart. A guia TISS sai com a consulta menos a coparticipação.">💰 Cobrar coparticipação '+brl(osCopartDe(e))+'</button>' : '')+   // v524
-      ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
+      ((convBalcao(e.conv) || convPP(e.conv)) && (!e.pago || e.resta) && !(e.conv==='pp:'+cortId() && !e.resta) ? '<button class="bt" onclick="osDeposito()">💰 Receber'+(e.resta?' '+brl(e.resta):'')+'</button>' : '')+
       (e.pago ? '<button class="bt g" onclick="rcbAbrir(\''+e.id+'\')">🧾 Recibo</button>' : '')+
       (e.pago ? (()=>{ const ag = (S.ag.lista||[]).find(x=>x.id===e.id)||{}; if(agResta(ag)) return '<span style="align-self:center;background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;font-weight:800;border-radius:8px;padding:8px 12px">Recebido '+brl(+ag.valor_pago)+' · '+esc(ag.forma_pag||'')+' · FALTA '+brl(agResta(ag))+'</span>'; return '<span style="align-self:center;background:#dcfce7;color:#166534;font-weight:800;border-radius:8px;padding:8px 12px">✔ '+(!convBalcao(e.conv) && !convPP(e.conv) ? 'Coparticipação recebida' : 'Pago')+(ag.valor_pago?' '+brl(+ag.valor_pago):'')+(ag.forma_pag?' · '+esc(ag.forma_pag):'')+'</span>'; })() : '')+'</span></div>';   // v220
   return h;
@@ -7004,7 +7004,15 @@ async function filaItens(){ const f = [...new Set([].concat(..._fila.lista.map(f
   try{ const r = await sb.from('tiss_itens').select('id,codigo,descricao,tipo').in('id', f.slice(0,150)); (r.data||[]).forEach(i=>_filaIt[i.id]=i); if(_fila.aberta && (r.data||[]).length && !_fila.novo && !_fila.nota && !_fila.vai) filaDesenhar(); }catch(e){} }
 /* v375 (Renato 07/12/2026: "essa área tem que poder ser alterada para exame, revisão, revisão de cirurgia, relatório, receita, e onde escrever o procedimento"):
    a recepção toca em "O que vai fazer" e muda; fica em agenda.fila_vai (a troca entra na auditoria). Exame passa o atendimento para exame e ele aparece na Captura de imagens. */
-const FILA_VAI = [['consulta','Consulta'],['exame','Exame'],['revisao','Revisão'],['revcir','Revisão de cirurgia'],['relatorio','Relatório'],['receita','Receita'],['outro','Outro'],['adm','Sem cobrança']];
+const FILA_VAI = [['consulta','Consulta'],['exame','Exame'],['revisao','Revisão'],['revcir','Revisão de cirurgia'],['relatorio','Relatório'],['receita','Receita'],['outro','Outro'],['adm','Sem cobrança'],['repete','Repetir exame (sem cobrança)']];
+/* v551 (Renato 22/12/2026, João Lima Caribe: "esse paciente vai repetir o exame e está bem claro na fila, porém lá na OS voltou a cobrar e não pode"):
+   repetir exame = exame no convênio da casa Cortesia (valor zero, sem guia e sem caixa). Continua em Procedimentos, na captura e no laudo. */
+const CORT_ID = '260da599-bfb5-43a9-b64e-9d2c2b8ce894';
+function cortId(){ return (((S.tiss||{}).ops||[]).find(o=>o.prepago && /^cortesia$/i.test(String(o.nome||'').trim()))||{}).id || CORT_ID; }
+const agCort = a => !!a && a.pagamento==='prepago' && a.operadora_id===cortId() && !(+a.valor>0) && !a.pago;
+const RX_REPETE = /^REPET(IR|E|I[CÇ][AÃ]O)\b( D[EOA])?\s*/;
+const filaRepTx = t => 'REPETIR '+String(t||'').replace(RX_REPETE,'').trim();
+const agRepete = a => agCort(a) && a.tipo==='exame' && RX_REPETE.test(String(a.fila_vai||''));
 /* ===== v378 (Renato 07/12/2026: "criar um botão para duplicidade, que coloca esses dois nomes como um só"): JUNTAR CADASTROS.
    A recepção escolhe qual nome fica; fichas, laudos, fotos, guias, histórico do Smart e agenda passam para ele (RPC paciente_juntar) e os dois horários do mesmo dia viram um.
    Nada é apagado: a ficha repetida some das buscas e dá para desfazer. Nascimento ou CPF diferentes não deixa juntar. ===== */
@@ -7051,20 +7059,26 @@ async function jnDesfaz(id, b){ if(!confirm('Separar de novo os dois cadastros?'
 function jnFim(sai, J){ jnFechar(); if(sai) [S.idad && S.idad.pac, S.ag && S.ag.pacs].forEach(l=>{ if(!Array.isArray(l)) return; const i = l.findIndex(x=>x.id===sai); if(i>=0) l.splice(i, 1); });
   if(J && J.deFicha) fecharModal(); if(_fila.aberta){ _fila.sel = null; _fila.nota = null; filaAbrir(); } if(S.ag && S.ag.carregado && typeof agCarregar==='function') Promise.resolve(agCarregar()).catch(()=>{}); }
 function filaVaiAbrir(id){ const a = _fila.lista.find(x=>x.id===id); if(!a || !filaPoe()) return; const t = a.fila_vai || ''; let op = a.tipo==='consulta' ? 'consulta' : 'exame', tx = '';
-  if(t){ const c = FILA_VAI.filter(o=>['exame','outro','adm'].indexOf(o[0])<0).sort((x,y)=>y[1].length-x[1].length).find(o=>t===o[1].toUpperCase() || t.indexOf(o[1].toUpperCase()+' · ')===0); if(c){ op = c[0]; tx = t.slice(c[1].length).replace(/^ · /,''); } else { op = a.tipo==='consulta' ? 'outro' : 'exame'; tx = t==='EXAME' ? '' : t; } }
+  if(t){ const c = FILA_VAI.filter(o=>['exame','outro','adm','repete'].indexOf(o[0])<0).sort((x,y)=>y[1].length-x[1].length).find(o=>t===o[1].toUpperCase() || t.indexOf(o[1].toUpperCase()+' · ')===0); if(c){ op = c[0]; tx = t.slice(c[1].length).replace(/^ · /,''); } else { op = a.tipo==='consulta' ? 'outro' : 'exame'; tx = t==='EXAME' ? '' : t; } }
   else if(op==='exame') tx = filaVai(a);
+  if(agRepete(a)){ op = 'repete'; tx = t.replace(RX_REPETE,''); }
   if(agAdm(a)){ op = 'adm'; tx = t; }
   _fila.sel = id; _fila.nota = null; _fila.novo = null; _fila.mover = null; _fila.vai = { id, op, tx }; filaDesenhar(); const e = document.getElementById('fv-box'); if(e) e.scrollIntoView({ block:'nearest' }); }
 function filaVaiEd(){ const v = _fila.vai, a = v && _fila.lista.find(x=>x.id===v.id); if(!a) return ''; const ex = [...new Set(((S.tiss||{}).itens||[]).filter(i=>i.tipo==='proc' && !/CONSULTA|TAXA|ALUGUEL/i.test(i.descricao||'')).sort((x,y)=>(y.usos||0)-(x.usos||0)).map(i=>String(i.descricao||'').trim()).filter(Boolean))].slice(0,150);
   return '<div id="fv-box" style="margin:0 16px 10px;padding:12px;border:2px solid #0a6cf0;border-radius:10px;background:#f0f7ff;color:#0f172a"><b>O que '+esc(a.paciente_nome||'')+' vai fazer?</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'+
     FILA_VAI.filter(o=>o[0]!=='adm' || (a.tipo==='consulta' && agAdmIt() && (filaMexe() || agAdm(a)))).map(o=>'<button type="button" class="bt'+(v.op===o[0]?'':' g')+'" style="padding:10px 14px" onclick="_fila.vai.op=\''+o[0]+'\';filaDesenhar();document.getElementById(\'fv-tx\').focus()">'+o[1]+'</button>').join('')+'</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="fv-tx" list="fv-ex" autocomplete="off" maxlength="160" value="'+esc(v.tx)+'" oninput="_fila.vai.tx=this.value" onkeydown="if(event.keyCode===13)filaVaiSalvar()" placeholder="'+(v.op==='exame'?'Qual exame? Ex.: COLONOSCOPIA':v.op==='outro'?'Escreva o que vai fazer':'Escreva o procedimento, se precisar')+'" style="flex:1;min-width:240px;margin:0"><datalist id="fv-ex">'+(v.op==='exame'?ex.map(x=>'<option value="'+esc(x)+'">').join(''):'')+'</datalist>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="fv-tx" list="fv-ex" autocomplete="off" maxlength="160" value="'+esc(v.tx)+'" oninput="_fila.vai.tx=this.value" onkeydown="if(event.keyCode===13)filaVaiSalvar()" placeholder="'+(v.op==='repete'?'Qual exame vai repetir? Ex.: COLONOSCOPIA':v.op==='exame'?'Qual exame? Ex.: COLONOSCOPIA':v.op==='outro'?'Escreva o que vai fazer':'Escreva o procedimento, se precisar')+'" style="flex:1;min-width:240px;margin:0"><datalist id="fv-ex">'+(v.op==='exame'||v.op==='repete'?ex.map(x=>'<option value="'+esc(x)+'">').join(''):'')+'</datalist>'+
     '<button type="button" class="bt" onclick="filaVaiSalvar()">Salvar</button><button type="button" class="bt g" onclick="_fila.vai=null;filaDesenhar()">Cancelar</button></div></div>'; }
-async function filaVaiSalvar(){ const v = _fila.vai, a = v && _fila.lista.find(x=>x.id===v.id); if(!a || v._s) return; const t = String(v.tx||'').trim().replace(/\s+/g,' ').toUpperCase(), rot = (FILA_VAI.find(o=>o[0]===v.op)||['',''])[1].toUpperCase();
-  if((v.op==='exame' || v.op==='outro' || v.op==='adm') && t.length<3) return aviso(v.op==='exame' ? 'Escreva qual é o exame.' : 'Escreva o que o paciente vai fazer.','erro');
-  const up = { fila_vai: v.op==='exame' || v.op==='outro' || v.op==='adm' ? t : rot+(t?' · '+t:'') }, tipo = v.op==='exame' ? (a.tipo==='cirurgia' ? 'cirurgia' : 'exame') : 'consulta', temOs = ((a.os||{}).itens||[]).some(x=>x && x.itemId);
+async function filaVaiSalvar(){ const v = _fila.vai, a = v && _fila.lista.find(x=>x.id===v.id); if(!a || v._s) return;
+  if(v.op==='exame' && !agRepete(a) && RX_REPETE.test(String(v.tx||'').trim().toUpperCase()) && !a.pago && !a.guia_id && confirm('É repetição do exame, sem cobrar de novo?\n\nOK = sem cobrança · Cancelar = cobra normalmente')) v.op = 'repete';
+  const t = String(v.tx||'').trim().replace(/\s+/g,' ').toUpperCase(), rot = (FILA_VAI.find(o=>o[0]===v.op)||['',''])[1].toUpperCase();
+  if((v.op==='exame' || v.op==='outro' || v.op==='adm' || v.op==='repete') && t.length<3) return aviso(v.op==='exame' || v.op==='repete' ? 'Escreva qual é o exame.' : 'Escreva o que o paciente vai fazer.','erro');
+  const up = { fila_vai: v.op==='repete' ? filaRepTx(t) : v.op==='exame' || v.op==='outro' || v.op==='adm' ? t : rot+(t?' · '+t:'') }, tipo = v.op==='repete' ? 'exame' : v.op==='exame' ? (a.tipo==='cirurgia' ? 'cirurgia' : 'exame') : 'consulta', temOs = ((a.os||{}).itens||[]).some(x=>x && x.itemId);
   if(!a.guia_id && !a.pago && a.tipo!==tipo && !temOs){ up.tipo = tipo; if(a.item_id) up.item_id = null; }   // com OS, guia ou pagamento já lançados, muda só o que aparece na fila
   if(v.op==='adm' ? !agAdm(a) : agAdm(a)){ if(v.op==='adm' && (a.guia_id || a.pago || temOs)) return aviso('Este paciente já tem OS, guia ou pagamento lançado. Não dá para marcar sem cobrança.','erro'); up.item_id = v.op==='adm' ? agAdmIt() : null; }
+  if(v.op==='repete' && !agCort(a)){ if(a.pago || a.guia_id || +a.valor>0 || temOs) return aviso('Este paciente já tem OS com valor, guia ou pagamento. Na OS, troque o convênio para Pré-pago · Cortesia.','erro'); up.pagamento = 'prepago'; up.operadora_id = cortId(); up.valor = null; }
+  if(v.op!=='repete' && agRepete(a) && !temOs){ let c = ''; try{ const q = await sb.from('idad_pacientes').select('convenio').eq('id', a.paciente_id).maybeSingle(); if(q.error) throw q.error; c = (q.data||{}).convenio||''; }catch(e){ return aviso('Não consegui ler o convênio do paciente. Tente de novo.','erro'); }
+    const o = /particular/i.test(c) ? null : pacOpDoConv(c); up.operadora_id = o ? o.id : null; up.pagamento = o ? (o.prepago ? 'prepago' : 'convenio') : 'avista'; }   // deixou de ser repetição: volta o convênio da ficha
   v._s = true; const ok = await filaUpd(a, up); v._s = false; if(!ok) return; _fila.vai = null; aviso('✔ '+(a.paciente_nome||'Paciente')+': '+up.fila_vai+(a.tipo!==tipo ? '. A OS já lançada não mudou, confira.' : '.'),'ok'); filaDesenhar(); }
 function filaVai(a){ if(a.fila_vai) return String(a.fila_vai).toUpperCase(); const n = filaItIds(a).filter(id=>{ const i = ((S.tiss||{}).itens||[]).find(x=>x.id===id) || _filaIt[id]; return !i || !i.tipo || i.tipo==='proc'; }).map(filaItNome).filter(Boolean); if(n.length) return [...new Set(n)].join(' + ').toUpperCase();
   if(/^Smart \d+\/\d+:/.test(a.obs||'')){ const t = capProc(a); if(t) return t.toUpperCase(); } return a.tipo==='consulta' ? 'CONSULTA' : ''; }
@@ -7228,6 +7242,7 @@ function filaRecSit(a){ const os = ((a.os||{}).itens||[]).some(x=>x && x.itemId)
   if(a.pago) return agResta(a) ? ['Pago em parte','#b45309'] : ['✔ Pago','#0e9f6e'];
   if(!(+a.valor>0) && it && tissSemCobr(it)) return veio ? ['Sem cobrança','#64748b'] : null;
   if(conv) return os || a.guia_id ? ['✔ Convênio','#0a6cf0'] : veio ? ['Falta a OS','#b45309'] : null;
+  if(agCort(a)) return veio || os ? ['Sem cobrança','#64748b'] : null;   // v551
   if(a.pagamento==='prepago') return veio || os ? ['✔ Pago · pré-pago','#0e9f6e'] : null;   // v439 (Renato 09/12/2026): Persona e todo pré-pago já vêm com a guia de pagamento — está pago
   return veio || os ? ['Falta pagar','#dc2626'] : null; }
 function filaRec(a){ const r = filaRecSit(a); return r ? '<span style="display:inline-block;background:'+r[1]+';color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;white-space:nowrap">'+r[0]+'</span>' : ''; }
@@ -7311,22 +7326,25 @@ function filaNovoHtml(){ const n = _fila.novo, profs = (S.tiss.profs||[]).filter
       (n.extra ? '' : '<div style="margin-top:8px;font-size:13px"><a href="#" onclick="_fila.novo.extra=true;filaDesenhar();return false">É outro atendimento (encaixe a mais)</a></div>')+'</div>' : '')+
     (n.pac && (!(n.ags||[]).length || n.extra || filaSoAdm()) ? (filaSoAdm() ? '<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13.5px;color:#334155">🛈 Só para o médico validar/emitir a guia. <b>Não entra como consulta nem exame, não gera guia TISS nem pagamento e não vai para o caixa.</b></div>' : '')+'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
       '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Médico:</b><select id="fn-med" onchange="_fila.novo.med=this.value;filaDesenhar()" style="margin:0"><option value="">— escolha —</option>'+profs.map(x=>'<option value="'+x.id+'"'+(n.med===x.id?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select></label>'+
-      (filaSoAdm() ? '<span style="font-size:13px;font-weight:800;color:#fff;background:#64748b;border-radius:6px;padding:5px 9px">Tipo: Sem cobrança</span>' : '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Tipo:</b><select onchange="_fila.novo.tipo=this.value" style="margin:0">'+[['adm','Outro motivo (sem cobrança)'],['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']].map(([k,r])=>'<option value="'+k+'"'+(n.tipo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label>')+
+      (filaSoAdm() ? '<span style="font-size:13px;font-weight:800;color:#fff;background:#64748b;border-radius:6px;padding:5px 9px">Tipo: Sem cobrança</span>' : '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Tipo:</b><select onchange="_fila.novo.tipo=this.value" style="margin:0">'+[['adm','Outro motivo (sem cobrança)'],['consulta','Consulta'],['exame','Exame'],['repete','Repetir exame (sem cobrança)'],['cirurgia','Cirurgia']].map(([k,r])=>'<option value="'+k+'"'+(n.tipo===k?' selected':'')+'>'+r+'</option>').join('')+'</select></label>')+
       (hxPode() ? '<button type="button" class="bt" style="padding:8px 14px;background:#fff;color:#0a5bb5;border:2px solid #0a6cf0;font-weight:800" title="Histórico do paciente (F9)" onclick="hxAbrir(\''+n.pac.id+'\')">🕘 Histórico do paciente</button>' : '')+   /* v487 (Renato 11/12/2026: "colocar o botão de histórico do paciente do lado de Consulta") */
       '<label style="margin:0;flex:1 0 100%;display:flex;align-items:center;gap:8px"><b style="font-size:13px;white-space:nowrap">O que vai fazer:</b><input id="fn-obs" maxlength="160" autocomplete="off" placeholder="'+(filaSoAdm() ? 'Ex.: revalidar guia de colonoscopia sob anestesia' : 'Escreva livre: revalidar guia, verificar prontuário, atestado de comparecimento…')+'" value="'+esc(n.obs)+'" oninput="_fila.novo.obs=this.value" style="margin:0;flex:1;font-size:15px;padding:10px 12px"></label>'+
       (filaMexe() ? '<label style="margin:0;display:flex;align-items:center;gap:6px"><b style="font-size:13px">Posição:</b>'+(n.med?filaPosSel(n.med, null, 'fn-pos'):'<small style="color:var(--fraco)">escolha o médico</small>')+'</label>' : '')+
       '<button class="bt" onclick="filaNovoGravar()">Colocar na fila</button></div>' : '')+'</div>'; }
 async function filaNovoGravar(){ const n = _fila.novo; if(!n || !n.pac) return; if(!n.med) return aviso('Escolha o médico.','erro');
-  const adm = n.tipo==='adm' || filaSoAdm(), vai = String(n.obs||'').trim().replace(/\s+/g,' ').toUpperCase(), admId = agAdmIt() || _fila.adm || null; if(adm && vai.length<3) return aviso('Escreva o que o paciente vai fazer.','erro'); if(adm && !admId) return aviso('Ainda carregando. Toque de novo em Colocar na fila.','erro');
+  { const tx = String(n.obs||'').trim().toUpperCase(); if(n.tipo==='exame' && RX_REPETE.test(tx) && confirm('É repetição do exame, sem cobrar de novo?\n\nOK = sem cobrança · Cancelar = cobra normalmente')) n.tipo = 'repete';
+    if(n.tipo==='repete' && tx.replace(RX_REPETE,'').trim().length<3) return aviso('Escreva qual exame vai repetir. Ex.: COLONOSCOPIA','erro'); }
+  const rep = n.tipo==='repete' && !filaSoAdm();
+  const adm = n.tipo==='adm' || filaSoAdm(), vai = (rep ? filaRepTx : x=>x)(String(n.obs||'').trim().replace(/\s+/g,' ').toUpperCase()), admId = agAdmIt() || _fila.adm || null; if(adm && vai.length<3) return aviso('Escreva o que o paciente vai fazer.','erro'); if(adm && !admId) return aviso('Ainda carregando. Toque de novo em Colocar na fila.','erro');
   const naFila = _fila.lista.find(x=>x.paciente_id===n.pac.id && x.status==='chegou' && !x.atend_inicio && !x.atend_fim);   // v420: já está na fila — não cria outra
   if(naFila){ _fila.novo = null; _fila.sel = naFila.id; filaDesenhar(); return aviso(n.pac.nome+' já está na fila desde '+filaHM(naFila.chegou_em)+' ('+agNome(naFila.profissional_id)+'). Para mudar o que vai fazer, use "Mudar" na linha dele.','erro'); }
   const ja = _fila.lista.find(x=>x.paciente_id===n.pac.id && x.profissional_id===n.med && (x.status==='agendado'||x.status==='confirmado') && !x.atend_inicio);   // v361: já tem horário hoje — não duplica
-  if(ja && !filaSoAdm() && confirm(n.pac.nome+' já tem horário hoje às '+agHM(ja.hora)+' com este médico. Usar esse horário e colocar na fila?\n\nOK = usar o horário marcado · Cancelar = criar um encaixe a mais')){ _fila.novo = null; _fila.sel = ja.id; return filaNaFila(); }
+  if(ja && !rep && !filaSoAdm() && confirm(n.pac.nome+' já tem horário hoje às '+agHM(ja.hora)+' com este médico. Usar esse horário e colocar na fila?\n\nOK = usar o horário marcado · Cancelar = criar um encaixe a mais')){ _fila.novo = null; _fila.sel = ja.id; return filaNaFila(); }
   const p = n.pac, op = pacOpDoConv(p.convenio), agora = new Date(), hh = String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
   const part = !op || /particular/i.test(p.convenio||'');
-  const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo: adm ? 'consulta' : n.tipo||'consulta', item_id: adm ? admId : null, fila_vai: !vai ? null : !adm && n.tipo==='consulta' ? 'CONSULTA · '+vai : vai, encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
+  const reg = { profissional_id:n.med, data:_fila.dia||hojeISO(), hora:hh, duracao:20, tipo: adm ? 'consulta' : rep ? 'exame' : n.tipo||'consulta', item_id: adm ? admId : null, fila_vai: !vai ? null : !adm && n.tipo==='consulta' ? 'CONSULTA · '+vai : vai, encaixe:true, origem:'recepcao', status:'chegou', chegou_em:agora.toISOString(),
     paciente_id:p.id, paciente_nome:String(p.nome||'').toUpperCase(), telefone:soDig(p.celular||p.telefone)||null, carteira:p.carteirinha||null,
-    operadora_id: part ? null : op.id, pagamento: part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs: vai||null, atualizado_em:agora.toISOString() };
+    operadora_id: rep ? cortId() : part ? null : op.id, pagamento: rep ? 'prepago' : part ? 'avista' : (op.prepago ? 'prepago' : 'convenio'), obs: vai||null, atualizado_em:agora.toISOString() };
   { const ant = val('fn-pos'); if(ant) reg.fila_ordem = filaOrdemAntes(n.med, ant, null); }   // v245: colocar antes de
   const r = await sb.from('agenda').insert(reg).select().maybeSingle();
   if(r.error || !r.data) return aviso('Não colocou na fila: '+((r.error&&r.error.message)||'sem permissão'),'erro');
