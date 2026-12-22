@@ -6,9 +6,9 @@
 <title>Sistema NAFS</title>
 <meta name="rf-sistema" content="NAF">
 <meta name="rf-nome" content="Sistema NAFS">
-<meta name="rf-versao" content="v10">
-<meta name="rf-base" content="v9">
-<meta name="rf-data" content="2026-12-11">
+<meta name="rf-versao" content="v11">
+<meta name="rf-base" content="v10">
+<meta name="rf-data" content="2026-12-22">
 <meta name="rf-casa" content="RF Sistemas">
 <meta name="rf-ecossistema" content="Sistema MR (CPE) — entrada pelo login do MR, banco próprio nafs-sistema">
 <meta name="robots" content="noindex">
@@ -216,7 +216,15 @@
   .nf-aud-plano ol{margin:6px 0 2px;padding-left:20px;font-size:13.5px}.nf-aud-plano li{margin:5px 0}
   .nf-aud-er{color:#dc3545;font-weight:600}.nf-lk{cursor:pointer}
   @media (max-width:700px){ .nf-aud-2{grid-template-columns:1fr} .nf-aud-d{padding-left:8px} .nf-aud-v{min-width:90px} .nf-aud-v b{font-size:14px} }
-  @media print{ .nf-trilha,.nf-aud-bar button,.nf-aud-bt,#rodape{display:none !important} .nf-aud{break-inside:avoid} }
+  /* v11 filtro geral de convênio + exportar */
+  .nf-barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;border:1px solid var(--linha);border-radius:10px;background:var(--fundo2)}
+  .nf-barra .nf-esp{margin-left:auto}
+  .nf-pl{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--carta);color:var(--texto);border:1px solid var(--linha);border-radius:6px;padding:8px 13px;font-weight:700;font-size:12px;cursor:pointer;text-align:left;font-family:inherit}
+  .nf-pl.on{border-color:var(--mr-azul);color:var(--mr-azul);background:rgba(10,108,240,.08)}
+  .nf-pl-l{max-height:46vh;overflow:auto;border:1px solid var(--linha);border-radius:8px;margin-top:8px}
+  .nf-pl-i{display:flex;gap:10px;align-items:center;margin:0;padding:9px 11px;border-bottom:1px solid var(--linha2);font-size:14px;color:var(--texto);text-transform:none;letter-spacing:0;cursor:pointer}
+  .nf-pl-i small{margin-left:auto;color:var(--fraco);white-space:nowrap}.nf-pl-i:hover{background:var(--fundo2)}
+  @media print{ .nf-barra,.nf-trilha,.nf-aud-bar button,.nf-aud-bt,#rodape{display:none !important} .nf-aud{break-inside:avoid} }
 </style>
 </head>
 <body>
@@ -228,7 +236,7 @@
    Endereço: rf-sistemas.github.io/contas-por-empresa/nafs/ · banco próprio nafs-sistema.
    Versão própria: subir rf-versao + SISTEMA.versao + NAF.versao a cada entrega. O MR (../index.html) NÃO muda quando a NAFS muda.
    ========================================================================== */
-const SISTEMA = { codigo:'NAF', nome:'Sistema NAFS', versao:'v10', data:'12/12/2026', cliente:'Vinicius', casa:'RF Sistemas' };
+const SISTEMA = { codigo:'NAF', nome:'Sistema NAFS', versao:'v11', data:'22/12/2026', cliente:'Vinicius', casa:'RF Sistemas' };
 const CFG_MR = { url:'https://btbxqbozmrbbhjjpajbv.supabase.co', anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0YnhxYm96bXJiYmhqanBhamJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5NjA5NDksImV4cCI6MjEwNDUzNjk0OX0.SGX5jvB_xoxbv2nqRaEhbk1QDHsnEIVqTau5xyekVVo' };   // só para ler a sessão do login do MR (mesmo endereço)
 const MR_LOGO = 'data:image/webp;base64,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';
 let sb = null;
@@ -240,7 +248,7 @@ function aviso(txt,tipo){ S.msg=txt; S.msgTipo=tipo||'ok'; render(); if(txt) set
 function temaAtual(){ try{ return localStorage.getItem('cpe_tema')||'claro'; }catch(e){ return 'claro'; } }
 function trocarTema(){ const n = temaAtual()==='escuro'?'claro':'escuro'; try{ localStorage.setItem('cpe_tema',n); }catch(e){} document.body.setAttribute('data-tema', n); render(); }
 function fichXlsxLib(){ if(window.XLSX) return Promise.resolve();
-  return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = '../lib/xlsx@0.18.5/xlsx.full.min.js';
     s.onload = ()=>ok(); s.onerror = ()=>nok(new Error('não carregou o leitor de Excel — verifique a internet')); document.head.appendChild(s); }); }
 function render(){
   const app = document.getElementById('app');
@@ -290,11 +298,11 @@ async function iniciar(){
    a NAFS saiu do index.html do MR e virou o próprio arquivo nafs/index.html, com versão própria (NAF). O card do MR só aponta para cá;
    o login é o mesmo (mesmo endereço, a sessão do MR vale aqui). Atualizar a NAFS não mexe no arquivo do MR nem no IDAD.
    ========================================================================== */
-const NAF = { codigo:'NAF', nome:'Sistema NAFS', versao:'v10', data:'12/12/2026',
+const NAF = { codigo:'NAF', nome:'Sistema NAFS', versao:'v11', data:'22/12/2026',
   url:'https://nxyrdhgaaivcbgqinuoh.supabase.co', anon:'sb_publishable_iqsjzkKV09IJffNCDnnU-w_QlCFe31t' };
 const NF = { sb:null, st:'off', erro:'', nivel:null, nome:'', sub:'inicio', demo:false, carregado:false, carregando:false,
   d:{ conv:[], hosp:[], anes:[], lotes:[], guias:[], pag:[], pg:[], glosas:[], rec:[], perfis:[] },
-  f:{ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, filtros:true, sel:{}, menu:'', ano:new Date().getFullYear(), mesSel:0 };
+  f:{ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, filtros:true, sel:{}, plano:[], dB:null, menu:'', ano:new Date().getFullYear(), mesSel:0 };
 
 /* ---------- menu (mesma organização do SiGA; o que não é da fase 1 aparece com a fase) ---------- */
 const NF_ICO_BASE = '../icones/';   // ícones 3D do ecossistema MR (mesma pasta do site)
@@ -338,6 +346,7 @@ function nfNivelNome(n){ return NF_NIVEL_NOME[n] || n || ''; }
 function nfGerencia(){ return NF.demo || NF.nivel==='mestre' || NF.nivel==='adm'; }
 function nfVe(k){ if(NF.demo || NF.nivel==='mestre') return true; if((k==='fisc' || k==='audit') && !nfFiscVe()) return false; if(k==='usu') return NF.nivel==='adm';
   return !Array.isArray(NF.telas) || NF.telas.indexOf(k)>=0; }
+/* o que cada tela mostra passa pelo recorte do convênio escolhido (v11) */
 function nfIr(k){ NF.sub = nfItem(k) && nfVe(k) ? k : 'inicio'; NF.sel = {}; render(); window.scrollTo(0,0); }
 
 /* ---------- cálculo do recebível de cada guia ---------- */
@@ -380,7 +389,7 @@ function nfAvisos(){
 function nfRoboFaixa(){ const av = nfAvisos(); if(!av.length) return '<div class="nf-robo ok">🤖 <b>Robô NAFS:</b> nada pendente de atenção agora.</div>';
   return '<div class="nf-robo"><div class="nf-robo-t">🤖 <b>Robô NAFS</b> · '+av.length+' aviso'+(av.length>1?'s':'')+'<a href="#" onclick="nfIr(\'robo\');return false">ver todos</a></div>'+
     av.slice(0,3).map(a=>'<div class="nf-av '+a[0]+'" onclick="nfAvIr(\''+a[2]+'\','+esc(JSON.stringify(a[3]||{}))+')">'+esc(a[1])+' <span>›</span></div>').join('')+'</div>'; }
-function nfAvIr(k, f){ NF.f = Object.assign({ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, f||{}); nfIr(k); }
+function nfAvIr(k, f){ if(f && f.conv){ NF.plano = [f.conv]; f = Object.assign({}, f, { conv:'' }); } NF.f = Object.assign({ de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }, f||{}); nfIr(k); }
 
 /* ---------- entrada única pelo MR ---------- */
 async function nfEntrar(){
@@ -456,11 +465,11 @@ function telaNaf(){
   if(NF.st!=='ok') return nfCasca('<div class="nf-vazio">'+(NF.st==='erro' ? '<b>Não entrou no Sistema NAFS.</b><br>'+esc(NF.erro)+'<br><br><button class="bt" onclick="NF.st=\'off\';nfEntrar()">Tentar de novo</button>' : 'Entrando no Sistema NAFS com o seu login do MR…')+'</div>');
   if(NF.carregando && !NF.carregado) return nfCasca('<div class="nf-vazio">Carregando dados da NAFS…<br><span class="nf-mini" id="nf-prog"></span></div>');
   const it = nfVe(NF.sub) ? nfItem(NF.sub) : null;
-  if(!it) return nfCasca(nfInicio());
+  if(!it) return nfCasca(nfNaVista(nfInicio));
   let corpo;
   if(it[2]>1) corpo = nfEmBreve(it);
-  else corpo = ({ dash:nfTelaDash, robo:nfTelaRobo, fisc:nfTelaFisc, audit:nfTelaAudit, guias:nfTelaGuias, receb:nfTelaReceb, lotes:nfTelaLotes, pagto:nfTelaPagto, glosa:nfTelaGlosa,
-    recurso:nfTelaRecursos, prev:nfTelaPrev, conv:nfTelaConv, hosp:nfTelaHosp, anes:nfTelaAnes, usu:nfTelaUsu }[it[0]] || nfTelaDash)();
+  else corpo = nfBarra(it[0]) + nfNaVista({ dash:nfTelaDash, robo:nfTelaRobo, fisc:nfTelaFisc, audit:nfTelaAudit, guias:nfTelaGuias, receb:nfTelaReceb, lotes:nfTelaLotes, pagto:nfTelaPagto, glosa:nfTelaGlosa,
+    recurso:nfTelaRecursos, prev:nfTelaPrev, conv:nfTelaConv, hosp:nfTelaHosp, anes:nfTelaAnes, usu:nfTelaUsu }[it[0]] || nfTelaDash);
   return nfCasca(corpo, it);
 }
 /* v2 (Renato 11/12/2026: "em vez de os botões serem lateralizados, será nesse modelo"): tela inicial em CARTÕES por seção,
@@ -479,7 +488,7 @@ function nfCartoes(){
   return {
     dash:['gest','Faturado, recebido e pendente', ()=>[['din','R$ '+nfK(som(ab))+' pendente'], venc.length && ['al', 'R$ '+nfK(som(venc))+' vencido', 1]]],
     fisc:['ia','Fiscais de cada área e exceções', ()=>{ if(!NF.rob.robos && !NF.rob.carregando) setTimeout(nfRobCarregar,0); return nfRobResumo(); }],
-    audit:['calc','Maiores falhas em R$, como sanar e evitar', ()=>{ if(!NF_AUD.r) nfAudGerarSilencioso(); const F = NF_AUD.r.F; return F.length ? [['al', F.length+' falha'+(F.length>1?'s':'')+' encontrada'+(F.length>1?'s':''), 1], ['din','maior: R$ '+nfK(F[0].valor)]] : [['ok','nenhuma falha']]; }],
+    audit:['calc','Maiores falhas em R$, como sanar e evitar', ()=>{ nfAudFresca(); const F = NF_AUD.r.F; return F.length ? [['al', F.length+' falha'+(F.length>1?'s':'')+' encontrada'+(F.length>1?'s':''), 1], ['din','maior: R$ '+nfK(F[0].valor)]] : [['ok','nenhuma falha']]; }],
     robo:['ia','O que precisa de atenção', ()=>[av.length ? ['al', q(av.length,'aviso agora','avisos agora'), 1] : ['ok','nada pendente'], ['doc','sem dado de paciente']]],
     receb:['rep','Recebíveis guia a guia', ()=>[['doc', q(ab.length,'guia em aberto','guias em aberto')], venc.length && ['al', q(venc.length,'vencida','vencidas'), 1]]],
     lotes:['nf','Lotes enviados aos convênios', ()=>[['doc', q(NF.d.lotes.length,'lote','lotes')], ['cal', q(NF.d.lotes.filter(l=>!l.enviado_em).length,'a enviar','a enviar')]]],
@@ -513,7 +522,7 @@ function nfMini(k){ const P = { doc:'<rect x="5" y="3" width="14" height="18" rx
 function nfInicio(){ const C = nfCartoes(), busca = (NF.menu||'').toLowerCase();
   let h = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="nfOnda" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7fe3e8" stop-opacity=".15"/><stop offset=".6" stop-color="#3fd0dc" stop-opacity=".45"/><stop offset="1" stop-color="#5ab8f0" stop-opacity=".6"/></linearGradient></defs></svg>'+
     '<div class="nf-topo"><div><h1 class="nf-h1" style="margin:0">NAFS</h1><span class="nf-mini">Núcleo de Anestesiologia de Feira de Santana</span></div><input class="nf-busca" placeholder="🔎 Buscar tela…" value="'+esc(NF.menu||'')+'" oninput="NF.menu=this.value;render();setTimeout(()=>{const e=document.querySelector(\'.nf-busca\');if(e){e.focus();e.setSelectionRange(99,99);}},0)"></div>'+
-    (busca ? '' : nfRoboFaixa());
+    nfBarra('')+(busca ? '' : nfRoboFaixa());
   NF_ORDEM.forEach(g=>{ const grp = NF_MENU.find(x=>x[0]===g); if(!grp) return;
     const its = grp[1].filter(i=>nfVe(i[0])).filter(i=>!busca || i[1].toLowerCase().indexOf(busca)>=0 || g.toLowerCase().indexOf(busca)>=0 || ((C[i[0]]||[])[1]||'').toLowerCase().indexOf(busca)>=0);
     if(!its.length) return;
@@ -524,7 +533,7 @@ function nfEmBreve(it){ return '<div class="nf-vazio"><b>'+esc(it[1])+'</b> entr
 /* ---------- componentes no estilo das telas do SiGA ---------- */
 function nfFiltros(campos, botoes){ return '<div class="nf-filtro"><a href="#" class="nf-ff" onclick="NF.filtros=!NF.filtros;render();return false">'+(NF.filtros?'⌃ ESCONDER FILTROS':'⌄ MOSTRAR FILTROS')+'</a>'+
   (NF.filtros ? '<div class="nf-fg">'+campos.join('')+'</div><div class="nf-fb"><button class="nf-bt g" onclick="nfLimpar()">LIMPAR</button><button class="nf-bt c" onclick="render()">FILTRAR</button></div>' : '')+'</div>'+(botoes||''); }
-function nfLimpar(){ NF.f = { de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }; render(); }
+function nfLimpar(){ NF.plano = []; NF.sel = {}; NF.f = { de:'', ate:'', conv:'', hosp:'', anes:'', sit:'', faixa:'', busca:'', lote:'' }; render(); }
 function nfCampo(rot, html){ return '<label class="nf-c"><span>'+rot+'</span>'+html+'</label>'; }
 function nfIn(k, tipo, ph){ return '<input type="'+(tipo||'text')+'" value="'+esc(NF.f[k]||'')+'" placeholder="'+esc(ph||'')+'" onchange="NF.f.'+k+'=this.value">'; }
 function nfSel(k, lista, vazio){ return '<select onchange="NF.f.'+k+'=this.value;render()"><option value="">'+(vazio||'Selecione')+'</option>'+lista.map(o=>'<option value="'+esc(o[0])+'"'+(String(NF.f[k])===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>'; }
@@ -533,18 +542,161 @@ function nfTitulo(t, botoes){ return '<div class="nf-tt"><h2>'+t+'</h2><div clas
 function nfTabela(cab, linhas, rodape){ return '<div class="nf-tw"><table class="nf-t"><thead><tr>'+cab.map(c=>'<th'+(c[1]?' class="'+c[1]+'"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+
   (linhas.length ? linhas.join('') : '<tr><td colspan="'+cab.length+'" class="nf-nada">Nenhum registro encontrado para os filtros informados.</td></tr>')+'</tbody>'+(rodape?'<tfoot>'+rodape+'</tfoot>':'')+'</table></div>'; }
 function nfBadge(sit){ const s = NF_SIT[sit] || [sit,'cz']; return '<span class="nf-bd '+s[1]+'">'+s[0]+'</span>'; }
-function nfCsv(nome, cab, linhas){ const csv = [cab].concat(linhas).map(l=>l.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(';')).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv], { type:'text/csv' })); a.download = nome+'.csv'; a.click(); }
+/* ---------- v11 (Renato 22/12/2026: "preciso de um filtro para filtrar os planos de saúde e um botão para exportar em Excel/PDF, para todas as abas") ----------
+   FILTRO GERAL DE CONVÊNIO: NF.plano guarda os convênios escolhidos (vazio = todos) e vale para todas as telas até ser limpo.
+   Cada tela é montada dentro de nfNaVista(): enquanto ela é montada, NF.d é um recorte só com o que é daqueles convênios.
+   Nada é regravado e nada muda no banco. Dentro do recorte, nfBase() dá os dados completos. */
+function nfBase(){ return NF.dB || NF.d; }
+function nfNaVista(fn){ if(!NF.plano.length || NF.dB) return fn();
+  const D = NF.d; NF.dB = D; NF.d = nfRecorte(D); try{ return fn(); }finally{ NF.d = D; NF.dB = null; } }
+function nfRecorte(D){ const P = new Set(NF.plano), ids = l=>new Set(l.map(x=>x.id)), usados = (l, k)=>new Set(l.map(x=>x[k]));
+  const guias = D.guias.filter(g=>P.has(g.convenio_id)), gi = ids(guias), li = usados(guias,'lote_id'), hi = usados(guias,'hospital_id'), ai = usados(guias,'anestesista_id');
+  const glosas = D.glosas.filter(x=>gi.has(x.guia_id)), gli = ids(glosas), pag = D.pag.filter(p=>P.has(p.convenio_id)), pi = ids(pag);
+  return Object.assign({}, D, { guias, glosas, pag, conv:D.conv.filter(c=>P.has(c.id)), hosp:D.hosp.filter(h=>hi.has(h.id)), anes:D.anes.filter(a=>ai.has(a.id)),
+    lotes:D.lotes.filter(l=>P.has(l.convenio_id) || li.has(l.id)), rec:D.rec.filter(r=>gli.has(r.glosa_id)), pg:D.pg.filter(x=>pi.has(x.pagamento_id)) }); }
+/* exceções dos fiscais: o convênio sai da "prova" que o próprio banco grava (convenio, guia, lote, glosa, recurso ou pagamento) */
+const NF_EXC = { k:null, exc:null, d:null, l:null };
+function nfExc(){ const R = NF.rob, D = nfBase(), k = NF.plano.join(); if(!NF.plano.length) return R.exc||[];
+  if(NF_EXC.k===k && NF_EXC.exc===R.exc && NF_EXC.d===D) return NF_EXC.l;
+  const P = new Set(NF.plano), mp = l=>new Map(l.map(x=>[x.id, x])), G = mp(D.guias), L = mp(D.lotes), GL = mp(D.glosas), RC = mp(D.rec), PG = mp(D.pag), lista = v=>Array.isArray(v) ? v : [];
+  const daGuia = id=>(G.get(id)||{}).convenio_id, daGlosa = id=>daGuia((GL.get(id)||{}).guia_id), de = p=>[p.convenio, daGuia(p.guia), (L.get(p.lote)||{}).convenio_id, daGlosa(p.glosa), daGlosa((RC.get(p.recurso)||{}).glosa_id), (PG.get(p.pagamento)||{}).convenio_id]
+    .concat(lista(p.convenios), lista(p.guias).map(daGuia), lista(p.pagamentos).map(id=>(PG.get(id)||{}).convenio_id));
+  Object.assign(NF_EXC, { k, exc:R.exc, d:D, l:(R.exc||[]).filter(x=>x.prova && de(x.prova).some(c=>c && P.has(c))) }); return NF_EXC.l; }
+
+function nfPlanoNomes(){ return NF.plano.map(id=>nfNome(nfBase().conv, id)).join(', '); }
+function nfPlanoBt(){ const n = NF.plano.length;
+  return '<button type="button" class="nf-pl'+(n?' on':'')+'" onclick="nfPlanoAbrir()" title="'+esc(n ? nfPlanoNomes() : 'Escolher os convênios')+'">🏥 '+(!n ? 'Convênio: todos' : n===1 ? esc(nfPlanoNomes()) : n+' convênios')+' ▾</button>'; }
+function nfBarra(k){ const semC = k==='usu';
+  return '<div class="nf-barra">'+(semC ? '<span class="nf-mini">Os logins não são ligados a convênio; aqui só dá para exportar.</span>' : nfPlanoBt()+(NF.plano.length ? '<button type="button" class="nf-bt g" onclick="nfPlanoPor([])">✕ Limpar filtro</button><span class="nf-mini">'+(k==='hosp' || k==='anes' ? 'mostrando só quem tem guia do convênio escolhido' : 'vale para todas as telas')+'</span>' : ''))+
+    (k ? '<button type="button" class="nf-bt g nf-esp" onclick="nfExportar(\'xlsx\')">⤓ Excel</button><button type="button" class="nf-bt g" onclick="nfExportar(\'pdf\')">⤓ PDF</button>' : '')+'</div>'; }
+function nfPlanoPor(l){ NF.plano = l; NF.sel = {}; S.modal = null;
+  nfNaVista(()=>{ const f = NF.f; if(f.lote!=='sem' && !nfPorId(NF.d.lotes, f.lote)) f.lote = ''; if(!nfPorId(NF.d.hosp, f.hosp)) f.hosp = ''; if(!nfPorId(NF.d.anes, f.anes)) f.anes = ''; });   // filtro da tela que não existe no convênio escolhido sai
+  render(); }
+let nfPlR = null;   // rascunho da janela: marcados + busca
+function nfPlanoAbrir(){ nfPlR = { m:new Set(NF.plano), b:'' }; S.modal = nfPlanoModal(); render(); }
+function nfPlanoModal(){ const q = {}; nfBase().guias.forEach(g=>{ q[g.convenio_id] = (q[g.convenio_id]||0)+1; });
+  const L = nfBase().conv.filter(c=>c.ativo!==false || q[c.id]).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+  return '<div class="modalbg" onclick="if(event.target===this){S.modal=null;render()}"><div class="modal" style="max-width:560px"><h2>Filtrar por convênio</h2><p class="nf-p">Marque um ou mais. O filtro vale para todas as telas e para o que for exportado.</p>'+
+    '<input id="nf-pl-b" placeholder="🔎 Buscar convênio…" autocomplete="off" value="'+esc(nfPlR.b)+'" oninput="nfPlanoBusca(this.value)">'+
+    '<div class="nf-pl-l">'+L.map(c=>'<label class="nf-pl-i" data-n="'+esc(nfSemAcento(c.nome))+'"'+(nfPlanoCabe(c.nome)?'':' style="display:none"')+'><input type="checkbox" value="'+esc(c.id)+'"'+(nfPlR.m.has(c.id)?' checked':'')+' onchange="nfPlanoMarca(this.value,this.checked)"> '+esc(c.nome)+(c.ativo===false?' (inativo)':'')+'<small>'+(q[c.id]||0).toLocaleString('pt-BR')+' guias</small></label>').join('')+'</div>'+
+    '<div class="nf-fb"><button class="nf-bt g" style="margin-right:auto" onclick="nfPlanoPor([])">Mostrar todos</button><button class="nf-bt g" onclick="S.modal=null;render()">Cancelar</button><button class="nf-bt" onclick="nfPlanoPor(Array.from(nfPlR.m))">FILTRAR</button></div></div></div>'; }
+function nfSemAcento(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+function nfPlanoCabe(n){ return nfSemAcento(n).indexOf(nfSemAcento(nfPlR.b).trim())>=0; }
+function nfPlanoMarca(id, v){ if(v) nfPlR.m.add(id); else nfPlR.m.delete(id); S.modal = nfPlanoModal(); }   // guarda no texto da janela: um render no meio não perde o que foi marcado
+function nfPlanoBusca(t){ nfPlR.b = t; S.modal = nfPlanoModal(); document.querySelectorAll('.nf-pl-i').forEach(e=>{ e.style.display = nfPlanoCabe(e.dataset.n) ? '' : 'none'; }); }
+
+/* ---------- EXPORTAR EXCEL / PDF ----------
+   nfExpDados(k) devolve o que a tela k mostra (com o filtro de convênio e os da tela), sem o corte de 300/500 linhas:
+   { tit, abas:[{ nome, cab:[[título, tipo]], lin:[[...]], soma:true }] } · tipos: t texto, r R$, n número, d data (AAAA-MM-DD), p %.
+   As bibliotecas são as mesmas do MR, guardadas em ../lib (sem CDN). O arquivo é montado no aparelho; nada sai para outro servidor. */
+function nfExpDados(k){ const D = NF.d, cv = id=>nfNome(D.conv, id), num = v=>Number(v)||0, sit = c=>(NF_SIT[c.sit]||[c.sit])[0];
+  if(k.indexOf('falha:')===0){ nfAudFresca(); const f = NF_AUD.r.F.find(x=>x.id===k.slice(6)); if(!f) return null;
+    if(f.convs) return { tit:f.tit, abas:[{ nome:'Convênios', cab:[['Convênio'],['Pendente (R$)','r'],['Prazo pagamento (dias)','n'],['Prazo recurso (dias)','n']], lin:f.convs.map(([id,v])=>{ const c = nfPorId(D.conv,id)||{}; return [c.nome, v, c.prazo_pagamento_dias, c.prazo_recurso_glosa_dias]; }), soma:true }] };
+    if(f.pags) return { tit:f.tit, abas:[{ nome:'Pagamentos', cab:[['Data','d'],['Convênio'],['Documento'],['Valor (R$)','r']], lin:f.pags.map(p=>[p.data_pagamento, cv(p.convenio_id), p.documento, num(p.valor)]), soma:true }] };
+    return { tit:f.tit, abas:[{ nome:'Guias', cab:[['Guia'],['Convênio'],['Hospital'],['Paciente'],['Anestesista'],['Atendimento','d'],['Situação'],['Faturado','r'],['Pago','r'],['Glosado','r'],['Em aberto','r'],['Dias','n']],
+      lin:nfAudOrdem(f).map(x=>[x.g.numero_guia, cv(x.g.convenio_id), nfNome(D.hosp,x.g.hospital_id), nfPac(x.g), nfNome(D.anes,x.g.anestesista_id), x.g.data_atendimento, x.g.status, x.fat, x.pag, x.gl, x.saldo, x.idade]), soma:true }] }; }
+  if(k==='dash') return nfExpDash();
+  if(k==='robo') return { tit:'Robô NAFS', abas:[{ nome:'Avisos', cab:[['Gravidade'],['Aviso']], lin:nfAvisos().map(a=>[{ er:'alta', am:'média', az:'baixa' }[a[0]], a[1]]) }] };
+  if(k==='fisc'){ const R = NF.rob; if(!R.robos) return null; const nr = id=>(R.robos.find(r=>r.id===id)||{}).nome||id, ex = nfExc(), dia = t=>t ? new Date(t).toLocaleDateString('sv-SE') : null;
+    return { tit:'Funcionários Cibernéticos', sub:'Exceções: '+R.f+(R.robo?' · '+nr(R.robo):''), abas:[
+      { nome:'Exceções', cab:[['Prioridade'],['Fiscal'],['Exceção'],['Detalhe'],['Valor (R$)','r'],['Aberta em','d'],['Prazo','d'],['Situação'],['Nota']], lin:nfExcLista().map(x=>[x.critico?'sim':'', nr(x.robo), x.titulo, x.detalhe, x.valor==null?null:num(x.valor), dia(x.aberta_em), x.prazo, x.status, x.nota]) },
+      { nome:'Fiscais', cab:[['Fiscal'],['Área'],['Situação'],['Abertas','n'],['Resolvidas em 7 dias','n']], lin:R.robos.map(r=>[r.nome, r.setor, nfRobStatus(r)[0], ex.filter(x=>x.robo===r.id && x.status==='aberta').length, ex.filter(x=>x.robo===r.id && x.status==='resolvida').length]) }] }; }
+  if(k==='audit'){ nfAudFresca(); const R = NF_AUD.r; return { tit:'Auditoria financeira', abas:[
+      { nome:'Resumo', cab:[['Indicador'],['Valor','r']], lin:[['Pendente total', R.pend],['Parado há mais de 90 dias', R.p90],['Glosado', R.glos],['Recuperado', R.recup],['Diferenças de pagamento', R.dif],['Faturado', R.fat],['Recebido', R.pag]] },
+      { nome:'Ranking das falhas', cab:[['Posição','n'],['Falha'],['Área'],['Gravidade'],['Quantidade','n'],['Valor (R$)','r'],['O que é'],['Como sanar'],['Como evitar']], lin:R.F.map((f,i)=>[i+1, f.tit, f.area, { er:'alta', am:'média', az:'baixa' }[f.grav], f.n, f.valor, f.oque, f.sanar.join(' | '), f.evitar.join(' | ')]) },
+      { nome:'Por convênio', cab:[['Convênio'],['Guias em aberto','n'],['Pendente','r'],['Mais de 90 dias','r'],['Glosado','r'],['Recebido','r'],['Faturado','r'],['Recebido / faturado','p'],['Prazos']], lin:R.convs.map(([id,o])=>{ const c = nfPorId(D.conv,id)||{}; return [c.nome||'—', o.n, o.pen, o.p90, o.gl, o.pag, o.fat, o.fat?o.pag/o.fat:0, c.prazo_pagamento_dias!=null && c.prazo_recurso_glosa_dias!=null ? 'ok' : 'falta']; }), soma:true }] }; }
+  if(k==='guias') return { tit:'Procedimentos (guias)', sub:nfExpFiltros(), abas:[{ nome:'Procedimentos', cab:[['Data','d'],['Nº guia'],['Tipo'],['Clínica'],['Convênio'],['Paciente'],['Cód. paciente'],['Anestesista'],['Pendência'],['Valor total','r'],['Status']],
+    lin:nfFiltrarGuias().map(([g,c])=>[g.data_atendimento, g.numero_guia, g.tipo, nfNome(D.hosp,g.hospital_id), c.conv.nome||'—', nfPac(g), g.paciente_codigo, nfNome(D.anes,g.anestesista_id), g.motivo_pendencia, num(g.valor_faturado), sit(c)]), soma:true }] };
+  if(k==='receb') return { tit:'Análise faturamento', sub:nfExpFiltros(), abas:[{ nome:'Análise faturamento', cab:[['Data','d'],['Guia'],['Cód. paciente'],['Clínica'],['Convênio'],['Paciente'],['Anestesista'],['Lote'],['Faturado','r'],['Pago','r'],['Glosado','r'],['Em aberto','r'],['Idade (dias)','n'],['Previsto','d'],['Situação']],
+    lin:nfRecebLista().map(([g,c])=>[g.data_atendimento, g.numero_guia, g.paciente_codigo, nfNome(D.hosp,g.hospital_id), c.conv.nome||'—', nfPac(g), nfNome(D.anes,g.anestesista_id), c.lote?c.lote.numero:'fora de lote', num(g.valor_faturado), num(g.valor_pago), num(g.valor_glosado), c.saldo, c.idade, c.prev, sit(c)]), soma:true }] };
+  if(k==='lotes') return { tit:'Lotes', abas:[{ nome:'Lotes', cab:[['Nº lote'],['Convênio'],['Competência'],['Enviado em','d'],['Guias','n'],['Valor','r'],['Em aberto','r'],['Previsto','d'],['Status']],
+    lin:nfLotesLista().map(({l,n,ab,prev})=>[l.numero, cv(l.convenio_id), l.competencia ? String(l.competencia).slice(5,7)+'/'+String(l.competencia).slice(0,4) : '', l.enviado_em, n, num(l.valor_total), ab, prev, l.status]), soma:true }] };
+  if(k==='pagto') return { tit:'Pagamentos recebidos', abas:[{ nome:'Pagamentos', cab:[['Data','d'],['Convênio'],['Documento'],['Origem'],['Valor','r'],['Guias','n'],['Situação']],
+    lin:nfPagLista().map(([p,n])=>[p.data_pagamento, cv(p.convenio_id), p.documento, p.origem, num(p.valor), n, p.conciliado?'Conciliado':'A conciliar']), soma:true }] };
+  if(k==='glosa') return { tit:'Prazos de recurso de glosa', abas:[{ nome:'Glosas', cab:[['Situação'],['Vencimento','d'],['Dias restantes','n'],['Convênio'],['Guia'],['Data da guia','d'],['Paciente'],['Motivo'],['Valor glosado','r'],['Data base','d']],
+    lin:nfGlosaLista().map(([gl,c,g])=>[{ vencido:'Vencido', semprazo:'Sem prazo' }[c.sit]||'A vencer', gl.prazo_recurso, c.dias, cv(g.convenio_id), g.numero_guia, g.data_atendimento, nfPac(g), [gl.codigo_motivo,gl.motivo].filter(Boolean).join(' · '), num(gl.valor), gl.data_glosa]), soma:true }] };
+  if(k==='recurso') return { tit:'Glosas e recursos', abas:[{ nome:'Recursos', cab:[['Enviado','d'],['Convênio'],['Guia'],['Paciente'],['Recursado','r'],['Status'],['Aguardando (dias)','n'],['Recuperado','r']],
+    lin:nfRecLista().map(({r,g,dias})=>[r.enviado_em, cv(g.convenio_id), g.numero_guia, nfPac(g), num(r.valor_recursado), r.status, r.status==='enviado'?dias:null, num(r.valor_recuperado)]), soma:true }] };
+  if(k==='prev'){ const { r, ks, convs, tot, ids } = nfPrevTab(), m = x=>x.slice(5)+'/'+x.slice(0,4); return { tit:'Previsão de caixa', sub:'Próximos 90 dias', abas:[
+      { nome:'Resumo', cab:[['Período'],['Valor (R$)','r']], lin:[['Atrasado (já devia ter entrado)', r.atras]].concat(ks.map(x=>[m(x), r.s[x].v])).concat(r.sem.length?[['Sem previsão ('+r.sem.length+' guias sem prazo no convênio)', r.sem.reduce((a,b)=>a+b,0)]]:[]) },
+      { nome:'Por convênio', cab:[['Convênio']].concat(ks.map(x=>[m(x),'r'])).concat([['Total','r']]), lin:ids.map(c=>[cv(c)].concat(ks.map(x=>convs[c][x]||0)).concat([tot(c)])), soma:true }] }; }
+  if(NF_CAD[k]){ const C = NF_CAD[k]; return { tit:nfItem(k)[1], sub:NF.f.busca ? 'Busca: '+NF.f.busca : '', abas:[{ nome:nfItem(k)[1], cab:C.campos.map(c=>[c[1], c[2]==='n'?'n':'t']).concat([['Situação']]),
+    lin:nfCadLista(k).map(x=>C.campos.map(c=>c[2]==='b' ? (x[c[0]]?'sim':'não') : x[c[0]]).concat([x.ativo===false?'inativo':'ativo'])) }] }; }
+  if(k==='usu') return nfGerencia() ? { tit:'Usuários da NAFS', semPlano:true, abas:[{ nome:'Usuários', cab:[['Nome'],['Nível'],['Telas que vê'],['Acesso'],['Desde','d']],
+    lin:(D.perfis||[]).map(p=>[p.nome, nfNivelNome(p.nivel), p.nivel==='mestre' ? 'tudo' : Array.isArray(p.telas) ? p.telas.map(t=>(nfItem(t)||[t,t])[1]).join(', ') : 'todas do nível', p.ativo===false?'bloqueado':'ativo', String(p.criado_em||'').slice(0,10)]) }] } : null;
+  return null; }
+function nfExpDash(){ const R = nfDashPeriodo(), l = (n,T)=>[n, T.fat, T.rec, T.gl, T.pen], cab = p=>[[p],['Faturado','r'],['Recebido','r'],['Glosado','r'],['Pendente','r']];
+  const pc = nfDashConv(), fx = nfDashIdade(), g = NF.d.glosas;
+  return { tit:'Faturamento', sub:'Período: '+nfDt(R.ini)+' a '+nfDt(R.fim), abas:[
+    { nome:'Resumo do período', cab:cab('Faturamento'), lin:[l('Geral', R.T), l('Particular', R.P), l('Convênios', R.C)] },
+    { nome:'Glosas', cab:[['Indicador'],['Valor (R$)','r']], lin:[['Glosas no período', R.recG],['Recuperado (total)', R.recup],['Glosas em aberto (total)', g.filter(x=>x.status==='aberta').reduce((s,x)=>s+Number(x.valor||0),0)]] },
+    { nome:'Por mês '+NF.ano, cab:cab('Mês'), lin:nfDashMeses().map((x,i)=>l(String(i+1).padStart(2,'0')+'/'+NF.ano, x)), soma:true },
+    { nome:'Pendente por convênio', cab:[['Convênio'],['Guias','n'],['Pendente','r'],['Vencido','r']], lin:pc.map(([k,x])=>[nfNome(NF.d.conv,k), x.n, x.v, x.venc]), soma:true },
+    { nome:'Idade do pendente', cab:[['Faixa'],['Pendente','r']], lin:Object.keys(fx).map(k=>[k+' dias', fx[k]]), soma:true }] }; }
+function nfExpFiltros(){ const f = NF.f, D = nfBase(), p = []; if(f.de || f.ate) p.push('Atendimento: '+(f.de?nfDt(f.de):'início')+' a '+(f.ate?nfDt(f.ate):'hoje'));
+  if(f.anes) p.push('Anestesista: '+nfNome(D.anes,f.anes)); if(f.hosp) p.push('Clínica: '+nfNome(D.hosp,f.hosp)); if(f.sit) p.push('Situação: '+(f.sit==='aberto'?'com saldo em aberto':(NF_SIT[f.sit]||[f.sit])[0]));
+  if(f.faixa) p.push('Idade: '+f.faixa+' dias'); if(f.lote) p.push('Lote: '+(f.lote==='sem'?'fora de lote':(nfPorId(D.lotes,f.lote)||{}).numero)); if(f.busca) p.push('Busca: '+f.busca); return p.join(' · '); }
+
+function nfLib(src, tem){ if(tem()) return Promise.resolve(); return new Promise((ok,nok)=>{ const s = document.createElement('script'); s.src = '../lib/'+src; s.onload = ()=>ok(); s.onerror = ()=>nok(new Error('não carregou a biblioteca de exportação — verifique a internet')); document.head.appendChild(s); }); }
+let nfExpOcup = false;
+async function nfExportar(tipo, k){ if(nfExpOcup) return; k = k || NF.sub; nfExpOcup = true;
+  try{
+    const X = nfNaVista(()=>nfExpDados(k)); if(!X) throw new Error('os dados desta tela ainda não carregaram');
+    if(!X.abas.some(a=>a.lin.length)) throw new Error('não há nada para exportar com este filtro');
+    aviso('Gerando o '+(tipo==='pdf'?'PDF':'Excel')+'…'); await new Promise(r=>setTimeout(r, 40));
+    X.info = [X.semPlano ? '' : 'Convênio: '+(NF.plano.length ? nfPlanoNomes() : 'todos'), X.sub].filter(Boolean).join(' · ');
+    X.quando = 'Gerado em '+new Date().toLocaleString('pt-BR')+' por '+((S.perfilMr&&S.perfilMr.nome)||(S.user&&S.user.email)||NF.nome)+' · '+NAF.codigo+' '+NAF.versao+(NF.demo?' · MODO EXEMPLO, dados fictícios':'');
+    const lm = t=>nfSemAcento(t).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50);
+    X.arq = 'NAFS-'+lm(X.tit)+(NF.plano.length && !X.semPlano ? '-'+(NF.plano.length===1 ? lm(nfPlanoNomes()) : NF.plano.length+'-convenios') : '')+'-'+nfHoje();
+    if(tipo==='pdf') await nfPdf(X); else await nfXlsx(X);
+    aviso((tipo==='pdf'?'PDF':'Excel')+' pronto: '+X.arq+'.'+tipo);
+  }catch(e){ aviso('Não exportou: '+((e && e.message)||e),'erro'); }
+  nfExpOcup = false; }
+async function nfXlsx(X){ await fichXlsxLib(); const wb = XLSX.utils.book_new(), Z = { r:'#,##0.00', n:'#,##0', d:'dd/mm/yyyy', p:'0.0%' }, H = 5;   // 1ª linha de dados = H (0 = linha 1)
+  X.abas.forEach(a=>{ const ws = {}, nc = a.cab.length, end = (r,c)=>XLSX.utils.encode_cell({ r, c }), txt = (r,c,v)=>{ ws[end(r,c)] = { t:'s', v:String(v).slice(0,32000) }; };
+    txt(0,0,'NAFS · '+X.tit+(X.abas.length>1?' · '+a.nome:'')); txt(1,0,X.info||' '); txt(2,0,X.quando); a.cab.forEach((c,i)=>txt(H-1,i,c[0]));
+    const larg = a.cab.map(c=>c[0].length+2);
+    a.lin.forEach((l,i)=>l.forEach((v,c)=>{ if(v==null || v==='') return; const t = a.cab[c][1]||'t', r = H+i;
+      if(t==='d'){ const m = String(v).match(/^(\d{4})-(\d\d)-(\d\d)/); if(m) ws[end(r,c)] = { t:'n', v:Date.UTC(+m[1],m[2]-1,+m[3])/864e5+25569, z:Z.d }; else txt(r,c,v); larg[c] = Math.max(larg[c], 11); }
+      else if(t!=='t'){ ws[end(r,c)] = { t:'n', v:t==='r' ? Math.round(Number(v)*100)/100 : Number(v), z:Z[t] }; larg[c] = Math.max(larg[c], 13); }
+      else { txt(r,c,v); larg[c] = Math.max(larg[c], Math.min(60, String(v).length+1)); } }));
+    let ult = H+a.lin.length-1;
+    if(a.lin.length) ws['!autofilter'] = { ref:XLSX.utils.encode_range({ s:{ r:H-1, c:0 }, e:{ r:ult, c:nc-1 } }) };
+    if(a.soma && a.lin.length){ ult += 2; txt(ult,0,'TOTAL (do que estiver filtrado)');   // linha em branco antes: o filtro do Excel não engole o total
+      a.cab.forEach((c,i)=>{ if(c[1]==='r') ws[end(ult,i)] = { t:'n', v:nfExpSoma(a,i), z:Z.r, f:'SUBTOTAL(109,'+end(H,i)+':'+end(H+a.lin.length-1,i)+')' }; }); }
+    ws['!ref'] = XLSX.utils.encode_range({ s:{ r:0, c:0 }, e:{ r:Math.max(ult,H-1), c:nc-1 } }); ws['!cols'] = larg.map(w=>({ wch:w }));
+    XLSX.utils.book_append_sheet(wb, ws, a.nome.replace(/[\\\/?*\[\]:]/g,'-').slice(0,31)); });
+  XLSX.writeFile(wb, X.arq+'.xlsx', { compression:true }); }
+function nfExpSoma(a, i){ return Math.round(a.lin.reduce((s,l)=>s+(Number(l[i])||0),0)*100)/100; }
+async function nfPdf(X){ await nfLib('jspdf@2.5.1/jspdf.umd.min.js', ()=>window.jspdf); await nfLib('jspdf-autotable@3.8.2/jspdf.plugin.autotable.min.js', ()=>window.jspdf.jsPDF.API.autoTable);
+  const doc = new window.jspdf.jsPDF({ orientation:'landscape', unit:'mm', format:'a4', compress:true }), W = doc.internal.pageSize.getWidth(), A = doc.internal.pageSize.getHeight(), M = 10;
+  const lim = t=>String(t==null?'':t).replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/→/g,'para').replace(/›/g,'>').replace(/[^\n\x20-\x7e\u00a0-\u00ff–—‘’“”•…]/g,'');   // a fonte do PDF só tem estes sinais
+  const fmt = (v,t)=>v==null || v==='' ? '' : t==='r' ? nfR(v) : t==='n' ? Number(v).toLocaleString('pt-BR') : t==='p' ? (v*100).toFixed(1).replace('.',',')+'%' : t==='d' ? nfDt(v) : lim(v);
+  doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(11,88,196); const tl = doc.splitTextToSize(lim('NAFS · '+X.tit), W-2*M); doc.text(tl, M, 14); let y = 14+(tl.length-1)*6+5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(80); [X.info, X.quando].filter(Boolean).forEach(t=>{ const l = doc.splitTextToSize(lim(t), W-2*M); doc.text(l, M, y); y += l.length*3.8; });
+  y += 2;
+  X.abas.forEach(a=>{ if(X.abas.length>1){ if(y>A-35){ doc.addPage(); y = 14; } doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(11,88,196); doc.text(lim(a.nome), M, y+4); y += 6; }
+    const cs = {}; a.cab.forEach((c,i)=>{ if(c[1] && c[1]!=='t') cs[i] = { halign:c[1]==='d'?'left':'right', cellWidth:'wrap' }; });
+    doc.autoTable({ startY:y, margin:{ left:M, right:M, top:12, bottom:14 }, head:[a.cab.map((c,i)=>({ content:lim(c[0]), styles:{ halign:cs[i]?cs[i].halign:'left' } }))],
+      body:a.lin.length ? a.lin.map(l=>l.map((v,i)=>fmt(v, a.cab[i][1]))) : [[{ content:'Nenhum registro.', colSpan:a.cab.length }]],
+      foot:a.soma && a.lin.length ? [a.cab.map((c,i)=>({ content:c[1]==='r' ? nfR(nfExpSoma(a,i)) : i===0 ? 'TOTAL' : '', styles:{ halign:c[1]==='r'?'right':'left' } }))] : undefined, showFoot:'lastPage',
+      styles:{ font:'helvetica', fontSize:a.cab.length>10?6.5:7.5, cellPadding:1.2, overflow:'linebreak', textColor:30 }, headStyles:{ fillColor:[11,88,196], textColor:255, fontStyle:'bold' }, footStyles:{ fillColor:[232,238,247], textColor:20, fontStyle:'bold' }, alternateRowStyles:{ fillColor:[246,248,250] }, columnStyles:cs });
+    y = doc.lastAutoTable.finalY+7; });
+  const n = doc.getNumberOfPages(); for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text('Uso interno da NAFS. Pode conter dado de paciente: não compartilhe fora da equipe.', M, A-6); doc.text('Página '+i+' de '+n, W-M, A-6, { align:'right' }); }
+  doc.save(X.arq+'.pdf'); }
 
 /* ---------- DASHBOARD › FATURAMENTO ---------- */
+function nfDashTot(l){ return l.reduce((t,g)=>{ const f = Number(g.valor_faturado)||0, p = Number(g.valor_pago)||0, x = Number(g.valor_glosado)||0; t.fat += f; t.rec += p; t.gl += x; t.pen += Math.max(0, f-p-x); return t; }, { fat:0, rec:0, gl:0, pen:0 }); }
+function nfDashPeriodo(){ const ano = NF.ano, m = NF.mesSel, ini = ano+'-'+(m?String(m).padStart(2,'0'):'01')+'-01', fim = m ? nfSomaDias(nfSomaDias(ini, 32).slice(0,8)+'01', -1) : ano+'-12-31';
+  const gs = NF.d.guias.filter(g=>g.status!=='cancelada' && g.data_atendimento>=ini && g.data_atendimento<=fim), part = NF.d.conv.filter(c=>/particular/i.test(c.nome)).map(c=>c.id);
+  return { ini, fim, T:nfDashTot(gs), P:nfDashTot(gs.filter(g=>part.indexOf(g.convenio_id)>=0)), C:nfDashTot(gs.filter(g=>part.indexOf(g.convenio_id)<0)),
+    recG:NF.d.glosas.filter(x=>x.data_glosa>=ini && x.data_glosa<=fim).reduce((s,x)=>s+Number(x.valor||0),0), recup:NF.d.rec.reduce((s,r)=>s+Number(r.valor_recuperado||0),0) }; }
+function nfDashMeses(){ const r = []; for(let i=1;i<=12;i++){ const mi = NF.ano+'-'+String(i).padStart(2,'0'); r.push(nfDashTot(NF.d.guias.filter(g=>g.status!=='cancelada' && String(g.data_atendimento).slice(0,7)===mi))); } return r; }
+function nfDashConv(){ const pc = {}; NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo<=0 || g.status==='cancelada') return; const k = g.convenio_id; pc[k] = pc[k] || { v:0, venc:0, n:0 }; pc[k].v += c.saldo; pc[k].n++; if(c.sit==='vencida') pc[k].venc += c.saldo; });
+  return Object.keys(pc).map(k=>[k, pc[k]]).sort((a,b)=>b[1].v-a[1].v); }
+function nfDashIdade(){ const fx = { '0-30':0, '31-60':0, '61-90':0, '91-180':0, '180+':0 }; NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo>0 && g.status!=='cancelada') fx[nfFaixa(c.idade)] += c.saldo; }); return fx; }
 function nfTelaDash(){
-  const ano = NF.ano, m = NF.mesSel, ini = ano+'-'+(m?String(m).padStart(2,'0'):'01')+'-01', fim = m ? nfSomaDias(nfSomaDias(ini, 32).slice(0,8)+'01', -1) : ano+'-12-31';
-  const gs = NF.d.guias.filter(g=>g.status!=='cancelada' && g.data_atendimento>=ini && g.data_atendimento<=fim);
-  const part = NF.d.conv.filter(c=>/particular/i.test(c.nome)).map(c=>c.id);
-  const tot = (l)=>{ const fat = l.reduce((s,g)=>s+Number(g.valor_faturado||0),0), rec = l.reduce((s,g)=>s+Number(g.valor_pago||0),0), gl = l.reduce((s,g)=>s+Number(g.valor_glosado||0),0), pen = l.reduce((s,g)=>s+Math.max(0,(Number(g.valor_faturado)||0)-(Number(g.valor_pago)||0)-(Number(g.valor_glosado)||0)),0); return { fat, rec, gl, pen }; };
-  const T = tot(gs), P = tot(gs.filter(g=>part.indexOf(g.convenio_id)>=0)), C = tot(gs.filter(g=>part.indexOf(g.convenio_id)<0));
-  const glA = NF.d.glosas.filter(x=>x.data_glosa>=ini && x.data_glosa<=fim), recG = glA.reduce((s,x)=>s+Number(x.valor||0),0);
-  const recup = NF.d.rec.reduce((s,r)=>s+Number(r.valor_recuperado||0),0);
+  const ano = NF.ano, m = NF.mesSel, { ini, fim, T, P, C, recG, recup } = nfDashPeriodo();
   const meses = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
   const barra = '<div class="nf-per"><button onclick="NF.ano--;NF.mesSel=0;render()">‹</button><b>'+nfDt(ini)+' - '+nfDt(fim)+'</b><button onclick="NF.ano++;NF.mesSel=0;render()">›</button></div>'+
     '<div class="nf-meses"><button class="'+(!m?'on':'')+'" onclick="NF.mesSel=0;render()">ANO '+ano+'</button>'+meses.map((x,i)=>'<button class="'+(m===i+1?'on':'')+'" onclick="NF.mesSel='+(i+1)+';render()">'+x+'</button>').join('')+'</div>';
@@ -552,14 +704,13 @@ function nfTelaDash(){
   const cards = '<div class="nf-cards">'+card('az','FATURAMENTO GERAL', T.fat, 'REC: '+nfR(T.rec), 'PEN: '+nfR(T.pen), '$')+card('vd','FATURAMENTO PARTICULAR', P.fat, 'REC: '+nfR(P.rec), 'PEN: '+nfR(P.pen), '▭')+
     card('am','FATURAMENTO CONVÊNIOS', C.fat, 'REC: '+nfR(C.rec), 'PEN: '+nfR(C.pen), '▤')+card('vm','GLOSAS NO PERÍODO', recG, 'RECUPERADO: '+nfR(recup), 'EM ABERTO: '+nfR(NF.d.glosas.filter(x=>x.status==='aberta').reduce((s,x)=>s+Number(x.valor||0),0)), '↺')+'</div>';
   // por mês (do ano)
-  const pm = meses.map((x,i)=>{ const mi = ano+'-'+String(i+1).padStart(2,'0'); return tot(NF.d.guias.filter(g=>g.status!=='cancelada' && String(g.data_atendimento).slice(0,7)===mi)); });
+  const pm = nfDashMeses();
   const graf = nfGrafLinhas(pm.map(x=>x.fat), pm.map(x=>x.rec), pm.map(x=>x.pen));
   // pendente por convênio
-  const pc = {}; NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo<=0 || g.status==='cancelada') return; const k = g.convenio_id; pc[k] = pc[k] || { v:0, venc:0, n:0 }; pc[k].v += c.saldo; pc[k].n++; if(c.sit==='vencida') pc[k].venc += c.saldo; });
-  const lpc = Object.keys(pc).map(k=>[k, pc[k]]).sort((a,b)=>b[1].v-a[1].v).slice(0,10), mx = lpc.length ? lpc[0][1].v : 1;
+  const lpc = nfDashConv().slice(0,10), mx = lpc.length ? lpc[0][1].v : 1;
   const tabConv = lpc.map(([k,x])=>'<div class="nf-hb" onclick="nfAvIr(\'receb\',{conv:\''+k+'\'})"><span>'+esc(nfNome(NF.d.conv,k))+'</span><div><i style="width:'+(x.v/mx*100).toFixed(1)+'%"></i><i class="v" style="width:'+(x.venc/mx*100).toFixed(1)+'%"></i></div><b>'+nfK(x.v)+'</b><small>'+x.n+' guias</small></div>').join('') || '<div class="nf-nada">Sem valores pendentes.</div>';
   // idade do pendente
-  const fx = { '0-30':0, '31-60':0, '61-90':0, '91-180':0, '180+':0 }; NF.d.guias.forEach(g=>{ const c = nfCalc(g); if(c.saldo>0 && g.status!=='cancelada') fx[nfFaixa(c.idade)] += c.saldo; });
+  const fx = nfDashIdade();
   const fxm = Math.max.apply(null, Object.values(fx).concat([1]));
   const idade = Object.keys(fx).map(k=>'<div class="nf-col" onclick="nfAvIr(\'receb\',{faixa:\''+k+'\'})"><b>'+nfK(fx[k])+'</b><div><i style="height:'+(fx[k]/fxm*100).toFixed(1)+'%" class="'+(k==='91-180'||k==='180+'?'v':'')+'"></i></div><span>'+k+' dias</span></div>').join('');
   return barra+cards+nfRoboFaixa()+
@@ -610,7 +761,7 @@ async function nfRobCarregar(){
 function nfRobMin(t){ return t ? Math.round((Date.now()-new Date(t).getTime())/60000) : null; }
 function nfRobQuando(t){ const m = nfRobMin(t); if(m==null) return 'nunca'; if(m<1) return 'agora'; if(m<60) return 'há '+m+' min'; if(m<1440) return 'há '+Math.round(m/60)+' h'; return 'há '+Math.round(m/1440)+' dia(s)'; }
 function nfRobResumo(){ const R = NF.rob; if(!R.robos) return [['ia','11 fiscais · só exceções']];
-  const ab = R.exc.filter(x=>x.status==='aberta'), cr = ab.filter(x=>x.critico);
+  const ab = nfExc().filter(x=>x.status==='aberta'), cr = ab.filter(x=>x.critico);
   return [ab.length ? ['al', ab.length+' exceção(ões) aberta(s)'+(cr.length?' · '+cr.length+' prioridade':''), 1] : ['ok','nenhuma exceção aberta'], ['doc', R.robos.filter(r=>r.ativo).length+' fiscais rodando']]; }
 function nfRobStatus(r){ const u = NF.rob.pulso.find(p=>p.robo===r.id);
   if(!r.ativo) return ['Pausado','pa']; if(r.aguarda) return ['Aguardando dados','ag']; if(!u) return ['Nunca rodou','er'];
@@ -619,7 +770,7 @@ function nfRobStatus(r){ const u = NF.rob.pulso.find(p=>p.robo===r.id);
    os olhos são duas luzes por cima do ícone; rodando = piscam (cada fiscal num ritmo um pouco diferente), parado = olho fechado e escuro. */
 function nfRobOlho(ativo, id){ const d = ((String(id||'').split('').reduce((a,c)=>a+c.charCodeAt(0),0))%7)/7;
   return '<span class="nf-olhos'+(ativo?' on':'')+'" title="'+(ativo?'Trabalhando':'Parado')+'" style="--atraso:-'+(d*2.4).toFixed(2)+'s"><img src="'+NF_ICO_BASE+'ia.webp?v=341" alt=""><i></i><i></i></span>'; }
-function nfRobCard(r){ const R = NF.rob, ps = R.pulso.filter(p=>p.robo===r.id), u = ps[0], ex = R.exc.filter(x=>x.robo===r.id), ab = ex.filter(x=>x.status==='aberta').length,
+function nfRobCard(r){ const R = NF.rob, ps = R.pulso.filter(p=>p.robo===r.id), u = ps[0], ex = nfExc().filter(x=>x.robo===r.id), ab = ex.filter(x=>x.status==='aberta').length,
     res = ex.filter(x=>x.status==='resolvida').length, st = nfRobStatus(r);
   return '<div class="nf-fc '+st[1]+'"><div class="nf-fc-t">'+nfRobOlho(st[1]==='ok', r.id)+'<div><b>'+esc(r.nome)+'</b><small>'+esc(r.setor)+'</small></div><em>● '+st[0]+'</em></div>'+
     '<div class="nf-fc-d">'+esc(r.descricao||'')+'</div>'+
@@ -628,25 +779,27 @@ function nfRobCard(r){ const R = NF.rob, ps = R.pulso.filter(p=>p.robo===r.id), 
     '<div class="nf-fc-l"><b style="color:'+(ab?'#d97706':'#16a34a')+'">'+ab+' aberta(s)</b> · '+res+' resolvida(s) em 7 dias · '+ps.length+' rodadas em 7 dias</div>'+
     '<div class="nf-fc-b">'+(nfGerencia()?'<button class="bt g mini" onclick="nfRobPausar(\''+r.id+'\','+(!r.ativo)+')">'+(r.ativo?'⏸ Pausar':'▶ Retomar')+'</button> ':'')+
     '<button class="bt g mini" onclick="NF.rob.robo=\''+r.id+'\';NF.rob.f=\'abertas\';render();setTimeout(()=>{const e=document.getElementById(\'nf-exc\');if(e)e.scrollIntoView({behavior:\'smooth\'})},0)">Ver exceções</button></div></div>'; }
+function nfExcLista(){ const R = NF.rob, ex = nfExc(), st = { abertas:'aberta', tratamento:'tratamento', ignoradas:'ignorada', resolvidas:'resolvida' }[R.f];
+  return ex.filter(x=>(R.f==='criticas' ? x.status==='aberta' && x.critico : x.status===st) && (!R.robo || x.robo===R.robo)).sort((a,b)=>(b.critico-a.critico) || (Math.abs(+b.valor||0)-Math.abs(+a.valor||0))); }
 function nfTelaFisc(){
   if(!nfFiscVe()) return '<div class="nf-vazio">Só o dono, o ADM e o financeiro veem os Funcionários Cibernéticos.</div>';
   const R = NF.rob; if(!R.robos){ setTimeout(nfRobCarregar,0); return '<div class="nf-vazio">Carregando os fiscais…</div>'; }
-  const ex = R.exc, ab = ex.filter(x=>x.status==='aberta'), cr = ab.filter(x=>x.critico), tr = ex.filter(x=>x.status==='tratamento'), ig = ex.filter(x=>x.status==='ignorada');
+  const ex = nfExc(), ab = ex.filter(x=>x.status==='aberta'), cr = ab.filter(x=>x.critico), tr = ex.filter(x=>x.status==='tratamento'), ig = ex.filter(x=>x.status==='ignorada');
   const hoje = new Date(); hoje.setHours(0,0,0,0); const resH = ex.filter(x=>x.status==='resolvida' && new Date(x.resolvida_em)>=hoje).length;
   const ok = R.robos.filter(r=>nfRobStatus(r)[1]==='ok').length, lim = +R.cfg.limite_prioridade||1000, valAb = ab.reduce((s,x)=>s+Math.abs(+x.valor||0),0);
   const kp = (t,v,cor)=>'<div class="nf-fk"><small>'+t+'</small><b'+(cor?' style="color:'+cor+'"':'')+'>'+v+'</b></div>';
   let h = '<p class="nf-p">Cada fiscal confere a sua área sozinho, a cada 15 minutos (o Vigia a cada 5). Cada divergência vira uma <b>exceção</b>; quando o problema é corrigido no sistema, ela fecha sozinha. Nenhuma exceção leva nome de paciente.</p>'+
     '<div class="nf-fks">'+kp('Exceções abertas', ab.length, ab.length?'#d97706':'#16a34a')+kp('Prioridade (≥ R$ '+nfR(lim)+' ou prazo curto)', cr.length, cr.length?'#dc3545':'#16a34a')+
     kp('Valor nas exceções abertas', 'R$ '+nfK(valAb))+kp('Em tratamento', tr.length)+kp('Resolvidas hoje', resH, '#16a34a')+kp('Fiscais rodando', ok+' de '+R.robos.length)+'</div>';
+  const semC = NF.plano.length ? R.exc.length-ex.length : 0;
+  if(semC) h += '<p class="nf-mini">Filtro de convênio ligado: '+semC+' exceção(ões) de outros convênios ou sem convênio (cadastros gerais, acessos, vigia) estão escondidas.</p>';
   h += '<div class="nf-fu"><div class="nf-fu-t"><span style="font-size:24px">💉</span><div style="flex:1"><b>NAFS</b> <small>· agentes fiscais</small><div class="nf-mini">Faturamento, lotes, recebimentos, glosas, caixa, cooperativa, repasse, cadastros e auditoria</div></div>'+
     (nfGerencia()?'<button class="bt g mini" onclick="nfRobRodar()">⟳ Rodar agora</button>':'')+'</div>'+
     '<div class="nf-fu-r"><b>Recebe exceções e relatório:</b> <span>Renato (dono)</span><span class="nf-mini">· envio pelo WhatsApp e relatório das 7h e 19h: a combinar (só resumo, sem dado de paciente)</span></div>'+
     '<div class="nf-fcs">'+R.robos.map(nfRobCard).join('')+'</div></div>';
   // exceções
   const F = [['abertas','Abertas ('+ab.length+')'],['criticas','Prioridade ('+cr.length+')'],['tratamento','Em tratamento ('+tr.length+')'],['ignoradas','Ignoradas ('+ig.length+')'],['resolvidas','Resolvidas 7 dias']];
-  let l = R.f==='abertas' ? ab : R.f==='criticas' ? cr : R.f==='tratamento' ? tr : R.f==='ignoradas' ? ig : ex.filter(x=>x.status==='resolvida');
-  if(R.robo) l = l.filter(x=>x.robo===R.robo);
-  l = l.slice().sort((a,b)=>(b.critico-a.critico) || (Math.abs(+b.valor||0)-Math.abs(+a.valor||0)));
+  const l = nfExcLista();
   const nomeR = id=>((R.robos.find(r=>r.id===id)||{}).nome||id), trata = NF.demo || ['mestre','adm','financeiro'].indexOf(NF.nivel)>=0;
   h += '<div class="nf-pn" id="nf-exc" style="margin-top:14px"><div class="nf-pnt">EXCEÇÕES</div><div class="nf-fx">'+F.map(f=>'<button class="bt '+(R.f===f[0]?'':'g ')+'mini" onclick="NF.rob.f=\''+f[0]+'\';render()">'+f[1]+'</button>').join('')+
     '<select onchange="NF.rob.robo=this.value;render()" style="width:auto;margin-left:auto"><option value="">Todos os fiscais</option>'+R.robos.map(r=>'<option value="'+r.id+'"'+(R.robo===r.id?' selected':'')+'>'+esc(r.nome)+'</option>').join('')+'</select></div>'+
@@ -718,6 +871,7 @@ function nfRobDemo(){ const ag = m=>new Date(Date.now()-m*60000).toISOString(), 
     E('acessos','Alterações fora do horário por Katiane','6 alteração(ões) em 09/12 entre 23:10 e 23:42',null,false,1300)];
   exc.push(Object.assign(E('lotes','Lote 2026-11-CAS aberto há 9 dias','Cassi · ainda não foi enviado',8450,true,3000), { status:'tratamento', nota:'Neuza conferindo as guias antes de enviar' }));
   for(let k=0;k<6;k++) exc.push(Object.assign(E('glosas','Glosa recorrida a tempo','',500,false,9000), { status:'resolvida', resolvida_em:ag(60*k+30), resolvida_como:'corrigida no sistema' }));
+  exc.forEach(x=>{ const t = nfSemAcento(x.titulo+' '+x.detalhe).replace(/\s/g,''), c = nfBase().conv.find(c=>t.indexOf(nfSemAcento(c.nome).replace(/\s/g,'').slice(0,8))>=0); x.prova = c ? { convenio:c.id } : null; });
   Object.assign(NF.rob, { robos, pulso, exc, cfg:{ limite_prioridade:1000, guia_sem_lote_dias:10, lote_aberto_dias:7, glosa_aviso_dias:5, glosa_critico_dias:2, recurso_rascunho_dias:3, recurso_resposta_dias:30, hora_ini:6, hora_fim:22 } });
 }
 
@@ -727,30 +881,29 @@ function nfFiltrarGuias(){ const f = NF.f, b = (f.busca||'').toLowerCase();
     (!f.de || g.data_atendimento>=f.de) && (!f.ate || g.data_atendimento<=f.ate) && (!f.conv || g.convenio_id===f.conv) && (!f.hosp || g.hospital_id===f.hosp) &&
     (!f.anes || g.anestesista_id===f.anes) && (!f.sit || (f.sit==='aberto' ? c.saldo>0 && g.status!=='cancelada' : c.sit===f.sit)) && (!f.faixa || (c.saldo>0 && nfFaixa(c.idade)===f.faixa)) &&
     (!f.lote || (f.lote==='sem' ? !g.lote_id : g.lote_id===f.lote)) && (!b || String(g.numero_guia).toLowerCase().indexOf(b)>=0 || String(g.paciente_codigo||'').toLowerCase().indexOf(b)>=0 || nfPac(g).toLowerCase().indexOf(b)>=0)); }
-function nfCamposGuia(){ return [nfCampo('Período de', nfIn('de','date')), nfCampo('Até', nfIn('ate','date')), nfCampo('Convênio', nfSel('conv', nfOpts(NF.d.conv))),
+function nfCamposGuia(){ return [nfCampo('Período de', nfIn('de','date')), nfCampo('Até', nfIn('ate','date')), '<div class="nf-c"><span style="text-transform:uppercase;letter-spacing:.5px;margin-top:9px">Convênio</span>'+nfPlanoBt()+'</div>',
   nfCampo('Anestesista', nfSel('anes', nfOpts(NF.d.anes))), nfCampo('Clínica / hospital', nfSel('hosp', nfOpts(NF.d.hosp))),
   nfCampo('Situação', nfSel('sit', [['aberto','Com saldo em aberto']].concat(Object.keys(NF_SIT).map(k=>[k, NF_SIT[k][0]])), 'Todas')),
   nfCampo('Idade do pendente', nfSel('faixa', ['0-30','31-60','61-90','91-180','180+'].map(x=>[x, x+' dias']), 'Todas')),
   nfCampo('Lote', nfSel('lote', [['sem','Fora de lote']].concat(NF.d.lotes.map(l=>[l.id, l.numero+' · '+nfNome(NF.d.conv,l.convenio_id)])), 'Todos')),
   nfCampo('Guia / paciente', nfIn('busca','text','nº da guia, código ou nome'))]; }
+function nfRecebLista(){ const ord = { vencida:0, semprazo:1, recurso:2, avencer:3, glosada:4, paga:5, cancelada:6 };
+  return nfFiltrarGuias().sort((a,b)=>(ord[a[1].sit]-ord[b[1].sit]) || ((b[1].atraso||0)-(a[1].atraso||0)) || String(a[0].data_atendimento).localeCompare(String(b[0].data_atendimento))); }
 function nfTelaReceb(){
-  const ord = { vencida:0, semprazo:1, recurso:2, avencer:3, glosada:4, paga:5, cancelada:6 };
-  const L = nfFiltrarGuias().sort((a,b)=>(ord[a[1].sit]-ord[b[1].sit]) || ((b[1].atraso||0)-(a[1].atraso||0)) || String(a[0].data_atendimento).localeCompare(String(b[0].data_atendimento))), soma = k=>L.reduce((s,x)=>s+(k==='saldo'?x[1].saldo:Number(x[0][k]||0)),0), nsel = Object.keys(NF.sel).filter(k=>NF.sel[k]).length;
+  const L = nfRecebLista(), soma = k=>L.reduce((s,x)=>s+(k==='saldo'?x[1].saldo:Number(x[0][k]||0)),0), nsel = Object.keys(NF.sel).filter(k=>NF.sel[k]).length;
   const linhas = L.slice(0,500).map(([g,c])=>'<tr class="'+(c.sit==='vencida'?'nf-lv':'')+'"><td><input type="checkbox" '+(NF.sel[g.id]?'checked':'')+' onchange="NF.sel[\''+g.id+'\']=this.checked;render()"></td>'+
     '<td>'+nfDt(g.data_atendimento)+'</td><td><b>'+esc(g.numero_guia)+'</b><br><small>'+esc(g.paciente_codigo||'')+'</small></td><td>'+esc(nfNome(NF.d.hosp,g.hospital_id))+'</td><td>'+esc(c.conv.nome||'—')+'</td>'+
     '<td>'+nfPacTd(g)+'</td><td>'+esc(nfNome(NF.d.anes,g.anestesista_id))+'</td><td>'+(c.lote?esc(c.lote.numero):'<span class="nf-mini">fora de lote</span>')+'</td>'+
     '<td class="n">'+nfR(g.valor_faturado)+'</td><td class="n">'+nfR(g.valor_pago)+'</td><td class="n">'+nfR(g.valor_glosado)+'</td><td class="n"><b>'+nfR(c.saldo)+'</b></td>'+
     '<td class="n">'+(c.idade==null?'—':c.idade+' d')+'</td><td>'+nfDt(c.prev)+(c.sit==='vencida'?'<br><small class="nf-er">'+c.atraso+' d de atraso</small>':'')+'</td><td>'+nfBadge(c.sit)+'</td>'+
     '<td class="nf-ac">'+(nfEdita()&&c.saldo>0?'<button class="nf-bt mini" onclick="nfBaixa(\''+g.id+'\')" title="Baixa manual">💲</button><button class="nf-bt mini" onclick="nfGlosaNova(\''+g.id+'\')" title="Lançar glosa">↺</button>':'')+'</td></tr>');
-  const botoes = nfTitulo('ANÁLISE FATURAMENTO', '<button class="nf-bt g" onclick="nfCsvReceb()">GERAR XLS</button>'+(nfEdita()?'<button class="nf-bt g" '+(nsel?'':'disabled')+' onclick="nfIncluirLote()">INCLUIR '+(nsel||'')+' NO LOTE</button><button class="nf-bt" onclick="nfIr(\'pagto\')">IMPORTAR PAGAMENTO</button>':''));
+  const botoes = nfTitulo('ANÁLISE FATURAMENTO', (nfEdita()?'<button class="nf-bt g" '+(nsel?'':'disabled')+' onclick="nfIncluirLote()">INCLUIR '+(nsel||'')+' NO LOTE</button><button class="nf-bt" onclick="nfIr(\'pagto\')">IMPORTAR PAGAMENTO</button>':''));
   return nfRoboFaixa()+nfFiltros(nfCamposGuia(), botoes)+
     '<div class="nf-tot"><span>'+L.length+' guias</span><span>Faturado <b>'+nfR(soma('valor_faturado'))+'</b></span><span>Pago <b>'+nfR(soma('valor_pago'))+'</b></span><span>Glosado <b>'+nfR(soma('valor_glosado'))+'</b></span><span class="nf-er">Em aberto <b>'+nfR(soma('saldo'))+'</b></span></div>'+
     nfTabela([['<input type="checkbox" onchange="nfSelTodos(this.checked)">'],['DATA'],['GUIA'],['CLÍNICA'],['CONVÊNIO'],['PACIENTE'],['ANESTESISTA'],['LOTE'],['FATURADO','n'],['PAGO','n'],['GLOSADO','n'],['EM ABERTO','n'],['IDADE','n'],['PREVISTO'],['STATUS'],['AÇÕES']], linhas)+
-    (L.length>500?'<p class="nf-mini">Mostrando 500 de '+L.length+'. Use os filtros ou o GERAR XLS para ver tudo.</p>':'');
+    (L.length>500?'<p class="nf-mini">Mostrando 500 de '+L.length+'. Use os filtros, ou o Excel/PDF no alto da tela, que levam todas.</p>':'');
 }
-function nfSelTodos(v){ NF.sel = {}; if(v) nfFiltrarGuias().forEach(x=>{ if(x[1].saldo>0) NF.sel[x[0].id] = true; }); render(); }
-function nfCsvReceb(){ nfCsv('nafs-analise-faturamento-'+nfHoje(), ['Data','Guia','Cód. paciente','Clínica','Convênio','Paciente','Anestesista','Lote','Faturado','Pago','Glosado','Em aberto','Idade (dias)','Previsto','Situação'],
-  nfFiltrarGuias().map(([g,c])=>[nfDt(g.data_atendimento), g.numero_guia, g.paciente_codigo||'', nfNome(NF.d.hosp,g.hospital_id), c.conv.nome||'', nfPac(g), nfNome(NF.d.anes,g.anestesista_id), c.lote?c.lote.numero:'', nfR(g.valor_faturado), nfR(g.valor_pago), nfR(g.valor_glosado), nfR(c.saldo), c.idade, nfDt(c.prev), (NF_SIT[c.sit]||[c.sit])[0]])); }
+function nfSelTodos(v){ NF.sel = {}; if(v) nfNaVista(nfFiltrarGuias).forEach(x=>{ if(x[1].saldo>0) NF.sel[x[0].id] = true; }); render(); }
 
 /* baixa manual de uma guia */
 function nfBaixa(id){ const g = nfPorId(NF.d.guias, id), c = nfCalc(g);
@@ -796,8 +949,9 @@ function nfTelaGuias(){
   const L = nfFiltrarGuias();
   const linhas = L.slice(0,500).map(([g,c])=>'<tr><td>'+nfDt(g.data_atendimento)+'</td><td><b>'+esc(g.numero_guia)+'</b></td><td>'+esc(g.tipo)+'</td><td>'+esc(nfNome(NF.d.hosp,g.hospital_id))+'</td><td>'+esc(c.conv.nome||'—')+'</td><td>'+nfPacTd(g)+'<br><small class="nf-mini">'+esc(g.paciente_codigo||'')+'</small></td><td>'+esc(nfNome(NF.d.anes,g.anestesista_id))+'</td>'+
     '<td>'+esc(g.motivo_pendencia||'')+'</td><td class="n">'+nfR(g.valor_faturado)+'</td><td>'+nfBadge(c.sit)+'</td><td class="nf-ac">'+(nfEdita()?'<button class="nf-bt mini" onclick="nfGuiaForm(\''+g.id+'\')">✎</button>':'')+'</td></tr>');
-  return nfFiltros(nfCamposGuia(), nfTitulo('PROCEDIMENTOS', '<button class="nf-bt g" onclick="nfCsvReceb()">GERAR XLS</button>'+(nfEdita()?'<button class="nf-bt" onclick="nfGuiaForm()">NOVO PROCEDIMENTO</button>':'')))+
-    nfTabela([['DATA'],['Nº GUIA'],['TIPO'],['CLÍNICA'],['CONVÊNIO'],['PACIENTE'],['ANESTESISTA'],['PENDÊNCIA'],['VALOR TOTAL','n'],['STATUS'],['AÇÕES']], linhas);
+  return nfFiltros(nfCamposGuia(), nfTitulo('PROCEDIMENTOS', (nfEdita()?'<button class="nf-bt" onclick="nfGuiaForm()">NOVO PROCEDIMENTO</button>':'')))+
+    nfTabela([['DATA'],['Nº GUIA'],['TIPO'],['CLÍNICA'],['CONVÊNIO'],['PACIENTE'],['ANESTESISTA'],['PENDÊNCIA'],['VALOR TOTAL','n'],['STATUS'],['AÇÕES']], linhas)+
+    (L.length>500?'<p class="nf-mini">Mostrando 500 de '+L.length+'. Use os filtros, ou o Excel/PDF no alto da tela, que levam todas.</p>':'');
 }
 function nfGuiaForm(id){ const g = id ? nfPorId(NF.d.guias, id) : { tipo:'procedimento', data_atendimento:nfHoje() };
   const sel = (nm, lista, v)=>'<select id="nf-g-'+nm+'"><option value="">Selecione</option>'+lista.map(o=>'<option value="'+o[0]+'"'+(v===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
@@ -818,12 +972,13 @@ async function nfGuiaSalvar(id){ const d = { numero_guia:val('nf-g-num').trim(),
 async function nfGuiaCancelar(id){ try{ await nfGrava('guias','update',{ status:'cancelada' }, id); S.modal = null; aviso('Guia cancelada.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
 
 /* ---------- FINANCEIRO › LOTES ---------- */
+function nfLotesLista(){ const m = new Map(); NF.d.guias.forEach(g=>{ if(g.lote_id){ if(!m.has(g.lote_id)) m.set(g.lote_id, []); m.get(g.lote_id).push(g); } });
+  return NF.d.lotes.slice().sort((a,b)=>String(b.competencia||'').localeCompare(String(a.competencia||''))).map(l=>{ const gs = m.get(l.id)||[], c = nfPorId(NF.d.conv, l.convenio_id);
+    return { l, n:gs.length, ab:gs.reduce((s,g)=>s+nfCalc(g).saldo,0), prev:l.previsto_pagamento || (l.enviado_em && c ? nfSomaDias(l.enviado_em, c.prazo_pagamento_dias) : null) }; }); }
 function nfTelaLotes(){
-  const L = NF.d.lotes.filter(l=>!NF.f.conv || l.convenio_id===NF.f.conv).slice().sort((a,b)=>String(b.competencia||'').localeCompare(String(a.competencia||'')));
-  const linhas = L.map(l=>{ const gs = NF.d.guias.filter(g=>g.lote_id===l.id), ab = gs.reduce((s,g)=>s+nfCalc(g).saldo,0), prev = l.previsto_pagamento || (l.enviado_em && nfPorId(NF.d.conv,l.convenio_id) ? nfSomaDias(l.enviado_em, nfPorId(NF.d.conv,l.convenio_id).prazo_pagamento_dias) : null);
-    return '<tr class="'+(prev && prev<nfHoje() && ab>0?'nf-lv':'')+'"><td><b>'+esc(l.numero)+'</b></td><td>'+esc(nfNome(NF.d.conv,l.convenio_id))+'</td><td>'+(l.competencia?String(l.competencia).slice(5,7)+'/'+String(l.competencia).slice(0,4):'—')+'</td><td>'+nfDt(l.enviado_em)+'</td><td class="n">'+gs.length+'</td><td class="n">'+nfR(l.valor_total)+'</td><td class="n"><b>'+nfR(ab)+'</b></td><td>'+nfDt(prev)+'</td><td>'+esc(l.status)+'</td>'+
+  const linhas = nfLotesLista().map(({ l, n, ab, prev })=>{ return '<tr class="'+(prev && prev<nfHoje() && ab>0?'nf-lv':'')+'"><td><b>'+esc(l.numero)+'</b></td><td>'+esc(nfNome(NF.d.conv,l.convenio_id))+'</td><td>'+(l.competencia?String(l.competencia).slice(5,7)+'/'+String(l.competencia).slice(0,4):'—')+'</td><td>'+nfDt(l.enviado_em)+'</td><td class="n">'+n+'</td><td class="n">'+nfR(l.valor_total)+'</td><td class="n"><b>'+nfR(ab)+'</b></td><td>'+nfDt(prev)+'</td><td>'+esc(l.status)+'</td>'+
     '<td class="nf-ac"><button class="nf-bt mini" onclick="nfAvIr(\'receb\',{lote:\''+l.id+'\'})">guias</button>'+(nfEdita()&&!l.enviado_em?'<button class="nf-bt mini" onclick="nfLoteEnviar(\''+l.id+'\')">enviado hoje</button>':'')+'</td></tr>'; });
-  return nfFiltros([nfCampo('Convênio', nfSel('conv', nfOpts(NF.d.conv)))], nfTitulo('LOTES', ''))+
+  return nfTitulo('LOTES', '')+
     nfTabela([['Nº LOTE'],['CONVÊNIO'],['COMPETÊNCIA'],['ENVIADO EM'],['GUIAS','n'],['VALOR','n'],['EM ABERTO','n'],['PREVISTO'],['STATUS'],['AÇÕES']], linhas)+
     '<p class="nf-mini">Para montar um lote: Financeiro › Análise faturamento, marque as guias e use INCLUIR NO LOTE.</p>'; }
 async function nfLoteEnviar(id){ const l = nfPorId(NF.d.lotes,id), c = nfPorId(NF.d.conv,l.convenio_id)||{};
@@ -832,16 +987,21 @@ async function nfLoteEnviar(id){ const l = nfPorId(NF.d.lotes,id), c = nfPorId(N
     aviso('Lote marcado como enviado.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
 
 /* ---------- FINANCEIRO › IMPORTAÇÃO DE PAGAMENTOS + CONCILIAÇÃO AUTOMÁTICA ---------- */
+function nfPagLista(){ const q = new Map(); NF.d.pg.forEach(x=>q.set(x.pagamento_id, (q.get(x.pagamento_id)||0)+1));
+  return NF.d.pag.slice().sort((a,b)=>String(b.data_pagamento).localeCompare(String(a.data_pagamento))).map(p=>[p, q.get(p.id)||0]); }
 function nfTelaPagto(){
   const imp = NF.imp;
-  const linhas = NF.d.pag.slice().sort((a,b)=>String(b.data_pagamento).localeCompare(String(a.data_pagamento))).slice(0,300).map(p=>{ const n = NF.d.pg.filter(x=>x.pagamento_id===p.id).length;
+  const LP = nfPagLista(), semC = NF.plano.length ? nfBase().pag.filter(p=>!p.convenio_id).length : 0;
+  const linhas = LP.slice(0,300).map(([p, n])=>{
     return '<tr><td>'+nfDt(p.data_pagamento)+'</td><td>'+esc(nfNome(NF.d.conv,p.convenio_id))+'</td><td>'+esc(p.documento||'—')+'</td><td>'+esc(p.origem)+'</td><td class="n">'+nfR(p.valor)+'</td><td class="n">'+n+'</td><td>'+(p.conciliado?'<span class="nf-bd ok">Conciliado</span>':'<span class="nf-bd am">A conciliar</span>')+'</td></tr>'; });
   return '<div class="nf-pn"><div class="nf-pnt">IMPORTAR DEMONSTRATIVO DE PAGAMENTO</div>'+
     '<p class="nf-p">Envie o <b>XML TISS do demonstrativo</b> do convênio, ou uma <b>planilha (XLS/CSV)</b> com as colunas <i>guia</i>, <i>valor pago</i> e <i>valor glosado</i> (ex.: extrato da cooperativa ou "Gerar XLS" do SiGA). O robô casa cada linha com a guia pelo número, dá baixa e lança as glosas com o prazo de recurso do convênio.</p>'+
-    '<div class="nf-fg">'+nfCampo('Convênio','<select id="nf-imp-c"><option value="">Selecione</option>'+nfOpts(NF.d.conv).map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('')+'</select>')+
+    '<div class="nf-fg">'+nfCampo('Convênio','<select id="nf-imp-c"><option value="">Selecione</option>'+nfOpts(nfBase().conv).map(o=>'<option value="'+o[0]+'">'+esc(o[1])+'</option>').join('')+'</select>')+
     nfCampo('Data do pagamento','<input type="date" id="nf-imp-d" value="'+nfHoje()+'">')+nfCampo('Arquivo','<input type="file" id="nf-imp-f" accept=".xml,.xls,.xlsx,.csv,.txt" onchange="nfImpLer(this.files[0])">')+'</div>'+
     (imp ? nfImpPrevia(imp) : '')+'</div>'+
-    nfTitulo('PAGAMENTOS RECEBIDOS', '')+nfTabela([['DATA'],['CONVÊNIO'],['DOCUMENTO'],['ORIGEM'],['VALOR','n'],['GUIAS','n'],['SITUAÇÃO']], linhas); }
+    nfTitulo('PAGAMENTOS RECEBIDOS', '')+nfTabela([['DATA'],['CONVÊNIO'],['DOCUMENTO'],['ORIGEM'],['VALOR','n'],['GUIAS','n'],['SITUAÇÃO']], linhas)+
+    (LP.length>300?'<p class="nf-mini">Mostrando 300 de '+LP.length+'. O Excel/PDF no alto da tela leva todos.</p>':'')+
+    (semC?'<p class="nf-mini">Filtro de convênio ligado: '+semC+' pagamento(s) sem convênio identificado não aparecem nesta lista.</p>':''); }
 async function nfImpLer(f){ if(!f) return; const nome = f.name.toLowerCase(); let linhas = [];
   try{
     if(/\.xml$/.test(nome)){ const x = new DOMParser().parseFromString(await f.text(), 'text/xml'), todos = Array.from(x.getElementsByTagName('*'));
@@ -863,7 +1023,7 @@ async function nfImpLer(f){ if(!f) return; const nome = f.name.toLowerCase(); le
   }catch(e){ aviso('Não consegui ler o arquivo: '+(e.message||e),'erro'); } }
 function nfImpPrevia(imp){ const ok = imp.linhas.filter(l=>l.guia_id), nao = imp.linhas.filter(l=>!l.guia_id), tp = imp.linhas.reduce((s,l)=>s+l.pago,0), tg = imp.linhas.reduce((s,l)=>s+l.glosa,0);
   return '<div class="nf-tot"><span>'+esc(imp.arquivo)+'</span><span>'+imp.linhas.length+' linhas</span><span class="nf-ok">'+ok.length+' casaram com guias</span><span class="nf-er">'+nao.length+' sem guia</span><span>Pago <b>'+nfR(tp)+'</b></span><span>Glosa <b>'+nfR(tg)+'</b></span></div>'+
-    nfTabela([['GUIA'],['ENCONTRADA'],['PAGO','n'],['GLOSA','n'],['MOTIVO']], imp.linhas.slice(0,200).map(l=>'<tr class="'+(l.guia_id?'':'nf-lv')+'"><td>'+esc(l.guia)+'</td><td>'+(l.guia_id?'✔ '+esc(nfNome(NF.d.conv,(nfPorId(NF.d.guias,l.guia_id)||{}).convenio_id)):'não achei a guia')+'</td><td class="n">'+nfR(l.pago)+'</td><td class="n">'+nfR(l.glosa)+'</td><td>'+esc(l.motivo||'')+'</td></tr>'))+
+    nfTabela([['GUIA'],['ENCONTRADA'],['PAGO','n'],['GLOSA','n'],['MOTIVO']], imp.linhas.slice(0,200).map(l=>'<tr class="'+(l.guia_id?'':'nf-lv')+'"><td>'+esc(l.guia)+'</td><td>'+(l.guia_id?'✔ '+esc(nfNome(nfBase().conv,(nfPorId(nfBase().guias,l.guia_id)||{}).convenio_id)):'não achei a guia')+'</td><td class="n">'+nfR(l.pago)+'</td><td class="n">'+nfR(l.glosa)+'</td><td>'+esc(l.motivo||'')+'</td></tr>'))+
     (nfEdita()?'<div class="nf-fb"><button class="nf-bt g" onclick="NF.imp=null;render()">Descartar</button><button class="nf-bt" onclick="nfImpGravar()">Dar baixa em '+ok.length+' guia(s)</button></div>':''); }
 async function nfImpGravar(){ const imp = NF.imp, c = val('nf-imp-c') || (imp.linhas.find(l=>l.conv)||{}).conv, d = val('nf-imp-d'); if(!d) return aviso('Informe a data do pagamento.','erro');
   const ok = imp.linhas.filter(l=>l.guia_id); if(!ok.length) return aviso('Nenhuma linha casou com guia.','erro');
@@ -874,13 +1034,13 @@ async function nfImpGravar(){ const imp = NF.imp, c = val('nf-imp-c') || (imp.li
   }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
 
 /* ---------- FINANCEIRO › PRAZOS DE RECURSO DE GLOSA ---------- */
+function nfGlosaLista(){ return NF.d.glosas.filter(x=>x.status==='aberta').map(x=>[x, nfGlosaCalc(x), nfPorId(NF.d.guias,x.guia_id)||{}]).sort((a,b)=>(a[1].dias==null?9e9:a[1].dias)-(b[1].dias==null?9e9:b[1].dias)); }
 function nfTelaGlosa(){
-  const L = NF.d.glosas.filter(x=>x.status==='aberta').map(x=>[x, nfGlosaCalc(x), nfPorId(NF.d.guias,x.guia_id)||{}]).filter(x=>!NF.f.conv || x[2].convenio_id===NF.f.conv).sort((a,b)=>(a[1].dias==null?9e9:a[1].dias)-(b[1].dias==null?9e9:b[1].dias));
+  const L = nfGlosaLista();
   const venc = L.filter(x=>x[1].sit==='vencido').length, av = L.filter(x=>x[1].sit==='avencer').length, sp = L.filter(x=>x[1].sit==='semprazo').length;
   const linhas = L.map(([gl,c,g])=>'<tr class="'+(c.sit==='vencido'?'nf-lv':'')+'"><td>'+(c.sit==='vencido'?'<span class="nf-bd er">Vencido</span>':c.sit==='semprazo'?'<span class="nf-bd am">Sem prazo</span>':'<span class="nf-bd '+(c.dias<=7?'am':'az')+'">A vencer</span>')+'</td><td>'+nfDt(gl.prazo_recurso)+'</td><td class="n">'+(c.dias==null?'—':c.dias)+'</td><td>'+esc(nfNome(NF.d.conv,g.convenio_id))+'</td><td><b>'+esc(g.numero_guia||'')+'</b></td><td>'+nfDt(g.data_atendimento)+'</td><td>'+nfPacTd(g)+'</td><td>'+esc([gl.codigo_motivo,gl.motivo].filter(Boolean).join(' · ')||'—')+'</td><td class="n">'+nfR(gl.valor)+'</td><td>'+nfDt(gl.data_glosa)+'</td>'+
     '<td class="nf-ac">'+(nfEdita()?'<button class="nf-bt mini" onclick="nfRecursoForm(\''+gl.id+'\')">recorrer</button><button class="nf-bt mini g" onclick="nfGlosaAceitar(\''+gl.id+'\')">aceitar</button>':'')+'</td></tr>');
   return '<p class="nf-p">Glosas ainda sem recurso, do vencimento mais próximo para o mais distante. O prazo vem do cadastro do convênio (dias para recurso contados da data da glosa).</p>'+
-    nfFiltros([nfCampo('Convênio', nfSel('conv', nfOpts(NF.d.conv)))], '')+
     '<div class="nf-tot"><span class="nf-er">Vencido: <b>'+venc+'</b></span><span style="color:#d97706">A vencer: <b>'+av+'</b></span><span>Sem prazo cadastrado: <b>'+sp+'</b></span><span>Total glosado (R$): <b>'+nfR(L.reduce((s,x)=>s+Number(x[0].valor||0),0))+'</b></span></div>'+
     nfTabela([['SITUAÇÃO'],['VENCIMENTO'],['DIAS RESTANTES','n'],['CONVÊNIO'],['GUIA'],['DATA DA GUIA'],['PACIENTE'],['MOTIVO'],['VALOR GLOSADO (R$)','n'],['DATA BASE'],['AÇÕES']], linhas); }
 function nfGlosaNova(gid){ const g = nfPorId(NF.d.guias,gid);
@@ -909,8 +1069,10 @@ async function nfRecursoSalvar(glid){ const gl = nfPorId(NF.d.glosas,glid);
     S.modal = null; aviso('Recurso registrado.'); if(!NF.demo) nfCarregar(); else render(); }catch(e){ aviso('Não gravou: '+(e.message||e),'erro'); } }
 
 /* ---------- FINANCEIRO › GLOSAS E RECURSOS (acompanhamento) ---------- */
+function nfRecLista(){ return NF.d.rec.slice().sort((a,b)=>String(b.enviado_em).localeCompare(String(a.enviado_em))).map(r=>{ const gl = nfPorId(NF.d.glosas,r.glosa_id)||{};
+  return { r, g:nfPorId(NF.d.guias,gl.guia_id)||{}, dias:r.enviado_em ? nfDias(r.enviado_em, nfHoje()) : null }; }); }
 function nfTelaRecursos(){
-  const linhas = NF.d.rec.slice().sort((a,b)=>String(b.enviado_em).localeCompare(String(a.enviado_em))).map(r=>{ const gl = nfPorId(NF.d.glosas,r.glosa_id)||{}, g = nfPorId(NF.d.guias,gl.guia_id)||{}, dias = r.enviado_em ? nfDias(r.enviado_em, nfHoje()) : null;
+  const linhas = nfRecLista().map(({ r, g, dias })=>{
     return '<tr><td>'+nfDt(r.enviado_em)+'</td><td>'+esc(nfNome(NF.d.conv,g.convenio_id))+'</td><td><b>'+esc(g.numero_guia||'')+'</b></td><td>'+nfPacTd(g)+'</td><td class="n">'+nfR(r.valor_recursado)+'</td><td>'+esc(r.status)+'</td><td class="n">'+(r.status==='enviado'&&dias!=null?dias+' d':'—')+'</td><td class="n">'+nfR(r.valor_recuperado)+'</td>'+
     '<td class="nf-ac">'+(nfEdita()&&r.status==='enviado'?'<button class="nf-bt mini" onclick="nfRecursoResp(\''+r.id+'\')">resposta</button>':'')+'</td></tr>'; });
   const env = NF.d.rec.filter(r=>r.status==='enviado'), rec = NF.d.rec.reduce((s,r)=>s+Number(r.valor_recuperado||0),0), tot = NF.d.rec.reduce((s,r)=>s+Number(r.valor_recursado||0),0);
@@ -935,9 +1097,11 @@ function nfPrevResumo(){ const r = nfPrevDados(), ks = Object.keys(r.s).sort(), 
   return '<div class="nf-hb v" onclick="nfAvIr(\'receb\',{sit:\'vencida\'})"><span>Atrasado (já devia ter entrado)</span><div><i class="v" style="width:'+(r.atras/mx*100).toFixed(1)+'%"></i></div><b>'+nfK(r.atras)+'</b><small></small></div>'+
     ks.map(k=>'<div class="nf-hb"><span>'+['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][+k.slice(5)]+'/'+k.slice(0,4)+'</span><div><i style="width:'+(r.s[k].v/mx*100).toFixed(1)+'%"></i></div><b>'+nfK(r.s[k].v)+'</b><small></small></div>').join('')+
     (r.sem.length?'<p class="nf-mini">'+r.sem.length+' guias (R$ '+nfR(r.sem.reduce((a,b)=>a+b,0))+') sem previsão: falta o prazo de pagamento no convênio.</p>':''); }
-function nfTelaPrev(){ const r = nfPrevDados(), ks = Object.keys(r.s).sort(), convs = {};
+function nfPrevTab(){ const r = nfPrevDados(), ks = Object.keys(r.s).sort(), convs = {}, tot = c=>ks.reduce((s,k)=>s+(convs[c][k]||0),0);
   ks.forEach(k=>Object.keys(r.s[k].conv).forEach(c=>{ convs[c] = convs[c] || {}; convs[c][k] = r.s[k].conv[c]; }));
-  const linhas = Object.keys(convs).sort((a,b)=>ks.reduce((s,k)=>s+(convs[b][k]||0),0)-ks.reduce((s,k)=>s+(convs[a][k]||0),0)).map(c=>'<tr><td>'+esc(nfNome(NF.d.conv,c))+'</td>'+ks.map(k=>'<td class="n">'+nfR(convs[c][k]||0)+'</td>').join('')+'<td class="n"><b>'+nfR(ks.reduce((s,k)=>s+(convs[c][k]||0),0))+'</b></td></tr>');
+  return { r, ks, convs, tot, ids:Object.keys(convs).sort((a,b)=>tot(b)-tot(a)) }; }
+function nfTelaPrev(){ const { ks, convs, ids } = nfPrevTab();
+  const linhas = ids.map(c=>'<tr><td>'+esc(nfNome(NF.d.conv,c))+'</td>'+ks.map(k=>'<td class="n">'+nfR(convs[c][k]||0)+'</td>').join('')+'<td class="n"><b>'+nfR(ks.reduce((s,k)=>s+(convs[c][k]||0),0))+'</b></td></tr>');
   return '<p class="nf-p">Quanto deve entrar nos próximos 90 dias, por convênio, pela data prevista de cada guia (prazo do convênio contado do envio do lote, ou do atendimento quando não há lote).</p>'+
     '<div class="nf-pn">'+nfPrevResumo()+'</div>'+nfTabela([['CONVÊNIO']].concat(ks.map(k=>[k.slice(5)+'/'+k.slice(0,4),'n'])).concat([['TOTAL','n']]), linhas); }
 
@@ -946,8 +1110,8 @@ function nfTelaPrev(){ const r = nfPrevDados(), ks = Object.keys(r.s).sort(), co
    financeiras e dar a orientação de como evitar e sanar os erros". Visão CONSOLIDADA: lê as mesmas tabelas que os fiscais
    (guias, glosas, recursos, pagamentos, convênios), soma em R$, ranqueia e diz como sanar e como evitar. Não abre exceção
    (isso é trabalho dos Funcionários Cibernéticos) e não usa IA externa: só regras, números, datas e códigos, sem nome de paciente. */
-const NF_AUD = { r:null, gerado:null, abre:'', ver:{} };
-function nfAudGerar(){ NF_AUD.r = nfAudCalc(); NF_AUD.gerado = new Date(); render(); }
+const NF_AUD = { r:null, k:'', gerado:null, abre:'', ver:{} };
+function nfAudGerar(){ nfAudGerarSilencioso(); render(); }
 function nfAudCalc(){
   const hoje = nfHoje(), num = v=>Number(v)||0;
   const L = NF.d.guias.map(g=>{ const fat = num(g.valor_faturado), pag = num(g.valor_pago), gl = num(g.valor_glosado);
@@ -1076,11 +1240,11 @@ function nfAudCalc(){
 }
 function nfTelaAudit(){
   if(!nfFiscVe()) return '<div class="nf-vazio">Só o dono, o ADM e o financeiro veem a Auditoria.</div>';
-  if(!NF_AUD.r) nfAudGerarSilencioso();
+  nfAudFresca();
   const R = NF_AUD.r, F = R.F, mx = Math.max.apply(null, F.map(f=>f.valor).concat([1]));
   const kp = (t,v,cor,s)=>'<div class="nf-fk"><small>'+t+'</small><b'+(cor?' style="color:'+cor+'"':'')+'>'+v+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>';
   let h = '<p class="nf-p">A auditoria cruza todas as guias, glosas, recursos, pagamentos e convênios da NAFS, soma cada falha em reais e coloca na ordem do que mais custa. Para cada uma diz <b>como sanar agora</b> e <b>como evitar</b> que volte. Só regras e números, sem IA externa. As exceções do dia a dia continuam com os Funcionários Cibernéticos; aqui é a visão consolidada.</p>'+
-    '<div class="nf-aud-bar"><button class="nf-bt c" onclick="nfAudGerar()">⟳ GERAR AUDITORIA</button><button class="nf-bt g" onclick="nfAudCsv()">⤓ Relatório (planilha)</button><button class="nf-bt g" onclick="window.print()">🖨 Imprimir / PDF</button>'+
+    '<div class="nf-aud-bar"><button class="nf-bt c" onclick="nfAudGerar()">⟳ GERAR AUDITORIA</button><button class="nf-bt g" onclick="window.print()">🖨 Imprimir a tela</button>'+
     '<span class="nf-mini">Gerada em '+NF_AUD.gerado.toLocaleString('pt-BR')+' com '+NF.d.guias.length.toLocaleString('pt-BR')+' guias · '+NF.d.glosas.length+' glosas · '+NF.d.pag.length+' pagamentos</span></div>'+
     '<div class="nf-fks">'+kp('Pendente total', 'R$ '+nfK(R.pend), '#dc3545', R.n.toLocaleString('pt-BR')+' guias')+kp('Parado há +90 dias', 'R$ '+nfK(R.p90), '#dc3545', (R.pend?(R.p90/R.pend*100).toFixed(0):0)+'% do pendente')+
       kp('Glosado', 'R$ '+nfK(R.glos), '#d97706', 'recuperado R$ '+nfK(R.recup))+kp('Diferenças de pagamento', 'R$ '+nfK(R.dif), '#d97706', 'a menor, acima e sem faturado')+
@@ -1090,6 +1254,7 @@ function nfTelaAudit(){
   if(top.length) h += '<div class="nf-pn nf-aud-plano"><div class="nf-pnt">PLANO DE AÇÃO DESTA SEMANA</div><ol>'+top.map(f=>'<li><b>'+esc(f.sanar[0])+'</b><span class="nf-mini"> — '+esc(f.tit)+' (R$ '+nfK(f.valor)+')</span></li>').join('')+'</ol></div>';
   // ranking
   h += '<div class="nf-pn" style="margin-top:14px"><div class="nf-pnt">RANKING DAS FALHAS FINANCEIRAS <small>(um mesmo real pode aparecer em mais de uma falha: não some as linhas)</small></div>'+
+    (NF.plano.length && NF_AUD.abre && !F.some(f=>f.id===NF_AUD.abre) ? '<div class="nf-mini" style="padding:8px 6px">A falha que estava aberta não tem registro no convênio escolhido.</div>' : '')+
     (F.length ? F.map((f,i)=>nfAudItem(f, i+1, mx)).join('') : '<div class="nf-nada">Nenhuma falha encontrada. ✔</div>')+'</div>';
   // por convênio
   const cv = R.convs.slice(0, NF_AUD.ver.conv ? 200 : 12);
@@ -1100,7 +1265,8 @@ function nfTelaAudit(){
     (R.convs.length>12 ? '<div style="text-align:center;padding-top:8px"><a href="#" onclick="NF_AUD.ver.conv=!NF_AUD.ver.conv;render();return false">'+(NF_AUD.ver.conv?'mostrar só os 12 maiores':'ver os '+R.convs.length+' convênios')+'</a></div>' : '')+'</div>';
   return h;
 }
-function nfAudGerarSilencioso(){ NF_AUD.r = nfAudCalc(); NF_AUD.gerado = new Date(); }
+function nfAudGerarSilencioso(){ NF_AUD.r = nfNaVista(nfAudCalc); NF_AUD.k = NF.plano.join(); NF_AUD.gerado = new Date(); }
+function nfAudFresca(){ if(!NF_AUD.r || NF_AUD.k!==NF.plano.join()) nfAudGerarSilencioso(); }
 function nfAudItem(f, pos, mx){ const aberto = NF_AUD.abre===f.id, G = { er:['ALTA','er'], am:['MÉDIA','am'], az:['BAIXA','az'] }[f.grav];
   const un = f.unid ? (f.n===1 ? f.unid : f.unid+'s') : (f.n===1 ? 'guia' : 'guias');
   let h = '<div class="nf-aud'+(aberto?' on':'')+'"><div class="nf-aud-c" onclick="NF_AUD.abre=NF_AUD.abre===\''+f.id+'\'?\'\':\''+f.id+'\';render()">'+
@@ -1111,26 +1277,19 @@ function nfAudItem(f, pos, mx){ const aberto = NF_AUD.abre===f.id, G = { er:['AL
     h += '<div class="nf-aud-d"><p>'+esc(f.oque)+'</p><div class="nf-aud-2"><div class="nf-aud-sa"><h4>🛠 Como sanar agora</h4><ol>'+f.sanar.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></div>'+
       '<div class="nf-aud-ev"><h4>🛡 Como evitar</h4><ol>'+f.evitar.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></div></div>'+
       '<div class="nf-aud-bt"><button class="nf-bt g" onclick="nfAvIr(\''+f.tela[0]+'\','+esc(JSON.stringify(f.tela[1]||{}))+')">Abrir a tela para tratar ›</button>'+
-      (f.guias||f.pags||f.convs ? '<button class="nf-bt g" onclick="nfAudCsvItem(\''+f.id+'\')">⤓ Lista desta falha (planilha)</button>' : '')+'</div>'+nfAudLista(f)+'</div>';
+      (f.guias||f.pags||f.convs ? '<button class="nf-bt g" onclick="nfExportar(\'xlsx\',\'falha:'+f.id+'\')">⤓ Lista desta falha (Excel)</button><button class="nf-bt g" onclick="nfExportar(\'pdf\',\'falha:'+f.id+'\')">⤓ Lista desta falha (PDF)</button>' : '')+nfPlanoBt()+'</div>'+nfAudLista(f)+'</div>';
   }
   return h+'</div>'; }
+function nfAudOrdem(f){ const vk = f.vcol || 'saldo'; return f.guias.slice().sort((a,b)=>(vk==='dif'?(b.pag-b.fat)-(a.pag-a.fat):(b[vk]-a[vk])) || (b.fat-a.fat)); }
 function nfAudLista(f){ const lim = 30;
   if(f.convs) return nfTabela([['CONVÊNIO'],['PENDENTE SEM ALARME','n'],['PRAZO PAGTO','n'],['PRAZO RECURSO','n']], f.convs.slice(0,lim).map(([k,v])=>{ const c = nfPorId(NF.d.conv,k)||{};
     return '<tr><td>'+esc(c.nome||'—')+'</td><td class="n">'+nfR(v)+'</td><td class="n">'+(c.prazo_pagamento_dias==null?'<span class="nf-bd am">falta</span>':c.prazo_pagamento_dias+' d')+'</td><td class="n">'+(c.prazo_recurso_glosa_dias==null?'<span class="nf-bd am">falta</span>':c.prazo_recurso_glosa_dias+' d')+'</td></tr>'; }));
   if(f.pags) return nfTabela([['DATA'],['CONVÊNIO'],['DOCUMENTO'],['VALOR','n']], f.pags.slice(0,lim).map(p=>'<tr><td>'+nfDt(p.data_pagamento)+'</td><td>'+esc(nfNome(NF.d.conv,p.convenio_id))+'</td><td>'+esc(p.documento||'—')+'</td><td class="n">'+nfR(p.valor)+'</td></tr>'));
-  const vk = f.vcol || 'saldo', l = f.guias.slice().sort((a,b)=>(vk==='dif'?(b.pag-b.fat)-(a.pag-a.fat):(b[vk]-a[vk])) || (b.fat-a.fat));
-  return '<div class="nf-mini" style="margin:8px 0 4px">As '+Math.min(lim, l.length)+' maiores de '+l.length.toLocaleString('pt-BR')+' (lista completa na planilha).</div>'+
+  const l = nfAudOrdem(f);
+  return '<div class="nf-mini" style="margin:8px 0 4px">As '+Math.min(lim, l.length)+' maiores de '+l.length.toLocaleString('pt-BR')+' (lista completa no Excel e no PDF).</div>'+
     nfTabela([['GUIA'],['CONVÊNIO'],['ATENDIMENTO'],['PACIENTE'],['ANESTESISTA'],['FATURADO','n'],['PAGO','n'],['GLOSADO','n'],['EM ABERTO','n'],['DIAS','n']],
       l.slice(0,lim).map(x=>'<tr><td>'+esc(x.g.numero_guia||'—')+'</td><td>'+esc(nfNome(NF.d.conv,x.g.convenio_id))+'</td><td>'+nfDt(x.g.data_atendimento)+'</td><td>'+nfPacTd(x.g)+'</td><td>'+esc(nfNome(NF.d.anes,x.g.anestesista_id))+'</td>'+
         '<td class="n">'+nfR(x.fat)+'</td><td class="n">'+nfR(x.pag)+'</td><td class="n">'+nfR(x.gl)+'</td><td class="n"><b>'+nfR(x.saldo)+'</b></td><td class="n">'+(x.idade==null?'—':x.idade)+'</td></tr>')); }
-function nfAudCsv(){ const R = NF_AUD.r || nfAudCalc();
-  nfCsv('NAFS-auditoria-'+nfHoje(), ['Posição','Falha','Área','Gravidade','Quantidade','Valor (R$)','O que é','Como sanar','Como evitar'],
-    R.F.map((f,i)=>[i+1, f.tit, f.area, { er:'alta', am:'média', az:'baixa' }[f.grav], f.n, nfR(f.valor), f.oque, f.sanar.join(' | '), f.evitar.join(' | ')])); }
-function nfAudCsvItem(id){ const f = (NF_AUD.r||{F:[]}).F.find(x=>x.id===id); if(!f) return;
-  if(f.convs) return nfCsv('NAFS-auditoria-'+id, ['Convênio','Pendente (R$)','Prazo pagamento (dias)','Prazo recurso (dias)'], f.convs.map(([k,v])=>{ const c = nfPorId(NF.d.conv,k)||{}; return [c.nome, nfR(v), c.prazo_pagamento_dias, c.prazo_recurso_glosa_dias]; }));
-  if(f.pags) return nfCsv('NAFS-auditoria-'+id, ['Data','Convênio','Documento','Valor (R$)'], f.pags.map(p=>[nfDt(p.data_pagamento), nfNome(NF.d.conv,p.convenio_id), p.documento, nfR(p.valor)]));
-  nfCsv('NAFS-auditoria-'+id, ['Guia','Convênio','Hospital','Paciente','Anestesista','Atendimento','Situação','Faturado','Pago','Glosado','Em aberto','Dias'],
-    f.guias.map(x=>[x.g.numero_guia, nfNome(NF.d.conv,x.g.convenio_id), nfNome(NF.d.hosp,x.g.hospital_id), nfPac(x.g), nfNome(NF.d.anes,x.g.anestesista_id), nfDt(x.g.data_atendimento), x.g.status, nfR(x.fat), nfR(x.pag), nfR(x.gl), nfR(x.saldo), x.idade])); }
 
 /* ---------- CADASTROS (convênios, hospitais, anestesistas) ---------- */
 const NF_CAD = {
@@ -1139,7 +1298,8 @@ const NF_CAD = {
   anes:{ t:'anestesistas', l:'anes', tit:'ANESTESISTAS', campos:[['nome','Nome'],['crm','CRM']] }
 };
 function nfTelaConv(){ return nfCad('conv'); } function nfTelaHosp(){ return nfCad('hosp'); } function nfTelaAnes(){ return nfCad('anes'); }
-function nfCad(k){ const C = NF_CAD[k], b = (NF.f.busca||'').toLowerCase(), L = NF.d[C.l].filter(x=>!b || String(x.nome).toLowerCase().indexOf(b)>=0);
+function nfCadLista(k){ const b = (NF.f.busca||'').toLowerCase(); return NF.d[NF_CAD[k].l].filter(x=>!b || String(x.nome).toLowerCase().indexOf(b)>=0); }
+function nfCad(k){ const C = NF_CAD[k], L = nfCadLista(k);
   const linhas = L.map(x=>'<tr class="'+(x.ativo===false?'nf-in':'')+(k==='conv'&&(x.prazo_pagamento_dias==null||x.prazo_recurso_glosa_dias==null)?' nf-la':'')+'">'+C.campos.filter(c=>c[0]!=='obs').map(c=>'<td'+(c[2]==='n'?' class="n"':'')+'>'+(c[2]==='b'?(x[c[0]]?'sim':'não'):(x[c[0]]==null?(c[0].indexOf('prazo_')===0?'<span class="nf-er">falta</span>':'—'):esc(x[c[0]])))+'</td>').join('')+
     '<td>'+(x.ativo===false?'inativo':'ativo')+'</td><td class="nf-ac">'+(nfEdita()?'<button class="nf-bt mini" onclick="nfCadForm(\''+k+'\',\''+x.id+'\')">✎</button>':'')+'</td></tr>');
   return (k==='conv'?'<p class="nf-p">O prazo de pagamento e o prazo de recurso são o que faz o robô avisar dinheiro atrasado e glosa vencendo. No SiGA eles estavam vazios.</p>':'')+
