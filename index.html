@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v556">
-<meta name="rf-base" content="v555">
+<meta name="rf-versao" content="v557">
+<meta name="rf-base" content="v556">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="22/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v556',
+  versao : 'v557',
   data   : '22/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6274,6 +6274,7 @@ function pacOsHtml(id){
   h += '<div id="os-cu">'+osCuHtml()+'</div>';
   if(vis==='rec') h += osRecHtml(e, ro, profs, convs, exame, senOS);
   else {
+  h += osGuiaOutroHtml(e);   // v557
   h += '<div class="oshd">Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</div><div class="osbox" style="border-radius:0 0 10px 10px">';
   h += R(F('OS:', '<input disabled value="'+(e.os_numero||'nova')+'" style="width:80px">'), F('Data:', In('data',150,'date',';osDataMudou(this)')+In('hora',100,'time')), F('Atend.:', Se('atend',OS_ATEND,140)),
     F('Conv.:', Se('conv',convs,230,';osConvMudou()')), '<button type="button" class="bt g mini" onclick="osInfoConv()">Info…</button>', F('Plano:', '<select id="os-plano" style="width:200px" onchange="osPlanoMudou(this.value)"'+ro+'>'+osPlanosOpcoes(e.plano)+'</select>'));
@@ -6371,6 +6372,7 @@ function osRecHtml(e, ro, profs, convs, exame, senOS){
     '.rcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rcl>span{font-size:12px;font-weight:800;min-width:64px;text-align:right;color:#23323c}.rcl input,.rcl select{margin:0;padding:4px 6px;font-size:13.5px;min-height:0}'+
     '.rcl.rq input,.rcl.rq select{background:#fff4cc}.rcpac{padding:6px 10px;border-bottom:1px solid #d3dbe1;display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px}.rcpac b{font-size:14.5px}'+
     '@media(max-width:820px){.rcg{grid-template-columns:1fr}.rcl>span{min-width:0;text-align:left}}</style>';
+  h += osGuiaOutroHtml(e);   // v557
   h += '<div class="rcw"><div class="rch"><span>Ordem de Serviços '+(e.os_numero?'nº '+e.os_numero:'(nova)')+(e.status?' · '+esc((AG_ST[e.status]||[''])[0]):'')+(e.guia_id?' · guia gerada':'')+'</span>'+
     (exame?'<span style="font-weight:600;font-size:12px">em amarelo: obrigatório para gerar a guia</span>':'')+'</div>';
   h += '<div class="rcpac"><span>Reg.: <b>'+esc(p.prontuario||'—')+'</b></span><span>Nome: <b>'+esc(String(p.nome||'').toUpperCase())+'</b></span><span>Sexo: <b>'+esc(p.sexo||'—')+'</b></span></div>';
@@ -6517,6 +6519,9 @@ function osSujo(){ const e = typeof _osEd!=='undefined' ? _osEd : null; if(!e ||
   if(e._sig == null) return !e.id && (e.itens||[]).some(x=>x && x.itemId); return osSig(e)!==e._sig; }
 function osPodeSair(){ return !osSujo() || confirm('A OS tem alterações que NÃO foram gravadas.\n\nOK = sair sem gravar (perde o que foi digitado)\nCancelar = voltar para gravar (F5 ou Gravar OS)'); }
 function osAbrir(aid, pid){ if(_osEd && _osEd.id!==aid && !osPodeSair()) return; const a = _pacOS.lista.find(x=>x.id===aid); if(!a) return; _pacOS.sel = aid; _osEd = osDeAgenda(a, _pacReg); _osEd._pid = pid; osMarcaGravada(); _osMenu = 'itens'; pacDesenhar(pid); }
+/* v557 (Renato 22/12/2026, OS 873 do Alison: a OS foi para Unimed Intercâmbio e a guia já gerada ficou em Unimed — a Sandra não achava): convênio da OS diferente do da guia → avisa ao gravar e deixa a faixa na OS. */
+function osGuiaOutroConv(e){ if(!e || !e.guia_id) return null; const g = (S.tiss.guias||[]).find(x=>x.id===e.guia_id); if(!g || g.status!=='aberta') return null; const op = convOpId(e.conv)||''; return op===g.operadora_id ? null : { g, de:tissOp(g.operadora_id).nome||'outro convênio', para: op ? (tissOp(op).nome||'outro convênio') : 'particular' }; }
+function osGuiaOutroHtml(e){ const d = osGuiaOutroConv(e); if(!d) return ''; return '<div style="background:#fef2f2;border:2px solid #dc2626;color:#7f1d1d;border-radius:10px;padding:10px 14px;margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14.5px"><div style="flex:1;min-width:260px"><b>A guia não acompanhou o convênio.</b><br>A OS está em <b>'+esc(d.para)+'</b>, mas a guia nº <b>'+esc(d.g.numero_guia_prestador||'')+'</b> continua em <b>'+esc(d.de)+'</b>. No faturamento ela só aparece em '+esc(d.de)+'.</div>'+(tissPode() ? '<button type="button" class="bt" style="background:#dc2626" onclick="tissGuiaAbrir(\''+d.g.id+'\')">Abrir a guia para corrigir</button>' : '<b>Avise o faturamento.</b>')+'</div>'; }
 function osConvMudou(){ const e = _osEd, opId = convOpId(e.conv); if(!e.guia_id) e.guia = '';
   e.itens.forEach(x=>{ if(!x.codDig) return; const o = S.tiss.itens.find(q=>q.codigo===x.codDig && q.tabela==='22') || S.tiss.itens.find(q=>q.codigo===x.codDig); if(o) x.itemId = o.id; x.codDig = ''; });   // v395: outro convênio, outro Cód. Conv
   const b = convBalcao(e._convA) && convBalcao(e.conv); e._convA = e.conv; if(!b && e.conv){ e.itens = e.itens.filter(x=>!x.pacDe); e.itens.forEach(x=>{ if(x.itemId){ x.valor = osPreco(x); x.auto = true; } }); for(let i=e.itens.length-1;i>=0;i--) osPacotes(i); }   // v397: trocou o convênio ou virou particular → valor da tabela nova; à vista ↔ cartão não mexe
@@ -6645,6 +6650,7 @@ async function osGravar0(quieto){ if(document.getElementById('osag-win')) return
   if(!convPP(e.conv) && osGuiaRegra(e)==='goper' && !e.guia_id){ const g = String(e.goper||'').trim(), n = String(e.guia||'').trim(); if(!g && n) e.goper = n; else if(g) e.guia = g; }
   if(!quieto && convOpId(e.conv) && !convPP(e.conv) && e.itens.some(x=>x.itemId) && !e.guia_id){ let falta = []; try{ falta = osFaltaAut(e); }catch(er){}
     if(falta.length && !confirm('ATENÇÃO — faltam campos obrigatórios (em amarelo) para a guia do convênio:\n\n• '+falta.join('\n• ')+'\n\nSem eles a guia não sai e o atendimento fica pendente no faturamento.\n\nOK = gravar assim mesmo (vai ficar pendente)\nCancelar = voltar e preencher')) return false; }
+  { const d = osGuiaOutroConv(e); if(d && !quieto && !confirm('ATENÇÃO — esta OS já tem guia gerada.\n\nGuia nº '+(d.g.numero_guia_prestador||'')+': '+d.de+'\nOS: '+d.para+'\n\nGravar a OS NÃO troca o convênio da guia. Depois de gravar, abra a guia e corrija o convênio e o número, senão o faturamento não acha.\n\nOK = gravar a OS assim mesmo\nCancelar = voltar')) return false; }   // v557
   if(!e.profId){ const m = (e.itens.find(x=>x.itemId && x.profId)||{}).profId || e.execAg; if(m){ e.profId = m; osExecGuarda(e); } }   // v190; v464: médico de fora usa o executante da marcação: médico escolhido só na linha do item vale para a OS
   if(!e.profId) return aviso(e.medTxt ? 'Médico de fora ('+e.medTxt+'): escolha na linha do item o médico do IDAD que executa.' : 'Escolha o médico (Méd.).','erro'), false;
   if(!e.data || !e.hora) return aviso('Informe a data e a hora da OS.','erro'), false;
@@ -15970,7 +15976,7 @@ async function rsmCaixaDia(F){
   for(let i=0;i<faltaAg.length;i+=200){ const x = await sb.from('agenda').select('*').in('id', faltaAg.slice(i,i+200)); (x.data||[]).forEach(a=>{ a._p = {}; agId[a.id]=a; }); }
   const hm = t => t ? new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '';
   const formas = {}, recAg = {};
-  const grpCx = {};   // v539
+  const grpCx = {}, grpMk = {};   // v539; v557: grpMk = o que já foi pago marcado (médico / IDAD)
   (r.data||[]).forEach(x=>{ const a = agId[x.agenda_id] || null; if(F.med && (!a || a.profissional_id!==F.med)) return; if(x.agenda_id) recAg[x.agenda_id] = 1;
     const k = rsmFormaCx(x.forma), b = +x.bruto||0, l = x.liquido!=null ? +x.liquido : b;
     // v475: divisão médico / IDAD do particular (pagamento já cobrado em partes usa a parte; senão a regra do item — consulta 70/30, exame 40/60)
@@ -15980,15 +15986,19 @@ async function rsmCaixaDia(F){
     else { const R = rsmRep(dv, a, k==='pix' || k==='dinheiro'); if(R){ pr = b*R.med/R.tot; pm = rc2(pr); pi = rc2(b*R.im/R.tot); } else { const d = a && a.pagamento!=='convenio' && divAg(a); if(d && d.tot>0){ pr = b*d.med/d.tot; pm = rc2(pr); } } }
     (formas[k] = formas[k] || []).push({ 'Imposto': pm==null ? null : pi, 'Parte médico':pm, 'Parte IDAD': pm==null ? null : rc2(b-pm-pi), _profId: a ? a.profissional_id : null, _nafs:nf, Data:new Date(x.recebido_em||x.criado_em).toLocaleDateString('pt-BR'), Hora:hm(x.recebido_em||x.criado_em), Paciente:x.paciente_nome||(a&&a.paciente_nome)||'', Atendimento: a ? rsmProc(a) : '', 'Médico': nf ? 'NAFS (anestesia)' : a ? rsmMed(a.profissional_id) : '',
       Bandeira:x.bandeira||'', Parcela: x.parcelas>1 ? x.parcela+'/'+x.parcelas : (k==='credito'?'à vista':''), Valor:b, Taxa:b-l, 'Líquido':l, Etapa: x.etapa==='caminho' ? 'a caminho do caixa' : (x.conciliado_em ? 'conciliado' : x.depositado_em ? 'depositado' : 'no caixa') });
+    if(!nf && x.parte && a && a.pagamento!=='convenio'){ const M = grpMk[a.id] = grpMk[a.id] || { t:0, m:0 }; M.t += b; if(x.parte==='medico') M.m += b; }
     if(!nf && !x.parte && a && a.pagamento!=='convenio' && pm!=null){ const L = formas[k]; (grpCx[a.id] = grpCx[a.id] || []).push({ o:L[L.length-1], k, b, pi, pr }); } });
   /* v539 (Renato 17/12/2026: "nos casos que temos pagamento em espécie e outra forma de pagamento, o valor de espécie sempre vai para o médico"):
      a parte do médico no atendimento continua a mesma (Regras de repasse), mas é paga PRIMEIRO pelo dinheiro; o que faltar vem do Pix, depois débito e crédito.
      O IDAD fica com o resto de cada pagamento. Só muda quando há dinheiro junto com outra forma. */
   { const ORD = { dinheiro:0, pix:1, debito:2, credito:3 };
-    Object.keys(grpCx).forEach(id=>{ const G = grpCx[id]; if(!G.some(g=>g.k==='dinheiro') || !G.some(g=>g.k!=='dinheiro')) return;
+    Object.keys(grpCx).forEach(id=>{ const G = grpCx[id], M = grpMk[id]; if(!M && (!G.some(g=>g.k==='dinheiro') || !G.some(g=>g.k!=='dinheiro'))) return;
       /* v548 (Renato 21/12/2026: "essa divisão tem algo errado" — OS 813: R$ 600 em dinheiro saía médico R$ 250,02 / IDAD R$ 349,98):
          a parte do médico do atendimento passa a ser somada SEM arredondar cada parcela (antes 6 parcelas do cartão × R$ 29,17 sobravam R$ 0,02). */
       let resta = rc2(G.reduce((t,g)=>t+(g.pr!=null ? g.pr : (+g.o['Parte médico']||0)),0));
+      /* v557 (Renato 22/12/2026, OS 1122: "laser argônio honorário médico é do médico, por que está dividindo com o IDAD"): com parte já marcada, o pagamento sem marcação
+         completa o que falta ao médico no atendimento inteiro (parte dele no total recebido − o que ele já recebeu marcado), em vez de repetir a proporção da OS. */
+      if(M){ const tb = G.reduce((t,g)=>t+g.b,0); if(tb>0){ const tx = G.reduce((t,g)=>t+(g.pr!=null ? g.pr : (+g.o['Parte médico']||0)),0)/tb; resta = rc2(Math.max(0, tx*(tb+M.t)-M.m)); } }
       G.slice().sort((x,y)=>((ORD[x.k]!=null?ORD[x.k]:4)-(ORD[y.k]!=null?ORD[y.k]:4))).forEach(g=>{ const m = rc2(Math.max(0, Math.min(rc2(g.b-g.pi), resta))); resta = rc2(resta-m); g.o['Parte médico'] = m; g.o['Parte IDAD'] = rc2(g.b-m-g.pi); }); }); }
   const planos = {}, semRec = [];
   ag.filter(a=>['chegou','atendido'].indexOf(a.status)>=0).forEach(a=>{
