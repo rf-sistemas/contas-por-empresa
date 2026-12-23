@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v560">
-<meta name="rf-base" content="v559">
+<meta name="rf-versao" content="v561">
+<meta name="rf-base" content="v560">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="23/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v560',
+  versao : 'v561',
   data   : '23/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12071,7 +12071,10 @@ function tissGcImprimir(ff){
    materiais, taxas e medicamentos da guia passam a ser os da OS, e o valor total também. Senha, datas e demais campos da guia ficam como estão. */
 async function osGuiaSync(e, quieto){ try{
   const g = S.tiss.guias.find(x=>x.id===e.guia_id); if(!g || g.status!=='aberta' || !g.dados || !g.dados.form) return g;
-  const pf = g.pre_fatura_id ? (S.tiss.prefats||[]).find(x=>x.id===g.pre_fatura_id) : null; if(pf && pf.status!=='cancelada' && ftAtiva(pf.fatura_id)) return g;   // v537: aberta na pré-fatura (lote reaberto) acompanha a OS; com fatura composta, não
+  /* v561 (Renato 23/12/2026, OS 943 da Joselania: "Sandra alterou a Dt. Aut. e a Valid. senha, mas ao gerar o XML as alterações não acompanham e dá o mesmo erro"):
+     com a fatura já composta a guia aberta (lote reaberto) não acompanhava NADA da OS. Agora acompanha o cabeçalho (datas, senha, G. Oper., carteira, tipo de atendimento, CID);
+     só os itens e o valor continuam travados, para não mudar o total da fatura. */
+  const pf = g.pre_fatura_id ? (S.tiss.prefats||[]).find(x=>x.id===g.pre_fatura_id) : null, soCab = !!(pf && pf.status!=='cancelada' && ftAtiva(pf.fatura_id));
   const opId = convOpId(e.conv), old = g.dados.form; if(!opId || opId!==g.operadora_id) return g;
   const procs = [], desps = []; e.itens.filter(x=>x.itemId).forEach(x=>{ const it = tissIt(x.itemId); (it && it.tipo!=='proc' ? desps : procs).push({ itemId:tissCobr(opId, x.itemId), qtd:x.qtd||1, valor:x.valor, red:1, auto:x.auto }); });
   if(!procs.length) return g;
@@ -12084,18 +12087,19 @@ async function osGuiaSync(e, quieto){ try{
     guiaPrincipal:e.guiaPrinc||'', tipoAtend:e.tpAtd||'', data:e.data||'', horaIni:e.hIni?osHms(e.hIni):'', horaFim:(e.hFim||e.hIni)?osHms(e.hFim||e.hIni):'', indicacao: e.indClin || (e.cid ? (e.cid.toUpperCase()+' - '+(e.cidDesc||osCidDesc(e.cid))).replace(/ - $/,'') : '') };
   /* v542 (Renato 18/12/2026, OS 471 do Dioney: "os horários podem ser manipulados, as meninas precisam dessa independência; o horário que elas colocarem tem que sair nas guias"):
      a guia aberta passa a acompanhar também a data e a hora inicial/final da OS (campos 36, 37 e 38). Antes ficava presa na hora em que a guia foi gerada. */
-  Object.keys(cab).forEach(k=>{ if(!String(cab[k]||'').trim() || String(cab[k])===String(old[k]||'')) delete cab[k]; });
+  Object.keys(cab).forEach(k=>{ cab[k] = String(cab[k]||'').trim(); if(!cab[k] || cab[k]===String(old[k]||'').trim()) delete cab[k]; });   // v561: sem espaço sobrando (G. Oper. "2431959901 ")
   const cabMuda = Object.keys(cab).length>0;
+  if(soCab){ if(!cabMuda) return g; procs.length = 0; desps.length = 0; (old.procs||[]).forEach(x=>procs.push(x)); (old.desps||[]).forEach(x=>desps.push(x)); }   // v561: fatura composta → só o cabeçalho
   if(sig(old.procs)===sig(procs) && sig(old.desps)===sig(desps) && !solMuda && !cabMuda) return g;
   if(old.tipo==='consulta' && (procs.length>1 || desps.length)) return g;   // consulta que virou exame: a guia é refeita na tela da guia
   const usa = (L, O) => { const ja = (O||[]).slice(); return L.map(x=>{ const k = ja.findIndex(y=>y.itemId===x.itemId); if(k<0) return x; const o = ja.splice(k,1)[0]; return Object.assign({}, o, { qtd:x.qtd, valor:x.valor }); }); };
-  const f = Object.assign({}, old, { procs:usa(procs, old.procs), desps:usa(desps, old.desps) }, sol, cab);   // v540: + cabeçalho (senha etc.)
+  const f = Object.assign({}, old, soCab ? {} : { procs:usa(procs, old.procs), desps:usa(desps, old.desps) }, soCab ? {} : sol, cab);   // v540: + cabeçalho (senha etc.) · v561: fatura composta só o cabeçalho
   const bak = S.tiss.form; let tot, modelo; S.tiss.form = f; try{ tot = tissTotais().total; modelo = tissModelo(f, g.numero_guia_prestador); } finally{ S.tiss.form = bak; }
   const r = await sb.from('tiss_guias').update(Object.assign({ valor_total:tot, dados:Object.assign({}, g.dados, { form:Object.assign({}, f, { id:undefined, status:undefined }), modelo }), atualizado_em:new Date().toISOString() }, cab.carteira ? { carteira:cab.carteira } : {}))
     .eq('id', g.id).eq('status','aberta').select().maybeSingle();
   if(r.error || !r.data) return g;
   const i = S.tiss.guias.findIndex(x=>x.id===g.id); if(i>=0) S.tiss.guias[i] = r.data;
-  if(pf && pf.status!=='cancelada'){ const L = pfGuias(pf.id); const u = await sb.from('tiss_pre_faturas').update({ qtd_guias:L.length, valor_total:tissN(L.reduce((s,x)=>s+(+x.valor_total||0),0)), atualizado_em:new Date().toISOString() }).eq('id', pf.id).select().maybeSingle(); if(!u.error && u.data) Object.assign(pf, u.data); }   // v537
+  if(pf && pf.status!=='cancelada' && !soCab){ const L = pfGuias(pf.id); const u = await sb.from('tiss_pre_faturas').update({ qtd_guias:L.length, valor_total:tissN(L.reduce((s,x)=>s+(+x.valor_total||0),0)), atualizado_em:new Date().toISOString() }).eq('id', pf.id).select().maybeSingle(); if(!u.error && u.data) Object.assign(pf, u.data); }   // v537
   aviso('✔ Guia '+g.numero_guia_prestador+' atualizada pela OS: '+brl(tot)+'.');
   return r.data; }catch(x){ console.warn('osGuiaSync', x); return null; } }
 /* ===== v454 (Renato 10/12/2026: "preciso ter acesso ou visualizar as guias para conferir se está ok") =====
