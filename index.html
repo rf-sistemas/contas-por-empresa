@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v563">
-<meta name="rf-base" content="v562">
+<meta name="rf-versao" content="v564">
+<meta name="rf-base" content="v563">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="23/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v563',
+  versao : 'v564',
   data   : '23/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12467,13 +12467,16 @@ function pfProcessar(){
 function pfTipoGuiaOS(e){ const its = e.itens.filter(x=>x.itemId).map(x=>tissIt(x.itemId)), procs = its.filter(it=>!(it && it.tipo!=='proc')), desps = its.filter(it=>it && it.tipo!=='proc');   // v517: mesma regra do osGuia
   return procs.length===1 && !desps.length && tissEhCons(procs[0]) ? 'consulta' : 'sadt'; }
 async function pfSemGuia(){ const op = _pf.op, de = _pf.de, ate = _pf.ate; if(!op) return;
-  try{ const r = await sb.from('agenda').select('*').eq('operadora_id', op).gte('data', de).lte('data', ate).is('guia_id', null).in('status', ['atendido','chegou']).in('tipo', ['consulta','exame']).order('data').order('hora');
+  try{ const r = await sb.from('agenda').select('*').eq('operadora_id', op).gte('data', de).lte('data', ate).is('guia_id', null).in('status', ['atendido','chegou','agendado']).in('tipo', ['consulta','exame']).order('data').order('hora');
     if(r.error) throw r.error; if(_pf.op!==op || _pf.de!==de || _pf.ate!==ate) return;
-    _pf.sem = (r.data||[]).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a)) && !(a.os && a.os.semItens)).map(a=>{   // v505: OS esvaziada de propósito (itens tirados) não é cobrança pendente
+    /* v564 (Renato 23/12/2026, OS 1132 Mirenildes/Planserv): encaixe com a OS gravada mas sem a chegada registrada ficava 'agendado' e sumia da pré-fatura.
+       Agora entra também o agendado de dia passado ou de hoje que tem a OS gravada (itens), marcado "chegada não registrada". */
+    const hj = hojeISO();
+    _pf.sem = (r.data||[]).filter(a=>a.status!=='agendado' || (a.data<=hj && a.os && Array.isArray(a.os.itens) && a.os.itens.some(x=>x && x.itemId))).filter(a=>a.pagamento!=='prepago' && !(typeof agFree==='function' && agFree(a)) && !(a.os && a.os.semItens)).map(a=>{   // v505: OS esvaziada de propósito (itens tirados) não é cobrança pendente
       let falta = [];   // v506: estava preso no comentário e acumulava entre as linhas
       let tg = a.tipo==='consulta' ? 'consulta' : 'sadt', prof = a.profissional_id||'';
       try{ const e = osDeAgenda(a, {}); prof = e.profId||prof; if(!e.itens.some(x=>x.itemId)) falta.push('itens da OS'); else { falta = falta.concat(osFaltaAut(e)); tg = pfTipoGuiaOS(e); } }catch(er){ falta = ['abrir a OS para conferir']; }
-      return { id:a.id, pid:a.paciente_id, nome:a.paciente_nome||'', data:a.data, tipo:a.tipo, tg, prof, status:a.status, falta }; });
+      return { id:a.id, pid:a.paciente_id, nome:a.paciente_nome||'', data:a.data, tipo:a.tipo, tg, prof, status:a.status, os:a.os_numero, falta }; });
     /* v517 (Sandra/IDAD 15/12/2026: "a Unimed tem que fazer a pré-fatura por médico e tipo de guia, porque a fatura é exportada separada"):
        os atendimentos sem guia e o "Gerar guias" seguem o Tipo de guia e o Médico escolhidos — antes vinham consulta e exame de todos os médicos. */
     const tot = _pf.sem.length; _pf.sem = _pf.sem.filter(x=>(!_pf.tipo || x.tg===_pf.tipo) && (!_pf.prof || x.prof===_pf.prof)); _pf.semFora = tot - _pf.sem.length;
@@ -12487,7 +12490,7 @@ function pfSemHtml(){ const L = _pf.sem; if(!L) return _pf.res ? '<div style="ma
     (ok.length ? '<button class="bt" onclick="pfGerarGuias()" '+(_pf.gerando?'disabled':'')+'>'+(_pf.gerando ? 'Gerando '+_pf.gerando+'…' : 'Gerar guias ('+ok.length+' completa'+(ok.length>1?'s':'')+')')+'</button>' : '')+'</div>'+
     '<div style="font-size:12.5px;color:var(--fraco);margin:2px 0 6px">Sem guia não entram na pré-fatura. As completas geram de uma vez; nas outras, abra a OS e preencha o que falta.'+(_pf.semFora?' <b>'+_pf.semFora+' de outro tipo de guia ou de outro médico ficaram fora deste filtro.</b>':'')+'</div>'+
     '<div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Paciente</th><th>Tipo</th><th>Médico</th><th>Falta</th><th></th></tr></thead><tbody>'+
-    L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td><b>'+esc(x.nome)+'</b></td><td>'+(x.tipo==='exame'?'Exame':'Consulta')+(x.tg==='sadt'?'<br><small style="color:var(--fraco)">SP/SADT</small>':'')+'</td><td>'+esc(nmP(x.prof))+'</td><td style="color:'+(x.falta.length?'#b91c1c':'#047857')+'">'+(x.falta.length ? esc(x.falta.join(' · ')) : '✔ completa')+'</td>'+
+    L.map(x=>'<tr><td>'+dataBR(x.data)+'</td><td><b>'+esc(x.nome)+'</b>'+(x.os?' <small style="color:var(--fraco)">OS '+x.os+'</small>':'')+(x.status==='agendado'?'<br><small style="color:#b45309">⚠ OS gravada · chegada não registrada</small>':'')+'</td><td>'+(x.tipo==='exame'?'Exame':'Consulta')+(x.tg==='sadt'?'<br><small style="color:var(--fraco)">SP/SADT</small>':'')+'</td><td>'+esc(nmP(x.prof))+'</td><td style="color:'+(x.falta.length?'#b91c1c':'#047857')+'">'+(x.falta.length ? esc(x.falta.join(' · ')) : '✔ completa')+'</td>'+
       '<td><button class="bt g mini" onclick="pfAbrirOS(\''+x.id+'\',\''+x.pid+'\')">Abrir OS</button></td></tr>').join('')+'</tbody></table></div></div>'; }
 function pfAbrirOS(aid, pid){ _pf.volta = S.tela; flAbrirOS(aid, pid); }
 async function pfGerarGuias(){ const L = (_pf.sem||[]).filter(x=>!x.falta.length); if(!L.length || _pf.gerando) return;
