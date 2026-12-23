@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v562">
-<meta name="rf-base" content="v561">
+<meta name="rf-versao" content="v563">
+<meta name="rf-base" content="v562">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="23/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v562',
+  versao : 'v563',
   data   : '23/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -12848,6 +12848,9 @@ async function exExportar(){
   exLer(); const fs = exFaturas();
   if(!fs.length) return aviso(_ex.periodo ? 'Nenhuma fatura nesse período/convênio.' : 'Escolha a fatura.','erro');
   const l = exGuias(fs); if(!l.length) return aviso('Esta fatura não tem guia de '+(_ex.guia==='todas'?'nenhum tipo':TISS_TIPOS[_ex.guia])+'.','erro');
+  /* v563 (Renato 23/12/2026: "Persona sai do pré-pago para convênio normal; as regras permanecem"): convênio sem XML (tiss_operadoras.sem_xml) faz guia, pré-fatura e fatura como os outros,
+     mas não gera XML — a cobrança vai pelo 📄 Espelho da fatura (PDF/impressão). */
+  { const sx = [...new Set(fs.map(f=>f.operadora_id).filter(ppSemXml))]; if(sx.length) return aviso(sx.map(id=>tissOp(id).nome).join(', ')+' não usa XML. Use o 📄 Espelho da fatura (PDF ou impressão) para entregar ao convênio.','erro'); }
   if(_ex.validar){ const err = exValidar(l); if(err.length){ _ex.res = { erros:err }; _ex.status = 'Fatura com problema — corrija as guias.'; return render(); } }
   _ex.ocupado = true; _ex.status = 'Exportando…'; render();
   const arquivos = [];
@@ -13375,6 +13378,7 @@ function plConsAjusta(f){ if(!f || f.tipo!=='consulta' || !plConsEh(f.opId)) ret
   return f; }
 async function tissGerarLote(ctId, tipo, soIds, semPergunta, semBaixar){
   const ct = tissCt(ctId), op = tissOp(ct.operadora_id), pr = ct.tiss_prestadores || {};
+  if(ppSemXml(ct.operadora_id)) return aviso(op.nome+' não usa XML. Use o 📄 Espelho da fatura (PDF ou impressão) para entregar ao convênio.','erro');   // v563
   const l = S.tiss.guias.filter(g=>g.status==='aberta' && pfAtiva(g.pre_fatura_id) && g.contrato_id===ctId && g.tipo===tipo && (!soIds || soIds.indexOf(g.id)>=0)).sort((a,b)=>a.data_atendimento<b.data_atendimento?-1:1);
   if(!l.length) return;
   if(!semPergunta && !confirm('Gerar o lote de '+l.length+' guia(s) de '+TISS_TIPOS[tipo]+' para '+op.nome+' (TISS '+op.versao+')?')) return;
