@@ -8,10 +8,10 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v559">
-<meta name="rf-base" content="v558">
+<meta name="rf-versao" content="v560">
+<meta name="rf-base" content="v559">
 <meta name="rf-afeta" content="idad">
-<meta name="rf-data" content="22/12/2026">
+<meta name="rf-data" content="23/12/2026">
 <meta name="rf-cliente" content="Vinicius">
 
 <!-- APP INSTALÁVEL (v43): Android instala pelo Chrome; iPhone pelo Safari → Compartilhar → "Adicionar à Tela de Início" -->
@@ -327,8 +327,8 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v559',
-  data   : '22/12/2026',
+  versao : 'v560',
+  data   : '23/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
 };
@@ -11719,13 +11719,15 @@ function osPctHtml(){ const e = _osEd; if(!e || osGuiaPresa(e) || e._pctOk) retu
     (r.pai ? '<b>'+esc(r.de.descricao)+'</b> está sozinho. Fez também <b>'+esc(r.pai.descricao)+'</b>? Entram juntos: '+[esc(r.pai.codigo)].concat(r.f.map(n)).join(' · ') : (r.f.every(k=>ehTaxa(tissIt(k.pacote_id))) ? 'Falta a taxa de <b>' : 'Falta do pacote de <b>')+esc(r.de.descricao)+'</b>: '+r.f.map(n).join(' · '))+'</span>'+
     '<button type="button" class="bt" onclick="osPctInclui('+j+')">'+(r.pai ? 'Sim, incluir tudo' : r.f.every(k=>ehTaxa(tissIt(k.pacote_id))) ? 'Incluir a taxa' : 'Incluir o pacote')+'</button><button type="button" class="bt g mini" onclick="_osEd._pctOk=1;document.getElementById(\'os-pct\').innerHTML=\'\'">Não</button></div>').join(''); }
 function osTrocas(){ const e = _osEd, opId = e && convOpId(e.conv), n = c => String(c||'').replace(/[\s.\-]/g,'').toUpperCase(); if(!opId || convPP(e.conv) || osGuiaPresa(e)) return [];
-  return e.itens.map((x,i)=>{ const it = x.itemId && tissIt(x.itemId); if(!it || it.tipo!=='proc' || /CONSULTA|REVIS/i.test(it.descricao||'') || S.tiss.precos.some(q=>q.operadora_id===opId && q.item_id===it.id)) return null; const d = (S.tiss.depara||[]).find(q=>q.operadora_id===opId && n(q.codigo)===n(it.codigo)), para = d && d.item_id!==it.id && tissIt(d.item_id); return para ? { i, it, para } : null; }).filter(Boolean); }
+  return e.itens.map((x,i)=>{ const it = x.itemId && tissIt(x.itemId); if(!it || (it.tipo!=='proc' && it.tipo!=='despesa') || /CONSULTA|REVIS/i.test(it.descricao||'') || S.tiss.precos.some(q=>q.operadora_id===opId && q.item_id===it.id)) return null; const d = (S.tiss.depara||[]).find(q=>q.operadora_id===opId && n(q.codigo)===n(it.codigo)), para = d && d.item_id!==it.id && tissIt(d.item_id); return para ? { i, it, para } : null; }).filter(Boolean); }
 function osTroca(i){ const r = osTrocas().find(q=>q.i===i); if(!r) return; _osEd.itens.splice(i, 1); pacDesenhar(_pacReg.id); }
 /* v395 (Renato 08/12/2026: "o código que tem que aparecer é o 43010202, deixa como está no Smart"): a coluna Código fica com o código que a recepção usa (x.codDig) e a Cód. Conv com o do convênio, que é o que vai na guia. */
 /* v396 (Renato 08/12/2026: "sempre que ela escolher o médico, o auxiliar já vem preenchido; se tiver mudança ela muda"): auxiliar = médico da linha (ou o da OS) até a recepção escolher outro (auxM). */
 function osAuxAuto(){ const e = _osEd; if(!e || e.guia_id) return; e.itens.forEach(x=>{ if(!x.itemId || x.auxM) return; const m = x.profId || e.profId || ''; if(!x.auxId || x.auxId===x.auxA || x.auxId===m){ x.auxId = m; x.auxA = m; } }); }
 function osTrocaAuto(){ const e = _osEd; if(!e || osGuiaPresa(e) || e.status==='cancelado') return false; let n = 0;
-  for(const r of osTrocas().reverse()){ if(!/^\d{8}$/.test(r.it.codigo) || e.itens.some(x=>x.itemId===r.para.id)) continue;
+  /* v560 (Polyana 23/12/2026: "CLIP HEMOSTASIA 235CM RESOLUTION M0052261 está saindo com valor zerado"): material/OPME do IDAD (175, 199, 194…) sem preço no convênio
+     vira o código do convênio pelo de-para (no Planserv, igual ao Smart: 199 → 96326 a R$ 1.073,80), como já era com os exames de 8 dígitos. */
+  for(const r of osTrocas().reverse()){ if((!/^\d{8}$/.test(r.it.codigo) && r.it.tipo!=='despesa') || e.itens.some(x=>x.itemId===r.para.id)) continue;
     const x = e.itens[r.i]; x.codDig = r.it.codigo; x.itemId = r.para.id; x.codConv = ''; x.auto = true; x.valor = tissPreco(convOpId(e.conv), r.para.id, e.data); osPacotes(r.i); n++; }
   return n>0; }
 function osPctInclui(j){ const e = _osEd, r = osPctFalta()[j]; if(!r) return; let i = r.i;
