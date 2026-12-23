@@ -8,8 +8,8 @@
 <!-- IDENTIFICAÇÃO DO SISTEMA (padrão RF Sistemas) -->
 <meta name="rf-sistema" content="CPE">
 <meta name="rf-sistema-nome" content="Sistema MR">
-<meta name="rf-versao" content="v561">
-<meta name="rf-base" content="v560">
+<meta name="rf-versao" content="v562">
+<meta name="rf-base" content="v561">
 <meta name="rf-afeta" content="idad">
 <meta name="rf-data" content="23/12/2026">
 <meta name="rf-cliente" content="Vinicius">
@@ -327,7 +327,7 @@
 const SISTEMA = {
   codigo : 'CPE',
   nome   : 'Sistema MR',
-  versao : 'v561',
+  versao : 'v562',
   data   : '23/12/2026',
   cliente: 'Vinicius',
   casa   : 'RF Sistemas'
@@ -6242,7 +6242,7 @@ function pacOsHtml(id){
   const F = (rot, campo) => '<span class="osf"><span class="osl">'+rot+'</span>'+campo+'</span>';
   const R = (...c) => '<div class="osr">'+c.join('')+'</div>';
   const profs = [['','—']].concat(S.tiss.profs.slice().sort((a,b)=>(b.ativo-a.ativo)||a.nome.localeCompare(b.nome)).map(x=>[x.id, x.nome]));
-  const convs = [['','— escolha —'],['p:avista','Particular · à vista'],['p:cartao','Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id, 'Pré-pago · '+o.nome]), tissOpsAtivas().map(o=>[o.id, o.nome+' ('+o.ans+')']));
+  const convs = [['','— escolha —'],['p:avista','Particular · à vista'],['p:cartao','Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id, ppPfx(o.id)+o.nome+(ppSemXml(o.id)?' (sem XML)':'')]), tissOpsAtivas().map(o=>[o.id, o.nome+' ('+o.ans+')']));
   const prof = S.tiss.profs.find(x=>x.id===osExec(e))||{};   // v432: executante = médico do exame
   let h = '<style>.osbox{border:1px solid var(--linha);border-radius:10px;padding:10px 12px;margin-bottom:8px}.osr{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}'+
     '.osf{display:inline-flex;align-items:center;gap:6px}.osl{font-size:12.5px;font-weight:800;white-space:nowrap}.osf input,.osf select{margin:0;padding:6px 8px}'+
@@ -6339,11 +6339,11 @@ function pacOsHtml(id){
    Convênios da mesma marca com finalidades diferentes ficam DENTRO do botão da marca (ex.: Bradesco ▾ Saúde / Operadora). */
 const OS_MARCAS = ['Bradesco','Unimed','Camed','SulAmérica','Sul América','Amil','União Médica','Planserv','Petrobras','CASSI','GEAP'];
 const OS_PART = /^(SUS|TABELA IDAD|CORTESIA)\b/i;   // v263: não cobram de plano → ficam dentro do botão Particular
-function osMarca(o){ if(String(o.id||'').indexOf('p:')===0 || OS_PART.test(String(o.nome||'').trim())) return 'Particular'; const n = String(o.nome||'').replace(/\s*\(ANS[^)]*\)/i,'').replace(' · pré-pago','').trim(), up = n.toUpperCase();
+function osMarca(o){ if(String(o.id||'').indexOf('p:')===0 || OS_PART.test(String(o.nome||'').trim())) return 'Particular'; const n = String(o.nome||'').replace(/\s*\(ANS[^)]*\)/i,'').replace(' · pré-pago','').replace(' · convênio sem XML','').trim(), up = n.toUpperCase();
   const m = OS_MARCAS.find(b=>up.indexOf(b.toUpperCase())===0 || up.indexOf(' '+b.toUpperCase())>=0); return m ? m.replace('Sul América','SulAmérica') : n; }
 function osMarcasHtml(vis, e){
   const grp = { Particular:[{ id:'p:avista', nome:'Particular · à vista', ans:'' }, { id:'p:cartao', nome:'Particular · cartão de crédito', ans:'' }] };
-  const pps = tissOpsPP().filter(o=>o.ativo).map(o=>({ id:'pp:'+o.id, nome:o.nome+' · pré-pago', ans:'' }));
+  const pps = tissOpsPP().filter(o=>o.ativo).map(o=>({ id:'pp:'+o.id, nome:o.nome+ppSuf(o.id), ans:'' }));
   tissOpsAtivas().concat(pps).forEach(o=>{ const m = osMarca(o); (grp[m] = grp[m]||[]).push(o); });
   const cv = String(e.conv||''), atual = cv.indexOf('p:')===0 ? grp.Particular.find(o=>o.id===cv)||null : cv.indexOf('pp:')===0 ? pps.find(o=>o.id===cv)||null : (S.tiss.ops.find(o=>o.id===convOpId(e.conv))||null), mAt = atual && (vis==='guia' || osMarca(atual)==='Particular' || cv.indexOf('pp:')===0) ? osMarca(atual) : '';
   const ordem = Object.keys(grp).filter(m=>m!=='Particular').sort((a,b)=>a.localeCompare(b,'pt-BR')); ordem.unshift('Particular');
@@ -7259,7 +7259,7 @@ function filaRecSit(a){ const os = ((a.os||{}).itens||[]).some(x=>x && x.itemId)
   if(!(+a.valor>0) && it && tissSemCobr(it)) return veio ? ['Sem cobrança','#64748b'] : null;
   if(conv) return os || a.guia_id ? ['✔ Convênio','#0a6cf0'] : veio ? ['Falta a OS','#b45309'] : null;
   if(agCort(a)) return veio || os ? ['Sem cobrança','#64748b'] : null;   // v551
-  if(a.pagamento==='prepago') return veio || os ? ['✔ Pago · pré-pago','#0e9f6e'] : null;   // v439 (Renato 09/12/2026): Persona e todo pré-pago já vêm com a guia de pagamento — está pago
+  if(a.pagamento==='prepago') return veio || os ? (ppSemXml(a.operadora_id) ? ['Convênio','#0a5bb5'] : ['✔ Pago · pré-pago','#0e9f6e']) : null;   // v562: convênio sem XML aparece como Convênio   // v439 (Renato 09/12/2026): Persona e todo pré-pago já vêm com a guia de pagamento — está pago
   return veio || os ? ['Falta pagar','#dc2626'] : null; }
 function filaRec(a){ const r = filaRecSit(a); return r ? '<span style="display:inline-block;background:'+r[1]+';color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;white-space:nowrap">'+r[0]+'</span>' : ''; }
 function filaTabelaEspera(){
@@ -11840,6 +11840,11 @@ function telaIdadTiss(){
    Na OS o valor do convênio fica 'pp:<id>'; na agenda: pagamento='prepago' + operadora_id. */
 function tissOpsPP(){ return S.tiss.ops.filter(o=>o.prepago).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')); }
 function convBalcao(c){ return /^p:/.test(String(c||'')); }   // particular: paga na recepção
+/* v562 (Renato 23/12/2026, Sandra: "Persona não é pré-pago, é convênio normal; a diferença é que não exige XML — só sai do pré-pago, a regra continua a mesma"):
+   tiss_operadoras.sem_xml = convênio SEM XML. Funciona igual ao pré-pago (fechamento do mês, guia do convênio no G. Oper., regras de repasse), mas aparece como CONVÊNIO, não como pré-pago. */
+function ppSemXml(id){ return !!(id && (tissOp(id)||{}).sem_xml); }
+function ppPfx(id, cx){ return ppSemXml(id) ? '' : (cx ? 'PRÉ-PAGO · ' : 'Pré-pago · '); }   // prefixo do rótulo (vazio no convênio sem XML)
+function ppSuf(id){ return ppSemXml(id) ? ' · convênio sem XML' : ' · pré-pago'; }
 function convPP(c){ return /^pp:/.test(String(c||'')); }        // pré-pago: faturado no fechamento do mês
 function convOpId(c){ c = String(c||''); return c.indexOf('pp:')===0 ? c.slice(3) : c.indexOf('p:')===0 ? '' : c; }
 /* v211 (Renato/Polyana 01/12/2026: "tem plano que exige o G. Oper., outros não, outros geram automático — isso está no Smart"):
@@ -13453,7 +13458,7 @@ function ppTela(){
   if(PP.fech===null && !PP.carregando){ ppCarregar(); }
   const ops = tissOpsPP();
   let h = '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+
-    '<label style="flex:2;min-width:200px">Convênio pré-pago<select onchange="PP.op=this.value;PP.ag=null;ppCarregar()"><option value="">— escolha —</option>'+ops.map(o=>'<option value="'+o.id+'"'+(PP.op===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select></label>'+
+    '<label style="flex:2;min-width:200px">Convênio (pré-pago ou sem XML)<select onchange="PP.op=this.value;PP.ag=null;ppCarregar()"><option value="">— escolha —</option>'+ops.map(o=>'<option value="'+o.id+'"'+(PP.op===o.id?' selected':'')+'>'+esc(o.nome)+'</option>').join('')+'</select></label>'+
     (function(){ const per = String(PP.mes||'').indexOf('_')>0, pe = ppPer(PP.mes||ppMesAtual());
       return '<label style="flex:1;min-width:130px">Gerar por<select onchange="ppModo(this.value)"><option value="mes"'+(per?'':' selected')+'>Mês</option><option value="per"'+(per?' selected':'')+'>Período</option></select></label>'+
         (per ? '<label style="flex:1;min-width:150px">De<input type="date" value="'+pe.ini+'" onchange="ppPerSet(0,this.value)"></label><label style="flex:1;min-width:150px">Até<input type="date" value="'+pe.fim+'" onchange="ppPerSet(1,this.value)"></label>'
@@ -13603,7 +13608,7 @@ async function rxCarregar(){
   RX.carregando = false; if(S.tela==='idadrel') render();
 }
 const rxProf = id => (S.tiss.profs.find(p=>p.id===id)||{}).nome || 'Sem médico';
-function rxConv(a){ if(a.pagamento==='prepago') return 'Pré-pago · '+(tissOp(a.operadora_id).nome||''); if(a.pagamento && a.pagamento!=='convenio') return AG_PAG[a.pagamento]||a.pagamento; return tissOp(a.operadora_id).nome||'Convênio não informado'; }
+function rxConv(a){ if(a.pagamento==='prepago') return ppPfx(a.operadora_id)+(tissOp(a.operadora_id).nome||''); if(a.pagamento && a.pagamento!=='convenio') return AG_PAG[a.pagamento]||a.pagamento; return tissOp(a.operadora_id).nome||'Convênio não informado'; }
 function rxEhConsulta(it){ return !!it && (/^CONSULTA/i.test(it.descricao||'') || /^101010/.test(String(it.codigo||''))); }
 function rxAgFiltro(a){ return (!RX.med || a.profissional_id===RX.med || ((a.os||{}).itens||[]).some(x=>x.profId===RX.med)) && (!RX.op || a.operadora_id===RX.op); }
 function rxProcs(lista){ const out = [];
@@ -13627,7 +13632,7 @@ function telaIdadRel(){
     (RX.per==='mes' ? '<label style="min-width:150px">Mês<input type="month" value="'+RX.mes+'" onchange="RX.mes=this.value;render()"></label>'
       : '<label style="min-width:150px">'+(RX.per==='dia'?'Dia':'De')+'<input type="date" value="'+RX.de+'" onchange="RX.de=this.value;render()"></label>'+(RX.per==='int'?'<label style="min-width:150px">Até<input type="date" value="'+RX.ate+'" onchange="RX.ate=this.value;render()"></label>':''))+
     '<label style="flex:1;min-width:170px">Médico<select onchange="RX.med=this.value;render()">'+op('',RX.aba==='rec'?'— escolha o médico —':'Todos',!RX.med)+S.tiss.profs.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>op(p.id,p.nome,RX.med===p.id)).join('')+'</select></label>'+
-    '<label style="flex:1;min-width:170px">Convênio<select onchange="RX.op=this.value;render()">'+op('','Todos',!RX.op)+S.tiss.ops.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>op(o.id,(o.prepago?'Pré-pago · ':'')+o.nome,RX.op===o.id)).join('')+'</select></label>'+
+    '<label style="flex:1;min-width:170px">Convênio<select onchange="RX.op=this.value;render()">'+op('','Todos',!RX.op)+S.tiss.ops.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>op(o.id,(o.prepago?ppPfx(o.id):'')+o.nome,RX.op===o.id)).join('')+'</select></label>'+
     (RX.aba==='rec' ? '<label style="flex:1;min-width:170px">Procedimento<select onchange="RX.item=this.value;render()">'+op('','Todos',!RX.item)+S.tiss.itens.filter(i=>i.tipo!=='despesa').map(i=>op(i.id,i.codigo+' · '+(i.descricao||''),RX.item===i.id)).join('')+'</select></label>' : '')+
     '</div>';
   if(!S.tiss.carregado && !S.tiss.carregando) tissCarregar().then(()=>{ if(S.tela==='idadrel') render(); });
@@ -14701,7 +14706,7 @@ function agImpFolha(p){ const O = _agp, d = O.d, todos = S.ag.lista.filter(a=>a.
   const C = [['Nº',3,'c'],['Hora',5,'c'],['Paciente',24],['Nascimento',10.5],['Reg.',6],['Telefone',11,'',O.tel],['Serviço',O.obs?20:30],['Convênio',11.5],['Situação',8.5],['Observação',O.obs?20:0,'',O.obs]].filter(c=>c[3]!==false), W = C.reduce((t,c)=>t+c[1],0);
   const id = n => { if(!n) return ''; const h = new Date(d+'T12:00:00'), b = new Date(n+'T12:00:00'); let a = h.getFullYear()-b.getFullYear(); if(h.getMonth()<b.getMonth() || (h.getMonth()===b.getMonth() && h.getDate()<b.getDate())) a--; return dataBR(n)+' ('+a+')'; };
   const tr = (a, n) => { const q = O.pac[a.paciente_id]||agSmPac(a)||{}, sv = agImpServ(a), tl = soDig(a.telefone||q.celular||q.telefone||''), v = { 'Nº':n, Hora:'<b>'+agHM(a.hora)+'</b>', Paciente:'<b>'+esc(String(a.paciente_nome||'').toUpperCase())+'</b>'+(a.encaixe && !agAdm(a)?' <i>ENCAIXE</i>':''), Nascimento:id(q.nascimento), 'Reg.':esc(q.prontuario!=null?String(q.prontuario):''), Telefone: tl ? mascaraTel(tl) : '', 'Serviço':esc(sv),
-      'Convênio':esc(a.pagamento && a.pagamento!=='convenio' ? (a.pagamento==='prepago' ? 'Pré-pago'+(tissOp(a.operadora_id).nome?' · '+tissOp(a.operadora_id).nome:'') : 'Particular') : (tissOp(a.operadora_id).nome||'')), 'Situação':a.status==='atendido'?'☑ Atendido':a.status==='chegou'?'☑ Chegou':a.status==='faltou'?'✕ Faltou':a.status==='confirmado'?'☐ Confirmado':'☐', 'Observação':esc(agImpObs(a, sv)) };
+      'Convênio':esc(a.pagamento && a.pagamento!=='convenio' ? (a.pagamento==='prepago' ? (ppSemXml(a.operadora_id) ? (tissOp(a.operadora_id).nome||'') : 'Pré-pago'+(tissOp(a.operadora_id).nome?' · '+tissOp(a.operadora_id).nome:'')) : 'Particular') : (tissOp(a.operadora_id).nome||'')), 'Situação':a.status==='atendido'?'☑ Atendido':a.status==='chegou'?'☑ Chegou':a.status==='faltou'?'✕ Faltou':a.status==='confirmado'?'☐ Confirmado':'☐', 'Observação':esc(agImpObs(a, sv)) };
     return '<tr>'+C.map(c=>'<td'+(c[2]?' class="c"':'')+'>'+v[c[0]]+'</td>').join('')+'</tr>'; };
   let lin = L.map(a=>({ m:agMin(a.hora), a })).concat(O.livres ? lv.map(m=>({ m })) : []).sort((x,y)=>x.m-y.m), n = 0;
   const tit = t => '<tr><td colspan="'+C.length+'" class="st">'+t+'</td></tr>', pl = (k,t,tt) => '<span><b>'+k+'</b> '+(k===1?t:tt)+'</span>', cs = L.filter(a=>a.tipo==='consulta').length, ds = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][agDiaSemana(d)];
@@ -14916,7 +14921,7 @@ function agModal(){
   h += lin(I('data','Data','date'), I('hora','Hora','time'), I('duracao','Duração (min)','number'));
   h += lin(Sel('tipo','Tipo', [['consulta','Consulta'],['exame','Exame'],['cirurgia','Cirurgia']]),
     '<label style="flex:1;min-width:140px">Convênio / pagamento<select onchange="agConvSel(this.value)"'+(ro?' disabled':'')+'>'+
-      [['','— escolha —'],['p:avista','💵 Particular · à vista (dinheiro, Pix ou débito)'],['p:cartao','💳 Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id,'🎫 Pré-pago · '+o.nome]), tissOpsAtivas().map(o=>[o.id,o.nome]))
+      [['','— escolha —'],['p:avista','💵 Particular · à vista (dinheiro, Pix ou débito)'],['p:cartao','💳 Particular · cartão de crédito']].concat(tissOpsPP().map(o=>['pp:'+o.id,(ppSemXml(o.id)?'🏥 ':'🎫 Pré-pago · ')+o.nome+(ppSemXml(o.id)?' (convênio sem XML)':'')]), tissOpsAtivas().map(o=>[o.id,o.nome]))
         .map(o=>'<option value="'+o[0]+'"'+((a.pagamento==='prepago' ? 'pp:'+(a.operadora_id||'') : (a.pagamento&&a.pagamento!=='convenio') ? 'p:'+a.pagamento : (a.operadora_id||''))===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>',
     '<div style="flex:1 0 100%"><label style="margin:0">Procedimento previsto<select id="ag-proc" onchange="agItemSel(this.value)"'+(ro?' disabled':'')+'>'+agProcOps('')+'</select></label>'+
       (ro ? '' : '<div style="display:flex;gap:6px;margin-top:6px"><input id="ag-proc-q" placeholder="procurar pelo nome ou código" oninput="agProcFiltra(this.value)" style="flex:1;min-width:0;margin:0;font-size:13px;padding:6px 8px"><button type="button" class="bt g mini" onclick="agExNovo()">+ Cadastrar exame</button></div>')+'</div>');
@@ -14925,7 +14930,7 @@ function agModal(){
     if(a._cuK!==k){ a._cuK = k; a._cu = null; consUlt(a.paciente_id, a.profissional_id, a.data, a.id).then(u=>{ if(_agEd!==a || a._cuK!==k) return; a._cu = u; const el = document.getElementById('ag-cu'); if(el) el.innerHTML = rv(); }); }
     h += '<div id="ag-cu">'+rv()+'</div>'; }
   if(a.pagamento && a.pagamento!=='convenio') h += lin('<label style="flex:1;min-width:140px">'+(a.pagamento==='prepago'?'Valor pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' (R$)':'Valor particular (R$)')+'<input type="number" step="0.01" value="'+(a.valor==null?'':a.valor)+'" onchange="_agEd.valor=this.value===\'\'?null:Number(this.value)"'+(ro?' disabled':'')+'></label>',
-    '<div style="flex:2;min-width:220px;font-size:12.5px;color:var(--fraco);margin-top:20px">'+(a.pagamento==='prepago'?'Pré-pago: o paciente já vem autorizado com a guia do pré-pago. Nada é cobrado na recepção — o atendimento entra no Fechamento pré-pago do mês. ':(ehHon(tissIt(a.item_id)) ? '<b style="color:#b45309;font-size:14px">Valor do médico é negociado: digite o TOTAL combinado (médico + hospital).</b> ' : '')+'Particular não gera guia de convênio. O pagamento entra no Financeiro do IDAD e é acompanhado em Dinheiro a caminho.')+'</div>');
+    '<div style="flex:2;min-width:220px;font-size:12.5px;color:var(--fraco);margin-top:20px">'+(a.pagamento==='prepago'?(ppSemXml(a.operadora_id)?'Convênio sem XML: o paciente vem com a guia do convênio. Nada é cobrado na recepção — o atendimento entra no fechamento do mês do convênio. ':'Pré-pago: o paciente já vem autorizado com a guia do pré-pago. Nada é cobrado na recepção — o atendimento entra no Fechamento pré-pago do mês. '):(ehHon(tissIt(a.item_id)) ? '<b style="color:#b45309;font-size:14px">Valor do médico é negociado: digite o TOTAL combinado (médico + hospital).</b> ' : '')+'Particular não gera guia de convênio. O pagamento entra no Financeiro do IDAD e é acompanhado em Dinheiro a caminho.')+'</div>');
   h += lin(agOrigBts(a, ro), '<label style="flex:1;min-width:140px;display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"'+(a.encaixe?' checked':'')+' onchange="_agEd.encaixe=this.checked" style="width:auto;margin:0"'+(ro?' disabled':'')+'> Encaixe</label>', I('obs','Observação'));
   if(agFree(a)) h += '<div class="rc-prev">✔ <b>Sem cobrança:</b> revisão, receita e relatório não geram pagamento nem guia.</div>';
   else if(a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago' && !a.pago) h += agPagaNaHora(a)
@@ -15092,7 +15097,7 @@ function agCancelar(id){ const a = (S.ag.lista||[]).find(x=>x.id===id); if(!a) r
   _cn = { id, motivo:'', just:'', destino: a.pago ? '' : 'sem_pagamento', devForma: a.forma_pag==='Dinheiro' ? 'Dinheiro' : '', devValor: a.pago ? String(+a.valor_pago||0) : '' };
   cnModal(); }
 function cnModal(){ const r = _cn, a = (S.ag.lista||[]).find(x=>x.id===r.id); if(!a) return;
-  const conv = a.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(a.operadora_id).nome||'') : (a.pagamento && a.pagamento!=='convenio' ? (AG_PAG[a.pagamento]||'Particular') : (tissOp(a.operadora_id).nome||'Convênio'));
+  const conv = a.pagamento==='prepago' ? ppPfx(a.operadora_id)+(tissOp(a.operadora_id).nome||'') : (a.pagamento && a.pagamento!=='convenio' ? (AG_PAG[a.pagamento]||'Particular') : (tissOp(a.operadora_id).nome||'Convênio'));
   const rad = (v,t) => '<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="cn-dest" style="width:auto;margin:0"'+(r.destino===v?' checked':'')+' onchange="_cn.destino=\''+v+'\';cnModal()"> '+t+'</label>';
   abrirModal('<h2 style="margin:0 0 4px">Cancelar atendimento</h2>'+
     '<div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome||'')+'</b> · '+dataBR(a.data)+' '+agHM(a.hora)+' · '+esc(agNome(a.profissional_id))+' · '+(AG_TIPO[a.tipo]||a.tipo||'')+' · '+esc(conv)+'</div>'+
@@ -15233,7 +15238,7 @@ async function cnPdf(c){
   doc.setFontSize(10.5); doc.text('Nº '+c.numero+'   ·   '+new Date(c.criado_em).toLocaleString('pt-BR').slice(0,17), W/2, y, { align:'center' }); y += 11;
   const lin = (k, v) => { doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.text(k, 16, y); doc.setFont('helvetica','normal');
     const t = doc.splitTextToSize(String(v||'—'), W-70); doc.text(t, 62, y); y += 6*t.length; };
-  const conv = c.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(c.operadora_id).nome||'') : (c.pagamento && c.pagamento!=='convenio' ? (AG_PAG[c.pagamento]||'Particular') : (tissOp(c.operadora_id).nome||'Convênio'));
+  const conv = c.pagamento==='prepago' ? ppPfx(c.operadora_id)+(tissOp(c.operadora_id).nome||'') : (c.pagamento && c.pagamento!=='convenio' ? (AG_PAG[c.pagamento]||'Particular') : (tissOp(c.operadora_id).nome||'Convênio'));
   lin('Paciente:', c.paciente_nome); lin('Atendimento:', dataBR(c.data_atend)+' '+(c.hora||'')+' · '+(AG_TIPO[c.tipo]||c.tipo||'')); lin('Médico:', agNome(c.profissional_id)); lin('Convênio / pagamento:', conv);
   if(c.escopo==='item' && (c.itens||[]).length) lin('Cancelado:', c.itens.map(x=>(x.descricao||'Item')+' — R$ '+n((+x.valor||0)*(+x.qtd||1))).join('\n')); if(c.escopo==='pagamento') lin('Cancelado:', 'Somente o pagamento (o procedimento continua)');
   y += 3; lin('Motivo:', c.motivo); lin('Justificativa:', c.justificativa); y += 3;
@@ -15772,7 +15777,7 @@ async function rsmGerar(n, F){
     const resp = {}; try{ const ids = [...new Set(l.map(a=>a.criado_por).filter(Boolean))]; if(ids.length){ const pr = await sb.from('perfis').select('id,nome,email').in('id', ids); (pr.data||[]).forEach(p=>resp[p.id] = String(p.nome||p.email||'').toUpperCase()); } }catch(e){}
     const rows = [];
     l.forEach(a=>{ const o = a.os||{}, part = a.pagamento && a.pagamento!=='convenio' && a.pagamento!=='prepago';
-      const conv = part ? 'PARTICULAR' : ((a.pagamento==='prepago'?'PRÉ-PAGO · ':'')+String(tissOp(a.operadora_id).nome||'Convênio não informado').toUpperCase());
+      const conv = part ? 'PARTICULAR' : ((a.pagamento==='prepago'?ppPfx(a.operadora_id,1):'')+String(tissOp(a.operadora_id).nome||'Convênio não informado').toUpperCase());
       const semOS = !temIt(a), IT = semOS ? [{ itemId:a.item_id, qtd:1, valor: a.valor!=null && a.valor!=='' ? +a.valor : null }] : (o.itens||[]);
       IT.filter(x=>x.itemId && (tissIt(x.itemId)||{}).tipo!=='despesa').forEach((x,k)=>{ const it = tissIt(x.itemId)||{}, q = +x.qtd||1;   // como no Smart: só procedimentos (taxas, materiais e medicamentos ficam fora)
         const v = x.valor!=null && x.valor!=='' ? +x.valor : (part ? null : tissPreco(a.operadora_id, x.itemId, a.data));
@@ -17881,7 +17886,7 @@ function agReceberModal(){
       (bands ? '<label style="flex:1;min-width:140px">Bandeira<select onchange="'+P+'.bandeira=this.value"><option value="">— escolha —</option>'+bands.map(b=>'<option'+(x.bandeira===b?' selected':'')+'>'+b+'</option>').join('')+'</select></label>' : '')+
       (x.forma==='Cartão de crédito' ? '<label style="flex:1;min-width:90px">Parcelas<select onchange="'+P+'.parcelas=Number(this.value);agReceberModal()">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>'<option value="'+n+'"'+(x.parcelas===n?' selected':'')+'>'+n+'x</option>').join('')+'</select></label>' : '')+
       (varios ? '<button type="button" class="bt g mini" title="Tirar esta forma" onclick="agRecTira('+i+')">✕</button>' : '')+'</div>'+(prev ? '<div class="rc-prev">'+prev+'</div>' : '')+'</div>'; };
-  abrirModal('<h2>'+(r.copart?'Coparticipação · '+esc(tissOp(a.operadora_id).nome||'convênio')+' · receber':r.agendando?'✔ Agendado · receber agora':a.pagamento==='prepago'?'Pré-pago · '+esc(tissOp(a.operadora_id).nome||'')+' · receber':'Atendimento particular · receber')+'</h2>'+
+  abrirModal('<h2>'+(r.copart?'Coparticipação · '+esc(tissOp(a.operadora_id).nome||'convênio')+' · receber':r.agendando?'✔ Agendado · receber agora':a.pagamento==='prepago'?ppPfx(a.operadora_id)+esc(tissOp(a.operadora_id).nome||'')+' · receber':'Atendimento particular · receber')+'</h2>'+
     '<div style="font-size:14px;margin-bottom:10px"><b>'+esc(a.paciente_nome)+'</b> · '+esc(agNome(a.profissional_id))+' · '+AG_TIPO[a.tipo]+(it?' · '+esc(it.descricao||''):'')+'<br><small style="color:var(--fraco)">'+dataBR(a.data)+' às '+agHM(a.hora)+'</small>'+
       (r.copart ? '<div style="background:#f0f7ff;border:1px solid #bcd7ff;color:#0a3d7a;border-radius:8px;padding:8px 10px;margin-top:6px">Coparticipação fixa deste convênio: <b>'+brl(r.copart)+'</b>. Entra no <b>caixa do dia</b>, como no Smart. A guia TISS sai com a consulta <b>menos</b> esse valor (o resto é cobrado da operadora).</div>' : D ? '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px"><b>Médico '+brl(D.med)+' + IDAD '+brl(D.idad)+' = '+brl(D.tot)+'</b>'+(!r.ja && D.med>0 && D.idad>0 && !r.pags.some(x=>x.parte) ? '<button type="button" class="bt g mini" onclick="agRecDiv()">Cobrar as partes separadas</button>' : '')+'</div>' : '<br><small style="color:#b45309">Divisão médico / IDAD deste procedimento ainda não definida.</small>')+(r.ja ? '<div style="background:#fff8eb;color:#9a3412;border:1px solid #f0c27b;border-radius:8px;padding:8px 10px;margin-top:6px">Já recebido: <b>'+brl(r.ja)+' · '+esc(a.forma_pag||'')+'</b>. Falta <b>'+brl(r.total)+'</b>.</div>' : '')+'</div>'+
     '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px"><label style="width:170px">Data do pagamento<input type="date" max="'+H+'" value="'+r.data+'" onchange="_agRec.data=this.value||hojeISO();agReceberModal()"></label>'+(r.data!==H ? '<div style="flex:1;min-width:220px;background:#fff8eb;border:1px solid #f0c27b;color:#7c2d12;border-radius:8px;padding:8px 10px;font-size:13.5px">Entra no caixa de <b>'+dataBR(r.data)+'</b>. Se o paciente está pagando hoje, <a href="javascript:void 0" style="color:#0a5bb5;font-weight:700" onclick="_agRec.data=hojeISO();agReceberModal()">mude para hoje</a>.</div>' : '')+'</div>'+   // v554
@@ -18295,7 +18300,7 @@ function rdConta(){
   const ativos = A.filter(a=>a.status!=='cancelado'), at = A.filter(a=>a.status==='atendido');
   const guia = a => a.guia_id ? (S.tiss.guias||[]).find(g=>g.id===a.guia_id) : null;
   const valor = a => a.pagamento && a.pagamento!=='convenio' ? (+a.valor||0) : (guia(a) ? +guia(a).valor_total||0 : 0);
-  const grupo = a => a.pagamento==='avista' || a.pagamento==='cartao' ? 'Particular' : a.pagamento==='prepago' ? 'Pré-pago · '+(tissOp(a.operadora_id).nome||'') : (tissOp(a.operadora_id).nome||'Convênio não informado');
+  const grupo = a => a.pagamento==='avista' || a.pagamento==='cartao' ? 'Particular' : a.pagamento==='prepago' ? ppPfx(a.operadora_id)+(tissOp(a.operadora_id).nome||'') : (tissOp(a.operadora_id).nome||'Convênio não informado');
   const porConv = {}; at.forEach(a=>{ const k = grupo(a); const g = porConv[k] = porConv[k]||{ n:0, v:0 }; g.n++; g.v = rc2(g.v+valor(a)); });
   const porMed = {}; ativos.forEach(a=>{ const k = agNome(a.profissional_id); const g = porMed[k] = porMed[k]||{ ag:0, at:0, fa:0 }; g.ag++; if(a.status==='atendido') g.at++; if(a.status==='faltou') g.fa++; });
   const formas = ['Dinheiro','Pix','Cartão de débito','Cartão de crédito'].map(f=>[f, sm(d.rc.filter(x=>x.forma===f),'bruto'), d.rc.filter(x=>x.forma===f && (x.parcela||1)===1).length]);
